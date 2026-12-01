@@ -9,6 +9,12 @@
  *   node scripts/generate.mjs --check   write nothing; exit 1 naming each file that differs
  *   node scripts/generate.mjs --selftest  plant one fault per check in a copy; exit 1 unless each is refused
  *
+ * It also writes docs/submission/anthropic.md, the page the directory submission is made from, from
+ * source/directory.json, and refuses an answer there that is empty and not marked as the owner's to
+ * give, one over the portal's length, or a tool list that differs from the server's own wording file
+ * (found through DAZZER_TOOL_WORDING or a server checkout beside this repository; absent, the result
+ * says the list was not compared).
+ *
  * Either way it also fails on a file under plugins/ that nobody writes, and on generated files that
  * break what a host needs: the reminders tools.manifest.json promises each tool, the keys each host
  * accepts, the [Dazzer] mark, and the paths a listing names.
@@ -93,6 +99,22 @@ const dropServer = (server) => (text) => {
     return null;
   }
 };
+/** Edits source/directory.json as data; null when it does not parse or the edit finds nothing. */
+const directoryDoc = (edit) => (text) => {
+  try {
+    const doc = JSON.parse(text);
+    return edit(doc) === false ? null : `${JSON.stringify(doc, null, 2)}\n`;
+  } catch {
+    return null;
+  }
+};
+/** Edits the one field of source/directory.json with this id; null when there is none. */
+const directoryField = (id, edit) =>
+  directoryDoc((doc) => {
+    const field = [doc.owner, ...doc.submissions.flatMap((s) => s.steps.flatMap((step) => step.fields))].find((f) => f?.id === id);
+    if (!field) return false;
+    edit(field);
+  });
 const ISOLATION = "scripts/checks/check-connection-isolation.mjs";
 const RULEBOOK_COPY = "scripts/checks/check-rulebook-copy.mjs";
 const NOT_RESTATED = "scripts/checks/check-rules-not-restated.mjs";
@@ -122,6 +144,16 @@ const PLANTS = [
   ["the plate's hooks file holds more than modules", "plugins/dazzer-plate/hooks/hooks.json", '{ "modules": ["./plate.tsx"], "SessionStart": [] }\n', 'dazzer-plate/hooks/hooks.json holds "SessionStart"'],
   ["the plate's module is not there", "plugins/dazzer-plate/hooks/hooks.json", swap("./plate.tsx", "./plates.tsx"), "must list the plate's modules"],
   ["a plugin name that leaves plugins/", "source/manifest.json", swap('"name": "dazzer-plate"', '"name": "../plate"'), 'plugin name "../plate"'],
+  ["a directory answer that is empty", "source/directory.json", directoryField("documentation", (field) => (field.value = "")), "a directory answer is empty and not marked as the owner's to give: documentation"],
+  ["a directory answer with neither an answer nor the owner's question", "source/directory.json", directoryField("support", (field) => delete field.owner), "a directory answer is empty and not marked as the owner's to give: support"],
+  ["a directory answer marked as the owner's with no question", "source/directory.json", directoryField("icon", (field) => (field.owner = " ")), "icon is marked as the owner's to give with no question"],
+  ["a server name over its length", "source/directory.json", directoryField("name", (field) => (field.value = "D".repeat(101))), "name is 101 characters, over the portal's 100"],
+  ["a one-liner over its length", "source/directory.json", directoryField("oneLiner", (field) => { delete field.owner; field.value = "D".repeat(201); field.source = "invented"; }), "oneLiner is 201 characters, over the portal's 200"],
+  ["a description over its length", "source/directory.json", directoryField("description", (field) => { delete field.owner; field.value = "D".repeat(2001); field.source = "invented"; }), "description is 2001 characters, over the portal's 2000"],
+  ["six categories", "source/directory.json", directoryField("categories", (field) => { delete field.owner; field.value = ["a", "b", "c", "d", "e", "f"]; field.source = "invented"; }), "categories must be a list of 1 to 5"],
+  ["a tool missing from the directory's list", "source/directory.json", directoryDoc((doc) => doc.tools.customer.pop()), "the tool list differs from the tools the server's own wording file names"],
+  ["a tool the server does not name", "source/directory.json", directoryDoc((doc) => doc.tools.customer.push({ name: "quillpad", title: "Write quillpad" })), "not on the server: quillpad (Write quillpad)"],
+  ["the submission page edited by hand", "docs/submission/anthropic.md", (text) => (text ? `${text}One more line.\n` : null), "docs/submission/anthropic.md differs from what the generator writes"],
   ["a version the release step would not tag", "source/manifest.json", (text) => text.replace(/"version": "[^"]*"/, '"version": "1.2"'), 'version "1.2" must be three whole numbers'],
   // The checks beside the generator, each seen refusing what it is for.
   ["a hook naming a server not on the list", "plugins/dazzer/hooks/hooks.json", first('"server": "claude.ai Dazzer"', '"server": "plugin:dazzer:dazzer"'), "a hook names a server not on connection.hookServers", ISOLATION],
@@ -139,10 +171,25 @@ if (process.argv.includes("--selftest")) {
   const scratch = mkdtempSync(join(tmpdir(), "dazzer-generate-selftest-"));
   const failures = [];
   let copies = 0;
+  // An invented server wording file naming the untouched tree's customer tools, then one of Dazzer's
+  // own, so the tool comparison is proven here even where the server's repository is not beside this one.
+  const WORDING_FIXTURE = join(scratch, "tool-wording.ts");
+  const ownTools = JSON.parse(readFileSync(join(ROOT, "source", "directory.json"), "utf8")).tools;
+  writeFileSync(
+    WORDING_FIXTURE,
+    [
+      "export const TOOL_WORDING = {",
+      ...ownTools.customer.map((tool) => `  ${tool.name}: {\n    title: ${JSON.stringify(tool.title)},\n    description: "Invented.",\n  },`),
+      `  ${ownTools.wording.customerToolsEndAt}`,
+      '  quillpad_ops: {\n    title: "Show quillpads",\n    description: "Invented.",\n  },',
+      "};",
+      "",
+    ].join("\n"),
+  );
   const GENERATOR = "scripts/generate.mjs";
   const run = (name, plant, checker = GENERATOR) => {
     const copy = join(scratch, String((copies += 1)));
-    for (const part of ["source", "scripts", "plugins", ".claude-plugin", "tools.manifest.json"]) cpSync(join(ROOT, part), join(copy, part), { recursive: true });
+    for (const part of ["source", "scripts", "plugins", ".claude-plugin", "tools.manifest.json", "docs/submission"]) cpSync(join(ROOT, part), join(copy, part), { recursive: true });
     if (plant) {
       const [file, edit] = plant;
       const before = existsSync(join(copy, file)) ? readFileSync(join(copy, file), "utf8") : undefined;
@@ -152,7 +199,7 @@ if (process.argv.includes("--selftest")) {
       writeFileSync(join(copy, file), after);
     }
     const args = checker === GENERATOR ? [join(copy, GENERATOR), "--check"] : [join(copy, checker)];
-    const result = spawnSync(process.execPath, args, { cwd: copy, encoding: "utf8", env: { ...process.env, DAZZER_REPO_ROOT: copy } });
+    const result = spawnSync(process.execPath, args, { cwd: copy, encoding: "utf8", env: { ...process.env, DAZZER_REPO_ROOT: copy, DAZZER_TOOL_WORDING: WORDING_FIXTURE } });
     return { said: `${result.stdout}${result.stderr}`, status: result.status };
   };
   try {
@@ -675,6 +722,122 @@ for (const tool of tools.tools) {
   }
 }
 
+// --- the directory submission page --------------------------------------------------------------
+// source/directory.json holds every answer Anthropic's directory portal asks for; docs/submission/
+// anthropic.md is written from it, one section per portal step. Each field holds a value or the
+// question the account owner answers ("owner"), never both and never neither, so no answer is
+// filled in by guess.
+// The limits are the portal's own, from https://claude.com/docs/connectors/building/submission
+// (read 1 Dec 2026): "server name up to 100 characters, one-liner up to 200 characters,
+// description up to 2,000 characters, one to five categories".
+
+const DIRECTORY = "source/directory.json";
+const SUBMISSION_PAGE = "docs/submission/anthropic.md";
+const LISTING_LIMITS = { name: 100, oneLiner: 200, description: 2000 };
+const CATEGORIES = { min: 1, max: 5 };
+/**
+ * Where the server's own wording file is read from, first found wins: DAZZER_TOOL_WORDING, then a
+ * checkout of the server repository beside this one (../dazzer, or ../_integration-dazzer, where
+ * the machine that builds a release keeps its copy). Absent, the tool list is not compared, and the
+ * result says so rather than passing quietly.
+ */
+const wordingCandidates = (path) => [process.env.DAZZER_TOOL_WORDING, join(ROOT, "..", "dazzer", path), join(ROOT, "..", "_integration-dazzer", path)].filter(Boolean);
+let wordingNote = "";
+const directory = existsSync(join(ROOT, DIRECTORY)) ? parse(DIRECTORY, readFileSync(join(ROOT, DIRECTORY), "utf8")) : (problems.push(`${DIRECTORY} is missing`), {});
+const filled = (value) => (Array.isArray(value) ? value.length > 0 && value.every(filled) : typeof value === "string" && value.trim() !== "");
+const fieldsOf = (doc) => [doc.owner, ...(doc.submissions ?? []).flatMap((s) => (s.steps ?? []).flatMap((step) => step.fields ?? []))].filter(Boolean);
+for (const field of fieldsOf(directory)) {
+  const where = `${DIRECTORY}: ${field.id ?? field.label ?? "a field"}`;
+  const hasValue = field.value !== undefined && field.value !== null;
+  const isOwed = "owner" in field;
+  if (isOwed && hasValue) problems.push(`${where} holds a value and is marked as the owner's to give; it is one or the other`);
+  else if (isOwed && !filled(field.owner)) problems.push(`${where} is marked as the owner's to give with no question to answer`);
+  else if (!isOwed && !filled(field.value)) problems.push(`${DIRECTORY}: a directory answer is empty and not marked as the owner's to give: ${field.id ?? field.label}`);
+  else if (hasValue && !isOwed && !filled(field.source)) problems.push(`${where} has an answer with no source saying where it came from`);
+  if (!hasValue || isOwed) continue;
+  const limit = LISTING_LIMITS[field.id];
+  if (limit !== undefined && String(field.value).length > limit) problems.push(`${where} is ${String(field.value).length} characters, over the portal's ${limit}`);
+  if (field.id === "categories" && (!Array.isArray(field.value) || field.value.length < CATEGORIES.min || field.value.length > CATEGORIES.max)) {
+    problems.push(`${where} must be a list of ${CATEGORIES.min} to ${CATEGORIES.max} categories`);
+  }
+}
+for (const note of directory.beforeYouSubmit ?? []) if (!filled(note?.finding) || !filled(note?.says) || !filled(note?.source)) problems.push(`${DIRECTORY}: a note before submitting needs its finding, the vendor's words and where they were read`);
+const ids = new Set(fieldsOf(directory).map((field) => field.id));
+for (const id of [...Object.keys(LISTING_LIMITS), "categories"]) if (!ids.has(id)) problems.push(`${DIRECTORY} has no "${id}" field, which the portal's Listing step asks for`);
+
+// The tool list is the server's: every ability in its wording file before the line that starts the
+// ones that are Dazzer's own, each with its title.
+const wording = directory.tools?.wording ?? {};
+const listedTools = Array.isArray(directory.tools?.customer) ? directory.tools.customer : (problems.push(`${DIRECTORY}: tools.customer must list the customer tools`), []);
+const wordingFile = typeof wording.path === "string" ? wordingCandidates(wording.path).find((path) => existsSync(path)) : undefined;
+if (typeof wording.path !== "string" || typeof wording.customerToolsEndAt !== "string") {
+  problems.push(`${DIRECTORY}: tools.wording must name the server's wording file and the line its customer tools end at`);
+} else if (wordingFile === undefined) {
+  wordingNote = `; tool list NOT compared: ${wording.path} is not beside this repository (set DAZZER_TOOL_WORDING)`;
+} else {
+  const text = readFileSync(wordingFile, "utf8");
+  const start = text.indexOf("export const TOOL_WORDING = {");
+  const end = text.indexOf(wording.customerToolsEndAt);
+  if (start < 0 || end < start) {
+    problems.push(`${wordingFile} has no TOOL_WORDING list ending its customer tools at ${JSON.stringify(wording.customerToolsEndAt)}, so the customer tools cannot be read`);
+  } else {
+    const body = text.slice(start, end);
+    const named = [...body.matchAll(/^ {2}([a-z_]+): \{\n {4}title: "([^"]+)"/gm)].map(([, name, title]) => ({ name, title }));
+    const entries = (body.match(/^ {2}[a-z_]+: \{/gm) ?? []).length;
+    if (entries !== named.length) problems.push(`${wordingFile}: ${entries} customer tools, and a title could be read for ${named.length}`);
+    const show = (list) => list.map((tool) => `${tool?.name} (${tool?.title})`).join(", ");
+    if (JSON.stringify(named) !== JSON.stringify(listedTools.map((tool) => ({ name: tool?.name, title: tool?.title })))) {
+      const want = new Set(named.map((tool) => show([tool])));
+      const have = new Set(listedTools.map((tool) => show([tool])));
+      problems.push(
+        `${DIRECTORY}: the tool list differs from the tools the server's own wording file names (${wordingFile}); ` +
+          `missing: ${[...want].filter((t) => !have.has(t)).join(", ") || "none"}; not on the server: ${[...have].filter((t) => !want.has(t)).join(", ") || "none"}` +
+          `${[...want].every((t) => have.has(t)) && [...have].every((t) => want.has(t)) ? "; the order differs" : ""}`,
+      );
+    } else wordingNote = `; ${named.length} customer tools match ${wording.path}`;
+  }
+}
+
+/** The page the owner submits from: one section per portal step, what they still give listed first. */
+const submissionPage = (doc) => {
+  const owed = fieldsOf(doc).filter((field) => "owner" in field);
+  const answer = (field) =>
+    "owner" in field
+      ? `- **${field.label}**: **Yours to give.** ${field.owner}`
+      : `- **${field.label}**${LISTING_LIMITS[field.id] ? ` (up to ${LISTING_LIMITS[field.id].toLocaleString("en-GB")} characters)` : ""}: ${Array.isArray(field.value) ? field.value.join(", ") : field.value}  \n  _From: ${field.source}_`;
+  const lines = [
+    "# Submitting Dazzer to Anthropic's directory",
+    "",
+    `Written by \`node scripts/generate.mjs\` from \`${DIRECTORY}\`. Change that file, never this one.`,
+    "",
+    "Submit from the developer portal, https://claude.ai/directory/manage. Each answer below is either filled in, with where it came from, or marked **Yours to give** with the question it needs.",
+    "There are two submissions, the connector first, then the plugin. Each section below is one step of the portal, with the portal's own words first.",
+    "",
+    `## What you still give (${owed.length})`,
+    "",
+    ...owed.map((field) => `- **${field.label}**: ${field.owner}`),
+  ];
+  if ((doc.beforeYouSubmit ?? []).length > 0) {
+    lines.push("", "## Before you submit", "");
+    for (const note of doc.beforeYouSubmit) lines.push(`- ${note.finding}  \n  > ${note.says}  \n  _From: ${note.source}_`);
+  }
+  (doc.submissions ?? []).forEach((submission, n) => {
+    lines.push("", `## Submission ${n + 1}: ${submission.kind}`, "", submission.why);
+    (submission.steps ?? []).forEach((step, i) => {
+      lines.push("", `### ${n + 1}.${i + 1} ${step.step}`, "", `> ${step.says}`, "");
+      for (const field of step.fields ?? []) lines.push(answer(field));
+      if (step.tools) {
+        lines.push(`These are the ${listedTools.length} tools a customer's AI sees, read from the server's \`${wording.path}\`. Each needs a title and a read-only or destructive mark on the server, or the portal flags it.`, "");
+        lines.push("| Tool | Title |", "| --- | --- |", ...listedTools.map((tool) => `| \`${tool.name}\` | ${tool.title} |`));
+      }
+      if ((step.fields ?? []).length === 0 && !step.tools) lines.push("Nothing to type: check what the earlier steps hold, then submit.");
+    });
+  });
+  lines.push("", "## Pages this was read from", "", ...(doc.read ?? []).map((page) => `- ${page.url} (read ${page.on})`));
+  return `${lines.join("\n")}\n`;
+};
+files.set(SUBMISSION_PAGE, submissionPage(directory));
+
 for (const [path, text] of files) {
   const full = join(ROOT, path);
   const current = existsSync(full) ? readFileSync(full, "utf8") : undefined;
@@ -693,4 +856,4 @@ if (problems.length > 0) {
   if (check) process.stdout.write("  Fix what is named (most often in source/), then run: node scripts/generate.mjs\n");
   process.exit(1);
 }
-process.stdout.write(check ? `ok   generated (${files.size} files match source/)\n` : `${files.size} files match source/\n`);
+process.stdout.write(check ? `ok   generated (${files.size} files match source/${wordingNote})\n` : `${files.size} files match source/${wordingNote}\n`);

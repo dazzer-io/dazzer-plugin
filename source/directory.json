@@ -1,0 +1,516 @@
+{
+  "about": "Every answer the Anthropic directory portal asks for, for Dazzer's two submissions. scripts/generate.mjs writes docs/submission/anthropic.md from it. A field holds either value (the answer, with source saying where it came from) or owner (the question the account owner answers); never both, never neither.",
+  "read": [
+    {
+      "url": "https://claude.com/docs/connectors/building/submission",
+      "on": "2026-12-01"
+    },
+    {
+      "url": "https://claude.com/docs/plugins/pre-submission-checklist",
+      "on": "2026-12-01"
+    },
+    {
+      "url": "https://claude.com/docs/directory/publish.md",
+      "on": "2026-12-01"
+    },
+    {
+      "url": "https://claude.com/docs/plugins/submit.md",
+      "on": "2026-12-01"
+    }
+  ],
+  "owner": {
+    "id": "account",
+    "label": "Claude account the listings sit on",
+    "owner": "Are you signed in to the portal on the company Claude account D96 names, not a personal one? The address is not written here because this repository is public."
+  },
+  "beforeYouSubmit": [
+    {
+      "finding": "plugins/dazzer has no README, and the portal's Validate blocks the plugin without one. It is not part of this page's change.",
+      "says": "Put a README of at least 40 words in the plugin folder, preferably named `README.md`. Words inside code blocks don't count.",
+      "source": "https://claude.com/docs/plugins/pre-submission-checklist, README and license (result if you don't: Blocks)"
+    },
+    {
+      "finding": "The plugin called dazzer declares no server of its own (docs/decisions/0002), so the portal may not count it as a plugin that references the connector when you pair the two listings.",
+      "says": "**Pairing with your plugin**: when the connector and a plugin bundle that references it are submitted from the same organization, you can pair the two listings",
+      "source": "https://claude.com/docs/directory/publish.md"
+    },
+    {
+      "finding": "Connect your GitHub account on claude.ai in the organization you submit from, with push access to dazzer-io/dazzer-plugin.",
+      "says": "It uses the GitHub account you connected to claude.ai in the organization you're submitting from, and asks GitHub whether that account can push to the repository.",
+      "source": "https://claude.com/docs/plugins/submit.md"
+    }
+  ],
+  "submissions": [
+    {
+      "kind": "MCP connector",
+      "why": "The publish page: \"For your own product, make two submissions: the server as an MCP connector, then the plugin bundle whose skills teach Claude how to use it.\"",
+      "steps": [
+        {
+          "step": "Connection",
+          "says": "Connect the server you're submitting, by pasting its `https://` URL or choosing a custom connector you've already added to Claude.",
+          "fields": [
+            {
+              "id": "serverUrl",
+              "label": "Server URL",
+              "value": "https://graph.dazzer.io/mcp",
+              "source": "source/manifest.json connection.url"
+            },
+            {
+              "id": "urls",
+              "label": "Users connect to different URLs",
+              "value": "No: everyone connects to the one URL above",
+              "source": "source/manifest.json names one connection URL"
+            }
+          ]
+        },
+        {
+          "step": "Tools",
+          "says": "Your server's tools, prompts, and resources sync automatically from the connected server, grouped by whether their annotations declare them read-only or write. If any tools are flagged for missing titles or annotations, fix them on your server before submitting.",
+          "fields": [],
+          "tools": true
+        },
+        {
+          "step": "Listing",
+          "says": "The public-facing listing: server name up to 100 characters, one-liner up to 200 characters, description up to 2,000 characters, one to five categories, documentation URL, privacy policy URL, support contact, icon, and the URL slug for your listing page. The slug is permanent once published.",
+          "fields": [
+            {
+              "id": "name",
+              "label": "Server name",
+              "value": "Dazzer",
+              "source": "source/manifest.json, the plugin's displayName and the connector's name"
+            },
+            {
+              "id": "oneLiner",
+              "label": "One-liner",
+              "owner": "What one sentence, up to 200 characters, says what Dazzer does for someone who adds it?"
+            },
+            {
+              "id": "description",
+              "label": "Description",
+              "owner": "What description, up to 2,000 characters, goes on the detail card? Anthropic can't edit it once written."
+            },
+            {
+              "id": "categories",
+              "label": "Categories",
+              "owner": "Which one to five of the portal's categories does Dazzer belong in? The portal shows the list."
+            },
+            {
+              "id": "documentation",
+              "label": "Documentation URL",
+              "value": "https://dazzer.io/connect",
+              "source": "the live connect page"
+            },
+            {
+              "id": "privacyPolicy",
+              "label": "Privacy policy URL",
+              "value": "https://dazzer.io/privacy",
+              "source": "the live privacy page"
+            },
+            {
+              "id": "privacyWording",
+              "label": "What the privacy page says about the connection",
+              "owner": "https://dazzer.io/privacy does not yet mention AI apps or the connection. What should it say about what an AI app sends to Dazzer, what Dazzer keeps, for how long, and who it is shared with?"
+            },
+            {
+              "id": "support",
+              "label": "Support contact",
+              "owner": "Which email address or page do people use to get help with Dazzer?"
+            },
+            {
+              "id": "icon",
+              "label": "Icon",
+              "owner": "Which image file is Dazzer's icon for the listing?"
+            },
+            {
+              "id": "slug",
+              "label": "URL slug",
+              "owner": "What is the listing page's slug? It is permanent once published."
+            }
+          ]
+        },
+        {
+          "step": "Use cases",
+          "says": "The primary use cases, what users need before they can connect, such as accounts, plans, or other setup, and whether the connector reads data, writes data, or both.",
+          "fields": [
+            {
+              "id": "useCases",
+              "label": "Primary use cases",
+              "owner": "Which uses lead the listing (for example asking what is known before answering, saving what settles, tracking work)?"
+            },
+            {
+              "id": "prerequisites",
+              "label": "What users need before they connect",
+              "value": "A seat in a Dazzer account. Anyone without one asks at https://dazzer.io/request-access.",
+              "source": "the goal (anyone with a seat) and the live request-access page"
+            },
+            {
+              "id": "readWrite",
+              "label": "Reads data, writes data, or both",
+              "value": "Both: it reads (Ask, Find exact matches) and writes (Remember, Track progress, Forget).",
+              "source": "the server's tool wording file, the tool titles in the Tools step"
+            }
+          ]
+        },
+        {
+          "step": "Company",
+          "says": "Company name and website, plus a primary contact for review updates.",
+          "fields": [
+            {
+              "id": "companyName",
+              "label": "Company name",
+              "value": "Dazzer",
+              "source": "source/manifest.json publisher.name"
+            },
+            {
+              "id": "companyWebsite",
+              "label": "Company website",
+              "value": "https://dazzer.io",
+              "source": "source/manifest.json publisher.url"
+            },
+            {
+              "id": "reviewContact",
+              "label": "Primary contact for review updates",
+              "owner": "Who does Anthropic write to about the review, and at which address?"
+            }
+          ]
+        },
+        {
+          "step": "Authentication",
+          "says": "In the **How users authenticate** section, choose whether users must sign in under **Authentication requirement**, and how they sign in under **Authentication methods**.",
+          "fields": [
+            {
+              "id": "authRequirement",
+              "label": "Authentication requirement",
+              "value": "Always required: no tool answers without sign-in",
+              "source": "the server: sign-in is always required"
+            },
+            {
+              "id": "authMethod",
+              "label": "Authentication method",
+              "value": "OAuth",
+              "source": "the server signs people in with OAuth"
+            },
+            {
+              "id": "oauthClient",
+              "label": "OAuth client held by Anthropic",
+              "owner": "Should Anthropic hold Dazzer's OAuth client (you enter its client ID and secret in the portal yourself), or not? Nothing secret is written here."
+            }
+          ]
+        },
+        {
+          "step": "Data handling",
+          "says": "Whether the underlying API is your own, proxied from a partner with permission, or a third party's you don't control, and whether the connector handles personal health data or sponsored content.",
+          "fields": [
+            {
+              "id": "apiOwnership",
+              "label": "Whose API it is",
+              "owner": "Is the API behind the connector Dazzer's own, a partner's proxied with permission, or a third party's?"
+            },
+            {
+              "id": "healthData",
+              "label": "Personal health data",
+              "owner": "Does the connector handle personal health data?"
+            },
+            {
+              "id": "sponsoredContent",
+              "label": "Sponsored content",
+              "owner": "Does the connector carry sponsored content?"
+            }
+          ]
+        },
+        {
+          "step": "Test & launch",
+          "says": "Confirmation that you've run every tool yourself, either through MCP Inspector or as a custom connector in Claude. Don't put credentials in the portal.",
+          "fields": [
+            {
+              "id": "testedEveryTool",
+              "label": "Ran every tool yourself",
+              "owner": "Have you run every tool in the Tools step, as a custom connector in Claude or through MCP Inspector? The portal asks you to confirm it."
+            }
+          ]
+        },
+        {
+          "step": "Compliance",
+          "says": "Seven policy acknowledgments covering the directory guidelines, first-party API usage, financial transactions, AI media generation, prompt injection, conversation data collection, and public documentation. All seven are required.",
+          "fields": [
+            {
+              "id": "connectorAcknowledgments",
+              "label": "Seven acknowledgments",
+              "owner": "Do you accept all seven acknowledgments as the portal words them? Only you can tick them."
+            }
+          ]
+        },
+        {
+          "step": "Review and submit",
+          "says": "Everything you've entered, for a final check before you submit. Any quality warnings, such as very short answers, appear here and are shared with the review team alongside your submission.",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "kind": "Plugin bundle",
+      "why": "The publish page: \"then the plugin bundle whose skills teach Claude how to use it.\"",
+      "steps": [
+        {
+          "step": "Source",
+          "says": "On the **Source** step, fill in the fields: **Repository**: the GitHub repository's URL, or `owner/repo`. **Plugin path (optional)**: the folder that holds `.claude-plugin/plugin.json`, if the plugin isn't at the repository root. **Branch or tag (optional)**: the branch or tag that the directory follows for new versions.",
+          "fields": [
+            {
+              "id": "repository",
+              "label": "Repository",
+              "value": "dazzer-io/dazzer-plugin",
+              "source": "source/manifest.json repository"
+            },
+            {
+              "id": "pluginPath",
+              "label": "Plugin path",
+              "value": "plugins/dazzer",
+              "source": "source/manifest.json, the plugin called dazzer"
+            },
+            {
+              "id": "branch",
+              "label": "Branch or tag",
+              "value": "main",
+              "source": "the repository's default branch"
+            }
+          ]
+        },
+        {
+          "step": "Listing details",
+          "says": "The **Listing details** step shows how the plugin appears in the directory, read from `plugin.json` and the README.",
+          "fields": [
+            {
+              "id": "pluginListing",
+              "label": "Where the listing comes from",
+              "value": "plugins/dazzer/.claude-plugin/plugin.json and the README in plugins/dazzer; nothing is typed in the portal",
+              "source": "https://claude.com/docs/plugins/submit.md"
+            }
+          ]
+        },
+        {
+          "step": "Data handling",
+          "says": "On the **Data handling** step, answer each question: whether the plugin reads or stores personal data, whether it sends data to services other than its declared connectors, how long it keeps data, and whether it's intended for people under 18.",
+          "fields": [
+            {
+              "id": "personalData",
+              "label": "Reads or stores personal data",
+              "owner": "Does the plugin read or store personal data? (Before each message it sends the message to Dazzer.)"
+            },
+            {
+              "id": "otherServices",
+              "label": "Sends data to services other than its connectors",
+              "owner": "Does the plugin send data anywhere other than Dazzer's connector?"
+            },
+            {
+              "id": "retention",
+              "label": "How long it keeps data",
+              "owner": "How long is data kept?"
+            },
+            {
+              "id": "under18",
+              "label": "Intended for people under 18",
+              "owner": "Is Dazzer intended for people under 18?"
+            }
+          ]
+        },
+        {
+          "step": "Compliance",
+          "says": "On the **Compliance** step, check the contact email and select the acknowledgements: Select all four acknowledgements.",
+          "fields": [
+            {
+              "id": "pluginContactEmail",
+              "label": "Contact email",
+              "owner": "Which address can Anthropic reach you at about the plugin submission?"
+            },
+            {
+              "id": "pluginAcknowledgments",
+              "label": "Four acknowledgements",
+              "owner": "Do you accept all four acknowledgements as the portal words them? Only you can tick them."
+            }
+          ]
+        },
+        {
+          "step": "Review and submit",
+          "says": "Under **How new versions reach the directory**, choose **GitHub push webhook**, which is selected by default, or **Scheduled check only**.",
+          "fields": [
+            {
+              "id": "newVersions",
+              "label": "How new versions reach the directory",
+              "owner": "GitHub push webhook (needs admin access to the repository) or scheduled check only?"
+            },
+            {
+              "id": "autoPublish",
+              "label": "Auto-publish passing versions",
+              "owner": "Should passing versions publish themselves, or wait for you to select Publish?"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tools": {
+    "wording": {
+      "repository": "the server's repository",
+      "path": "packages/graph/src/mcp/tool-wording.ts",
+      "customerToolsEndAt": "// ── Ours, not a customer's"
+    },
+    "customer": [
+      {
+        "name": "recall",
+        "title": "Ask"
+      },
+      {
+        "name": "remember",
+        "title": "Remember"
+      },
+      {
+        "name": "track",
+        "title": "Track progress"
+      },
+      {
+        "name": "forget",
+        "title": "Forget"
+      },
+      {
+        "name": "confirm",
+        "title": "Reconfirm"
+      },
+      {
+        "name": "repair",
+        "title": "Fix record"
+      },
+      {
+        "name": "report_gap",
+        "title": "Report bad answer"
+      },
+      {
+        "name": "resolve_mentions",
+        "title": "Check known names"
+      },
+      {
+        "name": "who",
+        "title": "Look up a person or company"
+      },
+      {
+        "name": "fix_contact",
+        "title": "Fix a person or company"
+      },
+      {
+        "name": "fix_call",
+        "title": "Fix a call"
+      },
+      {
+        "name": "calls",
+        "title": "Find and read calls"
+      },
+      {
+        "name": "conversations",
+        "title": "Read your conversations"
+      },
+      {
+        "name": "sources",
+        "title": "Read connected systems"
+      },
+      {
+        "name": "query",
+        "title": "Find exact matches"
+      },
+      {
+        "name": "fetch",
+        "title": "Open record"
+      },
+      {
+        "name": "count",
+        "title": "Count records"
+      },
+      {
+        "name": "history",
+        "title": "Show changes"
+      },
+      {
+        "name": "list_types",
+        "title": "List record kinds"
+      },
+      {
+        "name": "extract_document",
+        "title": "Read document"
+      },
+      {
+        "name": "verify_recordset",
+        "title": "Snapshot records"
+      },
+      {
+        "name": "checkpoint",
+        "title": "Save your place"
+      },
+      {
+        "name": "resume",
+        "title": "Pick up again"
+      },
+      {
+        "name": "set_home_brain",
+        "title": "Choose home brain"
+      },
+      {
+        "name": "set_recall_default",
+        "title": "Choose default areas"
+      },
+      {
+        "name": "set_learning_consent",
+        "title": "Allow search learning"
+      },
+      {
+        "name": "create_figure",
+        "title": "Save expert"
+      },
+      {
+        "name": "serve_figure",
+        "title": "Load expert"
+      },
+      {
+        "name": "list_ways",
+        "title": "List your ways"
+      },
+      {
+        "name": "browse_ways",
+        "title": "Browse other ways"
+      },
+      {
+        "name": "read_way",
+        "title": "Open a way"
+      },
+      {
+        "name": "read_way_file",
+        "title": "Open a way's file"
+      },
+      {
+        "name": "how_a_run_went",
+        "title": "Report how a run went"
+      },
+      {
+        "name": "ability_numbers",
+        "title": "Read your numbers"
+      },
+      {
+        "name": "take_way",
+        "title": "Take a way"
+      },
+      {
+        "name": "drop_way",
+        "title": "Drop a way"
+      },
+      {
+        "name": "remove_document",
+        "title": "Stop using a document"
+      },
+      {
+        "name": "hand_over",
+        "title": "Hand over a document"
+      },
+      {
+        "name": "remember_many",
+        "title": "Remember many facts"
+      }
+    ]
+  }
+}
