@@ -1,0 +1,41 @@
+{
+  "pin": "f93357eb8e93eb7c7edb405fdc1483f910d94814",
+  "skills": [
+    {
+      "name": "capturing-what-settles",
+      "key": "brain.capture.protocol",
+      "sha256": "4c8f3ffd9f732a7aef54b443d9c5da26944a5e1d225014f75137c21a1f8ca420"
+    },
+    {
+      "name": "checking-before-answering",
+      "key": "brain.retrieval.protocol",
+      "sha256": "0b04a3bf573cbc0506b4d4bf1e4faa09ec35fdb025f4e44cb6b896919ef6ebc0"
+    },
+    {
+      "name": "handing-over-documents",
+      "key": "brain.documents.protocol",
+      "sha256": "158cc3b43803ae7546270fe3486a5bf5c9df9bd027f276d8d994c7bb506c6f81"
+    },
+    {
+      "name": "keeping-your-place",
+      "key": "brain.working.memory.contract",
+      "sha256": "07d177e89e0a8d6cb24955405fd694fc673dfbf2082817dab8234ceffee38ffb"
+    },
+    {
+      "name": "saving-and-correcting",
+      "key": "brain.write.protocol",
+      "sha256": "12b36a064ff945cd7522c8110cd78d917bc596fcd43ca8a51a71bb2211791d43"
+    },
+    {
+      "name": "talking-with-the-person",
+      "key": "brain.communication.protocol",
+      "sha256": "1de67ac3b41cacd2f8c08f32ae2a4ff70a45a7a40287615b7669bbfcca6ae42d"
+    },
+    {
+      "name": "using-dazzer",
+      "key": "brain.door.entrance",
+      "sha256": "31f03fca2a51f1bea2b706919e24e1fd92fbd55e4d3f3a36feb6eb170d8b5ee2"
+    }
+  ],
+  "sha256": "3e1189782ee66574801d1d37ac318213893eeaceaae01f1e83322b6996a23bdc"
+}

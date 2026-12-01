@@ -127,6 +127,14 @@ runGate({
         });
         continue;
       }
+      // The connection added on the person's Claude account is a step on a page, not a command, and
+      // its typed alternative, for a session with no account, must be one a person could follow too.
+      if (step.alternative !== undefined && !isUsable(step.alternative)) {
+        findings.push({
+          file: rel(MANIFEST),
+          message: `"${tool.id}" offers an alternative way to connect with nothing in it a person could follow.`,
+        });
+      }
 
       // Every tool has to say WHEN its sign-in happens, and a tool whose sign-in needs its own
       // step has to say what that step is. "Unknown" is allowed and honest; missing is not.

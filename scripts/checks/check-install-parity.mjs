@@ -57,6 +57,8 @@ function commandsDeclared(manifest, findings) {
 
   for (const tool of manifest.tools ?? []) {
     collect(tool?.installReminders?.steps, `tools.${tool?.id ?? "?"}`);
+    // The typed route beside the account route: shown on the page, so declared here.
+    collect(tool?.installReminders?.alternative?.steps, `tools.${tool?.id ?? "?"}.alternative`);
   }
   // The connection is written PER TOOL, because one line in one tool's wording is what left
   // every other tool's setup ending with no way to reach the Brain. Reading only the old
@@ -65,6 +67,7 @@ function commandsDeclared(manifest, findings) {
   for (const [id, step] of Object.entries(manifest.installConnection?.byTool ?? {})) {
     if (step === null || step?.none === true) continue;
     collect([step], `installConnection.${id}`);
+    if (step?.alternative) collect([step.alternative], `installConnection.${id}.alternative`);
   }
   // The sign-in is printed on the page too, so it is declared here or the two drift apart.
   for (const [id, step] of Object.entries(manifest.installConnection?.signInByTool ?? {})) {

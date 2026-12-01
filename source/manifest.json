@@ -1,5 +1,5 @@
 {
-  "version": "0.16.0",
+  "version": "1.0.0",
   "marketplace": "dazzer",
   "publisher": {
     "name": "Dazzer",
@@ -10,16 +10,17 @@
   "license": "MIT",
   "connection": {
     "name": "dazzer",
-    "url": "https://graph.dazzer.io/mcp"
+    "url": "https://graph.dazzer.io/mcp",
+    "connectorName": "claude.ai Dazzer"
   },
   "plugins": [
     {
       "name": "dazzer",
       "displayName": "Dazzer",
-      "description": "Makes your AI check your Dazzer Brain before it answers, and save decisions and facts to it as they come up. Adds no connection of its own, so it is safe to install alongside one you already have.",
-      "listing": "Makes your AI check your Dazzer Brain before it answers, and save decisions and facts as they come up. Safe beside an existing connection: it adds none of its own.",
+      "description": "Dazzer's rules and reminders for your AI. It adds no connection of its own: it works through the Dazzer connector you add on your Claude account, signed in once. Before each message in Claude Code and Cowork it asks Dazzer what applies, sending your message to Dazzer; it reminds the AI to save what settles and restores its place after a reset. Adds Dazzer's rules for using it as skills.",
+      "listing": "Dazzer's rules as skills, and reminders that ask Dazzer what applies before each message (sending your message to Dazzer), prompt a save and restore the AI's place after a reset. Uses the Dazzer connector on your Claude account; adds no connection of its own.",
       "keywords": ["memory", "knowledge", "brain", "mcp"],
-      "carries": "reminders",
+      "carries": "rules and reminders",
       "manifests": {
         "claude": {},
         "cursor": {
@@ -32,8 +33,8 @@
     {
       "name": "dazzer-connect",
       "displayName": "Dazzer Connect",
-      "description": "The Dazzer Brain connection, which the reminders need to reach your Brain. Install it alongside them; signing in is a separate step, described in the install guide.",
-      "listing": "The Dazzer Brain connection itself, which the reminders need. Signing in is a separate step: see the install guide.",
+      "description": "The Dazzer connection, for a tool or session that cannot use the Dazzer connector on a Claude account: Codex, Copilot, Cursor, Antigravity, Devin, or Claude Code without a Claude account. With a Claude account, add the Dazzer connector there instead and skip this.",
+      "listing": "The Dazzer connection, only for tools and sessions without a Claude account's Dazzer connector. With a Claude account, add the connector there instead.",
       "keywords": ["memory", "knowledge", "brain", "mcp"],
       "carries": "connection",
       "manifests": {

@@ -8,12 +8,12 @@
     {
       "name": "dazzer",
       "source": "./plugins/dazzer",
-      "description": "Makes your AI check your Dazzer Brain before it answers, and save decisions and facts as they come up. Safe beside an existing connection: it adds none of its own."
+      "description": "Dazzer's rules as skills, and reminders that ask Dazzer what applies before each message (sending your message to Dazzer), prompt a save and restore the AI's place after a reset. Uses the Dazzer connector on your Claude account; adds no connection of its own."
     },
     {
       "name": "dazzer-connect",
       "source": "./plugins/dazzer-connect",
-      "description": "The Dazzer Brain connection itself, which the reminders need. Signing in is a separate step: see the install guide."
+      "description": "The Dazzer connection, only for tools and sessions without a Claude account's Dazzer connector. With a Claude account, add the connector there instead."
     },
     {
       "name": "dazzer-antigravity",

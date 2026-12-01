@@ -41,7 +41,7 @@ const GATES = [
   { id: "generated-selftest", name: "every generator check refuses its planted fault", cmd: "node", args: ["scripts/generate.mjs", "--selftest"] },
 
   // The two constraints that exist because something broke in the field.
-  { id: "connection-isolation", name: "behaviour plugin ships no connection", ...CHECK("check-connection-isolation") },
+  { id: "connection-isolation", name: "the one plugin ships no connection; its hooks name the account connector", ...CHECK("check-connection-isolation") },
   { id: "connection-address", name: "connection address is product-owned", ...CHECK("check-connection-address") },
 
   // What installs on a person's machine.
@@ -49,6 +49,7 @@ const GATES = [
   { id: "trigger-paths", name: "every trigger resolves to a real script", ...CHECK("check-trigger-paths") },
   { id: "shell-contract", name: "shipped shell obeys the defect-class rules", ...CHECK("check-shell-contract") },
   { id: "rules-not-restated", name: "everything shipped is a trigger, never a rule", ...CHECK("check-rules-not-restated") },
+  { id: "rulebook-copy", name: "the rulebook's skills are Dazzer's bytes", ...CHECK("check-rulebook-copy") },
 
   // What people are told, against what ships.
   { id: "docs-truth", name: "settings and removal steps match the code", ...CHECK("check-docs-truth") },

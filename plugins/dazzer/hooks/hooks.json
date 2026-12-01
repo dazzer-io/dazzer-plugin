@@ -4,6 +4,23 @@
       {
         "hooks": [
           {
+            "type": "mcp_tool",
+            "server": "claude.ai Dazzer",
+            "tool": "recall",
+            "input": {
+              "query": "The rules I have set for how my work is done and how I want to be answered, and anything that applies to this message: ${prompt}",
+              "view": "answer",
+              "limit": 10,
+              "reply_as": "hook",
+              "once_within_ms": 30000
+            },
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
             "type": "command",
             "command": "DAZZER_MOMENT=with-next-message sh \"${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/dazzer}/scripts/capture-sweep.sh\""
           }
@@ -15,10 +32,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "printf %s '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"[Dazzer] Before answering anything your Brain may already know, recall it - answer from what is recorded, not from assumption. If you cannot reach the Brain, say so plainly - never present files, transcripts or guesses as what it holds. As real decisions accumulate in this session, checkpoint your progress so a context reset cannot lose your place.\"}}'"
-          },
-          {
-            "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/dazzer}/scripts/own-place.sh\""
           }
         ]
@@ -27,8 +40,13 @@
         "matcher": "compact",
         "hooks": [
           {
-            "type": "command",
-            "command": "printf %s '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"[Dazzer] This session restarted from a context reset, so nothing reconnected and you were never re-oriented. Call resume to restore your saved working session before continuing, and before asking the user to repeat anything.\"}}'"
+            "type": "mcp_tool",
+            "server": "claude.ai Dazzer",
+            "tool": "resume",
+            "input": {
+              "thread": "${session_id}",
+              "reply_as": "hook"
+            }
           }
         ]
       }
