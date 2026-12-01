@@ -154,6 +154,7 @@ const PLANTS = [
   ["a tool missing from the directory's list", "source/directory.json", directoryDoc((doc) => doc.tools.customer.pop()), "the tool list differs from the tools the server's own wording file names"],
   ["a tool the server does not name", "source/directory.json", directoryDoc((doc) => doc.tools.customer.push({ name: "quillpad", title: "Write quillpad" })), "not on the server: quillpad (Write quillpad)"],
   ["the submission page edited by hand", "docs/submission/anthropic.md", (text) => (text ? `${text}One more line.\n` : null), "docs/submission/anthropic.md differs from what the generator writes"],
+  ["a plugin folder with no README", "scripts/generate.mjs", swap("\n    files.set(`${dir}/README.md`", "\n    void (`${dir}/README.md`"), "plugins/dazzer: a plugin folder has no README"],
   ["a version the release step would not tag", "source/manifest.json", (text) => text.replace(/"version": "[^"]*"/, '"version": "1.2"'), 'version "1.2" must be three whole numbers'],
   // The checks beside the generator, each seen refusing what it is for.
   ["a hook naming a server not on the list", "plugins/dazzer/hooks/hooks.json", first('"server": "claude.ai Dazzer"', '"server": "plugin:dazzer:dazzer"'), "a hook names a server not on connection.hookServers", ISOLATION],
@@ -540,6 +541,10 @@ for (const plugin of manifest.plugins) {
     files.set(`${dir}/instructions/copilot.md`, `${words.copilot.join("\n")}\n\n${words.recall}\n`);
     toolFile.set("copilot", `${dir}/instructions/copilot.md`);
     files.set(`${dir}/prompts/capture-tap.txt`, words.checkpoint);
+    // The README the plugin directory reads at Validate: what the plugin is, what it runs, what it
+    // sends and where, and how to add it. Its words are source/words.json's readme, its skill list the rulebook's.
+    const skillList = rulebook.skills.map((skill) => `- \`${skill.name}\``).join("\n");
+    files.set(`${dir}/README.md`, `${words.readme.join("\n").replace("${skills}", () => skillList)}\n`);
     // The rulebook's skills, byte for byte as Dazzer's export wrote them; digest.json stamps them and
     // scripts/checks/check-rulebook-copy.mjs refuses a copy whose bytes differ from it.
     for (const skill of rulebook.skills) {
@@ -595,6 +600,10 @@ for (const entry of readdirSync(join(ROOT, "plugins"), { withFileTypes: true }))
   if (entry.isDirectory() && !listed.has(entry.name)) {
     problems.push(`plugins/${entry.name} is not in source/manifest.json, so nobody can install it`);
   }
+}
+// The plugin submitted to the directory is refused at Validate without a README, so it is refused here first.
+if (!files.has(`plugins/${reminders.name}/README.md`) || (check && !existsSync(join(ROOT, "plugins", reminders.name, "README.md")))) {
+  problems.push(`plugins/${reminders.name}: a plugin folder has no README, and the plugin directory refuses it at Validate`);
 }
 for (const name of listed) {
   if (!existsSync(join(ROOT, "plugins", name))) problems.push(`source/manifest.json lists ${name}, and plugins/${name} does not exist`);
