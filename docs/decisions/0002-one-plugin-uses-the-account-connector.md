@@ -42,10 +42,22 @@ Chosen option: 2, because it is the only one with one sign-in and no terminal on
 - A person adds Dazzer's connector on their Claude account, then the Dazzer plugin, and signs in
   once, when the connector is added.
 - The plugin declares no server: no `.mcp.json` and no `mcpServers` in any of its listings.
-- Its hooks that call Dazzer (`recall` before each message, `resume` after compaction) name the
-  account connector's server, as Claude Code shows it: `claude.ai Dazzer`. That name is typed once,
-  as `connection.connectorName` in `source/manifest.json`, and every hook is written from it. A
-  person must name the connector exactly `Dazzer` for the name to match; the install guide says so.
+- Its hooks that call Dazzer (`recall` before each message, `resume` after compaction) are each
+  written once per server on `connection.hookServers` in `source/manifest.json`, with the same tool
+  and input: first the account connector's server, as Claude Code shows it, `claude.ai Dazzer`
+  (`connection.connectorName`); then Dazzer Connect's own, `plugin:dazzer-connect:dazzer`, which
+  the generator holds to `plugin:<the connection plugin's name>:<the key it writes in .mcp.json>`.
+  A person must name the connector exactly `Dazzer` for the first name to match; the install guide
+  says so.
+- Whichever server the person has answers. Read live on 1 Dec 2026 with the account connector
+  switched off, Claude Code logged "mcp_tool hook skipped - MCP server 'claude.ai Dazzer' not
+  connected", the hook's outcome was an error, and the chat answered normally: a hook on a server
+  the person lacks is skipped without a word. Without the second entry, a person on today's plugins
+  with Dazzer Connect and no account connector would lose every reminder when the plugin updated
+  itself, unnoticed. With both servers, Dazzer answers one message once, so two calls give one
+  answer (D94, D95).
+- No hook sets `onFailure`: a call to a server the person lacks fails, and that must never stop or
+  mark the chat.
 - The recall hook's question is, word for word, the one a Dazzer folder's own hook asks, so Dazzer
   can answer one message once when both run. What each hook gets back is decided by Dazzer's
   settings, so changing it changes a setting, not a release.
@@ -60,8 +72,13 @@ Chosen option: 2, because it is the only one with one sign-in and no terminal on
 - Good, because on a Claude account it is two adds and one sign-in, with no terminal.
 - Good, because Claude chat and Cowork get Dazzer's rules, as skills.
 - Good, because the rules the skills say and the rules Dazzer serves are the same bytes.
+- Good, because a person with Dazzer Connect and no account connector keeps every reminder when
+  the plugin updates itself.
 - Bad, because the hooks find the connector by a name the person types. A connector named anything
-  but `Dazzer` leaves the hooks reaching nothing, though the skills and the connector still work.
+  but `Dazzer` leaves the hooks reaching nothing unless Dazzer Connect is there, though the skills
+  and the connector still work.
+- Bad, because each message's check is two calls where a person has both servers; Dazzer answers
+  the second with nothing, so the cost is one quick call, not a second answer.
 - Bad, because Codex reads the same hooks file as Claude Code and has no Claude account's
   connector, so the check before each message and the pick-up after compaction do not arrive in
   Codex. Whether Codex still loads the file's other hooks has not yet been watched.
@@ -76,7 +93,10 @@ Chosen option: 2, because it is the only one with one sign-in and no terminal on
 ### Confirmation
 
 `scripts/checks/check-connection-isolation.mjs` refuses a server declared under any plugin but
-`dazzer-connect`, and a hook naming any server but `connection.connectorName`.
+`dazzer-connect`, a hook naming a server not on `connection.hookServers`, a reminder missing any
+listed server, a listed server that is neither the account connector nor one a plugin declares, and
+any `onFailure`. `scripts/generate.mjs` refuses a `connection.hookServers` that is not the account
+connector followed by each connection plugin's `plugin:<name>:<key>`.
 `scripts/checks/check-rulebook-copy.mjs` refuses a skill whose bytes differ from the digest, or one
 the digest does not name. `scripts/checks/check-rules-not-restated.mjs` refuses any other shipped
 file repeating seven words in a row of a rulebook skill. `node scripts/generate.mjs --selftest`

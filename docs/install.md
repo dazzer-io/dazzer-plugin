@@ -25,7 +25,7 @@ no terminal:
 - **The Dazzer plugin**, added on the same account. It carries Dazzer's rules as skills, and in
   Claude Code and Cowork it asks Dazzer what applies before each message, prompts your AI to save
   what settles, and puts it back on track after a long chat is compacted. It carries no connection
-  of its own: it uses the connector.
+  of its own: it uses the connector, or `dazzer-connect` where that is the connection you have.
 
 **Every other tool** needs two plugins from this repository instead: `dazzer`, the same plugin, and
 `dazzer-connect`, the connection, for tools that have no Claude account's connector. A hook is a
@@ -56,6 +56,12 @@ or in the desktop app:
    and choose **Dazzer**. No GitHub account is needed: the repository is public.
 
 The plugin then reaches Claude Code from your account on its own, and updates itself.
+
+**Already using `dazzer-connect`?** The check before each message and the pick-up after compaction
+each ask Dazzer through both servers: the connector on your Claude account, and `dazzer-connect`'s
+own. Whichever of the two you have answers; Claude Code quietly skips the one you do not have, and
+the chat carries on. With both, Dazzer answers each message once, not twice. Nothing breaks when the
+plugin updates itself, and there is nothing to change.
 
 **Using only the terminal, or Claude Code without a Claude account?** Type these into Claude
 Code's own prompt, not into your shell:
@@ -151,8 +157,9 @@ Codex asks you to approve a plugin's reminders before it runs them. Approve them
 if [the checks](#check-it-worked) show no note reached your AI, check this first.
 
 Codex reads the same hooks as Claude Code, and the check before each message and the pick-up after
-compaction call Dazzer through a Claude account's connector, which Codex does not have, so neither
-arrives in Codex. Dazzer's rules reach it as the plugin's skills, and the prompt to save still runs.
+compaction call Dazzer by the names Claude Code gives its servers: a Claude account's connector,
+which Codex does not have, and `dazzer-connect`'s server as Claude Code names it, which Codex is not
+known to use. So neither is counted on to arrive in Codex. Dazzer's rules reach it as the plugin's skills, and the prompt to save still runs.
 
 **Sign in.** Nothing asks on its own. Sign in straight away:
 
