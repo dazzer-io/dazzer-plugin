@@ -1,65 +1,76 @@
 # How it works
 
-The plugins add short notes to what your AI reads at set points in a chat: when it starts, when you
-send a message, at the end of a reply, or after the chat is compacted. The notes say when to check
-your Dazzer Brain and when to save to it. Everything else happens through the connection your tool
-holds: your AI reads from your Brain and saves to it there.
+The Dazzer plugin carries Dazzer's rules as skills, and hooks that act at set points in a chat: when
+it starts, when you send a message, at the end of a reply, or after the chat is compacted. In Claude
+Code and Cowork the hooks ask Dazzer itself what applies before each message and where the chat
+stood after compaction; in other tools they add short fixed notes. Everything else happens through
+the connection your tool holds: your AI reads from your Brain and saves to it there.
 
 ## Words used in these docs
 
 | Word | Meaning |
 | --- | --- |
 | Dazzer Brain | Your shared record, kept by Dazzer, of what you and your team know and decide. |
-| Connection | How your tool reaches your Brain, signed in as you. `dazzer-connect` adds one. |
+| Connection | How your tool reaches your Brain, signed in as you. On a Claude account it is the Dazzer connector; elsewhere `dazzer-connect` adds one. |
 | Hook | A small command your tool runs at a set point in a chat. The plugins' hooks add the notes. |
 | Reminders | The notes the hooks add: check before answering, prompt to save, note after compaction. |
 | Prompt to save | The note asking your AI to save what was decided. It starts `Dazzer checkpoint`. |
 | Compaction | When your tool shortens a long chat to make room. Your AI can lose what it was told earlier. |
 | Saved progress | Where the work in a chat stands, which your AI saves to your Brain and restores after compaction. |
 | Plate | Your open items in your Brain: what needs you, what waits on others, what is coming up, what can wait. |
-| Skill | A short instruction file your tool loads when a request matches its description. `dazzer` ships one. |
+| Skill | An instruction file your tool loads when a request matches its description. `dazzer` ships Dazzer's rulebook as seven of them. |
 | Marketplace | The list of plugins in this repository that your tool installs from. Its name in your tool is `dazzer`. |
 
 ## The pieces
 
 | Piece | What it is | Who needs it |
 | --- | --- | --- |
-| `dazzer` | The reminders, the prompt to save and a skill. Carries no connection. | Everyone |
-| `dazzer-connect` | The connection to your Brain, at `https://graph.dazzer.io/mcp`, and nothing else. | Everyone: the reminders need it to reach your Brain |
+| `dazzer` | Dazzer's rules as skills, the hooks and the prompt to save. Carries no connection. | Everyone |
+| The Dazzer connector | The connection to your Brain, added on your Claude account. | Claude Code, Claude chat and Cowork |
+| `dazzer-connect` | The connection to your Brain, at `https://graph.dazzer.io/mcp`, and nothing else. | Every other tool, and Claude Code without a Claude account |
 | `dazzer-antigravity` | The same reminders in Antigravity's format. | Antigravity only |
 | `dazzer-plate` | The plate pane. Reads through the connection you already have. | Claude Code only, optional |
 
-The reminders and the connection are separate on purpose, so installing the reminders never touches
-a connection. Installing `dazzer-connect` beside a Dazzer connection you set up another way has not
-been tested. The [decision record](decisions/0001-reminders-apart-from-the-connection.md) explains
-why.
+The plugin carries no connection on purpose. In Claude Code a plugin's own connection outranks the
+connector on your Claude account and asks you to sign in a second time, so the plugin uses the
+connector, by its name, and you sign in once. Installing `dazzer-connect` beside a Dazzer connection
+you set up another way has not been tested. The decision records explain why:
+[the first](decisions/0001-reminders-apart-from-the-connection.md) and
+[the account connector](decisions/0002-one-plugin-uses-the-account-connector.md).
 
 ## What reaches your AI
 
 | Note | What your AI is told |
 | --- | --- |
-| Check before answering | Look in your Brain before answering anything it may already know, and say so plainly if the Brain cannot be reached. |
+| Check before answering | In Claude Code and Cowork: what Dazzer finds applies to your message, asked before each message. Elsewhere: look in your Brain before answering anything it may already know, and say so plainly if the Brain cannot be reached. |
 | Prompt to save | Save what was decided; say nothing if nothing was. |
-| After compaction | Restore your saved progress before carrying on, and before asking you to repeat anything. |
+| After compaction | In Claude Code and Cowork: this chat's saved progress, asked of Dazzer. Elsewhere: restore your saved progress before carrying on, and before asking you to repeat anything. |
 
 When each note arrives, by tool:
 
 | Tool | Check before answering | Prompt to save | After compaction |
 | --- | --- | --- | --- |
-| Claude Code, Codex | Start of each chat | With your next message | Yes, with this chat's label |
+| Claude Code | Before each message, from Dazzer | With your next message | Yes, from Dazzer, with this chat's label |
+| Codex | Does not arrive | With your next message | Does not arrive |
 | Copilot | Start of each conversation, from the instruction file | Does not arrive | Does not arrive |
 | Cursor | Start of each chat | End of a reply, as a message in your chat | None |
 | Antigravity | Every message | End of a reply | None |
 | Devin | Every message | Does not run | Yes, without a label |
 
-Every note a hook adds starts with `[Dazzer]` or `Dazzer checkpoint`, so it cannot be mistaken for
-your own words. In Copilot the same sentence sits in the instruction file. The notes go to your AI
+Every fixed note a hook adds starts with `[Dazzer]` or `Dazzer checkpoint`, so it cannot be
+mistaken for your own words. In Copilot the same sentence sits in the instruction file. In Claude
+Code, what the check before each message and the pick-up after compaction add is Dazzer's own
+answer, decided by Dazzer's settings for you, not a sentence in the plugin. The notes go to your AI
 model as part of the chat, like anything else in it.
 
-The skill is a short file that tells your AI when to reach for your Brain and that Dazzer's
-instructions for using it, such as what is worth saving and how to record it, are read from the
-Brain itself. Neither the notes nor the skill carry those instructions: your AI reads the current
-ones from your Brain when it needs them, so Dazzer can change them without a plugin update.
+Codex reads the same hooks as Claude Code, and the two that ask Dazzer go through a Claude account's
+connector, which Codex does not have, so they do not arrive there.
+
+The skills are Dazzer's rulebook: what Dazzer is, checking before answering, saving and correcting,
+what is worth saving, keeping your place, handing over documents, and talking with you. They are
+copied byte for byte from what Dazzer itself serves, and a check refuses a copy that differs, so
+the rules a skill says and the rules Dazzer serves never disagree. A new rulebook reaches you with
+the next plugin version; Dazzer also serves the current rules through the connection.
 
 ### The prompt to save
 
@@ -79,10 +90,11 @@ a plugin nothing about how long the chat has grown, so there the prompt never ru
 
 ### After compaction
 
-Your AI saves its progress in a chat as it goes. After compaction it is told to restore that
-progress before carrying on. In Claude Code and Codex, the note at the start of the chat, the prompt
-to save and the note after compaction all carry the same label for the chat, made from the id your
-tool already gives it, so your AI saves under it and restores from it, never another chat's work.
+Your AI saves its progress in a chat as it goes. After compaction it is put back on track before
+carrying on. In Claude Code the plugin asks Dazzer for the chat's saved progress itself, by the
+chat's label. In Claude Code and Codex, the note at the start of the chat, the prompt to save and
+the pick-up after compaction all use the same label for the chat, made from the id your tool already
+gives it, so your AI saves under it and restores from it, never another chat's work.
 In Devin the note carries no label, so if several chats have saved progress your AI may be shown a
 list to choose from.
 
@@ -91,13 +103,14 @@ list to choose from.
 Tools read hooks in different formats, and most ignore a whole file over one entry they do not
 recognise. So each tool reads its own file, with the same words:
 
-- **Claude Code and Codex** share one file.
+- **Claude Code and Codex** share one file. It holds the hooks that ask Dazzer, which only Claude
+  Code can reach.
 - **Cursor** and **Devin** each read a file of their own.
 - **Antigravity** looks for the same file name as Devin but needs a different format inside it, so
   its hooks ship as the separate `dazzer-antigravity` plugin.
 - **Copilot** runs a plugin's hooks but does not pass what they say to the AI. The check before
   answering goes in as an instruction file instead, which you copy in during the install.
-- **Claude chats outside Claude Code** cannot run hooks.
+- **Claude chats outside Claude Code** cannot run hooks; the plugin's skills reach them.
 
 ## The plate pane
 
@@ -138,10 +151,16 @@ goes to disk, and nothing is shared with another session or account.
 
 ## What leaves your machine
 
-- **The reminders and the prompt to save send nothing over the network.** They run on your
-  machine and only add notes to the chat.
+- **Before each message, in Claude Code and Cowork, the plugin sends your message to Dazzer**,
+  inside one question asking what applies to it, through the Dazzer connector on your Claude
+  account.
+- **After compaction, in Claude Code and Cowork, it sends the chat's label to Dazzer** to ask for
+  that chat's saved progress.
+- **Everywhere else, the reminders and the prompt to save send nothing over the network.** They
+  run on your machine and only add notes to the chat.
 - **The connection** is how your tool talks to your Brain at `https://graph.dazzer.io/mcp`, signed
-  in as you. Each request carries two headers naming the plugin and its version,
+  in as you: the Dazzer connector on your Claude account, or `dazzer-connect`. Through
+  `dazzer-connect`, each request carries two headers naming the plugin and its version,
   `X-Dazzer-Distribution: plugin` and `X-Dazzer-Plugin-Version`. What your AI looks up and saves
   travels this way.
 - **The plate pane** sends what is listed above, through the same connection.
@@ -179,7 +198,7 @@ Elsewhere:
   delete it.
 - **In Antigravity**, the `dazzer-plugin` folder you downloaded.
 
-The sign-in to your Brain is held by your tool, not by the plugins.
+The sign-in to your Brain is held by your Claude account or your tool, not by the plugins.
 
 ## Settings
 
