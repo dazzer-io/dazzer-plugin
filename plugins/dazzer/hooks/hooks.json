@@ -15,6 +15,19 @@
               "once_within_ms": 30000
             },
             "timeout": 30
+          },
+          {
+            "type": "mcp_tool",
+            "server": "plugin:dazzer-connect:dazzer",
+            "tool": "recall",
+            "input": {
+              "query": "The rules I have set for how my work is done and how I want to be answered, and anything that applies to this message: ${prompt}",
+              "view": "answer",
+              "limit": 10,
+              "reply_as": "hook",
+              "once_within_ms": 30000
+            },
+            "timeout": 30
           }
         ]
       },
@@ -42,6 +55,15 @@
           {
             "type": "mcp_tool",
             "server": "claude.ai Dazzer",
+            "tool": "resume",
+            "input": {
+              "thread": "${session_id}",
+              "reply_as": "hook"
+            }
+          },
+          {
+            "type": "mcp_tool",
+            "server": "plugin:dazzer-connect:dazzer",
             "tool": "resume",
             "input": {
               "thread": "${session_id}",

@@ -16,10 +16,13 @@
  * THE ONE PLUGIN CARRIES NO CONNECTION (docs/decisions/0002). In Claude Code a plugin's own server
  * outranks a claude.ai connector at the same address and keeps a sign-in of its own, so a plugin
  * carrying one asks a person to sign in a second time. The plugin called Dazzer therefore declares no
- * server: its hooks that call Dazzer name the account connector's server, which Claude Code shows as
- * source/manifest.json's connection.connectorName, written here and nowhere else.
- * scripts/checks/check-connection-isolation.mjs refuses a server under the plugin and a hook naming
- * any other server.
+ * server: each of its hooks that calls Dazzer is written once per server on source/manifest.json's
+ * connection.hookServers, with the same tool and input: the account connector's server, which Claude
+ * Code shows as connection.connectorName, then Dazzer Connect's own, plugin:<its name>:<its key in
+ * .mcp.json>. Claude Code skips a hook whose server is not connected, silently (read live on 1 Dec
+ * 2026), so whichever server the person has answers, and Dazzer answers one message once.
+ * scripts/checks/check-connection-isolation.mjs refuses a server under the plugin, a reminder missing
+ * a listed server, a listed server nobody declares, and any onFailure.
  *
  * Six tools read this repository, each in its own format:
  *
@@ -69,6 +72,27 @@ const rulebookLine = (copy) => {
   const text = readFileSync(join(copy, "source", "rulebook", digest.skills[0].name, "SKILL.md"), "utf8");
   return text.split("\n---\n").slice(1).join("\n").split("\n").find((line) => line.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).length >= 7);
 };
+/** Drops the first hook naming this server from a hooks file; null when none names it. */
+const dropServer = (server) => (text) => {
+  let dropped = false;
+  const drop = (node) => {
+    if (Array.isArray(node)) {
+      const at = node.findIndex((item) => item?.server === server);
+      if (at >= 0 && !dropped) {
+        dropped = true;
+        node.splice(at, 1);
+      }
+      node.forEach(drop);
+    } else if (node !== null && typeof node === "object") Object.values(node).forEach(drop);
+  };
+  try {
+    const doc = JSON.parse(text);
+    drop(doc);
+    return dropped ? `${JSON.stringify(doc, null, 2)}\n` : null;
+  } catch {
+    return null;
+  }
+};
 const ISOLATION = "scripts/checks/check-connection-isolation.mjs";
 const RULEBOOK_COPY = "scripts/checks/check-rulebook-copy.mjs";
 const NOT_RESTATED = "scripts/checks/check-rules-not-restated.mjs";
@@ -84,9 +108,12 @@ const PLANTS = [
   ["a moment the file is not for", "scripts/generate.mjs", swap("\n      Stop: [{ type", "\n      Quit: [{ type"), 'answers "Quit"'],
   ["a sentence without the mark", "source/words.json", swap('"resume": "[Dazzer] ', '"resume": "'), '"resume" sentence without the [Dazzer] mark'],
   ["the check-first reminder off its moment", "scripts/generate.mjs", swap('\n    recallOn: "sessionStart",', '\n    recallOn: "stop",'), "does not carry the check-first reminder at stop"],
-  ["the recall hook off its moment", "scripts/generate.mjs", swap("\n        UserPromptSubmit: [\n          { hooks: [askDazzer(", "\n        UserPromptExpansion: [\n          { hooks: [askDazzer("), "does not carry the check-first reminder at UserPromptSubmit"],
-  ["a hook that calls Dazzer with a key Claude Code does not accept", "scripts/generate.mjs", swap("({ type: \"mcp_tool\", server: CONNECTOR, tool, input", "({ type: \"mcp_tool\", server: CONNECTOR, tool, arguments: input, input"), 'a hook holding "arguments"'],
+  ["the recall hook off its moment", "scripts/generate.mjs", swap("\n        UserPromptSubmit: [\n          { hooks: askDazzer(", "\n        UserPromptExpansion: [\n          { hooks: askDazzer("), "does not carry the check-first reminder at UserPromptSubmit"],
+  ["a hook that calls Dazzer with a key Claude Code does not accept", "scripts/generate.mjs", swap("({ type: \"mcp_tool\", server, tool, input", "({ type: \"mcp_tool\", server, tool, arguments: input, input"), 'a hook holding "arguments"'],
   ["no name for the account connector's server", "source/manifest.json", swap('"connectorName": ', '"connectorLabel": '), "connection.connectorName must be the name"],
+  ["a reminder written for the first server only", "scripts/generate.mjs", swap("\n  HOOK_SERVERS.map((server) =>", "\n  HOOK_SERVERS.slice(0, 1).map((server) =>"), "a reminder does not name every listed server"],
+  ["the hook servers without Dazzer Connect's", "source/manifest.json", swap(', "plugin:dazzer-connect:dazzer"]', "]"), "connection.hookServers must be"],
+  ["the connection's key renamed under the hook servers", "source/manifest.json", swap('"name": "dazzer",\n    "url"', '"name": "dazzer-brain",\n    "url"'), "connection.hookServers must be"],
   ["the recall hook's words without the message", "source/words.json", swap("this message: ${prompt}", "this message"), '"recallHook" must carry ${prompt}'],
   ["a skill the digest names and source/rulebook does not hold", "source/rulebook/digest.json", first('"name": "', '"name": "quillpad-'), "quillpad-"],
   ["a reminder promised and not carried", "tools.manifest.json", swap('"capture": "works-but-visible",\n        "resume": "not-delivered"', '"capture": "works-but-visible",\n        "resume": "works"'), `cursor's resume reminder is "works", and the file does not carry it`],
@@ -97,7 +124,10 @@ const PLANTS = [
   ["a plugin name that leaves plugins/", "source/manifest.json", swap('"name": "dazzer-plate"', '"name": "../plate"'), 'plugin name "../plate"'],
   ["a version the release step would not tag", "source/manifest.json", (text) => text.replace(/"version": "[^"]*"/, '"version": "1.2"'), 'version "1.2" must be three whole numbers'],
   // The checks beside the generator, each seen refusing what it is for.
-  ["a hook naming a server other than the account connector", "plugins/dazzer/hooks/hooks.json", first('"server": "claude.ai Dazzer"', '"server": "plugin:dazzer-connect:dazzer"'), "a hook names a server other than the account connector", ISOLATION],
+  ["a hook naming a server not on the list", "plugins/dazzer/hooks/hooks.json", first('"server": "claude.ai Dazzer"', '"server": "plugin:dazzer:dazzer"'), "a hook names a server not on connection.hookServers", ISOLATION],
+  ["a reminder with a listed server's entry dropped", "plugins/dazzer/hooks/hooks.json", dropServer("plugin:dazzer-connect:dazzer"), "a reminder does not name every listed server", ISOLATION],
+  ["the connection plugin's key renamed", "plugins/dazzer-connect/.mcp.json", swap('"dazzer": {', '"dazzer-brain": {'), "no plugin declares", ISOLATION],
+  ["a reminder that sets onFailure", "plugins/dazzer/hooks/hooks.json", first('"tool": "recall",', '"tool": "recall", "onFailure": "block",'), "sets onFailure", ISOLATION],
   ["a connection declared under the one plugin", "plugins/dazzer/.mcp.json", '{ "mcpServers": {} }\n', "plugins/dazzer declares a connection", ISOLATION],
   ["a connection declared in the one plugin's listing", "plugins/dazzer/.claude-plugin/plugin.json", first('"name": "dazzer",', '"name": "dazzer", "mcpServers": {},'), "plugins/dazzer declares a connection", ISOLATION],
   ["a skill copy that differs from its digest", "plugins/dazzer/skills/using-dazzer/SKILL.md", (text) => (text ? `${text}\nOne more line.\n` : null), "differs from what source/rulebook/digest.json names", RULEBOOK_COPY],
@@ -181,6 +211,19 @@ const CONNECTOR = manifest.connection?.connectorName;
 if (typeof CONNECTOR !== "string" || CONNECTOR.trim() === "" || /[\u0000-\u001f\u007f]/.test(CONNECTOR)) {
   refusals.push(`source/manifest.json: connection.connectorName must be the name Claude Code shows for the account's Dazzer connector, such as "claude.ai Dazzer"`);
 }
+// The servers each hook that calls Dazzer is written once for: the account connector's first, then
+// each connection plugin's own, as Claude Code names a plugin's server, plugin:<plugin>:<its key in
+// .mcp.json>. That key is SERVER_KEY, the one the connection plugin's .mcp.json is written with
+// below, so the list in source/manifest.json is held to it rather than typed a second time.
+const SERVER_KEY = manifest.connection?.name;
+const HOOK_SERVERS = manifest.connection?.hookServers;
+const wantedServers = [CONNECTOR, ...manifest.plugins.filter((plugin) => plugin.carries === "connection").map((plugin) => `plugin:${plugin.name}:${SERVER_KEY}`)];
+if (!Array.isArray(HOOK_SERVERS) || JSON.stringify(HOOK_SERVERS) !== JSON.stringify(wantedServers)) {
+  refusals.push(
+    `source/manifest.json: connection.hookServers must be ${JSON.stringify(wantedServers)} - the account connector's server, then each ` +
+      `connection plugin's as plugin:<plugin>:<its key in .mcp.json> - and it is ${JSON.stringify(HOOK_SERVERS)}`,
+  );
+}
 // The rulebook's skills: digest.json names them, Dazzer's export wrote them; a name becomes a folder.
 let rulebook = { skills: [] };
 try {
@@ -249,15 +292,30 @@ const HOME_OF = (variable) => `\${${variable}:-$HOME/.gemini/config/plugins/${re
 const script = (name, root = HOME_OF("CLAUDE_PLUGIN_ROOT")) => `sh "${root}/scripts/${name}"`;
 
 /**
- * A hook that calls Dazzer itself, through the account connector's server. Claude Code accepts these
- * keys on one and drops the whole file over any other (read from the pinned Claude Code's own schema).
+ * The hooks that call Dazzer itself: one per server on connection.hookServers, each with the same
+ * tool and input, so whichever server the person has answers and a server they lack is skipped.
+ * None sets onFailure: a failed call must never stop the chat. Claude Code accepts these keys on one
+ * and drops the whole file over any other (read from the pinned Claude Code's own schema).
  */
-const askDazzer = (tool, input, timeout) => ({ type: "mcp_tool", server: CONNECTOR, tool, input, ...(timeout === undefined ? {} : { timeout }) });
+const askDazzer = (tool, input, timeout) =>
+  HOOK_SERVERS.map((server) => ({ type: "mcp_tool", server, tool, input, ...(timeout === undefined ? {} : { timeout }) }));
 /** Every hook that calls a tool on a server, anywhere in this JSON. */
 const mcpToolHooks = (node) =>
   node === null || typeof node !== "object" ? [] : [...(node.type === "mcp_tool" ? [node] : []), ...Object.values(node).flatMap(mcpToolHooks)];
 /** Whether these hooks call this Dazzer tool through the account connector's server. */
 const asks = (node, tool) => mcpToolHooks(node).some((hook) => hook.server === CONNECTOR && hook.tool === tool);
+/** The hooks in each list that call a tool, grouped by the tool and input they send. */
+const remindersIn = (node) => {
+  if (node === null || typeof node !== "object") return [];
+  const groups = new Map();
+  for (const hook of Array.isArray(node) ? node : []) {
+    if (hook?.type !== "mcp_tool") continue;
+    const key = JSON.stringify([hook.tool, hook.input]);
+    if (!groups.has(key)) groups.set(key, { tool: hook.tool, servers: [] });
+    groups.get(key).servers.push(hook.server);
+  }
+  return [...groups.values(), ...Object.values(node).flatMap(remindersIn)];
+};
 const MCP_TOOL_KEYS = ["type", "server", "tool", "input", "if", "timeout", "statusMessage", "once"];
 /** How long the recall hook waits, in seconds: the folder's own value. */
 const RECALL_TIMEOUT = 30;
@@ -293,7 +351,7 @@ const REMINDER_FILES = [
     doc: {
       hooks: {
         UserPromptSubmit: [
-          { hooks: [askDazzer("recall", { query: words.recallHook, view: "answer", limit: 10, reply_as: "hook", once_within_ms: RECALL_TIMEOUT * 1000 }, RECALL_TIMEOUT)] },
+          { hooks: askDazzer("recall", { query: words.recallHook, view: "answer", limit: 10, reply_as: "hook", once_within_ms: RECALL_TIMEOUT * 1000 }, RECALL_TIMEOUT) },
           { hooks: [{ type: "command", command: `DAZZER_MOMENT=with-next-message ${script("capture-sweep.sh")}` }] },
         ],
         SessionStart: [
@@ -302,7 +360,7 @@ const REMINDER_FILES = [
               { type: "command", command: script("own-place.sh") },
             ],
           },
-          { matcher: "compact", hooks: [askDazzer("resume", { thread: "${session_id}", reply_as: "hook" })] },
+          { matcher: "compact", hooks: askDazzer("resume", { thread: "${session_id}", reply_as: "hook" }) },
         ],
       },
     },
@@ -443,12 +501,12 @@ for (const plugin of manifest.plugins) {
   }
 
   if (plugin.carries === "connection") {
-    const { name, url } = manifest.connection;
+    const { url } = manifest.connection;
     emit(
       `${dir}/.mcp.json`,
       json({
         mcpServers: {
-          [name]: {
+          [SERVER_KEY]: {
             type: "http",
             url,
             headers: { "X-Dazzer-Distribution": "plugin", "X-Dazzer-Plugin-Version": manifest.version },
@@ -572,6 +630,12 @@ for (const [path, shape] of shapes) {
   const atRecall = unmatched(moments[shape.recallOn]);
   if (shape.recallOn && !valuesIn(atRecall, "command").some((c) => c.includes(words.recall)) && !asks(atRecall, "recall")) {
     problems.push(`${path} does not carry the check-first reminder at ${shape.recallOn}, where its recallOn says it rides`);
+  }
+  // Each reminder that calls Dazzer names every server on connection.hookServers, with one tool and
+  // input, since Claude Code skips the call to a server the person lacks without a word.
+  for (const reminder of remindersIn(doc)) {
+    const missing = HOOK_SERVERS.filter((server) => !reminder.servers.includes(server));
+    if (missing.length > 0) problems.push(`${path}: a reminder does not name every listed server: ${JSON.stringify(reminder.tool)} misses ${JSON.stringify(missing)}`);
   }
   // A hook that calls Dazzer holds only the keys Claude Code accepts on one.
   for (const hook of mcpToolHooks(doc)) {

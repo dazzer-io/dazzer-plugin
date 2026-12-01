@@ -11,7 +11,8 @@
   "connection": {
     "name": "dazzer",
     "url": "https://graph.dazzer.io/mcp",
-    "connectorName": "claude.ai Dazzer"
+    "connectorName": "claude.ai Dazzer",
+    "hookServers": ["claude.ai Dazzer", "plugin:dazzer-connect:dazzer"]
   },
   "plugins": [
     {
