@@ -83,21 +83,30 @@ Chosen option: 3. Dazzer decided on 2 Dec 2026 to retire every second way into D
   connecting, one that may be Dazzer whose address is not known yet, or no list at all, gets
   `recallLine`; one waiting for a sign-in gets `signInLine`; only a list with no server that is or
   may be Dazzer gets `connectLine`, telling the AI that Dazzer is not connected and how the person
-  connects it (finding 1: "not listed yet" had been read as "not connected"). The plate pane reads
-  "not listed" the same way, and reads only a Dazzer board. The message always goes on. No settings hook calls a server, so no hook error
+  connects it (finding 1: "not listed yet" had been read as "not connected"), and never on a chat's
+  first message, which gets `recallLine` instead, since the connector may be listed only after the
+  wait (third review of PR 53). The plate pane reads "not listed" the same way, saying Dazzer is not
+  ready yet rather than not found until the person has sent the chat a message, and reads only a
+  Dazzer board. The message always goes on. No settings hook calls a server, so no hook error
   can come from Dazzer; the fixed line no longer rides on every message, and `once_within_ms` and
   the `mcp_tool` hooks are gone.
 - **After a compaction** of the main conversation, the module adds Dazzer's `resume` answer for this
   chat to the next message the person sends, when Dazzer lists `resume`.
-- **The startup hold moved into the module.** Claude Code lists the account connector 0.77 to
-  3.35 seconds after a chat starts. The hold was a `SessionStart` command hook that slept for the
+- **The startup hold moved into the module.** Claude Code lists the account connector seconds
+  after a chat starts. The hold was a `SessionStart` command hook that slept for the
   **Startup hold** option. A module's handler for a message may run before that sleep ends, so only
   a wait inside the module is sure to come first. On a chat's first message only, when Dazzer is
   not listed yet, the module looks again every quarter second for at most `startup_hold_seconds`
   (4 by default, at most 10, 0 for none; the default too when the option is not set) and goes on the
   moment Dazzer is listed, or once every Dazzer server the engine lists waits for a sign-in, failed
   or is switched off. `scripts/startup-hold.sh` is gone. The default rose from 1.5 when a 1.5 s
-  wait in the module missed the connector in 6 of 8 timing runs; the most is unchanged.
+  wait in the module missed the connector in 6 of 8 timing runs; the most is unchanged. Its stated
+  basis is when the connector was listed, not when it connected: in 8 new chats with the plugin at
+  f28d530 the connector connected 2.4 to 3.6 s after the start and was listed 1.0 to 1.6 s after
+  that, 3.35 to 5.22 s in; a first message waited 0.28 to 3.36 s (3.65 s in one further chat), so
+  4 s is above the longest wait seen, and Dazzer answered the first message in all 8. A connector
+  listed after the hold, or a hold of 0, gets `recallLine` on the first message, never
+  `connectLine` (`startupHold.from` in `source/manifest.json`).
 - **The plate pane is part of `dazzer`**, `hooks/plate.tsx`, registered by the module, with its
   types in `types/index.d.ts` and its **Plate pane** option on the same plugin.
 - **The pages say only what was watched.** Cowork and Claude chat run no hooks and get Dazzer's
@@ -112,8 +121,9 @@ Chosen option: 3. Dazzer decided on 2 Dec 2026 to retire every second way into D
 - Good, because there is one way in per tool, so one sign-in.
 - Good, because the connector's name only has to hold "Dazzer".
 - Good, because the first message waits only until Dazzer is listed, not a fixed time.
-- Bad, because the module's wait has been run only in Claude Code's test kit (2.1.326), not timed in
-  real chats; the 6 of 6 count of decision 0002 was read with the sleeping hook.
+- Bad, because the module's wait has been timed only in 8 terminal chats on one test account
+  (plugin at f28d530, Claude Code 2.1.334), not in the desktop app; the 6 of 6 count of decision
+  0002 was read with the sleeping hook.
 - Bad, because a person with no Dazzer connection waits the whole hold on each chat's first message.
 - Bad, because where an organization manages Claude Code (Team or Enterprise logins, or managed
   settings), Claude Code's own guard passes a user's hooks on a compaction over, so the pick-up
@@ -141,7 +151,8 @@ installs a plugin. `node scripts/generate.mjs --selftest` plants each fault and 
 `tests/dazzer-plate/plate.test.ts`, in its own block, runs the module: Dazzer listed, not there,
 still connecting (on the first message and a later one), waiting for a sign-in, with no server list
 from the engine, under other names and addresses, refused, the first message's wait with the option
-set and unset, and after a compaction.
+set and unset, a first message never given `connectLine` (no Dazzer, a hold of 0, or the connector
+listed only after the hold) while a later one is, and after a compaction.
 
 ## More Information
 

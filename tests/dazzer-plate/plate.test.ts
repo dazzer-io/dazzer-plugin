@@ -636,11 +636,12 @@ test('/plate finds the board among the connected tools and reads the plate once'
   expect(ZONE.length).toBeGreaterThan(0)
 })
 
-test('with no board found it says so in one line, and how to connect it', async ($, on) => {
+test('with no board found after a message, it says so in one line, and how to connect it', { options: { startup_hold_seconds: 0 } }, async ($, on) => {
   // A server offering recall but not track is no board, and is never asked anything.
   const tools = [tool('Read', false), tool('mcp__figma__get_screenshot'), tool('mcp__notes__recall')]
   const w = world(on, tools, { notes: [answered(PLATE)] })
   await $.session.start(STARTED)
+  await $.prompt.submit({ text: 'Hello', origin: { kind: 'composer' }, wait: false } as never)
   await $.command.run(ASK)
 
   expect(w.calls, 'a server without track was asked').toEqual([])
@@ -651,6 +652,25 @@ test('with no board found it says so in one line, and how to connect it', async 
     expect(wordsOf(await ui.drawn())).not.toContain('Needs you')
     expect(await buttonsOf(ui)).toEqual(['refresh'])
     await keep('not-connected', ui)
+    await ui.unmount()
+  }
+})
+
+test('with no board found before the first message, it says Dazzer is not ready yet, never that it was not found', async ($, on) => {
+  // The account connector is listed only seconds into a chat, so before the person's first message
+  // no Dazzer may only mean not listed yet, as the reminders read it on that message.
+  const tools = [tool('Read', false), tool('mcp__figma__get_screenshot'), tool('mcp__notes__recall')]
+  const w = world(on, tools, { notes: [answered(PLATE)] })
+  await $.session.start(STARTED)
+  await $.command.run(ASK)
+
+  expect(w.calls, 'a server without track was asked').toEqual([])
+  for (const surface of SURFACES) {
+    const ui = await mount($, surface)
+    expect(await ui.find({ key: 'status:absent' }), 'the pane said Dazzer was not found before the first message').toBeUndefined()
+    expect(await textAt(ui, 'status:unready')).toBe('Dazzer is not ready here yet.')
+    expect(wordsOf(await ui.drawn()), 'the pane told the person to add Dazzer before the first message').not.toContain('Add custom connector')
+    expect(await buttonsOf(ui)).toEqual(['refresh'])
     await ui.unmount()
   }
 })
@@ -2275,7 +2295,8 @@ test('with the plate set to off, there is no /plate at all', { options: OFF }, a
 // because its name holds "dazzer". Not listed is not absent: a Dazzer server still connecting gets the
 // fixed line asking the AI to ask Dazzer itself, one waiting for a sign-in a line asking the person to
 // sign in, and only a chat whose engine lists no server that is or may be Dazzer gets the line saying
-// Dazzer is not connected; nothing it meets ever stops the message or shows the person an error.
+// Dazzer is not connected, and never on its first message, which gets the fixed line instead; nothing
+// it meets ever stops the message or shows the person an error.
 // After a compaction, the next message also carries Dazzer's answer to resume. A chat's first message
 // waits for Dazzer to be listed, for at most the Startup hold option, its manifest default when unset.
 
@@ -2362,14 +2383,17 @@ describe('the reminders module', () => {
     expect(r.sent).toEqual([{ text: 'What is our project called?', context: ['Recorded: the project is called Lumen.'] }])
   })
 
-  test('with no Dazzer server at all, a message carries one line on how to connect, asks nothing and goes on', { options: NO_HOLD }, async ($, on) => {
+  test('with no Dazzer server at all, a later message carries one line on how to connect, asks nothing and goes on', { options: NO_HOLD }, async ($, on) => {
     const r = reminders(on, () => OTHER_TOOLS, () => said('a notes answer'))
     await send($, 'What is our project called?')
     await send($, 'And who leads it?')
+    await send($, 'And when is it due?')
 
     expect(r.calls, 'a server that is not Dazzer was sent the message').toEqual([])
-    expect(r.sent.map(one => one.text)).toEqual(['What is our project called?', 'And who leads it?'])
-    for (const one of r.sent) {
+    expect(r.sent.map(one => one.text)).toEqual(['What is our project called?', 'And who leads it?', 'And when is it due?'])
+    // The first message is never told Dazzer is not connected: it may be listed only after it.
+    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([RECALL_LINE])
+    for (const one of r.sent.slice(1)) {
       expect(one.context).toHaveLength(1)
       expect(one.context[0]!.startsWith(CONNECT_START), `not the connect line: ${one.context[0]}`).toBe(true)
       expect(one.context[0]).toContain('https://graph.dazzer.io/mcp')
@@ -2523,7 +2547,7 @@ describe('the reminders module', () => {
     expect(r.sent[0]!.context, 'no list from the engine was taken as no Dazzer').toEqual([RECALL_LINE])
   })
 
-  test('with no Dazzer at all, the first message waits at most the Startup hold, then carries the connect line; later ones do not wait', { options: HOLD }, async ($, on) => {
+  test('with no Dazzer at all, the first message waits at most the Startup hold and is not given the connect line; a later one is, and does not wait', { options: HOLD }, async ($, on) => {
     const r = reminders(on, () => OTHER_TOOLS, () => said('never'))
     let entered = false
     const first = send($, 'Hello').then(() => (entered = true))
@@ -2532,11 +2556,43 @@ describe('the reminders module', () => {
     expect(entered, 'the first message entered before the hold ran out').toBe(false)
     await r.clock.advance(250)
     await first
-    expect(r.sent[0]!.context[0]!.startsWith(CONNECT_START), `not the connect line: ${r.sent[0]!.context[0]}`).toBe(true)
+    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([RECALL_LINE])
 
     const listedBefore = r.listed()
     await send($, 'Again')
     expect(r.listed() - listedBefore, 'a later message waited for Dazzer').toBe(1)
+    expect(r.sent[1]!.context[0]!.startsWith(CONNECT_START), `a later message with no Dazzer listed did not get the connect line: ${r.sent[1]!.context[0]}`).toBe(true)
+  })
+
+  test('the account connector listed only after the hold: the first message gets the fixed line, never the connect line', { options: {} }, async ($, on) => {
+    // The engine lists no Dazzer server at all when the message is sent; the account connector
+    // arrives, connected, 5.2 s in, as in the slowest of the timing runs at f28d530, after the 4 s hold.
+    const r = reminders(
+      on,
+      now => (now >= 5200 ? ACCOUNT_TOOLS : OTHER_TOOLS),
+      () => said('Recorded: the project is called Lumen.'),
+      now => (now >= 5200 ? [...OTHERS_CONNECTED, { ...ACCOUNT_PENDING, state: 'connected' }] : OTHERS_CONNECTED),
+    )
+    const first = send($, 'What is our project called?')
+    await runFor(r, DEFAULT_HOLD_MS)
+    await first
+
+    expect(r.calls, 'Dazzer was asked before it was listed').toEqual([])
+    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([RECALL_LINE])
+    expect(r.sent[0]!.context.some(line => line.startsWith(CONNECT_START)), 'a chat\'s first message is told Dazzer is not added').toBe(false)
+
+    // Once it is listed, the next message gets Dazzer's answer.
+    await runFor(r, 1500)
+    await send($, 'And who leads it?')
+    expect(r.sent[1]!.context).toEqual(['Recorded: the project is called Lumen.'])
+  })
+
+  test('with no hold and no Dazzer listed, the first message gets the fixed line, never the connect line', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => OTHER_TOOLS, () => said('never'))
+    await send($, 'Hello')
+
+    expect(r.listed(), 'the first message waited with the hold at 0').toBe(1)
+    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([RECALL_LINE])
   })
 
   test('after a compaction, the next message also carries Dazzer\'s answer to resume for this chat', { options: NO_HOLD }, async ($, on) => {

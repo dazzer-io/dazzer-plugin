@@ -65,7 +65,9 @@ Chosen option: 2, because it is the only one with one sign-in and no terminal on
   plugin's **Startup hold** option says (`startup_hold_seconds` in its `userConfig`, read as
   `CLAUDE_PLUGIN_OPTION_STARTUP_HOLD_SECONDS`), which a person sets in `/config` or an admin in
   managed settings, with no release; 0 means no hold. Its default, 1.5 seconds, and its most, 10, are
-  typed once, in `source/manifest.json`, with where they came from beside them.
+  typed once, in `source/manifest.json`, with where they came from beside them. (Replaced 2 Dec
+  2026: the hold is a wait inside the module and its default is 4 seconds, the most still 10; see
+  [decision 0003](0003-one-way-in.md).)
 - No hook sets `onFailure`: a call to a server that is not connected fails, and that must never
   stop or mark the chat.
 - What the recall hook asks Dazzer for, and what the fixed line tells the AI to ask, is what the
@@ -100,10 +102,11 @@ Chosen option: 2, because it is the only one with one sign-in and no terminal on
   question to the person.
 - Bad, because every new Claude Code chat waits the hold, 1.5 seconds by default, even when the
   connector is listed sooner or is not there at all. A person sending nothing at once barely notices;
-  a person who wants none sets 0.
+  a person who wants none sets 0. (Replaced 2 Dec 2026: the default is 4 seconds and the wait ends
+  the moment Dazzer is listed; see [decision 0003](0003-one-way-in.md).)
 - Bad, because how `userConfig` reaches a person is unwatched here: Anthropic's reference says Claude
   Code prompts for a plugin's options when the plugin is enabled, so adding the plugin may now show
-  one question, the **Startup hold** with 1.5 filled in.
+  one question, the **Startup hold** with 1.5 filled in (4 since decision 0003).
 - Good, because a person with Dazzer Connect and no account connector keeps the check before each
   message, through the fixed line. (No longer promised: the recall hook named the account
   connector's server, and Claude Code showed a hook error whenever that server was not connected,

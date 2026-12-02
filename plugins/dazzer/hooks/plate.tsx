@@ -30,9 +30,11 @@
 //
 // NOT LISTED IS NOT ABSENT. When no Dazzer board is listed, the pane says Dazzer was not found and how
 // to connect it only when the engine's own list of the session's servers holds none that is or may be
-// Dazzer. A Dazzer server still connecting, waiting for a sign-in, or one whose address is not known
-// yet, shows that Dazzer is not ready here yet, with Refresh; and when the engine does not say which
-// servers the session has, the pane does not take that as none.
+// Dazzer, and the person has sent the chat a message: before that, as on a chat's first message in
+// the reminders, no Dazzer may only mean not listed yet. A Dazzer server still connecting, waiting for
+// a sign-in, or one whose address is not known yet, shows that Dazzer is not ready here yet, with
+// Refresh; and when the engine does not say which servers the session has, the pane does not take
+// that as none.
 //
 // WHERE THE ENGINE WILL NOT LET IT. In auto mode the engine's classifier refuses the pane's own
 // call (seen live in the Desktop app). Only for a read the person started (/plate, Refresh, or
@@ -233,7 +235,8 @@ export async function engineServers($: EngineInterface): Promise<readonly Engine
  * waits for the person to sign in. `unready`: one is there and not ready, one may be Dazzer whose
  * address is not known yet, or the engine does not say which servers the session has. `absent`: only
  * when the engine's list is read and neither it nor the tools listed hold a server that is or may be
- * Dazzer.
+ * Dazzer. Neither part calls Dazzer absent until the person has sent the chat a message
+ * (`hadMessage`): the account connector may be listed only after the first message's wait.
  */
 export type Unlisted = 'connecting' | 'sign-in' | 'unready' | 'absent'
 
@@ -261,6 +264,13 @@ export function settledUnready(servers: readonly EngineServer[] | undefined, kno
   const dazzer = (servers ?? []).filter(one => kinOf(spelled(one.name), known) === 'dazzer')
   return dazzer.length > 0 && dazzer.every(one => one.state === 'needs-auth' || one.state === 'failed' || one.state === 'disabled')
 }
+
+/**
+ * Whether this session has had a message from the person: only its first waits for Dazzer, and until
+ * it has, neither the reminders nor the pane say Dazzer is not connected. Set by hooks/recall.tsx,
+ * which makes the same atom: a module reads state only through an atom made in its own file.
+ */
+const hadMessage = atom({ plugin: 'dazzer', key: 'hadMessage' } as const, false)
 
 const view = atom({ plugin: 'dazzer', key: 'view' } as const, { kind: 'unasked' } as PlateView)
 const asked = atom({ plugin: 'dazzer', key: 'asked' } as const, {} as Record<string, PlateAsk>)
@@ -705,7 +715,11 @@ async function findThePlate($: EngineInterface): Promise<Found> {
   }
   if (servers.length === 0) {
     const why = whyUnlisted(tools, await engineServers($), known)
-    return why === 'absent' ? { kind: 'absent', servers } : { kind: 'unready', signIn: why === 'sign-in', servers }
+    // Until the person has sent the chat a message, no Dazzer may only mean not listed yet, as the
+    // reminders read it on a first message (third review of PR 53).
+    return why === 'absent' && (await read($, hadMessage))
+      ? { kind: 'absent', servers }
+      : { kind: 'unready', signIn: why === 'sign-in', servers }
   }
   const zone = machineZone()
   const args = { query: WORDS, view: 'plate', ...(zone === undefined ? {} : { time_zone: zone }), conversation: CONVERSATION }

@@ -37,7 +37,8 @@
  * Dazzer only when Dazzer's tool is listed in the chat, Dazzer being a server at the connection's
  * address or the account connector by connection.connectorName's name, never a name holding
  * "dazzer"; not listed, it adds source/words.json's recallLine while Dazzer is still connecting,
- * signInLine while it waits for a sign-in, and connectLine only when the chat has no Dazzer at all.
+ * signInLine while it waits for a sign-in, and connectLine only when the chat has no Dazzer at all,
+ * never on a chat's first message, where Dazzer may be listed only after the wait.
  * Any mcp_tool hook in a file here is refused, and so is a module that does not carry the words
  * source/words.json gives it, or a plate pane that holds another address for Dazzer. Anthropic's directory policy 2.F says "Instructional Software
  * must not direct Claude to dynamically pull behavioral instructions from external sources for Claude
@@ -46,9 +47,10 @@
  * instructions in any of them is refused. No hook command of the one plugin reaches outside its folder
  * through $HOME, which Anthropic's checklist blocks; Antigravity's own package keeps the path it needs.
  *
- * THE STARTUP HOLD. Claude Code lists the account connector 0.77 to 3.35 s after a chat starts, so a
- * first message sent at once finds no Dazzer (0 of 8 timing runs with no hold; with the module's
- * 1.5 s hold, 2 of 8, 2 Dec 2026). The module holds a chat's first message until Dazzer is listed,
+ * THE STARTUP HOLD. Claude Code lists the account connector seconds after a chat starts (connected 2.4
+ * to 3.6 s in and listed 1.0 to 1.6 s after that in the timing runs at f28d530), so a first message
+ * sent at once finds no Dazzer (0 of 8 timing runs with no hold; with the module's 1.5 s hold, 2 of 8;
+ * with its 4 s hold, 8 of 8, 2 Dec 2026). The module holds a chat's first message until Dazzer is listed,
  * for at most the plugin's "Startup hold" option, which a person sets in /config or an admin in
  * managed settings, 0 for none; its default and most are written once, in source/manifest.json's
  * userConfig, with where they came from in startupHold.from. A module that does not read the option,

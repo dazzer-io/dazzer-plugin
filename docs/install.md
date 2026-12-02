@@ -67,12 +67,14 @@ Owner says which are permitted.
 The plugin then reaches Claude Code from your account on its own, and updates itself.
 
 **Before each message.** The plugin asks Dazzer what applies to your message only when a Dazzer
-connection is listed in the chat. When none is, it asks nothing and tells your AI that Dazzer is not
-connected and how you connect it, and your AI passes that on. Claude Code lists the connector only
-after a new chat starts, so on a chat's first message the plugin waits for it, for at most a moment,
-and goes on as soon as it is there. To change the most it waits, or set 0 for none, open `/config`
-and set **Startup hold**; an admin can set it for everyone ([how](how-it-works.md#settings)). A
-connector slower than that still misses the first message.
+connection is listed in the chat. When none is, from a chat's second message on, it asks nothing and
+tells your AI that Dazzer is not connected and how you connect it, and your AI passes that on.
+Claude Code lists the connector only after a new chat starts, so on a chat's first message the
+plugin waits for it, for at most a moment, and goes on as soon as it is there. To change the most it
+waits, or set 0 for none, open `/config` and set **Startup hold**; an admin can set it for everyone
+([how](how-it-works.md#settings)). A connector slower than that still misses the first message,
+which then gets a line asking your AI to call Dazzer recall itself, never one saying Dazzer is not
+connected.
 
 Until 2 Dec 2026 these reminders were hooks that called Dazzer by one fixed name, and everyone whose
 connection had another name saw a hook error on every message.
@@ -134,7 +136,8 @@ tail ~/.claude/plugins/data/dazzer-dazzer/capture/receipts.jsonl
 
 **Not yet confirmed:** that the plugin's module asks the connector on your Claude account in the
 desktop app (only the test kit has run it, on Claude Code 2.1.326); how long the first message's
-wait takes in a real chat; that Claude Code asks for no second sign-in; whether Claude Code asks you
+wait takes in the desktop app (timed only in 8 terminal chats on one test account, 0.28 to 3.36
+seconds); that Claude Code asks for no second sign-in; whether Claude Code asks you
 to approve the plugin before it runs; whether adding the plugin asks you to confirm its options; and
 that the retired plugins are removed on their own. The checks under
 [Check it worked](#check-it-worked) show what reached your AI.

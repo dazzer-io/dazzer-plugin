@@ -24,18 +24,23 @@
 // recall is not listed, the module reads the engine's own list of the session's servers. A Dazzer
 // server still connecting, or one whose address is not known yet, or no list from the engine at all,
 // gets the fixed line asking the AI to ask Dazzer itself; one waiting for a sign-in gets a line
-// telling the AI to ask the person to sign in. Only when the engine's list is read, and neither it nor
-// the chat's tools hold a server that is or may be Dazzer, does it add the line saying Dazzer is not
-// connected and how the person connects it.
+// telling the AI to ask the person to sign in. Only on a message after the chat's first, when the
+// engine's list is read and neither it nor the chat's tools hold a server that is or may be Dazzer,
+// does it add the line saying Dazzer is not connected and how the person connects it.
 //
-// THE FIRST MESSAGE. Claude Code listed the account connector 0.77 to 3.35 s after a chat started
-// (timing runs of 2 Dec 2026), so a first message sent at once would find no Dazzer. On a chat's
-// first message only, when Dazzer is not listed yet, it waits for it, looking again every quarter
-// second, for at most the plugin's Startup hold option (startup_hold_seconds; when the option is not
-// set, its default in the plugin's manifest; 0 for none), and goes on the moment Dazzer is listed,
+// THE FIRST MESSAGE. Claude Code lists the account connector only seconds after a chat starts: in
+// the timing runs of 2 Dec 2026 it connected 2.4 to 3.6 s in and was listed 1.0 to 1.6 s after that,
+// so a first message sent at once would find no Dazzer. On a chat's first message only, when Dazzer
+// is not listed yet, it waits for it, looking again every quarter second, for at most the plugin's
+// Startup hold option (startup_hold_seconds; when the option is not set, its default in the plugin's
+// manifest; 0 for none), and goes on the moment Dazzer is listed,
 // or once the engine says every Dazzer server it lists waits for a sign-in, failed or is switched
 // off. It does not stop early because the engine lists no Dazzer server yet: the account's
-// connectors join that list only once they arrive, so an early "none" is the same race.
+// connectors join that list only once they arrive, so an early "none" is the same race. For the
+// same reason a first message never gets the line saying Dazzer is not connected: a Dazzer not
+// listed when the wait ends, for any reason (a short or no hold, or a connector listed after it),
+// gets the fixed line asking the AI to ask Dazzer itself, or the sign-in line when the engine says
+// so (third review of PR 53).
 //
 // AFTER A COMPACTION. When the main conversation is compacted, the next message the person sends
 // also carries Dazzer's answer to resume, for this chat, when Dazzer lists resume. Where an
@@ -88,6 +93,7 @@ const HOLD_STEP_MS = 250
 /** The account connector's servers, as a tool name spells them. */
 const ACCOUNT = /^claude_ai_/i
 
+/** Whether this session has had a message from the person; the pane reads the same key (hooks/plate.tsx). */
 const hadMessage = atom({ plugin: 'dazzer', key: 'hadMessage' } as const, false)
 const compacted = atom({ plugin: 'dazzer', key: 'compacted' } as const, false)
 
@@ -174,16 +180,19 @@ async function askDazzer($: EngineInterface, server: string, tool: string, args:
   }
 }
 
-/** The line for a message Dazzer was not asked about, by why its recall is not listed. */
-async function lineWithout($: EngineInterface, tools: readonly ToolInfo[]): Promise<string> {
+/**
+ * The line for a message Dazzer was not asked about, by why its recall is not listed. A chat's first
+ * message never gets the connect line: Dazzer may be listed only after the wait.
+ */
+async function lineWithout($: EngineInterface, tools: readonly ToolInfo[], isFirst: boolean): Promise<string> {
   const why = whyUnlisted(tools, await engineServers($), await knownServers($))
-  return why === 'absent' ? CONNECT_LINE : why === 'sign-in' ? SIGN_IN_LINE : RECALL_LINE
+  return why === 'absent' && !isFirst ? CONNECT_LINE : why === 'sign-in' ? SIGN_IN_LINE : RECALL_LINE
 }
 
 /** What the AI reads beside the person's message: Dazzer's answers, or the line saying why there are none. */
 export async function beside($: EngineInterface, text: string, seconds: number, isFirst: boolean, wasCompacted: boolean): Promise<string[]> {
   const { server, tools } = isFirst ? await waitForDazzer($, seconds) : await lookNow($)
-  if (server === undefined) return [await lineWithout($, tools)]
+  if (server === undefined) return [await lineWithout($, tools, isFirst)]
   const added: string[] = []
   if (wasCompacted && dazzerServers(await toolsNow($), 'resume', await knownServers($)).includes(server)) {
     const place = await askDazzer($, server, 'resume', { thread: await $.session.id(), reply_as: 'text' })

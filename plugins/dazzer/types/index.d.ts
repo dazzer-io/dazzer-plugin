@@ -187,7 +187,10 @@ declare module 'claude-code' {
        * as a tool name spells it (`claude_ai_Dazzer`): how Dazzer is told by its address.
        */
       described: Record<string, ServerFacts>
-      /** Whether this session has had a message from the person: only its first waits for Dazzer. */
+      /**
+       * Whether this session has had a message from the person: only its first waits for Dazzer, and
+       * until it has, neither the reminders nor the pane say Dazzer is not connected.
+       */
       hadMessage: boolean
       /** Whether the main conversation was compacted since the person's last message. */
       compacted: boolean

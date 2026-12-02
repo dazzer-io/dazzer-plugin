@@ -47,7 +47,7 @@ both from your computer once your copy of the store updates. The decision record
 
 | Note | What your AI is told |
 | --- | --- |
-| Check before answering | In Claude Code: what Dazzer finds applies to your message, asked before each message when Dazzer is listed in the chat. If that ask fails, or Dazzer is still connecting, one fixed line: call Dazzer recall with the message before answering. If Dazzer waits for you to sign in, one line asking your AI to tell you to. If the chat has no Dazzer connection at all, one line saying Dazzer is not connected here and how you connect it, which your AI passes on once. Elsewhere: look in your Brain before answering anything it may already know, and say so plainly if the Brain cannot be reached. |
+| Check before answering | In Claude Code: what Dazzer finds applies to your message, asked before each message when Dazzer is listed in the chat. If that ask fails, or Dazzer is still connecting, one fixed line: call Dazzer recall with the message before answering. If Dazzer waits for you to sign in, one line asking your AI to tell you to. If the chat has no Dazzer connection at all, from its second message on, one line saying Dazzer is not connected here and how you connect it, which your AI passes on once. Elsewhere: look in your Brain before answering anything it may already know, and say so plainly if the Brain cannot be reached. |
 | Prompt to save | Save what was decided; say nothing if nothing was. |
 | After compaction | In Claude Code: this chat's saved progress, asked of Dazzer, with your next message. Elsewhere: restore your saved progress before carrying on, and before asking you to repeat anything. |
 
@@ -97,10 +97,10 @@ asking your AI to call Dazzer recall itself.
 Not listed is not the same as not there. When Dazzer's `recall` is not listed, the module reads
 Claude Code's own list of the chat's connections and how each stands. A Dazzer connection still
 connecting, one whose address is not known yet, or no list at all, gets the same fixed line; one
-waiting for you to sign in gets one line asking your AI to tell you to sign in. Only when that list
-holds no connection that is or may be Dazzer does it add one line telling your AI that Dazzer is not
-connected here and how you connect it. Whatever happens, your message goes on, and no message shows
-you a hook error.
+waiting for you to sign in gets one line asking your AI to tell you to sign in. Only on a message
+after the chat's first, when that list holds no connection that is or may be Dazzer, does it add one
+line telling your AI that Dazzer is not connected here and how you connect it. Whatever happens,
+your message goes on, and no message shows you a hook error.
 
 Until 2 Dec 2026 this was a hook that called the connector by its name. A hook like that cannot look
 first, and Claude Code shows a hook error whenever the server it names is not connected, so everyone
@@ -108,18 +108,23 @@ without that exact connector saw an error on every message. That is why it moved
 
 ### The first message of a chat
 
-Claude Code lists the connector on your Claude account only after a new chat opens: between 0.77 and
-3.35 seconds in, in the timing runs of 2 Dec 2026, so a first message sent straight away found no
-Dazzer (0 of 8 runs). So on a chat's first message only, when Dazzer is not listed yet, the module
-holds the message and looks again every quarter second, for at most the **Startup hold**, and lets it
-go the moment Dazzer is listed, or as soon as Claude Code says every Dazzer connection it lists waits
-for a sign-in, failed or is switched off. A 1.5 second wait in the module missed the connector in 6
-of 8 runs, giving up about half a second before it was ready, so the default is now 4 seconds, above
-the slowest listing seen. It is still a race: a connector listed later than the hold misses the
-first message, which then gets the fixed line asking your AI to call Dazzer recall itself, never the
-line saying Dazzer is not connected. Without any Dazzer connection, the first message of each chat
-waits the whole hold, since early in a chat no Dazzer listed yet cannot be told from none. The hold
-only waits; it sends nothing. To change it, see [Settings](#settings).
+Claude Code lists the connector on your Claude account only after a new chat opens. In the timing
+runs of 2 Dec 2026 (8 new chats, the plugin at f28d530) it finished connecting 2.4 to 3.6 seconds
+in and was listed 1.0 to 1.6 seconds after that, 3.35 to 5.22 seconds in, so a first message sent
+straight away found no Dazzer. So on a chat's first message only, when Dazzer is not listed yet, the
+module holds the message and looks again every quarter second, for at most the **Startup hold**
+(4 seconds unless you change it), and lets it go the moment Dazzer is listed, or as soon as Claude
+Code says every Dazzer connection it lists waits for a sign-in, failed or is switched off. In those
+8 chats a first message waited 0.28 to 3.36 seconds, and Dazzer answered it every time; a 1.5
+second wait had missed the connector in 6 of 8 earlier runs.
+
+If Dazzer is still not listed when the wait ends, for any reason (it is slower than the hold, the
+hold is 0, or there is no Dazzer connection at all), the first message gets the fixed line asking
+your AI to call Dazzer recall itself. A first message is never told that Dazzer is not connected:
+that line comes only on a later message, once Claude Code's list still holds no Dazzer. Since early
+in a chat a Dazzer not listed yet cannot be told from none, a chat without any Dazzer connection
+waits the whole hold on its first message. The hold only waits; it sends nothing. To change it, see
+[Settings](#settings).
 
 ### The prompt to save
 
