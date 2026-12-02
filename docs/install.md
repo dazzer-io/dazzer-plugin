@@ -352,7 +352,9 @@ run), an update step, and how to remove the plugin.
 3. **The reminders.** Ask your AI `Quote the note starting [Dazzer] that you were given in this
    chat.` If it quotes one, the reminders reached it. In Claude Code the note before each message
    is Dazzer's own answer, so ask instead what Dazzer told it before your message; a note saying
-   Dazzer is not connected means the plugin found no Dazzer connection in the chat.
+   Dazzer is not connected means the chat has no Dazzer connection at all, one saying it is not
+   signed in means it waits for your sign-in, and a note asking your AI to call Dazzer recall itself
+   means Dazzer did not answer, or was still connecting.
 4. **The run log.** The prompt to save writes one line to a run log each time it runs: when, which
    tool, which version, and what it decided and why, never what was said. The check-before-answering
    note writes nothing. Each tool's **Run log** line above reads its own log:

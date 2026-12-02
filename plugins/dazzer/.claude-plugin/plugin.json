@@ -17,7 +17,7 @@
       "type": "number",
       "title": "Startup hold",
       "description": "The most seconds a new chat's first message waits for your Dazzer connection to be listed, so Dazzer is asked about that message too. 0: no wait.",
-      "default": 1.5,
+      "default": 4,
       "min": 0,
       "max": 10
     },

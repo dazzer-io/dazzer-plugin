@@ -44,7 +44,7 @@
       "id": "connectLine",
       "seenOn": "in Claude Code, beside each message, while no Dazzer connection is listed in the chat",
       "provesInstalled": true,
-      "text": "[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat, in your own words, how to connect it: on their Claude account, Customize > Connectors > + Add > Add custom connector, named Dazzer, at https://graph.dazzer.io/mcp, then Connect and sign in, and start a new chat. With no Claude account, they run claude mcp add --transport http dazzer --scope user https://graph.dazzer.io/mcp in a terminal, then sign in from /mcp."
+      "text": "[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat how to connect it: on their Claude account, Customize > Connectors > + Add > Add custom connector, named Dazzer, at https://graph.dazzer.io/mcp, then Connect and sign in, and start a new chat; on a Team or Enterprise plan an Owner adds it first, under Organization settings > Connectors, and they then click Connect. With no Claude account, they run claude mcp add --transport http dazzer --scope user https://graph.dazzer.io/mcp in a terminal, then sign in from /mcp."
     },
     {
       "id": "resume",
@@ -127,8 +127,8 @@
       ],
       "recallArrives": "every message",
       "limits": [
-        "The check before each message and the pick-up after a compaction run in the plugin's module, which asks Dazzer only when a Dazzer connection is listed in the chat, under any name holding Dazzer; with none listed it gives the AI one line on how to connect, so no message shows a hook error. Moved there from hooks that called the connector by name on 2 Dec 2026, and proven with Claude Code's own plugin test; not yet watched in a live chat.",
-        "Claude Code lists the account's connectors after a chat starts, so the module holds a new chat's first message until Dazzer is listed, for at most its Startup hold option in /config, 0 for none. A 1.5 s hold, then a sleep at the start of the chat, let the check answer the first message in 6 of 6 timing runs; the module's wait, which ends as soon as Dazzer is listed, has not been timed yet.",
+        "The check before each message and the pick-up after a compaction run in the plugin's module, which asks Dazzer only when a Dazzer connection is listed in the chat: one Claude Code reports at Dazzer's address, or the account connector named Dazzer, never one only because its name holds Dazzer. While Dazzer is still connecting it gives the AI the fixed line to ask Dazzer itself, while it waits for a sign-in a line asking the person to sign in, and only with no Dazzer connection at all one line on how to connect, so no message shows a hook error. Moved there from hooks that called the connector by name on 2 Dec 2026, and proven with Claude Code's own plugin test; not yet watched in a live chat.",
+        "Claude Code lists the account's connectors after a chat starts, so the module holds a new chat's first message until Dazzer is listed, for at most its Startup hold option in /config (4 s by default), 0 for none. With a 1.5 s wait the module answered the first message in 2 of 8 timing runs, giving up just before the connector was ready, so the default rose to 4 s; the 4 s wait has not been timed yet.",
         "After a compaction, Dazzer's answer to resume arrives with the next message you send. Where an organization manages Claude Code, Claude Code passes a user's hooks on a compaction over, so there it does not arrive.",
         "The plate pane comes with the plugin: type /plate."
       ]
@@ -360,7 +360,7 @@
         "where": "claude-account",
         "from": "Customize > Connectors > + Add > Add custom connector, named as written here, at the address in connection.url; then Add, and Connect to sign in",
         "label": "Dazzer",
-        "note": "Named as written here: the plugin's module finds any connection whose name holds Dazzer. Written from source/manifest.json's connection.connectorName. On a Pro or Max plan; on a Team or Enterprise plan, see team.",
+        "note": "Named as written here: where Claude Code states no address for the connector, the plugin's module knows Dazzer by this name. Written from source/manifest.json's connection.connectorName. On a Pro or Max plan; on a Team or Enterprise plan, see team.",
         "source": "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp (read 2 Dec 2026: \"Navigate to Customize > Connectors. Click “+ Add” then “Add custom connector.”\")",
         "team": {
           "when": "A Team or Enterprise plan: only an Owner or Primary Owner adds a custom connector (on Enterprise, also a role that includes Manage access to Libraries), and each member then connects to it",

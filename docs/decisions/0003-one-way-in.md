@@ -72,13 +72,19 @@ Chosen option: 3. Dazzer decided on 2 Dec 2026 to retire every second way into D
   None of these steps has been run yet; each tool's install section says so.
 - **The reminders are a Claude Code module**, `plugins/dazzer/hooks/recall.tsx`, listed in
   `hooks/hooks.json` under `modules`. On each message the person sends, it lists the chat's tools
-  and looks for Dazzer's `recall` under any server whose name holds "dazzer", the account
-  connector's first, so the connector's name no longer has to be exact. Found, it asks Dazzer what
-  the person and their team have recorded that applies to the message, as plain text, and adds the
-  answer beside the message. Not found, it asks nothing and adds one line, `connectLine` in
-  `source/words.json`, telling the AI that Dazzer is not connected and how the person connects it.
-  If the ask fails or takes over 30 seconds, it adds `recallLine`, the fixed line asking the AI to
-  call recall itself. The message always goes on. No settings hook calls a server, so no hook error
+  and looks for Dazzer's `recall` on a server Claude Code describes at Dazzer's address,
+  `https://graph.dazzer.io`, or, where Claude Code states no address, on the account connector
+  named Dazzer, which is asked first; a server whose name merely holds "dazzer" is never sent
+  anything (second review of PR 53, finding 2). Found, it asks Dazzer what the person and their
+  team have recorded that applies to the message, as plain text, and adds the answer beside the
+  message. If the ask fails or takes over 30 seconds, it adds `recallLine`, the fixed line asking the
+  AI to call recall itself, and the 30 second timer is cleared once the ask answers. Not found, it
+  asks nothing and reads Claude Code's own list of the session's servers: a Dazzer server still
+  connecting, one that may be Dazzer whose address is not known yet, or no list at all, gets
+  `recallLine`; one waiting for a sign-in gets `signInLine`; only a list with no server that is or
+  may be Dazzer gets `connectLine`, telling the AI that Dazzer is not connected and how the person
+  connects it (finding 1: "not listed yet" had been read as "not connected"). The plate pane reads
+  "not listed" the same way, and reads only a Dazzer board. The message always goes on. No settings hook calls a server, so no hook error
   can come from Dazzer; the fixed line no longer rides on every message, and `once_within_ms` and
   the `mcp_tool` hooks are gone.
 - **After a compaction** of the main conversation, the module adds Dazzer's `resume` answer for this
@@ -88,8 +94,10 @@ Chosen option: 3. Dazzer decided on 2 Dec 2026 to retire every second way into D
   **Startup hold** option. A module's handler for a message may run before that sleep ends, so only
   a wait inside the module is sure to come first. On a chat's first message only, when Dazzer is
   not listed yet, the module looks again every quarter second for at most `startup_hold_seconds`
-  (1.5 by default, at most 10, 0 for none) and goes on the moment Dazzer is listed.
-  `scripts/startup-hold.sh` is gone. The option, its default and its most are unchanged.
+  (4 by default, at most 10, 0 for none; the default too when the option is not set) and goes on the
+  moment Dazzer is listed, or once every Dazzer server the engine lists waits for a sign-in, failed
+  or is switched off. `scripts/startup-hold.sh` is gone. The default rose from 1.5 when a 1.5 s
+  wait in the module missed the connector in 6 of 8 timing runs; the most is unchanged.
 - **The plate pane is part of `dazzer`**, `hooks/plate.tsx`, registered by the module, with its
   types in `types/index.d.ts` and its **Plate pane** option on the same plugin.
 - **The pages say only what was watched.** Cowork and Claude chat run no hooks and get Dazzer's
@@ -124,13 +132,16 @@ Chosen option: 3. Dazzer decided on 2 Dec 2026 to retire every second way into D
 plugin is still offered"), still in `source/manifest.json`'s plugins, left out of `renames`, or
 with its folder still in `plugins/`; a store file without `forceRemoveDeletedPlugins`; any hook
 that calls a server ("can show a hook error"); a hooks file that does not list the module, or a
-module missing from disk; a module whose sentences, hold option or most differ from source; no
-`connectLine`; and a connection step that does not give the connection's address.
+module missing from disk; a module whose sentences, hold option, default or most differ from
+source; no `connectLine` or `signInLine`; a plate pane that holds another address for Dazzer than
+the connection's; and a connection step that does not give the connection's address.
 `scripts/checks/check-connection-isolation.mjs` refuses a connection in any plugin and any hook
 that calls a server. `scripts/checks/check-connection-coverage.mjs` refuses a connection step that
 installs a plugin. `node scripts/generate.mjs --selftest` plants each fault and watches it refused.
-`tests/dazzer-plate/plate.test.ts`, in its own block, runs the module: Dazzer listed, not listed,
-under other names, refused, the first message's wait, and after a compaction.
+`tests/dazzer-plate/plate.test.ts`, in its own block, runs the module: Dazzer listed, not there,
+still connecting (on the first message and a later one), waiting for a sign-in, with no server list
+from the engine, under other names and addresses, refused, the first message's wait with the option
+set and unset, and after a compaction.
 
 ## More Information
 

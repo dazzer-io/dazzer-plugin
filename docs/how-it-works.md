@@ -47,7 +47,7 @@ both from your computer once your copy of the store updates. The decision record
 
 | Note | What your AI is told |
 | --- | --- |
-| Check before answering | In Claude Code: what Dazzer finds applies to your message, asked before each message when Dazzer is listed in the chat. If that ask fails, one fixed line: call Dazzer recall with the message before answering. If no Dazzer is listed, one line saying Dazzer is not connected here and how you connect it, which your AI passes on once. Elsewhere: look in your Brain before answering anything it may already know, and say so plainly if the Brain cannot be reached. |
+| Check before answering | In Claude Code: what Dazzer finds applies to your message, asked before each message when Dazzer is listed in the chat. If that ask fails, or Dazzer is still connecting, one fixed line: call Dazzer recall with the message before answering. If Dazzer waits for you to sign in, one line asking your AI to tell you to. If the chat has no Dazzer connection at all, one line saying Dazzer is not connected here and how you connect it, which your AI passes on once. Elsewhere: look in your Brain before answering anything it may already know, and say so plainly if the Brain cannot be reached. |
 | Prompt to save | Save what was decided; say nothing if nothing was. |
 | After compaction | In Claude Code: this chat's saved progress, asked of Dazzer, with your next message. Elsewhere: restore your saved progress before carrying on, and before asking you to repeat anything. |
 
@@ -82,14 +82,25 @@ the next plugin version; Dazzer also serves the current rules through the connec
 
 ### Before each message, in Claude Code
 
-The plugin's module looks among the tools the chat has for Dazzer's `recall`, under whatever name
-your connection has: the connector on your Claude account shows as `claude.ai Dazzer` in some places
-and `Dazzer` in others, and one added in a terminal as `dazzer`, so any server whose name holds
-Dazzer counts, the account connector first. Found, it sends your message to Dazzer inside one
-question, waits up to 30 seconds for the answer, and puts the answer beside your message for your AI
-only. Not found, it asks nothing and adds one line telling your AI that Dazzer is not connected here
-and how you connect it. If the ask fails, it adds one fixed line asking your AI to call Dazzer recall
-itself. Whatever happens, your message goes on, and no message shows you a hook error.
+The plugin's module looks among the tools the chat has for Dazzer's `recall`. Dazzer is a
+connection Claude Code reports at Dazzer's address, `https://graph.dazzer.io`, or, where Claude Code
+states no address, the connector on your Claude account named Dazzer (`claude.ai Dazzer`), which is
+asked first. A connection is never taken for Dazzer because its name holds "dazzer": nothing is sent
+to it. Claude Code states a connection's address only once it has shown that connection's tools to
+your AI, so one added in a terminal as `dazzer` is asked from a chat's second message on, and the
+first gets the fixed line below.
+
+Found, it sends your message to Dazzer inside one question, waits up to 30 seconds for the answer,
+and puts the answer beside your message for your AI only. If the ask fails, it adds one fixed line
+asking your AI to call Dazzer recall itself.
+
+Not listed is not the same as not there. When Dazzer's `recall` is not listed, the module reads
+Claude Code's own list of the chat's connections and how each stands. A Dazzer connection still
+connecting, one whose address is not known yet, or no list at all, gets the same fixed line; one
+waiting for you to sign in gets one line asking your AI to tell you to sign in. Only when that list
+holds no connection that is or may be Dazzer does it add one line telling your AI that Dazzer is not
+connected here and how you connect it. Whatever happens, your message goes on, and no message shows
+you a hook error.
 
 Until 2 Dec 2026 this was a hook that called the connector by its name. A hook like that cannot look
 first, and Claude Code shows a hook error whenever the server it names is not connected, so everyone
@@ -101,11 +112,14 @@ Claude Code lists the connector on your Claude account only after a new chat ope
 3.35 seconds in, in the timing runs of 2 Dec 2026, so a first message sent straight away found no
 Dazzer (0 of 8 runs). So on a chat's first message only, when Dazzer is not listed yet, the module
 holds the message and looks again every quarter second, for at most the **Startup hold**, and lets it
-go the moment Dazzer is listed. A 1.5 second hold, then a sleep at the start of the chat, let the
-first message be asked about in 6 of 6 runs; the module's wait, which ends as soon as Dazzer is
-there, has not been timed yet. It is still a race: a connector listed later than the hold misses
-the first message. Without any Dazzer connection, the first message of each chat waits the whole
-hold. The hold only waits; it sends nothing. To change it, see [Settings](#settings).
+go the moment Dazzer is listed, or as soon as Claude Code says every Dazzer connection it lists waits
+for a sign-in, failed or is switched off. A 1.5 second wait in the module missed the connector in 6
+of 8 runs, giving up about half a second before it was ready, so the default is now 4 seconds, above
+the slowest listing seen. It is still a race: a connector listed later than the hold misses the
+first message, which then gets the fixed line asking your AI to call Dazzer recall itself, never the
+line saying Dazzer is not connected. Without any Dazzer connection, the first message of each chat
+waits the whole hold, since early in a chat no Dazzer listed yet cannot be told from none. The hold
+only waits; it sends nothing. To change it, see [Settings](#settings).
 
 ### The prompt to save
 
@@ -238,8 +252,9 @@ The sign-in to your Brain is held by your Claude account or your tool, not by th
 ## Settings
 
 **The startup hold**, in Claude Code: the most a new chat's first message waits for Dazzer to be
-listed, in seconds. The default is 1.5 and the most is 10; 0 turns it off. Set it under **Startup
-hold** in `/config`, the plugin's option `startup_hold_seconds`. An admin can set it for everyone in
+listed, in seconds. The default is 4 and the most is 10; 0 turns it off. Set it under **Startup
+hold** in `/config`, the plugin's option `startup_hold_seconds`; when it is not set, the module waits
+the default. An admin can set it for everyone in
 managed settings, under `pluginConfigs`, `dazzer@dazzer`, `options`. A value that is not a number
 waits not at all, and one over the most waits the most. Changing it needs no new plugin version.
 

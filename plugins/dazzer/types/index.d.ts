@@ -1,5 +1,17 @@
-// The Dazzer plugin's contract: the plate pane's reply and the state it draws from, kept under the
-// plugin's own name.
+// The Dazzer plugin's contract: the plate pane's reply and the state it draws from, and what the
+// reminders keep for a session, kept under the plugin's own name.
+
+/**
+ * What a server's tool description said of the server (Claude Code's `tool.describe`, its
+ * `mcpServer`): the transport, and the address where the host states one. How Dazzer is told apart
+ * by its address rather than by its name.
+ */
+export type ServerFacts = {
+  /** The transport in the server's config: `http`, `stdio`, `claudeai-proxy` for a Claude account connector. */
+  type: string
+  /** Scheme, host and any port, as `URL.origin` gives it; absent where the host withholds it. */
+  origin?: string
+}
 
 /**
  * What an item is part of: its readable parent, by number and name, or, for work not filed yet,
@@ -128,6 +140,8 @@ export type PlateView =
   | { kind: 'unsent'; last: PlateReply | null }
   | { kind: 'blocked'; last: PlateReply | null }
   | { kind: 'absent' }
+  /** Dazzer is there, or may be, and cannot be read yet: still connecting, or waiting for a sign-in. */
+  | { kind: 'unready'; signIn: boolean }
   | { kind: 'off' }
   | { kind: 'shown'; plate: PlateReply; server: string; named: boolean }
   | { kind: 'failed'; last: PlateReply | null }
@@ -168,6 +182,15 @@ declare module 'claude-code' {
       groups: Record<string, PlateGroupView>
       /** A plate read the person started was refused while a group's question was out. */
       plateHeld: boolean
+      /**
+       * What each MCP server's tool descriptions said of it in this session, by the server's name
+       * as a tool name spells it (`claude_ai_Dazzer`): how Dazzer is told by its address.
+       */
+      described: Record<string, ServerFacts>
+      /** Whether this session has had a message from the person: only its first waits for Dazzer. */
+      hadMessage: boolean
+      /** Whether the main conversation was compacted since the person's last message. */
+      compacted: boolean
     }
   }
 }
