@@ -37,6 +37,12 @@
       "text": "[Dazzer] Before answering anything your Brain may already know, recall it - answer from what is recorded, not from assumption. If you cannot reach the Brain, say so plainly - never present files, transcripts or guesses as what it holds. As real decisions accumulate in this session, checkpoint your progress so a context reset cannot lose your place."
     },
     {
+      "id": "recallLine",
+      "seenOn": "with each message, in Claude Code and Cowork",
+      "provesInstalled": true,
+      "text": "[Dazzer] If no answer from Dazzer recall for this message is already in front of you, call Dazzer recall with this message before you answer, to see what this person and their team have recorded that applies to it."
+    },
+    {
       "id": "resume",
       "seenOn": "only after a context reset",
       "provesInstalled": false,
@@ -65,11 +71,20 @@
           {
             "kind": "choose",
             "where": "claude-account",
-            "from": "Customize > Plugins, after adding the marketplace dazzer-io/dazzer-plugin",
+            "from": "Customize > Plugins > Add > Add marketplace, given dazzer-io/dazzer-plugin; then the Discover tab, and Add",
             "label": "Dazzer"
           }
         ],
         "note": "In Claude on the web or in the desktop app, after the Dazzer connector is added on the same Claude account. No terminal: the plugin reaches Claude Code from the account on its own.",
+        "plans": {
+          "needs": "Plugins need a paid Claude plan: Pro, Max, Ultra, Team or Enterprise.",
+          "source": "https://support.claude.com/en/articles/13837440-use-plugins-in-claude (read 2 Dec 2026: \"Plugins are available to all paid plans (Pro, Max, Ultra, Team, Enterprise).\")"
+        },
+        "team": {
+          "when": "A Team or Enterprise plan whose organization limits which marketplaces can be added",
+          "note": "Claude refuses a marketplace the organization does not allow; an Owner says which are permitted.",
+          "source": "https://support.claude.com/en/articles/13837440-use-plugins-in-claude (read 2 Dec 2026)"
+        },
         "alternative": {
           "when": "Claude Code with no Claude account, or a person who prefers typing it",
           "steps": [
@@ -108,7 +123,8 @@
       ],
       "recallArrives": "every message",
       "limits": [
-        "The check before each message and the pick-up after a reset are hooks that call Dazzer through the Dazzer connector on the Claude account, by its name. That a hook may call a claude.ai connector's server has not yet been watched working; until it is, Dazzer's rules still reach the AI as the plugin's skills."
+        "The check before each message and the pick-up after a reset are hooks that call Dazzer through the Dazzer connector on the Claude account, by its name. Watched working in a terminal chat on Claude Code 2.1.333 whenever the connector was connected first; not yet watched in the desktop app.",
+        "Claude Code lists the account's connectors after a chat starts, so the check before a chat's first message is skipped when it runs first. The plugin holds a new chat's first message for a moment (its Startup hold option in /config, 0 for none), which let the check answer it in 6 of 6 timing runs; a connector listed slower than the hold still misses it. Each message also carries one fixed line asking the AI to call Dazzer recall itself when no answer from it is in front of it."
       ]
     },
     {
@@ -145,7 +161,7 @@
       },
       "recallArrives": "does not arrive",
       "limits": [
-        "Codex reads the same hooks file as Claude Code. Its check before each message and its pick-up after a reset call Dazzer through the Dazzer connector on a Claude account, which Codex does not have, so neither arrives; Dazzer's rules reach it as the plugin's skills. Whether Codex still loads the file's other hooks beside these has not yet been watched."
+        "Codex reads the same hooks file as Claude Code. Its check before each message and its pick-up after a reset call Dazzer through the Dazzer connector on a Claude account, which Codex does not have, so neither arrives; Dazzer's rules reach it as the plugin's skills. Whether Codex still loads the file's other hooks beside these has not yet been watched; if it does, a new chat there also waits the startup hold, which helps nothing in Codex."
       ]
     },
     {
@@ -336,9 +352,26 @@
       "claude-code": {
         "kind": "choose",
         "where": "claude-account",
-        "from": "Settings > Connectors > Add custom connector, at the address in connection.url",
+        "from": "Customize > Connectors > + Add > Add custom connector, named as written here, at the address in connection.url; then Add, and Connect to sign in",
         "label": "Dazzer",
-        "note": "Named exactly as written here: the plugin's hooks find the connector by this name. Written from source/manifest.json's connection.connectorName.",
+        "note": "Named exactly as written here: the plugin's hooks find the connector by this name. Written from source/manifest.json's connection.connectorName. On a Pro or Max plan; on a Team or Enterprise plan, see team.",
+        "source": "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp (read 2 Dec 2026: \"Navigate to Customize > Connectors. Click “+ Add” then “Add custom connector.”\")",
+        "team": {
+          "when": "A Team or Enterprise plan: only an Owner or Primary Owner adds a custom connector (on Enterprise, also a role that includes Manage access to Libraries), and each member then connects to it",
+          "owner": {
+            "kind": "choose",
+            "where": "claude-account",
+            "from": "Organization settings > Connectors > Add > Custom > Web, named as written here, at the address in connection.url; then Add",
+            "label": "Dazzer"
+          },
+          "member": {
+            "kind": "choose",
+            "where": "claude-account",
+            "from": "Customize > Connectors, the connector named as written here; then Connect to sign in",
+            "label": "Dazzer"
+          },
+          "source": "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp (read 2 Dec 2026: \"Navigate to Organization settings > Connectors.\", and for members \"Click “Connect” to authenticate\")"
+        },
         "alternative": {
           "when": "Claude Code with no Claude account",
           "kind": "run",

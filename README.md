@@ -60,13 +60,18 @@ Each tool's install section names any step not yet watched working there.
 
 ## Quick start in Claude
 
-You need a Claude account and a Dazzer account. In Claude, on the web or in the desktop app:
+You need a paid Claude plan (Pro, Max, Ultra, Team or Enterprise) and a Dazzer account. In Claude,
+on the web or in the desktop app:
 
-1. Open **Settings > Connectors**, choose **Add custom connector**, name it **Dazzer**, give it the
-   address `https://graph.dazzer.io/mcp`, connect it, and sign in. Name it exactly **Dazzer**: the
-   plugin finds the connector by that name.
-2. Open **Customize > Plugins**, add the marketplace `dazzer-io/dazzer-plugin`, and choose
-   **Dazzer**.
+1. Open **Customize > Connectors**, click **+ Add**, then **Add custom connector**. Name it
+   **Dazzer**, give it the address `https://graph.dazzer.io/mcp`, click **Add**, then **Connect**,
+   and sign in. Name it exactly **Dazzer**: the plugin finds the connector by that name.
+2. Open **Customize > Plugins**, click **Add**, then **Add marketplace**, and enter
+   `dazzer-io/dazzer-plugin`. Then open the **Discover** tab, choose **Dazzer**, and click **Add**.
+
+On a Team or Enterprise plan, an Owner adds the connector once, under **Organization settings >
+Connectors**; each member then finds **Dazzer** under **Customize > Connectors** and clicks
+**Connect**. The [install guide](docs/install.md#claude-code) has the steps.
 
 That is all: the plugin reaches Claude Code from your account on its own and updates itself. To use
 only the terminal, or Claude Code without a Claude account, see the
@@ -85,8 +90,10 @@ More checks, every other tool, updates and removal: [docs/install.md](docs/insta
 ## What reaches your AI, and what leaves your machine
 
 - **To your AI:** Dazzer's rules, as skills; in Claude Code and Cowork, what Dazzer finds applies
-  to your message and, after compaction, the chat's saved progress; elsewhere, short notes that
-  start with `[Dazzer]`. A note starting `Dazzer checkpoint` asks it to save what was decided. In
+  to your message, one fixed line asking your AI to ask Dazzer itself when that answer is not in
+  front of it, and, after compaction, the chat's saved progress; elsewhere, short notes that start
+  with `[Dazzer]`. A new Claude Code chat holds your first message for a moment, so the connector is
+  ready before Dazzer is asked; `/config` changes the wait. A note starting `Dazzer checkpoint` asks it to save what was decided. In
   Claude Code and Codex the notes also carry a label for the chat, made from the id your tool
   already gives it.
 - **Over the network:** what your AI looks up in or saves to your Brain goes to Dazzer's servers.

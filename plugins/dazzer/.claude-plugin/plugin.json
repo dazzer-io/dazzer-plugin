@@ -10,5 +10,15 @@
   "homepage": "https://dazzer.io",
   "repository": "https://github.com/dazzer-io/dazzer-plugin",
   "license": "MIT",
-  "keywords": ["memory", "knowledge", "brain", "mcp"]
+  "keywords": ["memory", "knowledge", "brain", "mcp"],
+  "userConfig": {
+    "startup_hold_seconds": {
+      "type": "number",
+      "title": "Startup hold",
+      "description": "Seconds a new chat's first message waits for your Dazzer connector to be ready, so Dazzer is asked about that message too. 0: no wait.",
+      "default": 1.5,
+      "min": 0,
+      "max": 10
+    }
+  }
 }

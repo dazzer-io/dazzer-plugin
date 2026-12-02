@@ -3,7 +3,9 @@
 The Dazzer plugin carries Dazzer's rules as skills, and hooks that act at set points in a chat: when
 it starts, when you send a message, at the end of a reply, or after the chat is compacted. In Claude
 Code and Cowork the hooks ask Dazzer itself what applies before each message and where the chat
-stood after compaction; in other tools they add short fixed notes. Everything else happens through
+stood after compaction, through the Dazzer connector on your Claude account alone, and add one fixed
+line asking your AI to ask Dazzer when that answer is not in front of it; in other tools they add
+short fixed notes. Everything else happens through
 the connection your tool holds: your AI reads from your Brain and saves to it there.
 
 ## Words used in these docs
@@ -42,7 +44,7 @@ you set up another way has not been tested. The decision records explain why:
 
 | Note | What your AI is told |
 | --- | --- |
-| Check before answering | In Claude Code and Cowork: what Dazzer finds applies to your message, asked before each message. Elsewhere: look in your Brain before answering anything it may already know, and say so plainly if the Brain cannot be reached. |
+| Check before answering | In Claude Code and Cowork: what Dazzer finds applies to your message, asked before each message, and one fixed line: if no answer from Dazzer recall for this message is in front of your AI, it calls Dazzer recall with the message before answering. Elsewhere: look in your Brain before answering anything it may already know, and say so plainly if the Brain cannot be reached. |
 | Prompt to save | Save what was decided; say nothing if nothing was. |
 | After compaction | In Claude Code and Cowork: this chat's saved progress, asked of Dazzer. Elsewhere: restore your saved progress before carrying on, and before asking you to repeat anything. |
 
@@ -50,7 +52,7 @@ When each note arrives, by tool:
 
 | Tool | Check before answering | Prompt to save | After compaction |
 | --- | --- | --- | --- |
-| Claude Code | Before each message, from Dazzer | With your next message | Yes, from Dazzer, with this chat's label |
+| Claude Code | Before each message, from Dazzer, with a fixed line | With your next message | Yes, from Dazzer, with this chat's label |
 | Codex | Does not arrive | With your next message | Does not arrive |
 | Copilot | Start of each conversation, from the instruction file | Does not arrive | Does not arrive |
 | Cursor | Start of each chat | End of a reply, as a message in your chat | None |
@@ -64,13 +66,32 @@ answer, decided by Dazzer's settings for you, not a sentence in the plugin. The 
 model as part of the chat, like anything else in it.
 
 Codex reads the same hooks as Claude Code, and the two that ask Dazzer go through a Claude account's
-connector, which Codex does not have, so they do not arrive there.
+connector, which Codex does not have, so they do not arrive there. Whether Codex runs the file's
+other hooks, the fixed line and the startup hold among them, has not been watched.
 
 The skills are Dazzer's rulebook: what Dazzer is, checking before answering, saving and correcting,
 what is worth saving, keeping your place, handing over documents, and talking with you. They are
 copied byte for byte from what Dazzer itself serves, and a check refuses a copy that differs, so
 the rules a skill says and the rules Dazzer serves never disagree. A new rulebook reaches you with
 the next plugin version; Dazzer also serves the current rules through the connection.
+
+### The first message of a chat
+
+In Claude Code the check before each message asks Dazzer through the connector on your Claude
+account, and only once Claude Code has listed that connector. A new chat starts its hooks about a
+third of a second after it opens, and the connector was listed between 0.77 and 3.35 seconds in, so
+a first message sent straight away was never asked about (0 of 8 timing runs, 2 Dec 2026). The
+plugin does two things about it:
+
+- **The startup hold.** When a new chat starts, and only then (not after `/clear` or compaction),
+  the plugin holds your first message for a moment, so the connector is listed before the check
+  runs. With 1.5 seconds the check answered the first message in 6 of 6 timing runs, with no
+  error. It is still a race: a connector listed later than the hold misses it. The hold only
+  waits; it sends nothing. To change it, see [Settings](#settings).
+- **The fixed line.** Every message also carries one line, starting `[Dazzer]`, asking your AI to
+  call Dazzer recall itself when no answer from Dazzer for that message is in front of it. It covers
+  a first message the hold did not save, and a person whose connection is `dazzer-connect`. Your AI
+  may ask your permission before that call, as for any tool it has not used before.
 
 ### The prompt to save
 
@@ -202,8 +223,14 @@ The sign-in to your Brain is held by your Claude account or your tool, not by th
 
 ## Settings
 
-Set any of these in your environment to override the shipped value. A value that is not a whole
-number never takes effect and never causes an error: the shipped default is used instead.
+**The startup hold**, in Claude Code: how long a new chat's first message waits for the connector,
+in seconds. The default is 1.5 and the most is 10; 0 turns it off. Set it under **Startup hold** in
+`/config`, the plugin's option `startup_hold_seconds`. An admin can set it for everyone in managed
+settings, under `pluginConfigs`, `dazzer@dazzer`, `options`. A value that is not a plain number of
+seconds uses the default, and one over the most waits the most. Changing it needs no new plugin version.
+
+The prompt to save reads the settings below. Set any of these in your environment to override the
+shipped value. A value that is not a whole number never takes effect and never causes an error: the shipped default is used instead.
 
 | Variable | Default | Effect |
 | --- | --- | --- |

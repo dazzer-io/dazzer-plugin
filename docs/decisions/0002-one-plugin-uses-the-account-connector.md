@@ -52,6 +52,13 @@ Chosen option: 2, because it is the only one with one sign-in and no terminal on
   Dazzer recall with the message before answering, to see what the person and their team have
   recorded that applies to it. It covers what the recall hook cannot: a chat's first message, and
   a person whose connection is Dazzer Connect.
+- When a new chat starts, and only then (SessionStart's `startup`, not after `/clear` or a
+  compaction), a command hook, `scripts/startup-hold.sh`, waits before the first message goes on, so
+  Claude Code has listed the account connector when the recall hook runs. It waits as long as the
+  plugin's **Startup hold** option says (`startup_hold_seconds` in its `userConfig`, read as
+  `CLAUDE_PLUGIN_OPTION_STARTUP_HOLD_SECONDS`), which a person sets in `/config` or an admin in
+  managed settings, with no release; 0 means no hold. Its default, 1.5 seconds, and its most, 10, are
+  typed once, in `source/manifest.json`, with where they came from beside them.
 - No hook sets `onFailure`: a call to a server that is not connected fails, and that must never
   stop or mark the chat.
 - What the recall hook asks Dazzer for, and what the fixed line tells the AI to ask, is what the
@@ -74,10 +81,22 @@ Chosen option: 2, because it is the only one with one sign-in and no terminal on
 - Good, because on a Claude account it is two adds and one sign-in, with no terminal.
 - Good, because Claude chat and Cowork get Dazzer's rules, as skills.
 - Good, because the rules the skills say and the rules Dazzer serves are the same bytes.
-- Good, because the check before each message reaches the first message of a chat: the fixed line
-  arrives even when the recall hook is skipped. Read on 2 Dec 2026 (proof/timing/RESULTS.md in the
-  job that made this change), the recall hook answered message one in 1 of 8 runs, and a fixed line
-  asking the AI to call recall itself got a recall call in the one run that tried it.
+- Good, because the check before each message reaches a chat's first message most of the time. With
+  the first message sent at once, the recall hook answered it in 0 of 8 runs with no hold, and in 6
+  of 6 with a 1.5 second hold, with no error line (2 Dec 2026, proof/timing/startup-hold/RESULTS.md in
+  the job that made this change).
+- Bad, because the hold is a race, not a guarantee. Claude Code listed the account connector between
+  0.77 and 3.35 seconds after start in those runs; a list slower than the hold misses the first
+  message, as one run with a 3 second hold did (listed at 3.35 seconds). The fixed line is all that
+  is left then, and on its own it got message one answered in 0 of 8 runs: the AI ignored it, or its
+  own recall call was refused for want of permission, or in a terminal chat stopped on a permission
+  question to the person.
+- Bad, because every new Claude Code chat waits the hold, 1.5 seconds by default, even when the
+  connector is listed sooner or is not there at all. A person sending nothing at once barely notices;
+  a person who wants none sets 0.
+- Bad, because how `userConfig` reaches a person is unwatched here: Anthropic's reference says Claude
+  Code prompts for a plugin's options when the plugin is enabled, so adding the plugin may now show
+  one question, the **Startup hold** with 1.5 filled in.
 - Good, because a person with Dazzer Connect and no account connector keeps the check before each
   message, through the fixed line, and sees no error.
 - Bad, because the hooks find the connector by a name the person types. A connector named anything
@@ -90,7 +109,8 @@ Chosen option: 2, because it is the only one with one sign-in and no terminal on
   after compaction from a hook; the skills and `own-place.sh`'s line naming the chat's place carry it.
 - Bad, because Codex reads the same hooks file as Claude Code and has no Claude account's
   connector, so the recall hook and the pick-up after compaction do not arrive in Codex. Whether
-  Codex loads the file's other hooks, the fixed line among them, has not yet been watched.
+  Codex loads the file's other hooks, the fixed line and the startup hold among them, has not yet
+  been watched; if it does, a new Codex chat waits the hold for nothing.
 - Bad, because a skill changed in Dazzer's rulebook reaches people only with the next plugin version.
 - Bad, because a hook calling a claude.ai connector's server has been read working only in a
   terminal chat on Claude Code 2.1.333 (2 Dec 2026: answered whenever the connector was connected
@@ -111,14 +131,25 @@ to 1.2 s, so on a chat's first message the hook is skipped with no wait. So the 
 fixed line came, and the recall hook's question, which asked for "the rules I have set", was reworded
 to what policy 2.F allows.
 
+The same day, eight fresh chats on the rebuilt plugin, each sending its first message at once, read
+that the fixed line alone did not get that message answered: 0 of 8, with a hook error line shown to
+the person ("MCP server 'claude.ai Dazzer' not connected"). Claude Code's own documentation says a
+message sent while start-of-chat hooks run waits for them, so a hook that only waits was tried: with
+1.5 seconds the recall hook answered message one in 6 of 6 runs, with no error line, and with 3
+seconds in 5 of 6. So the startup hold came, at 1.5 seconds, as an option rather than a fixed number.
+
 ### Confirmation
 
 `scripts/checks/check-connection-isolation.mjs` refuses a server declared under any plugin but
 `dazzer-connect`, a `connection.hookServers` holding any server but the account connector's, a hook
 naming any other server, and any `onFailure`. `scripts/generate.mjs` refuses the same list and
 hook, a hook set that asks Dazzer with no fixed recall line ("a reminder has no fixed recall line"),
-a recall question or fixed line asking for rules or instructions, and a hook command of the plugin
-reaching through `$HOME`.
+a hook set that asks Dazzer with no startup hold ("a plugin starts with no hold for the connector"),
+a hold that also runs after `/clear` or a compaction, a hold script that does not read its option,
+an option with no default, a default over its most or no word on where they came from, a recall
+question or fixed line asking for rules or instructions, a hook command of the plugin reaching
+through `$HOME`, and a Claude account step naming "Settings > Connectors", a menu Claude does not
+have.
 `scripts/checks/check-rulebook-copy.mjs` refuses a skill whose bytes differ from the digest, or one
 the digest does not name. `scripts/checks/check-rules-not-restated.mjs` refuses any other shipped
 file repeating seven words in a row of a rulebook skill. `node scripts/generate.mjs --selftest`

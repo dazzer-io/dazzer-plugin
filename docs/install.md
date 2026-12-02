@@ -47,22 +47,34 @@ that tool.
 ## Claude Code
 
 Claude Code, Claude chat and Cowork all take Dazzer from your Claude account, in Claude on the web
-or in the desktop app:
+or in the desktop app. Plugins need a paid Claude plan: Pro, Max, Ultra, Team or Enterprise.
 
-1. **Add the connector.** Open **Settings > Connectors**, choose **Add custom connector**, name it
-   **Dazzer**, give it the address `https://graph.dazzer.io/mcp`, and connect it. Dazzer's sign-in
-   opens: sign in. Name it exactly **Dazzer**: the plugin's hooks find the connector by that name.
-2. **Add the plugin.** Open **Customize > Plugins**, add the marketplace `dazzer-io/dazzer-plugin`,
-   and choose **Dazzer**. No GitHub account is needed: the repository is public.
+1. **Add the connector.** Open **Customize > Connectors**, click **+ Add**, then **Add custom
+   connector**. Name it **Dazzer**, give it the address `https://graph.dazzer.io/mcp`, and click
+   **Add**. Then click **Connect**: Dazzer's sign-in opens, so sign in. Name it exactly **Dazzer**:
+   the plugin's hooks find the connector by that name.
+2. **Add the plugin.** Open **Customize > Plugins**, click **Add**, then **Add marketplace**, and
+   enter `dazzer-io/dazzer-plugin`. Then open the **Discover** tab, choose **Dazzer**, and click
+   **Add**. No GitHub account is needed: the repository is public.
+
+**On a Team or Enterprise plan**, only an Owner adds a custom connector, once for everyone: under
+**Organization settings > Connectors**, click **Add**, choose **Custom**, then **Web**, name it
+exactly **Dazzer**, give it the same address, and click **Add**. Each member then opens **Customize >
+Connectors**, finds **Dazzer**, clicks **Connect** and signs in, and adds the plugin as in step 2. If
+the organization limits which marketplaces can be added, Claude refuses one it does not allow; the
+Owner says which are permitted.
 
 The plugin then reaches Claude Code from your account on its own, and updates itself.
 
 **The first message, and `dazzer-connect`.** The check before each message and the pick-up after
-compaction ask Dazzer through the connector on your Claude account only. Claude Code runs the check
-before it has the connector ready on a chat's first message, so the plugin also adds one fixed line,
-starting `[Dazzer]`, to every message: if Dazzer's answer for that message is not already in front of
-your AI, it asks Dazzer itself before answering. The same line covers you if `dazzer-connect` is your
-connection. Until 2 Dec 2026 the plugin asked `dazzer-connect`'s server too, and everyone without
+compaction ask Dazzer through the connector on your Claude account only. Claude Code lists that
+connector only after a new chat starts, so the plugin holds your first message for a moment
+and the check runs once the connector is ready. To change the wait, or
+set 0 for none, open `/config` and set **Startup hold**; an admin can set it for everyone
+([how](how-it-works.md#settings)). A connector slower than the hold still misses the first message, so
+the plugin also adds one fixed line, starting `[Dazzer]`, to every message: if Dazzer's answer for
+that message is not already in front of your AI, it asks Dazzer itself before answering. The same
+line covers you if `dazzer-connect` is your connection. Until 2 Dec 2026 the plugin asked `dazzer-connect`'s server too, and everyone without
 `dazzer-connect` saw a hook error on every message; that is why it no longer does. Nothing breaks when
 the plugin updates itself, and there is nothing to change.
 
@@ -115,9 +127,10 @@ tail ~/.claude/plugins/data/dazzer-dazzer/capture/receipts.jsonl
 
 **Removal.** See [Remove](#remove).
 
-**Not yet confirmed:** that a hook may call the connector on your Claude account, which is how the
-check before each message and the pick-up after compaction reach Dazzer; that Claude Code asks for
-no second sign-in; and whether Claude Code asks you to approve the hooks before they run. The
+**Not yet confirmed:** that a hook may call the connector on your Claude account in the desktop app
+(watched working in a terminal, on Claude Code 2.1.333); that Claude Code asks for no second
+sign-in; whether Claude Code asks you to approve the hooks before they run; and whether adding the
+plugin asks you to confirm its **Startup hold** option. The
 checks under [Check it worked](#check-it-worked) show what reached your AI.
 
 ### The plate pane (optional)
@@ -333,7 +346,7 @@ about how long the chat has grown, so the plugin cannot tell when to prompt, and
 ## Remove
 
 Added on your Claude account: remove the Dazzer plugin under **Customize > Plugins**, and the
-connector under **Settings > Connectors** if you want it gone too.
+connector under **Customize > Connectors** if you want it gone too.
 
 Installed by the typed lines, in Claude Code, typed into its prompt. Remove the plugin:
 

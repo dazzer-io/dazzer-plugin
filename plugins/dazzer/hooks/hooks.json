@@ -45,6 +45,15 @@
         ]
       },
       {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/startup-hold.sh\" 1.5 10"
+          }
+        ]
+      },
+      {
         "matcher": "compact",
         "hooks": [
           {

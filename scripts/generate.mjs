@@ -17,7 +17,8 @@
  *
  * Either way it also fails on a file under plugins/ that nobody writes, and on generated files that
  * break what a host needs: the reminders tools.manifest.json promises each tool, the keys each host
- * accepts, the [Dazzer] mark, and the paths a listing names.
+ * accepts, the [Dazzer] mark, and the paths a listing names. And on a Claude account step, here or in
+ * the pages a person reads, naming "Settings > Connectors", a menu Claude does not have.
  *
  * THE ONE PLUGIN CARRIES NO CONNECTION (docs/decisions/0002). In Claude Code a plugin's own server
  * outranks a claude.ai connector at the same address and keeps a sign-in of its own, so a plugin
@@ -38,6 +39,17 @@
  * person and their team have recorded that applies to the message, and a word asking for rules or
  * instructions in either is refused. No hook command of the one plugin reaches outside its folder
  * through $HOME, which Anthropic's checklist blocks; Antigravity's own package keeps the path it needs.
+ *
+ * THE STARTUP HOLD. The fixed line alone did not get message one answered: sent at once, it was
+ * answered in 0 of 8 timing runs, since the AI either skipped the line or had its own recall call
+ * refused for want of permission. A message sent while start-of-chat hooks run waits for them, so a
+ * command hook on SessionStart's "startup" that only waits (scripts/startup-hold.sh) holds it until
+ * the connector is listed: with 1.5 s the recall hook answered message one in 6 of 6 runs. It stays a
+ * race, since the list took 0.77 to 3.35 s. The seconds are the plugin's "Startup hold" option, which
+ * a person sets in /config or an admin in managed settings, 0 for none; its default and most are
+ * written once, in source/manifest.json's userConfig, with where they came from in startupHold.from.
+ * A hook set that asks Dazzer with no startup hold, a hold that also runs after /clear or a compaction,
+ * and a hold script that does not read the option are refused here.
  * scripts/checks/check-connection-isolation.mjs refuses a server under the plugin, a hook naming any
  * server but the account connector's, and any onFailure.
  *
@@ -81,6 +93,7 @@ const readJson = (path) => JSON.parse(readFileSync(join(ROOT, path), "utf8"));
 /** Replaces the one place `from` occurs; null when it occurs more often or not at all. */
 const swap = (from, to) => (text) => (text?.split(from).length === 2 ? text.replace(from, () => to) : null);
 const OWN_PLACE = '\n              { type: "command", command: script("own-place.sh") },';
+const HOLD_GROUP = '\n          { matcher: "startup", hooks: [{ type: "command", command: `${script("startup-hold.sh")} ${HOLD.seconds} ${HOLD.most}` }] },';
 const FIXED_LINE = '\n          { hooks: [{ type: "command", command: context("UserPromptSubmit", words.recallLine) }] },';
 /** Replaces the first place `from` occurs; null when it does not occur. */
 const first = (from, to) => (text) => (text?.includes(from) ? text.replace(from, () => to) : null);
@@ -150,6 +163,16 @@ const PLANTS = [
   ["a tool the server does not name", "source/directory.json", directoryDoc((doc) => doc.tools.customer.push({ name: "quillpad", title: "Write quillpad" })), "not on the server: quillpad (Write quillpad)"],
   ["the submission page edited by hand", "docs/submission/anthropic.md", (text) => (text ? `${text}One more line.\n` : null), "docs/submission/anthropic.md differs from what the generator writes"],
   ["a plugin folder with no README", "scripts/generate.mjs", swap("\n    files.set(`${dir}/README.md`", "\n    void (`${dir}/README.md`"), "plugins/dazzer: a plugin folder has no README"],
+  ["a hook set with no startup hold", "scripts/generate.mjs", swap(HOLD_GROUP, ""), "a plugin starts with no hold for the connector"],
+  ["a startup hold that also runs after /clear and a compaction", "scripts/generate.mjs", swap(HOLD_GROUP, HOLD_GROUP.replace('matcher: "startup", ', "")), "not only when a chat starts"],
+  ["a startup hold that does not read its option", "plugins/dazzer/scripts/startup-hold.sh", swap('raw="${CLAUDE_PLUGIN_OPTION_STARTUP_HOLD_SECONDS-}"', 'raw=""'), "the startup hold does not read its option"],
+  ["a startup hold with no option in source", "source/manifest.json", swap('"option": "startup_hold_seconds"', '"option": "startup_hold"'), "declares no userConfig.startup_hold"],
+  ["a startup hold whose default is over its most", "source/manifest.json", swap('"default": 1.5,', '"default": 12,'), "userConfig.startup_hold_seconds must be a number"],
+  ["a startup hold with no word on where its numbers came from", "source/manifest.json", (text) => text.replace(/,\n {8}"from": "[^"]*"/, ""), "has no startupHold.from"],
+  ["the connector menu Claude does not have, in an account step", "tools.manifest.json", swap('"from": "Customize > Connectors > + Add', '"from": "Settings > Connectors > + Add'), 'tools.manifest.json names "Settings > Connectors"'],
+  ["the connector menu Claude does not have, in the plugin README", "source/words.json", swap("Open **Customize > Connectors**, click **+ Add**", "Open **Settings > Connectors**, click **+ Add**"), 'plugins/dazzer/README.md names "Settings > Connectors"'],
+  ["the connector menu Claude does not have, in the install guide", "docs/install.md", swap("Open **Customize > Connectors**, click **+ Add**", "Open **Settings > Connectors**, click **+ Add**"), 'docs/install.md names "Settings > Connectors"'],
+  ["a settings page saying another default for the startup hold", "docs/how-it-works.md", swap("The default is 1.5 and", "The default is 2 and"), "does not say \"The default is 1.5 and the most is 10"],
   ["a version the release step would not tag", "source/manifest.json", (text) => text.replace(/"version": "[^"]*"/, '"version": "1.2"'), 'version "1.2" must be three whole numbers'],
   // The checks beside the generator, each seen refusing what it is for.
   ["a hook naming Dazzer Connect's server", "plugins/dazzer/hooks/hooks.json", first('"server": "claude.ai Dazzer"', '"server": "plugin:dazzer-connect:dazzer"'), "a hook names a server not on connection.hookServers", ISOLATION],
@@ -184,7 +207,7 @@ if (process.argv.includes("--selftest")) {
   const GENERATOR = "scripts/generate.mjs";
   const run = (name, plant, checker = GENERATOR) => {
     const copy = join(scratch, String((copies += 1)));
-    for (const part of ["source", "scripts", "plugins", ".claude-plugin", "tools.manifest.json", "docs/submission"]) cpSync(join(ROOT, part), join(copy, part), { recursive: true });
+    for (const part of ["source", "scripts", "plugins", ".claude-plugin", "tools.manifest.json", "docs/submission", "docs/install.md", "docs/how-it-works.md", "README.md"]) cpSync(join(ROOT, part), join(copy, part), { recursive: true });
     if (plant) {
       const [file, edit] = plant;
       const before = existsSync(join(copy, file)) ? readFileSync(join(copy, file), "utf8") : undefined;
@@ -279,6 +302,27 @@ if (!Array.isArray(HOOK_SERVERS) || JSON.stringify(HOOK_SERVERS) !== JSON.string
       `since a hook on a server a person lacks shows them an error on every message - and it is ${JSON.stringify(HOOK_SERVERS)}`,
   );
 }
+// The startup hold: its option in the one plugin's Claude listing, a number of seconds whose default
+// and most are typed there once, with where they came from in startupHold.from.
+const HOLD = (() => {
+  const plugin = manifest.plugins.find((p) => p.carries === "rules and reminders");
+  const where = "source/manifest.json: the startup hold";
+  const key = plugin?.startupHold?.option;
+  const option = typeof key === "string" ? plugin?.manifests?.claude?.userConfig?.[key] : undefined;
+  const plainNumber = (n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && /^[0-9]+(\.[0-9]+)?$/.test(String(n));
+  if (typeof key !== "string" || !/^[a-z][a-z0-9_]*$/.test(key)) {
+    refusals.push(`${where} names no option (startupHold.option, lowercase letters, digits and underscores), so nobody could change or switch it off with no release`);
+  } else if (option === undefined) {
+    refusals.push(`${where} reads the option "${key}", and the one plugin's Claude listing declares no userConfig.${key}`);
+  } else if (option.type !== "number" || option.min !== 0 || !plainNumber(option.max) || option.max <= 0 || !plainNumber(option.default) || option.default > option.max) {
+    refusals.push(`${where}: userConfig.${key} must be a number from min 0 to a max above 0, its default a plain number of seconds within them, and it is ${JSON.stringify(option)}`);
+  } else if (typeof plugin.startupHold.from !== "string" || plugin.startupHold.from.trim() === "") {
+    refusals.push(`${where} has no startupHold.from saying where its default and its most came from`);
+  } else {
+    return { key, variable: `CLAUDE_PLUGIN_OPTION_${key.toUpperCase()}`, seconds: option.default, most: option.max };
+  }
+  return undefined;
+})();
 // The rulebook's skills: digest.json names them, Dazzer's export wrote them; a name becomes a folder.
 let rulebook = { skills: [] };
 try {
@@ -395,11 +439,12 @@ const REMINDER_FILES = [
     // Before each message the recall hook asks Dazzer what the person and their team have recorded
     // that applies, and the fixed recall line tells the AI to ask itself when that answer is not in
     // front of it (the hook is skipped before the connector is listed, as on a chat's first message);
-    // after a reset the resume hook asks for the chat's saved place.
+    // after a reset the resume hook asks for the chat's saved place. When a chat starts, the startup
+    // hold waits so the connector is listed before the first message's reminder runs.
     path: "hooks/hooks.json",
     tools: ["claude-code", "codex"],
     recallOn: "UserPromptSubmit",
-    shape: { may: ["hooks"], must: ["hooks"], under: "hooks", moments: ["UserPromptSubmit", "SessionStart"], fixedLine: true },
+    shape: { may: ["hooks"], must: ["hooks"], under: "hooks", moments: ["UserPromptSubmit", "SessionStart"], fixedLine: true, startupHold: true },
     doc: {
       hooks: {
         UserPromptSubmit: [
@@ -413,6 +458,7 @@ const REMINDER_FILES = [
               { type: "command", command: script("own-place.sh") },
             ],
           },
+          { matcher: "startup", hooks: [{ type: "command", command: `${script("startup-hold.sh")} ${HOLD.seconds} ${HOLD.most}` }] },
           { matcher: "compact", hooks: askDazzer("resume", { thread: "${session_id}", reply_as: "hook" }) },
         ],
       },
@@ -547,9 +593,11 @@ for (const plugin of manifest.plugins) {
     toolFile.set("copilot", `${dir}/instructions/copilot.md`);
     files.set(`${dir}/prompts/capture-tap.txt`, words.checkpoint);
     // The README the plugin directory reads at Validate: what the plugin is, what it runs, what it
-    // sends and where, and how to add it. Its words are source/words.json's readme, its skill list the rulebook's.
+    // sends and where, and how to add it. Its words are source/words.json's readme, its skill list the
+    // rulebook's, and the startup hold's seconds its option's default.
     const skillList = rulebook.skills.map((skill) => `- \`${skill.name}\``).join("\n");
-    files.set(`${dir}/README.md`, `${words.readme.join("\n").replace("${skills}", () => skillList)}\n`);
+    // The hold's seconds are its option's default, typed once in source/manifest.json.
+    files.set(`${dir}/README.md`, `${words.readme.join("\n").replace("${skills}", () => skillList).replace("${startupHold}", () => String(HOLD.seconds))}\n`);
     // The rulebook's skills, byte for byte as Dazzer's export wrote them; digest.json stamps them and
     // scripts/checks/check-rulebook-copy.mjs refuses a copy whose bytes differ from it.
     for (const skill of rulebook.skills) {
@@ -584,7 +632,9 @@ tools.connection.connectorName = CONNECTOR;
 // The name a person gives the connector on their Claude account, which Claude Code shows with its
 // "claude.ai " in front: the hooks find it by that name, so it is written from the one field.
 const accountStep = tools.installConnection?.byTool?.["claude-code"];
-if (accountStep?.where === "claude-account") accountStep.label = CONNECTOR.replace(/^claude\.ai /, "");
+for (const step of [accountStep, accountStep?.team?.owner, accountStep?.team?.member]) {
+  if (step?.where === "claude-account") step.label = CONNECTOR.replace(/^claude\.ai /, "");
+}
 for (const sentence of tools.spokenSentences) {
   if (!(sentence.id in words)) throw new Error(`${toolsPath}: no sentence "${sentence.id}" in source/words.json`);
   sentence.text = words[sentence.id];
@@ -622,6 +672,7 @@ for (const name of listed) {
 const HAND_WRITTEN = new Set([
   "plugins/dazzer/scripts/capture-sweep.sh",
   "plugins/dazzer/scripts/own-place.sh",
+  "plugins/dazzer/scripts/startup-hold.sh",
   "plugins/dazzer/config/capture.defaults",
   "plugins/dazzer-plate/hooks/hooks.json",
   "plugins/dazzer-plate/hooks/plate.tsx",
@@ -708,6 +759,27 @@ for (const [path, shape] of shapes) {
       );
     }
   }
+  // The hook that asks Dazzer is skipped before the account connector is listed, and a chat's first
+  // message sent at once was never asked about (0 of 8 timing runs), so a file that asks Dazzer, or is
+  // for the tools that can, holds the start of a chat with startup-hold.sh, on "startup" alone: a hold
+  // after /clear or a compaction waits for a connector that is already listed.
+  if (shape.startupHold || asks(atRecall, "recall")) {
+    const startGroups = Object.entries(moments).find(([moment]) => moment.toLowerCase() === "sessionstart")?.[1];
+    const groups = Array.isArray(startGroups) ? startGroups : [];
+    const holds = (group) => valuesIn(group?.hooks, "command").some((c) => /\bstartup-hold\.sh\b/.test(c));
+    if (!groups.some((group) => group?.matcher === "startup" && holds(group))) {
+      problems.push(
+        `${path}: a plugin starts with no hold for the connector: the reminder that asks Dazzer fires about 0.3 s after a chat starts, before Claude Code lists ` +
+          `the account connector, so a first message sent at once is never asked about (0 of 8 timing runs); a SessionStart hook on "startup" running ` +
+          `scripts/startup-hold.sh holds it (6 of 6 with 1.5 s, 2 Dec 2026)`,
+      );
+    }
+    for (const group of groups) {
+      if (holds(group) && group?.matcher !== "startup") {
+        problems.push(`${path}: the startup hold runs on ${group?.matcher === undefined ? "every start" : JSON.stringify(group.matcher)}, not only when a chat starts: after /clear or a compaction the connector is already listed, so the wait holds a person for nothing`);
+      }
+    }
+  }
   // The one plugin's hook commands stay inside its own folder: Anthropic's pre-submission checklist
   // blocks a command reaching outside it through $HOME.
   if (path.startsWith(`plugins/${reminders.name}/`)) {
@@ -726,6 +798,16 @@ for (const [path, shape] of shapes) {
   );
   const start = Object.entries(moments).find(([moment]) => moment.toLowerCase() === "sessionstart")?.[1];
   if (nextMessage && !valuesIn(unmatched(start), "command").some((c) => /\bown-place\.sh\b/.test(c))) problems.push(`${path} names the chat's thread at each checkpoint and never runs own-place.sh when a chat starts`);
+}
+
+// The startup hold waits as long as its option says: the script reads the variable Claude Code hands
+// every hook for it, outside a comment, so a person or admin changes it, or sets 0, with no release.
+const HOLD_SCRIPT = `plugins/${reminders.name}/scripts/startup-hold.sh`;
+const holdText = textOf(HOLD_SCRIPT);
+if (holdText === undefined) {
+  problems.push(`${HOLD_SCRIPT} is missing, and the startup hold runs it`);
+} else if (!holdText.split("\n").some((line) => !line.trimStart().startsWith("#") && line.includes(HOLD.variable))) {
+  problems.push(`${HOLD_SCRIPT}: the startup hold does not read its option, ${HOLD.variable}, so nobody can change it or set it to 0 without a release`);
 }
 
 // Each tool's file carries exactly the reminders tools.manifest.json says arrive there.
@@ -751,6 +833,29 @@ for (const tool of tools.tools) {
     const promised = ["works", "works-but-visible"].includes(tool.reminders?.[id]);
     if (promised !== carries(text, tool.id)) problems.push(`${path ?? tool.id}: ${toolsPath} says ${tool.id}'s ${id} reminder is "${tool.reminders?.[id]}", and the file ${promised ? "does not carry it" : "carries it"}`);
   }
+}
+
+// --- the Claude account's own menu words -------------------------------------------------------
+// Anthropic's help page says a custom connector is added under "Customize > Connectors" (on a Team or
+// Enterprise plan, an Owner adds it under "Organization settings > Connectors"); the plugin's words
+// said "Settings > Connectors", and the web app copies them from here. So no step written here, nor
+// the pages a person reads, names that menu.
+const WRONG_MENU = /(?<!Organization )\bSettings > Connectors\b/;
+const ACCOUNT_PAGES = ["README.md", "docs/install.md"];
+for (const path of [...new Set([...files.keys(), ...ACCOUNT_PAGES])].filter((p) => p.endsWith(".md") || p === toolsPath)) {
+  const text = textOf(path);
+  if (text !== undefined && WRONG_MENU.test(text)) {
+    problems.push(`${path} names "Settings > Connectors", which Claude's menus do not have: a connector is added under Customize > Connectors, or on a Team or Enterprise plan under Organization settings > Connectors (support.claude.com, read 2 Dec 2026)`);
+  }
+}
+
+// The page that tells a person how to change the startup hold states its default and its most as
+// source/manifest.json types them, so a changed default never leaves the page saying the old one.
+const SETTINGS_PAGE = "docs/how-it-works.md";
+const settingsText = textOf(SETTINGS_PAGE);
+const holdSentence = `The default is ${HOLD.seconds} and the most is ${HOLD.most}; 0 turns it off.`;
+if (settingsText !== undefined && !settingsText.replace(/\s+/g, " ").includes(holdSentence)) {
+  problems.push(`${SETTINGS_PAGE} does not say "${holdSentence}", the startup hold's numbers in source/manifest.json`);
 }
 
 // --- the directory submission page --------------------------------------------------------------
