@@ -4,7 +4,7 @@ Dazzer is a memory for your AI: what you and your team know and decide, kept in 
 
 ## What it runs
 
-- **Reminders**, in Claude Code and Cowork. Before each message, it asks Dazzer what applies to that message. After a long chat is compacted, it asks Dazzer to put your AI back where it was. As a chat grows, it prompts your AI to save what has settled.
+- **Reminders**, in Claude Code and Cowork. Before each message, it asks Dazzer what you and your team have recorded that applies to that message, and adds one fixed line asking your AI to ask Dazzer itself when that answer is not already in front of it, as on a chat's first message, before the connector is ready. After a long chat is compacted, it asks Dazzer to put your AI back where it was. As a chat grows, it prompts your AI to save what has settled.
 - **Dazzer's rules, as seven skills**, copied word for word from Dazzer's own rulebook, in every Claude surface that loads skills:
 
 - `capturing-what-settles`
@@ -19,7 +19,7 @@ Ordinary Claude chats run no reminders; there the skills and the connector carry
 
 ## What it sends, and where
 
-Before each reply, the reminder sends your message to Dazzer, and nowhere else. It goes through the Dazzer connector on your Claude account, or through Dazzer Connect if that is what you have, and Dazzer answers that message once even when both are there. After a compaction, the plugin asks Dazzer for your saved place. The prompt to save sends nothing: it only reminds your AI, and writes one line to a run log on your own computer saying when it ran and what it decided, never what was said.
+Before each reply, the reminder sends your message to Dazzer, and nowhere else, through the Dazzer connector on your Claude account. When that connector is not ready yet, or Dazzer Connect is the connection you have, the fixed line asks your AI to ask Dazzer itself, through whichever connection it has, and only when no answer for that message is already in front of it. After a compaction, the plugin asks Dazzer for your saved place. The prompt to save sends nothing: it only reminds your AI, and writes one line to a run log on your own computer saying when it ran and what it decided, never what was said.
 
 ## How to add it
 

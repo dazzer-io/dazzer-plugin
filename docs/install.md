@@ -57,11 +57,14 @@ or in the desktop app:
 
 The plugin then reaches Claude Code from your account on its own, and updates itself.
 
-**Already using `dazzer-connect`?** The check before each message and the pick-up after compaction
-each ask Dazzer through both servers: the connector on your Claude account, and `dazzer-connect`'s
-own. Whichever of the two you have answers; Claude Code quietly skips the one you do not have, and
-the chat carries on. With both, Dazzer answers each message once, not twice. Nothing breaks when the
-plugin updates itself, and there is nothing to change.
+**The first message, and `dazzer-connect`.** The check before each message and the pick-up after
+compaction ask Dazzer through the connector on your Claude account only. Claude Code runs the check
+before it has the connector ready on a chat's first message, so the plugin also adds one fixed line,
+starting `[Dazzer]`, to every message: if Dazzer's answer for that message is not already in front of
+your AI, it asks Dazzer itself before answering. The same line covers you if `dazzer-connect` is your
+connection. Until 2 Dec 2026 the plugin asked `dazzer-connect`'s server too, and everyone without
+`dazzer-connect` saw a hook error on every message; that is why it no longer does. Nothing breaks when
+the plugin updates itself, and there is nothing to change.
 
 **Using only the terminal, or Claude Code without a Claude account?** Type these into Claude
 Code's own prompt, not into your shell:
@@ -157,9 +160,10 @@ Codex asks you to approve a plugin's reminders before it runs them. Approve them
 if [the checks](#check-it-worked) show no note reached your AI, check this first.
 
 Codex reads the same hooks as Claude Code, and the check before each message and the pick-up after
-compaction call Dazzer by the names Claude Code gives its servers: a Claude account's connector,
-which Codex does not have, and `dazzer-connect`'s server as Claude Code names it, which Codex is not
-known to use. So neither is counted on to arrive in Codex. Dazzer's rules reach it as the plugin's skills, and the prompt to save still runs.
+compaction call Dazzer through a Claude account's connector, which Codex does not have. So neither is
+counted on to arrive in Codex. The fixed `[Dazzer]` line beside them, asking your AI to look in
+Dazzer itself, may arrive, but has not been watched there. Dazzer's rules reach it as the plugin's
+skills, and the prompt to save still runs.
 
 **Sign in.** Nothing asks on its own. Sign in straight away:
 
@@ -174,8 +178,8 @@ codex mcp login dazzer
 tail ~/.codex/plugins/data/dazzer-dazzer/capture/receipts.jsonl
 ```
 
-**Not yet confirmed:** that Codex loads the plugin's other hooks beside the two it cannot reach, an
-update step, and how to remove the plugins.
+**Not yet confirmed:** that Codex loads the plugin's other hooks beside the two it cannot reach,
+the fixed line among them, an update step, and how to remove the plugins.
 
 ## ChatGPT app
 
@@ -317,8 +321,8 @@ about how long the chat has grown, so the plugin cannot tell when to prompt, and
    chat, ask `What is our project called?` An answer of Lumen came from your Brain.
 3. **The reminders.** Ask your AI `Quote the note starting [Dazzer] that you were given in this
    chat.` If it quotes one, the reminders reached it. In Claude Code the note before each message
-   comes from Dazzer itself rather than a fixed sentence; ask instead what Dazzer told it before
-   your message.
+   is the fixed line asking it to look in Dazzer, and Dazzer's own answer beside it once the
+   connector is ready; ask also what Dazzer told it before your message.
 4. **The run log.** The prompt to save writes one line to a run log each time it runs: when, which
    tool, which version, and what it decided and why, never what was said. The check-before-answering
    note writes nothing. Each tool's **Run log** line above reads its own log:

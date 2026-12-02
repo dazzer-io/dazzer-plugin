@@ -25,11 +25,6 @@
   },
   "beforeYouSubmit": [
     {
-      "finding": "plugins/dazzer has no README, and the portal's Validate blocks the plugin without one. It is not part of this page's change.",
-      "says": "Put a README of at least 40 words in the plugin folder, preferably named `README.md`. Words inside code blocks don't count.",
-      "source": "https://claude.com/docs/plugins/pre-submission-checklist, README and license (result if you don't: Blocks)"
-    },
-    {
       "finding": "The plugin called dazzer declares no server of its own (docs/decisions/0002), so the portal may not count it as a plugin that references the connector when you pair the two listings.",
       "says": "**Pairing with your plugin**: when the connector and a plugin bundle that references it are submitted from the same organization, you can pair the two listings",
       "source": "https://claude.com/docs/directory/publish.md"
@@ -410,6 +405,10 @@
       {
         "name": "sources",
         "title": "Read connected systems"
+      },
+      {
+        "name": "connect",
+        "title": "Connect a system"
       },
       {
         "name": "query",

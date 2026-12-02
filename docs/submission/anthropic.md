@@ -34,9 +34,6 @@ There are two submissions, the connector first, then the plugin. Each section be
 
 ## Before you submit
 
-- plugins/dazzer has no README, and the portal's Validate blocks the plugin without one. It is not part of this page's change.  
-  > Put a README of at least 40 words in the plugin folder, preferably named `README.md`. Words inside code blocks don't count.  
-  _From: https://claude.com/docs/plugins/pre-submission-checklist, README and license (result if you don't: Blocks)_
 - The plugin called dazzer declares no server of its own (docs/decisions/0002), so the portal may not count it as a plugin that references the connector when you pair the two listings.  
   > **Pairing with your plugin**: when the connector and a plugin bundle that references it are submitted from the same organization, you can pair the two listings  
   _From: https://claude.com/docs/directory/publish.md_
@@ -61,7 +58,7 @@ The publish page: "For your own product, make two submissions: the server as an 
 
 > Your server's tools, prompts, and resources sync automatically from the connected server, grouped by whether their annotations declare them read-only or write. If any tools are flagged for missing titles or annotations, fix them on your server before submitting.
 
-These are the 39 tools a customer's AI sees, read from the server's `packages/graph/src/mcp/tool-wording.ts`. Each needs a title and a read-only or destructive mark on the server, or the portal flags it.
+These are the 40 tools a customer's AI sees, read from the server's `packages/graph/src/mcp/tool-wording.ts`. Each needs a title and a read-only or destructive mark on the server, or the portal flags it.
 
 | Tool | Title |
 | --- | --- |
@@ -79,6 +76,7 @@ These are the 39 tools a customer's AI sees, read from the server's `packages/gr
 | `calls` | Find and read calls |
 | `conversations` | Read your conversations |
 | `sources` | Read connected systems |
+| `connect` | Connect a system |
 | `query` | Find exact matches |
 | `fetch` | Open record |
 | `count` | Count records |

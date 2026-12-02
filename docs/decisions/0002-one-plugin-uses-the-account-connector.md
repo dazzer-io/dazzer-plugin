@@ -42,25 +42,27 @@ Chosen option: 2, because it is the only one with one sign-in and no terminal on
 - A person adds Dazzer's connector on their Claude account, then the Dazzer plugin, and signs in
   once, when the connector is added.
 - The plugin declares no server: no `.mcp.json` and no `mcpServers` in any of its listings.
-- Its hooks that call Dazzer (`recall` before each message, `resume` after compaction) are each
-  written once per server on `connection.hookServers` in `source/manifest.json`, with the same tool
-  and input: first the account connector's server, as Claude Code shows it, `claude.ai Dazzer`
-  (`connection.connectorName`); then Dazzer Connect's own, `plugin:dazzer-connect:dazzer`, which
-  the generator holds to `plugin:<the connection plugin's name>:<the key it writes in .mcp.json>`.
-  A person must name the connector exactly `Dazzer` for the first name to match; the install guide
+- Its hooks that call Dazzer (`recall` before each message, `resume` after compaction) name one
+  server: the account connector's, as Claude Code shows it, `claude.ai Dazzer`
+  (`connection.connectorName`), the only name `connection.hookServers` in `source/manifest.json`
+  may hold. A person must name the connector exactly `Dazzer` for it to match; the install guide
   says so.
-- Whichever server the person has answers. Read live on 1 Dec 2026 with the account connector
-  switched off, Claude Code logged "mcp_tool hook skipped - MCP server 'claude.ai Dazzer' not
-  connected", the hook's outcome was an error, and the chat answered normally: a hook on a server
-  the person lacks is skipped without a word. Without the second entry, a person on today's plugins
-  with Dazzer Connect and no account connector would lose every reminder when the plugin updated
-  itself, unnoticed. With both servers, Dazzer answers one message once, so two calls give one
-  answer (D94, D95).
-- No hook sets `onFailure`: a call to a server the person lacks fails, and that must never stop or
-  mark the chat.
-- The recall hook's question is, word for word, the one a Dazzer folder's own hook asks, so Dazzer
-  can answer one message once when both run. What each hook gets back is decided by Dazzer's
-  settings, so changing it changes a setting, not a release.
+- Each message also carries one fixed line, `recallLine` in `source/words.json`, written once
+  there: if no answer from Dazzer recall for this message is already in front of the AI, it calls
+  Dazzer recall with the message before answering, to see what the person and their team have
+  recorded that applies to it. It covers what the recall hook cannot: a chat's first message, and
+  a person whose connection is Dazzer Connect.
+- No hook sets `onFailure`: a call to a server that is not connected fails, and that must never
+  stop or mark the chat.
+- What the recall hook asks Dazzer for, and what the fixed line tells the AI to ask, is what the
+  person and their team have recorded that applies to the message, never rules or instructions to
+  follow. Anthropic's directory policy 2.F says: "Instructional Software must not direct Claude to
+  dynamically pull behavioral instructions from external sources for Claude to execute." What each
+  hook gets back is decided by Dazzer's settings, so changing it changes a setting, not a release.
+- No hook command of the plugin reaches outside its own folder through `$HOME`, which Anthropic's
+  pre-submission checklist blocks: its commands address their scripts from `${CLAUDE_PLUGIN_ROOT}`
+  alone. Antigravity, which hands a script no folder variable, keeps the path it needs in its own
+  package, `dazzer-antigravity`.
 - The plugin carries Dazzer's rulebook as skills, copied byte for byte from what Dazzer's export
   writes (`source/rulebook/`, stamped by its `digest.json`). The fixed sentences that restated the
   rules leave the Claude Code hooks.
@@ -72,31 +74,51 @@ Chosen option: 2, because it is the only one with one sign-in and no terminal on
 - Good, because on a Claude account it is two adds and one sign-in, with no terminal.
 - Good, because Claude chat and Cowork get Dazzer's rules, as skills.
 - Good, because the rules the skills say and the rules Dazzer serves are the same bytes.
-- Good, because a person with Dazzer Connect and no account connector keeps every reminder when
-  the plugin updates itself.
+- Good, because the check before each message reaches the first message of a chat: the fixed line
+  arrives even when the recall hook is skipped. Read on 2 Dec 2026 (proof/timing/RESULTS.md in the
+  job that made this change), the recall hook answered message one in 1 of 8 runs, and a fixed line
+  asking the AI to call recall itself got a recall call in the one run that tried it.
+- Good, because a person with Dazzer Connect and no account connector keeps the check before each
+  message, through the fixed line, and sees no error.
 - Bad, because the hooks find the connector by a name the person types. A connector named anything
   but `Dazzer` leaves the hooks reaching nothing unless Dazzer Connect is there, though the skills
   and the connector still work.
-- Bad, because each message's check is two calls where a person has both servers; Dazzer answers
-  the second with nothing, so the cost is one quick call, not a second answer.
+- Bad, because each message carries the fixed line even when the recall hook has answered; the line
+  tells the AI to call recall only when no answer is in front of it, so a second call is not
+  expected, but it has been watched once, not counted.
+- Bad, because a person with Dazzer Connect and no account connector no longer gets the pick-up
+  after compaction from a hook; the skills and `own-place.sh`'s line naming the chat's place carry it.
 - Bad, because Codex reads the same hooks file as Claude Code and has no Claude account's
-  connector, so the check before each message and the pick-up after compaction do not arrive in
-  Codex. Whether Codex still loads the file's other hooks has not yet been watched.
+  connector, so the recall hook and the pick-up after compaction do not arrive in Codex. Whether
+  Codex loads the file's other hooks, the fixed line among them, has not yet been watched.
 - Bad, because a skill changed in Dazzer's rulebook reaches people only with the next plugin version.
-- Bad, because whether a hook may call a claude.ai connector's server at all has not yet been read
-  live. The pinned Claude Code's own messages include one telling a person to point an `mcp_tool`
-  hook "at a tool that is not a claude.ai connector's" when its call is refused, so some calls may
-  be refused. Until it is read, the skills and the connector carry Dazzer without the hooks.
-- Bad, because the recall hook's question couples this package to a Dazzer folder's: if either
-  changes its words, Dazzer answers both.
+- Bad, because a hook calling a claude.ai connector's server has been read working only in a
+  terminal chat on Claude Code 2.1.333 (2 Dec 2026: answered whenever the connector was connected
+  first, 3 of 3 with a delay). The pinned Claude Code's own messages include one telling a person to
+  point an `mcp_tool` hook "at a tool that is not a claude.ai connector's" when its call is refused,
+  so some calls elsewhere may be refused; the fixed line and the skills still carry Dazzer then.
+- Bad, because the recall hook's question no longer matches, word for word, the one a Dazzer
+  folder's own hook asks, so where both run Dazzer answers both.
+
+### What changed, and why (2 Dec 2026)
+
+Until 2 Dec 2026 each hook that called Dazzer was written a second time for Dazzer Connect's server,
+`plugin:dazzer-connect:dazzer`, so a person on Dazzer Connect kept the reminders. A timing test of
+14 fresh chats read two faults. That second hook returned a hook error on every message, 14 of 14,
+for everyone without Dazzer Connect, where it had been read as skipped without a word. And the recall
+hook fires about 0.3 s after a chat starts, while Claude Code lists the account connector only at 0.7
+to 1.2 s, so on a chat's first message the hook is skipped with no wait. So the second hook went, the
+fixed line came, and the recall hook's question, which asked for "the rules I have set", was reworded
+to what policy 2.F allows.
 
 ### Confirmation
 
 `scripts/checks/check-connection-isolation.mjs` refuses a server declared under any plugin but
-`dazzer-connect`, a hook naming a server not on `connection.hookServers`, a reminder missing any
-listed server, a listed server that is neither the account connector nor one a plugin declares, and
-any `onFailure`. `scripts/generate.mjs` refuses a `connection.hookServers` that is not the account
-connector followed by each connection plugin's `plugin:<name>:<key>`.
+`dazzer-connect`, a `connection.hookServers` holding any server but the account connector's, a hook
+naming any other server, and any `onFailure`. `scripts/generate.mjs` refuses the same list and
+hook, a hook set that asks Dazzer with no fixed recall line ("a reminder has no fixed recall line"),
+a recall question or fixed line asking for rules or instructions, and a hook command of the plugin
+reaching through `$HOME`.
 `scripts/checks/check-rulebook-copy.mjs` refuses a skill whose bytes differ from the digest, or one
 the digest does not name. `scripts/checks/check-rules-not-restated.mjs` refuses any other shipped
 file repeating seven words in a row of a rulebook skill. `node scripts/generate.mjs --selftest`

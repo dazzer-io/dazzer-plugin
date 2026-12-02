@@ -8,20 +8,7 @@
             "server": "claude.ai Dazzer",
             "tool": "recall",
             "input": {
-              "query": "The rules I have set for how my work is done and how I want to be answered, and anything that applies to this message: ${prompt}",
-              "view": "answer",
-              "limit": 10,
-              "reply_as": "hook",
-              "once_within_ms": 30000
-            },
-            "timeout": 30
-          },
-          {
-            "type": "mcp_tool",
-            "server": "plugin:dazzer-connect:dazzer",
-            "tool": "recall",
-            "input": {
-              "query": "The rules I have set for how my work is done and how I want to be answered, and anything that applies to this message: ${prompt}",
+              "query": "What I and my team have recorded that applies to this message: ${prompt}",
               "view": "answer",
               "limit": 10,
               "reply_as": "hook",
@@ -35,7 +22,15 @@
         "hooks": [
           {
             "type": "command",
-            "command": "DAZZER_MOMENT=with-next-message sh \"${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/dazzer}/scripts/capture-sweep.sh\""
+            "command": "printf %s '{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[Dazzer] If no answer from Dazzer recall for this message is already in front of you, call Dazzer recall with this message before you answer, to see what this person and their team have recorded that applies to it.\"}}'"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "DAZZER_MOMENT=with-next-message sh \"${CLAUDE_PLUGIN_ROOT}/scripts/capture-sweep.sh\""
           }
         ]
       }
@@ -45,7 +40,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/dazzer}/scripts/own-place.sh\""
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/own-place.sh\""
           }
         ]
       },
@@ -55,15 +50,6 @@
           {
             "type": "mcp_tool",
             "server": "claude.ai Dazzer",
-            "tool": "resume",
-            "input": {
-              "thread": "${session_id}",
-              "reply_as": "hook"
-            }
-          },
-          {
-            "type": "mcp_tool",
-            "server": "plugin:dazzer-connect:dazzer",
             "tool": "resume",
             "input": {
               "thread": "${session_id}",
