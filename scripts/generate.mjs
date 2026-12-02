@@ -79,11 +79,20 @@
  * every step that adds Dazzer by its address must give connection.url; everything else in it is
  * written by hand.
  *
+ * THE LOGO. The one plugin's listings carry Dazzer's logo: the Claude manifest's `icon`, which
+ * Anthropic's plugin directory reads and Claude Code ignores, and the Cursor manifest's `logo`
+ * (code.claude.com/docs/en/plugins-reference and cursor.com/docs/plugins, read 2 Dec 2026). Only those
+ * hosts may hold those keys, and never the marketplace file, where `claude plugin validate` reports
+ * them as unknown. The image files are Dazzer's design system's own, copied byte for byte under
+ * plugins/dazzer/assets/ and pinned here by SHA-256, since the star is never recoloured, outlined,
+ * rotated or redrawn. A listing with no logo, or one naming no file in the plugin, is refused.
+ *
  * Every file keeps the layout it had when it was written by hand, so the first generation changed
  * no byte: the Claude manifests write short lists on one line, the other formats one item a line.
  */
 
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -201,6 +210,13 @@ const PLANTS = [
   ["the connector menu Claude does not have, in the plugin README", "source/words.json", swap("Open **Customize > Connectors**, click **+ Add**", "Open **Settings > Connectors**, click **+ Add**"), 'plugins/dazzer/README.md names "Settings > Connectors"'],
   ["the connector menu Claude does not have, in the install guide", "docs/install.md", swap("Open **Customize > Connectors**, click **+ Add**", "Open **Settings > Connectors**, click **+ Add**"), 'docs/install.md names "Settings > Connectors"'],
   ["a settings page saying another default for the startup hold", "docs/how-it-works.md", swap("The default is 4 and", "The default is 2 and"), "does not say \"The default is 4 and the most is 10"],
+  // The logo: each listing names Dazzer's own file, only where its host reads it, never in the store.
+  ["a Claude listing with no logo, through source/", "source/manifest.json", swap('\n          "icon": "./assets/dazzer-app-icon.svg",', ""), "the plugin's listing carries no Dazzer logo"],
+  ["a Claude icon naming no file in the plugin", "source/manifest.json", swap('"icon": "./assets/dazzer-app-icon.svg"', '"icon": "./assets/dazzer-icon.svg"'), "the plugin's listing carries no Dazzer logo"],
+  ["a Cursor logo naming no file in the plugin", "source/manifest.json", swap('"logo": "assets/dazzer-app-icon.svg"', '"logo": "../dazzer-antigravity/assets/dazzer-app-icon.svg"'), "the plugin's listing carries no Dazzer logo"],
+  ["an icon on a host that does not read it", "source/manifest.json", swap('"devin": {}', '"devin": { "icon": "./assets/dazzer-app-icon.svg" }'), 'plugin.json holds "icon"'],
+  ["an icon in the marketplace file", MARKET, jsonDoc((doc) => (Array.isArray(doc.plugins) && doc.plugins[0] ? void (doc.plugins[0].icon = "./plugins/dazzer/assets/dazzer-app-icon.svg") : false)), 'the entry for dazzer holds "icon"'],
+  ["a recoloured logo", "plugins/dazzer/assets/dazzer-app-icon.svg", swap('fill="#ea580c"', 'fill="#2563eb"'), "differs from Dazzer's design system file"],
   ["a version the release step would not tag", "source/manifest.json", (text) => text.replace(/"version": "[^"]*"/, '"version": "1.2"'), 'version "1.2" must be three whole numbers'],
   // The checks beside the generator, each seen refusing what it is for.
   ["a hook that calls a server, read by the isolation check", HOOKS, first('"hooks": {', '"hooks": {\n    "Stop": [{ "hooks": [{ "type": "mcp_tool", "server": "Dazzer", "tool": "recall", "input": {} }] }],'), "a hook calls a server", ISOLATION],
@@ -564,8 +580,8 @@ const BASE_KEYS = ["name", "displayName", "version", "description", "author", "h
  * hand it the file it must not see.
  */
 const MANIFESTS = {
-  claude: { paths: [".claude-plugin/plugin.json"], inline: true, may: [...BASE_KEYS, "types", "userConfig"] },
-  cursor: { paths: [".cursor-plugin/plugin.json"], inline: false, may: [...BASE_KEYS, "category", "hooks"] },
+  claude: { paths: [".claude-plugin/plugin.json"], inline: true, may: [...BASE_KEYS, "types", "userConfig", "icon"], logo: "icon" },
+  cursor: { paths: [".cursor-plugin/plugin.json"], inline: false, may: [...BASE_KEYS, "category", "hooks", "logo"], logo: "logo" },
   devin: { paths: [".devin-plugin/plugin.json"], inline: false, may: BASE_KEYS },
   // Antigravity reads plugin.json; the marketplace's own hosts read .claude-plugin/plugin.json.
   antigravity: { paths: ["plugin.json", ".claude-plugin/plugin.json"], inline: false, may: BASE_KEYS },
@@ -694,10 +710,26 @@ const HAND_WRITTEN = new Set([
   "plugins/dazzer/hooks/plate.tsx",
   "plugins/dazzer/types/index.d.ts",
 ]);
+/**
+ * Dazzer's logo files, copied byte for byte from Dazzer's design system (2 Dec 2026) and never
+ * recoloured, outlined, rotated or redrawn: each is pinned by its SHA-256, so an edit by hand is refused.
+ */
+const DESIGN_ASSETS = new Map([
+  ["plugins/dazzer/assets/dazzer-app-icon.svg", "5450aa8a21a24909f0ec2c58f20e6e593e1192e8f3e5ee71ad7a6e4ae2c79fa6"],
+  ["plugins/dazzer/assets/dazzer-star.svg", "0ba49c3fd05f1fd66633f02415c0ae629064cfdff4d7849a5fe3d3d6266fc73a"],
+  ["plugins/dazzer/assets/dazzer-star-on-dark.svg", "ff12eafc587021433e7f6614eb636c2d3205ca8794caa0d785d92b8b9a421a95"],
+]);
+for (const [path, sha] of DESIGN_ASSETS) {
+  const full = join(ROOT, path);
+  if (!existsSync(full)) problems.push(`${path} is missing: it is one of Dazzer's logo files the listings name`);
+  else if (createHash("sha256").update(readFileSync(full)).digest("hex") !== sha) {
+    problems.push(`${path} differs from Dazzer's design system file pinned in scripts/generate.mjs: the star is never recoloured, outlined, rotated or redrawn, so copy it again byte for byte`);
+  }
+}
 for (const entry of readdirSync(join(ROOT, "plugins"), { recursive: true, withFileTypes: true })) {
   if (entry.isDirectory() || entry.name === ".DS_Store") continue;
   const path = relative(ROOT, join(entry.parentPath, entry.name)).split(sep).join("/");
-  if (!files.has(path) && !HAND_WRITTEN.has(path)) {
+  if (!files.has(path) && !HAND_WRITTEN.has(path) && !DESIGN_ASSETS.has(path)) {
     problems.push(`${path} is not written by the generator nor on its hand-written list in scripts/generate.mjs, so nothing keeps it right`);
   }
 }
@@ -719,6 +751,20 @@ const valuesIn = (node, key) =>
 const stringsIn = (node) => (typeof node === "string" ? [node] : node !== null && typeof node === "object" ? Object.values(node).flatMap(stringsIn) : []);
 
 
+// The one plugin's listings carry Dazzer's logo: each manifest format with a logo key names one of
+// Dazzer's logo files inside the plugin, a path relative to the plugin's folder.
+const NO_LOGO = "the plugin's listing carries no Dazzer logo";
+for (const shape of Object.values(MANIFESTS).filter((shape) => shape.logo)) {
+  for (const path of shape.paths.map((p) => `plugins/${reminders.name}/${p}`)) {
+    const text = textOf(path);
+    const named = text === undefined ? undefined : parse(path, text)[shape.logo];
+    const inPlugin = typeof named === "string" && !/^[a-z]+:|^\//i.test(named) ? join(`plugins/${reminders.name}`, named).split(sep).join("/") : undefined;
+    if (typeof named !== "string" || named.trim() === "") problems.push(`${path}: ${NO_LOGO}: it names no "${shape.logo}"`);
+    else if (inPlugin === undefined || !DESIGN_ASSETS.has(inPlugin)) problems.push(`${path}: ${NO_LOGO}: "${shape.logo}" names ${named}, which is not one of Dazzer's logo files in the plugin (${[...DESIGN_ASSETS.keys()].join(", ")})`);
+    else if (!existsSync(join(ROOT, inPlugin))) problems.push(`${path}: ${NO_LOGO}: "${shape.logo}" names ${named}, which is not a file in the plugin`);
+  }
+}
+
 // A retired plugin is offered nowhere: not in source, not in the marketplace file people's tools
 // read, and not as a folder that ships. Its name stays mapped to null in renames, which only grows.
 const RETIRED_WHY = "a person keeps a second connection to Dazzer, or a second plugin, while the store offers it (docs/decisions/0003)";
@@ -732,6 +778,9 @@ for (const name of retiredNames.filter((name) => existsSync(join(ROOT, "plugins"
 const storeText = check ? (existsSync(join(ROOT, MARKETPLACE)) ? readFileSync(join(ROOT, MARKETPLACE), "utf8") : undefined) : files.get(MARKETPLACE);
 const storeOnDisk = storeText === undefined ? {} : parse(MARKETPLACE, storeText);
 for (const entry of Array.isArray(storeOnDisk.plugins) ? storeOnDisk.plugins : []) {
+  for (const key of ["icon", "logo"].filter((key) => entry && typeof entry === "object" && key in entry)) {
+    problems.push(`${MARKETPLACE}: the entry for ${entry.name} holds "${key}", which belongs only in the plugin's own plugin.json; in a marketplace entry claude plugin validate reports it as unknown`);
+  }
   if (retiredNames.includes(entry?.name)) problems.push(`${MARKETPLACE}: a retired plugin is still offered: ${entry.name}, and ${RETIRED_WHY}`);
   else if (!listed.has(entry?.name)) problems.push(`${MARKETPLACE} offers ${JSON.stringify(entry?.name)}, which source/manifest.json does not list`);
 }

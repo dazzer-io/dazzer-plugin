@@ -12,6 +12,7 @@
   "license": "MIT",
   "keywords": ["memory", "knowledge", "brain", "mcp", "plate"],
   "types": "./types/index.d.ts",
+  "icon": "./assets/dazzer-app-icon.svg",
   "userConfig": {
     "startup_hold_seconds": {
       "type": "number",

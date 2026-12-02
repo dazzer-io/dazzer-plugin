@@ -18,5 +18,6 @@
     "plate"
   ],
   "category": "developer-tools",
+  "logo": "assets/dazzer-app-icon.svg",
   "hooks": "./hooks/cursor.json"
 }
