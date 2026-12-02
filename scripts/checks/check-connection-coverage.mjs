@@ -127,6 +127,29 @@ runGate({
         });
         continue;
       }
+      // The connection added on the person's Claude account is a step on a page, not a command, and
+      // its typed alternative, for a session with no account, must be one a person could follow too.
+      if (step.alternative !== undefined && !isUsable(step.alternative)) {
+        findings.push({
+          file: rel(MANIFEST),
+          message: `"${tool.id}" offers an alternative way to connect with nothing in it a person could follow.`,
+        });
+      }
+
+      // The connection is the tool's own: Dazzer added by its address in the tool itself, never a
+      // plugin carrying one. Dazzer Connect was that plugin, a second connection beside the account
+      // connector, and it left the store on 2 Dec 2026 (docs/decisions/0003).
+      for (const one of [step, step.alternative].filter(Boolean)) {
+        const says = one.kind === "run" ? one.command : `${one.from ?? ""} ${one.label ?? ""}`;
+        if (/\bplugins?\b/i.test(says) || /dazzer-connect/i.test(says)) {
+          findings.push({
+            file: rel(MANIFEST),
+            message:
+              `"${tool.id}" connects through a plugin ("${says.trim()}"). Each tool adds Dazzer by its address ` +
+              "in the tool itself; a plugin's own connection is a second way in, with a sign-in of its own.",
+          });
+        }
+      }
 
       // Every tool has to say WHEN its sign-in happens, and a tool whose sign-in needs its own
       // step has to say what that step is. "Unknown" is allowed and honest; missing is not.

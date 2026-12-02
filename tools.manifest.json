@@ -1,15 +1,14 @@
 {
   "specVersion": 1,
   "kind": "dazzer-tool-support",
-  "note": "The same facts as docs/install.md, in a shape a screen can render. A gate keeps the commands in the two identical: edit both or neither. The connection, the reminder sentences and how often the check-first reminder arrives are written from source/ by scripts/generate.mjs.",
+  "note": "The same facts as docs/install.md, in a shape a screen can render. A gate keeps the commands in the two identical: edit both or neither. The connection, the account connector's name, the reminder sentences and how often the check-first reminder arrives are written from source/ by scripts/generate.mjs.",
   "connection": {
     "url": "https://graph.dazzer.io/mcp",
     "serverName": "dazzer",
     "marketplace": "dazzer-io/dazzer-plugin",
     "repository": "https://github.com/dazzer-io/dazzer-plugin.git",
     "remindersPlugin": "dazzer@dazzer",
-    "connectionPlugin": "dazzer-connect@dazzer",
-    "panelPlugin": "dazzer-plate@dazzer"
+    "connectorName": "claude.ai Dazzer"
   },
   "reminders": [
     {
@@ -34,6 +33,18 @@
       "seenOn": "before you answer - how often it arrives depends on your tool",
       "provesInstalled": true,
       "text": "[Dazzer] Before answering anything your Brain may already know, recall it - answer from what is recorded, not from assumption. If you cannot reach the Brain, say so plainly - never present files, transcripts or guesses as what it holds. As real decisions accumulate in this session, checkpoint your progress so a context reset cannot lose your place."
+    },
+    {
+      "id": "recallLine",
+      "seenOn": "in Claude Code, beside a message Dazzer was asked about and did not answer",
+      "provesInstalled": true,
+      "text": "[Dazzer] If no answer from Dazzer recall for this message is already in front of you, call Dazzer recall with this message before you answer, to see what this person and their team have recorded that applies to it."
+    },
+    {
+      "id": "connectLine",
+      "seenOn": "in Claude Code, beside each message, while no Dazzer connection is listed in the chat",
+      "provesInstalled": true,
+      "text": "[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat how to connect it: on their Claude account, Customize > Connectors > + Add > Add custom connector, named Dazzer, at https://graph.dazzer.io/mcp, then Connect and sign in, and start a new chat; on a Team or Enterprise plan an Owner adds it first, under Organization settings > Connectors, and they then click Connect. With no Claude account, they run claude mcp add --transport http dazzer --scope user https://graph.dazzer.io/mcp in a terminal, then sign in from /mcp."
     },
     {
       "id": "resume",
@@ -62,17 +73,38 @@
       "installReminders": {
         "steps": [
           {
-            "kind": "run",
-            "where": "claude",
-            "command": "/plugin marketplace add dazzer-io/dazzer-plugin"
-          },
-          {
-            "kind": "run",
-            "where": "claude",
-            "command": "/plugin install dazzer@dazzer"
+            "kind": "choose",
+            "where": "claude-account",
+            "from": "Customize > Plugins > Add > Add marketplace, given dazzer-io/dazzer-plugin; then the Discover tab, and Add",
+            "label": "Dazzer"
           }
         ],
-        "note": "Typed into Claude itself, not into your shell."
+        "note": "In Claude on the web or in the desktop app, after the Dazzer connector is added on the same Claude account. No terminal: the plugin reaches Claude Code from the account on its own.",
+        "plans": {
+          "needs": "Plugins need a paid Claude plan: Pro, Max, Ultra, Team or Enterprise.",
+          "source": "https://support.claude.com/en/articles/13837440-use-plugins-in-claude (read 2 Dec 2026: \"Plugins are available to all paid plans (Pro, Max, Ultra, Team, Enterprise).\")"
+        },
+        "team": {
+          "when": "A Team or Enterprise plan whose organization limits which marketplaces can be added",
+          "note": "Claude refuses a marketplace the organization does not allow; an Owner says which are permitted.",
+          "source": "https://support.claude.com/en/articles/13837440-use-plugins-in-claude (read 2 Dec 2026)"
+        },
+        "alternative": {
+          "when": "Claude Code with no Claude account, or a person who prefers typing it",
+          "steps": [
+            {
+              "kind": "run",
+              "where": "claude",
+              "command": "/plugin marketplace add dazzer-io/dazzer-plugin"
+            },
+            {
+              "kind": "run",
+              "where": "claude",
+              "command": "/plugin install dazzer@dazzer"
+            }
+          ],
+          "note": "Typed into Claude itself, not into your shell."
+        }
       },
       "runLog": {
         "kind": "run",
@@ -89,11 +121,17 @@
         {
           "id": "desktop-app",
           "label": "The desktop app",
-          "installableHere": false,
-          "note": "Install it from a terminal with the same two lines. The app and the terminal share one set of settings, so it appears in the app on your next conversation. The install command does not exist inside the app, so this genuinely needs a terminal once — even if you never otherwise open one."
+          "installableHere": true,
+          "note": "Added from the Claude account, the plugin appears in the app's Claude Code chats too. Only the typed alternative needs a terminal, because its install command does not exist inside the app."
         }
       ],
-      "recallArrives": "once a session"
+      "recallArrives": "every message",
+      "limits": [
+        "The check before each message and the pick-up after a compaction run in the plugin's module, which asks Dazzer only when a Dazzer connection is listed in the chat: one Claude Code reports at Dazzer's address, or the account connector named Dazzer, never one only because its name holds Dazzer. While Dazzer is still connecting it gives the AI the fixed line to ask Dazzer itself, while it waits for a sign-in a line asking the person to sign in, and only with no Dazzer connection at all, never on a chat's first message, one line on how to connect, so no message shows a hook error. Moved there from hooks that called the connector by name on 2 Dec 2026, and proven with Claude Code's own plugin test; not yet watched in a live chat.",
+        "Claude Code lists the account's connectors after a chat starts, so the module holds a new chat's first message until Dazzer is listed, for at most its Startup hold option in /config (4 s by default), 0 for none. With a 1.5 s wait the module answered the first message in 2 of 8 timing runs, giving up just before the connector was ready, so the default rose to 4 s; with it the module answered the first message in 8 of 8 timing runs (plugin at f28d530, 2 Dec 2026). A connector listed after the hold gets the fixed line on the first message, never the line on how to connect.",
+        "After a compaction, Dazzer's answer to resume arrives with the next message you send. Where an organization manages Claude Code, Claude Code passes a user's hooks on a compaction over, so there it does not arrive.",
+        "The plate pane comes with the plugin: type /plate."
+      ]
     },
     {
       "id": "codex",
@@ -102,9 +140,9 @@
       "describedAs": "OpenAI’s coding tool",
       "status": "supported",
       "reminders": {
-        "recall": "works",
-        "capture": "works",
-        "resume": "works"
+        "recall": "not-delivered",
+        "capture": "not-delivered",
+        "resume": "not-delivered"
       },
       "installReminders": {
         "steps": [
@@ -119,7 +157,7 @@
             "command": "codex plugin add dazzer@dazzer"
           }
         ],
-        "note": "Codex asks you to approve a plugin's reminders before it will run them. If nothing appears in the run history, that approval is the first thing to check."
+        "note": "This adds Dazzer's rules as the plugin's skills. The plugin's hooks file lists a module, a key Codex is not known to accept, so whether Codex runs any of its reminders has not been watched, and none is promised."
       },
       "runLog": {
         "kind": "run",
@@ -127,7 +165,10 @@
         "command": "tail ~/.codex/plugins/data/dazzer-dazzer/capture/receipts.jsonl",
         "proven": "found on a real machine, holding lines that name this tool"
       },
-      "recallArrives": "once a session"
+      "recallArrives": "does not arrive",
+      "limits": [
+        "Codex reads the same hooks file as Claude Code. That file lists the plugin's module, which Codex does not run, and a tool that meets a key it does not know may drop the whole file, so the prompt to save is not promised in Codex until it is watched running there. Dazzer's rules reach Codex as the plugin's skills, and Dazzer itself through the connection added with codex mcp add."
+      ]
     },
     {
       "id": "copilot",
@@ -302,7 +343,7 @@
         "resume": "impossible"
       },
       "limits": [
-        "Claude's chat apps and the web app have no moment at the end of a reply for anything to run. There the bundled skill carries the same intent as plain text, and reaching your Brain works exactly the same."
+        "Claude's chat apps run no hooks, so no note arrives at any moment. The Dazzer plugin's skills carry Dazzer's rules there, and the Dazzer connector on the Claude account reaches the Brain."
       ],
       "useInstead": "claude-code"
     }
@@ -311,106 +352,136 @@
     "conditional": true,
     "askFirst": "Nothing — run it whether or not you already have Dazzer.",
     "skipWhen": "Never.",
-    "warning": "You will be asked to sign in again afterwards. That is the point: installing does not sign you in, and the sign-in is what was missing.",
-    "note": "Everything above adds the reminders. They do not reach your Brain by themselves, so a tool with the reminders and no connection has an AI being told to check something it cannot open. One line per tool below, in that tool's own wording.",
+    "warning": "Adding the connection does not sign you in by itself: each tool's sign-in below says when and how.",
+    "note": "Everything above adds Dazzer's rules and reminders. They do not reach your Brain by themselves, and no plugin carries a connection: on a Claude account you add the Dazzer connector, and every other tool adds Dazzer by its address, https://graph.dazzer.io/mcp, in the tool itself. One step per tool below, in that tool's own wording, from that tool's own page.",
     "byTool": {
       "claude-code": {
-        "kind": "run",
-        "where": "claude",
-        "command": "/plugin install dazzer-connect@dazzer",
-        "proven": "run on a clean Claude Code; it registers the connection and asks to sign in"
+        "kind": "choose",
+        "where": "claude-account",
+        "from": "Customize > Connectors > + Add > Add custom connector, named as written here, at the address in connection.url; then Add, and Connect to sign in",
+        "label": "Dazzer",
+        "note": "Named as written here: where Claude Code states no address for the connector, the plugin's module knows Dazzer by this name. Written from source/manifest.json's connection.connectorName. On a Pro or Max plan; on a Team or Enterprise plan, see team.",
+        "source": "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp (read 2 Dec 2026: \"Navigate to Customize > Connectors. Click “+ Add” then “Add custom connector.”\")",
+        "team": {
+          "when": "A Team or Enterprise plan: only an Owner or Primary Owner adds a custom connector (on Enterprise, also a role that includes Manage access to Libraries), and each member then connects to it",
+          "owner": {
+            "kind": "choose",
+            "where": "claude-account",
+            "from": "Organization settings > Connectors > Add > Custom > Web, named as written here, at the address in connection.url; then Add",
+            "label": "Dazzer"
+          },
+          "member": {
+            "kind": "choose",
+            "where": "claude-account",
+            "from": "Customize > Connectors, the connector named as written here; then Connect to sign in",
+            "label": "Dazzer"
+          },
+          "source": "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp (read 2 Dec 2026: \"Navigate to Organization settings > Connectors.\", and for members \"Click “Connect” to authenticate\")"
+        },
+        "alternative": {
+          "when": "Claude Code with no Claude account",
+          "kind": "run",
+          "where": "terminal",
+          "command": "claude mcp add --transport http dazzer --scope user https://graph.dazzer.io/mcp",
+          "source": "https://code.claude.com/docs/en/mcp.md (read 2 Dec 2026: \"claude mcp add --transport http <name> <url>\", and \"--scope user\" for every project)"
+        },
+        "proven": null
       },
       "codex": {
         "kind": "run",
         "where": "terminal",
-        "command": "codex plugin add dazzer-connect@dazzer",
-        "proven": "run on a clean Codex; `codex mcp list` then shows dazzer with a sign-in waiting"
+        "command": "codex mcp add dazzer --url https://graph.dazzer.io/mcp",
+        "source": "https://developers.openai.com/codex/mcp (read 2 Dec 2026: \"codex mcp add example --url https://mcp.example.com\")",
+        "proven": null
       },
       "copilot": {
         "kind": "run",
         "where": "terminal",
-        "command": "copilot plugin install dazzer-connect@dazzer",
+        "command": "copilot mcp add --transport http dazzer https://graph.dazzer.io/mcp",
+        "source": "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers (read 2 Dec 2026: \"copilot mcp add --transport http SERVER-NAME URL\")",
         "proven": null
       },
       "antigravity": {
-        "kind": "run",
-        "where": "terminal",
-        "command": "agy plugin install ./dazzer-plugin/plugins/dazzer-connect",
+        "kind": "choose",
+        "where": "antigravity",
+        "from": "… at the top of the agent side panel > MCP Servers > Manage MCP Servers > View raw config, then under mcpServers an entry named as written here whose serverUrl is the address in connection.url; the file is ~/.gemini/config/mcp_config.json",
+        "label": "dazzer",
+        "source": "https://antigravity.google/docs/mcp (read 2 Dec 2026: \"Click Manage MCP Servers. Click View raw config.\", and \"Set the server's endpoint in serverUrl\")",
         "proven": null
       },
       "cursor": {
         "kind": "choose",
         "where": "cursor",
-        "from": "/add-plugin",
-        "label": "dazzer-connect",
+        "from": "~/.cursor/mcp.json, under mcpServers, an entry named as written here whose url is the address in connection.url",
+        "label": "dazzer",
+        "source": "https://cursor.com/docs/context/mcp (read 2 Dec 2026, served from docs.grok.com/build/agents-window/mcp: \"Create ~/.cursor/mcp.json in your home directory for tools in every project\", and a remote server as \"url\")",
         "proven": null
       },
       "devin": {
         "kind": "run",
         "where": "terminal",
-        "command": "devin plugins install dazzer-io/dazzer-plugin#plugins/dazzer-connect",
+        "command": "devin mcp add -s user dazzer https://graph.dazzer.io/mcp",
+        "source": "https://docs.devin.ai/cli/extensibility/mcp/configuration.md (read 2 Dec 2026: \"devin mcp add -s user <name> <URL>\")",
         "proven": null
       }
     },
     "signInByTool": {
       "claude-code": {
-        "when": "on-restart",
-        "where": "claude",
-        "note": "Only a machine that has never had Dazzer gets a sign-in during the install. On every other machine nothing happens at all — watched, 2026-08-10. Close the tool and start it again, then sign in when it asks. If it does not ask, open the sign-in list yourself.",
-        "proven": "watched: already installed, so the install was silent and no sign-in ever appeared"
+        "when": "during-install",
+        "where": "claude-account",
+        "note": "Adding the connector opens Dazzer's sign-in. That one sign-in is meant to serve Claude chat, Cowork and Claude Code on the same account; that Claude Code needs no second one has not yet been watched. With the typed alternative, type /mcp in Claude Code, choose dazzer, and sign in.",
+        "proven": null
       },
       "codex": {
         "when": "own-step",
         "kind": "run",
         "where": "terminal",
         "command": "codex mcp login dazzer",
-        "note": "Nothing appears when the connection installs. Without this the first thing that reaches your Brain fails, quietly.",
-        "proven": "watched on a clean Codex"
+        "note": "Nothing appears when the connection is added. Without this the first thing that reaches your Brain fails, quietly.",
+        "source": "https://developers.openai.com/codex/mcp (read 2 Dec 2026: \"For a server that supports OAuth, run codex mcp login <server-name>\")",
+        "proven": "watched on a clean Codex, for the retired plugin's connection"
       },
       "copilot": {
-        "when": "on-restart",
+        "when": "unknown",
         "where": "terminal",
-        "note": "Close the tool and start it again, then sign in when it asks. Watched, 2026-08-10: the sign-in appeared on the next start, not during the install.",
-        "proven": "watched: sign-in appeared the next time the tool was started"
+        "note": "Copilot's page says a server added this way is available at once, with no restart. When its sign-in appears for Dazzer has not been watched; for the retired plugin's connection it appeared the next time Copilot started (10 Aug 2026).",
+        "proven": null
       },
       "devin": {
-        "when": "on-restart",
+        "when": "own-step",
+        "kind": "run",
         "where": "terminal",
-        "note": "Close the tool and start it again, then sign in when it asks. Watched, 2026-08-10: it signed in without asking and worked. If yours does ask, this is when.",
-        "proven": "watched: signed in silently on first use and reached the Brain"
+        "command": "devin mcp login dazzer",
+        "note": "Opens Dazzer's sign-in in your browser.",
+        "source": "https://docs.devin.ai/cli/extensibility/mcp/configuration.md (read 2 Dec 2026: \"devin mcp login <name>      # Authenticate with a server via OAuth\")",
+        "proven": null
       },
       "antigravity": {
-        "when": "on-restart",
-        "where": "terminal",
-        "note": "Close the tool and start it again, then sign in when it asks. Watched, 2026-08-10: it never reached the Brain at all. If asking it what your Brain knows comes back with anything other than real records, it is not signed in.",
+        "when": "unknown",
+        "where": "antigravity",
+        "note": "Antigravity's page says remote servers sign in through automatic OAuth flows; when the sign-in appears for Dazzer has not been watched. If asking it what your Brain knows comes back with anything other than real records, it is not signed in.",
         "proven": null
       },
       "cursor": {
-        "when": "on-restart",
+        "when": "unknown",
         "where": "cursor",
-        "note": "Close the tool and start it again, then sign in when it asks. Not established on this tool.",
+        "note": "Cursor's page says it supports OAuth for servers that need it; when the sign-in appears for Dazzer has not been watched.",
         "proven": null
       }
     }
   },
   "panel": {
     "what": "Your plate from your Dazzer board in a pane beside the chat: the day and its counts, four tabs (needs you, waiting, coming up, later), a card per item with a tag saying why it is there, what it is part of, who it is from and when it last moved, and later as groups you can open (the 30 largest, then how many more).",
-    "plugin": "dazzer-plate@dazzer",
+    "plugin": "dazzer@dazzer",
     "tools": [
       "claude-code"
     ],
-    "steps": [
-      {
-        "kind": "run",
-        "where": "claude",
-        "command": "/plugin install dazzer-plate@dazzer"
-      }
-    ],
-    "note": "Typed into Claude itself, after the two Claude Code lines. On the desktop app, install it from a terminal the same way; the app picks it up on your next conversation.",
+    "steps": [],
+    "note": "Comes with the Dazzer plugin in Claude Code, nothing more to install: type /plate. It was a plugin of its own, dazzer-plate, until 2 Dec 2026.",
     "open": "/plate",
     "opensOnlyWhenAsked": true,
     "reads": "Through the Dazzer connection Claude Code already has, directly, where Claude Code lets it; it carries none of its own, holds no credentials and writes nothing.",
-    "withoutConnection": "The pane says Dazzer was not found here, and how to connect it. It looks only among the tools the session has right now.",
+    "withoutConnection": "The pane says Dazzer was not found here, and how to add the Dazzer connector on your Claude account. It looks only among the tools the session has right now.",
     "turnOff": "Set its Plate pane option to off in /config, and there is no /plate at all.",
     "finds": "Only a server offering both recall and track, so the person's words, time zone and the pane's name never go to any other server.",
     "keeps": "The last plate it read, and each later group it read until the next Refresh or until a plate arrives with that group's count changed, in the session's own memory only, for the time shown when a read fails and so a group opened again is not read again. Nothing is saved to disk and nothing is shared with another session or account.",
@@ -433,7 +504,7 @@
     ]
   },
   "keepCurrent": {
-    "why": "Nothing updates on its own. Sources like ours have automatic updating switched off by default, so a person stays on whatever version they first installed until they do something about it.",
+    "why": "A plugin added from the Claude account updates itself. Added by typed lines, nothing updates on its own: Claude Code leaves automatic updating off for a marketplace like ours by default, so a person stays on whatever version they first installed until they switch it on or update.",
     "byTool": {
       "claude-code": {
         "kind": "run",
@@ -446,24 +517,17 @@
           {
             "kind": "run",
             "command": "claude plugin update dazzer@dazzer"
-          },
-          {
-            "kind": "run",
-            "command": "claude plugin update dazzer-connect@dazzer"
-          },
-          {
-            "kind": "run",
-            "command": "claude plugin update dazzer-plate@dazzer"
           }
         ],
-        "note": "All of them, in that order, then restart. The first refreshes the list of what exists and does NOTHING to the plugin being used - it prints a success message either way, which is how a person ran it, restarted, and got the old behaviour back. Only the update lines move the version actually in use. Drop the third where the connection was never installed separately, and the fourth where the plate pane was never installed. To stop doing it by hand, open the plugin panel with /plugin, go to Marketplaces, choose dazzer, turn on auto-update.",
-        "proven": "watched: 0.8.3 to 0.9.0 on a real machine, after the marketplace command had reported success and changed nothing"
+        "note": "Added from the Claude account, the plugin updates itself and nothing here is needed. For the typed alternative, switch updates on once: type /plugin, go to Marketplaces, choose dazzer, and turn on auto-update; an admin can switch it on for everyone by setting \"autoUpdate\": true on the dazzer entry of extraKnownMarketplaces in managed settings. The marketplace file itself has no field for it. Or update by hand: both lines, in that order, then restart. The first refreshes the list of what exists and does NOTHING to the plugin being used - it prints a success message either way, which is how a person ran it, restarted, and got the old behaviour back. Only the second moves the version actually in use.",
+        "proven": "watched: 0.8.3 to 0.9.0 on a real machine, after the marketplace command had reported success and changed nothing",
+        "source": "https://code.claude.com/docs/en/plugins/host-marketplace.md (read 2 Dec 2026: \"Background auto-update is off for your marketplace by default, and marketplace.json has no field to turn it on.\")"
       },
       "antigravity": {
         "kind": "run",
         "where": "terminal",
         "command": "git -C dazzer-plugin pull",
-        "note": "Then run the same three install lines again against the refreshed copy.",
+        "note": "Then run the two agy install lines again against the refreshed copy.",
         "proven": null
       },
       "cursor": {

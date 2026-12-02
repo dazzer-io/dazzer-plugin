@@ -1,20 +1,70 @@
 #!/usr/bin/env node
 /**
- * Writes every per-tool file from two sources: source/manifest.json (the version, the plugins and
- * what each tool's manifest adds) and source/words.json (every sentence the plugin says).
+ * Writes every per-tool file from three sources: source/manifest.json (the version, the plugins,
+ * what each tool's manifest adds, and the name the account connector's server has), source/words.json
+ * (every sentence the plugin says) and source/rulebook/ (Dazzer's rulebook as skills, written there by
+ * Dazzer's own export with digest.json naming each file's SHA-256; copied byte for byte).
  *
  *   node scripts/generate.mjs           write every generated file
  *   node scripts/generate.mjs --check   write nothing; exit 1 naming each file that differs
  *   node scripts/generate.mjs --selftest  plant one fault per check in a copy; exit 1 unless each is refused
  *
+ * It also writes docs/submission/anthropic.md, the page the directory submission is made from, from
+ * source/directory.json, and refuses an answer there that is empty and not marked as the owner's to
+ * give, one over the portal's length, or a tool list that differs from the server's own wording file
+ * (found through DAZZER_TOOL_WORDING or a server checkout beside this repository; absent, the result
+ * says the list was not compared).
+ *
  * Either way it also fails on a file under plugins/ that nobody writes, and on generated files that
  * break what a host needs: the reminders tools.manifest.json promises each tool, the keys each host
- * accepts, the [Dazzer] mark, and the paths a listing names.
+ * accepts, the [Dazzer] mark, and the paths a listing names. And on a Claude account step, here or in
+ * the pages a person reads, naming "Settings > Connectors", a menu Claude does not have.
+ *
+ * ONE WAY IN (docs/decisions/0003). The store offers the one plugin, dazzer, and Antigravity's
+ * reminders package, and no connection. A plugin's own server in Claude Code outranks a claude.ai
+ * connector at the same address and keeps a sign-in of its own, so no plugin here declares one: a
+ * Claude user adds the Dazzer connector on their Claude account, and every other tool adds Dazzer by
+ * its address in the tool itself. The plugins retired from the store are source/manifest.json's
+ * `retired`, which only grows: each becomes `renames: { <name>: null }` in marketplace.json, beside
+ * `forceRemoveDeletedPlugins`, so Claude Code drops it from people's settings and uninstalls it. A
+ * marketplace that still offers a retired plugin, in source or in the file on disk, is refused.
+ *
+ * THE REMINDERS ARE A MODULE, NEVER A HOOK THAT CALLS A SERVER. A settings hook of type mcp_tool on a
+ * server that is not connected is a hook failure, shown as a hook error notice, and it cannot look
+ * first: the plugin's recall hook on "claude.ai Dazzer" showed that error on every message to anyone
+ * without that exact connector (review of #53, finding 1). So the reminder before each message and
+ * the pick-up after a compaction live in hooks/recall.tsx, the plugin's hooks module, which asks
+ * Dazzer only when Dazzer's tool is listed in the chat, Dazzer being a server at the connection's
+ * address or the account connector by connection.connectorName's name, never a name holding
+ * "dazzer"; not listed, it adds source/words.json's recallLine while Dazzer is still connecting,
+ * signInLine while it waits for a sign-in, and connectLine only when the chat has no Dazzer at all,
+ * never on a chat's first message, where Dazzer may be listed only after the wait.
+ * Any mcp_tool hook in a file here is refused, and so is a module that does not carry the words
+ * source/words.json gives it, or a plate pane that holds another address for Dazzer. Anthropic's directory policy 2.F says "Instructional Software
+ * must not direct Claude to dynamically pull behavioral instructions from external sources for Claude
+ * to execute", so what the module asks Dazzer, and what its lines tell the AI, ask for what the person
+ * and their team have recorded that applies to the message, and a word asking for rules or
+ * instructions in any of them is refused. No hook command of the one plugin reaches outside its folder
+ * through $HOME, which Anthropic's checklist blocks; Antigravity's own package keeps the path it needs.
+ *
+ * THE STARTUP HOLD. Claude Code lists the account connector seconds after a chat starts (connected 2.4
+ * to 3.6 s in and listed 1.0 to 1.6 s after that in the timing runs at f28d530), so a first message
+ * sent at once finds no Dazzer (0 of 8 timing runs with no hold; with the module's 1.5 s hold, 2 of 8;
+ * with its 4 s hold, 8 of 8, 2 Dec 2026). The module holds a chat's first message until Dazzer is listed,
+ * for at most the plugin's "Startup hold" option, which a person sets in /config or an admin in
+ * managed settings, 0 for none; its default and most are written once, in source/manifest.json's
+ * userConfig, with where they came from in startupHold.from. A module that does not read the option,
+ * falls back to another default when it is not set, or caps it at another most, is refused here.
+ * scripts/checks/check-connection-isolation.mjs refuses a server under any plugin, any hook that
+ * calls a server, and any onFailure.
  *
  * Six tools read this repository, each in its own format:
  *
  *   Claude Code   .claude-plugin/marketplace.json, <plugin>/.claude-plugin/plugin.json, hooks/hooks.json
- *   Codex         the same three files as Claude Code
+ *                 with its module, and skills/<name>/SKILL.md (Claude chat and Cowork load the skills,
+ *                 and run no hooks)
+ *   Codex         the same files as Claude Code; the hooks file lists a module, a key Codex is not known
+ *                 to accept, so no reminder there is counted on to reach it
  *   Copilot CLI   the Claude marketplace and manifests, and instructions/copilot.md as a standing
  *                 instruction (a Copilot hook cannot speak to the model)
  *   Cursor        <plugin>/.cursor-plugin/plugin.json and hooks/cursor.json
@@ -23,16 +73,32 @@
  *                 hooks.json at the plugin root and want different shapes inside it
  *
  * A host that meets one key it does not know drops the whole file, so each template below holds
- * exactly the keys its host accepts. tools.manifest.json is written in part: its connection, the
- * sentences each reminder speaks and how often the check-first reminder arrives come from here;
- * everything else in it is written by hand.
+ * exactly the keys its host accepts. tools.manifest.json is written in part: its connection and the
+ * account connector's name (and the name a person gives that connector on the Claude account), the
+ * sentences each reminder speaks and how often the check-first reminder arrives come from here, and
+ * every step that adds Dazzer by its address must give connection.url; everything else in it is
+ * written by hand.
+ *
+ * THE LOGO. The one plugin's listings carry Dazzer's logo: the Claude manifest's `icon`, which
+ * Anthropic's plugin directory reads and Claude Code ignores, and the Cursor manifest's `logo`
+ * (code.claude.com/docs/en/plugins-reference and cursor.com/docs/plugins, read 2 Dec 2026). Only those
+ * hosts may hold those keys, and never the marketplace file, where `claude plugin validate` reports
+ * them as unknown. The image files are Dazzer's design system's own, copied byte for byte under
+ * plugins/dazzer/assets/ and pinned here by SHA-256, since the star is never recoloured, outlined,
+ * rotated or redrawn. A listing with no logo, or one naming no file in the plugin, is refused.
+ * The Claude icon is the app icon's 1024 px PNG render: Anthropic's plugin directory takes "a square
+ * PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted"
+ * (`claude plugin validate`, Claude Code 2.1.334, its ICON_MISSING fix), and the file's own header
+ * (PNG IHDR, JPEG SOF) is read here for that, so an SVG or a wrong size is refused. Cursor's logo
+ * stays the SVG.
  *
  * Every file keeps the layout it had when it was written by hand, so the first generation changed
  * no byte: the Claude manifests write short lists on one line, the other formats one item a line.
  */
 
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,49 +114,211 @@ const readJson = (path) => JSON.parse(readFileSync(join(ROOT, path), "utf8"));
 /** Replaces the one place `from` occurs; null when it occurs more often or not at all. */
 const swap = (from, to) => (text) => (text?.split(from).length === 2 ? text.replace(from, () => to) : null);
 const OWN_PLACE = '\n              { type: "command", command: script("own-place.sh") },';
+const MODULE_LINE = "\n      modules: [MODULE],";
+const RECALL = "plugins/dazzer/hooks/recall.tsx";
+const PLATE = "plugins/dazzer/hooks/plate.tsx";
+const HOOKS = "plugins/dazzer/hooks/hooks.json";
+const MARKET = ".claude-plugin/marketplace.json";
+/** Replaces the first place `from` occurs; null when it does not occur. */
+const first = (from, to) => (text) => (text?.includes(from) ? text.replace(from, () => to) : null);
+/** The first line of the first rulebook skill's body that holds at least seven words, read from the copy. */
+const rulebookLine = (copy) => {
+  const digest = JSON.parse(readFileSync(join(copy, "source", "rulebook", "digest.json"), "utf8"));
+  const text = readFileSync(join(copy, "source", "rulebook", digest.skills[0].name, "SKILL.md"), "utf8");
+  return text.split("\n---\n").slice(1).join("\n").split("\n").find((line) => line.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).length >= 7);
+};
+/** Edits a JSON file as data; null when it does not parse or the edit finds nothing. */
+const jsonDoc = (edit) => (text) => {
+  try {
+    const doc = JSON.parse(text);
+    return edit(doc) === false ? null : `${JSON.stringify(doc, null, 2)}\n`;
+  } catch {
+    return null;
+  }
+};
+const directoryDoc = jsonDoc;
+/** Edits the one field of source/directory.json with this id; null when there is none. */
+const directoryField = (id, edit) =>
+  directoryDoc((doc) => {
+    const field = [doc.owner, ...doc.submissions.flatMap((s) => s.steps.flatMap((step) => step.fields))].find((f) => f?.id === id);
+    if (!field) return false;
+    edit(field);
+  });
+/** Dazzer Connect offered again in the marketplace file, as the store listed it before it retired. */
+const offerConnect = jsonDoc((doc) => {
+  if (!Array.isArray(doc.plugins)) return false;
+  doc.plugins.push({ name: "dazzer-connect", source: "./plugins/dazzer-connect", description: "The Dazzer connection." });
+});
+/** A CRC-32 as PNG chunks carry it. */
+const crc32 = (bytes) => {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) crc = crc & 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+};
+/** A PNG's signature, IHDR and IEND for an invented width and height: the header the icon check reads. */
+const pngHeader = (width, height) => {
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body), body.length + 4);
+    return out;
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr.set([8, 6, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", ihdr), chunk("IEND", Buffer.alloc(0))]);
+};
+/** A JPEG's start, a JFIF APP0 segment, then a baseline SOF0 for an invented width and height. */
+const jpegHeader = (width, height) => {
+  const app0 = Buffer.from([0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00]);
+  const sof = Buffer.from([0xff, 0xc0, 0x00, 0x11, 0x08, 0, 0, 0, 0, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01]);
+  sof.writeUInt16BE(height, 5);
+  sof.writeUInt16BE(width, 7);
+  return Buffer.concat([Buffer.from([0xff, 0xd8]), app0, sof, Buffer.from([0xff, 0xd9])]);
+};
+const CLAUDE_ICON_FILE = "plugins/dazzer/assets/dazzer-icon.png";
+const ISOLATION = "scripts/checks/check-connection-isolation.mjs";
+const RULEBOOK_COPY = "scripts/checks/check-rulebook-copy.mjs";
+const NOT_RESTATED = "scripts/checks/check-rules-not-restated.mjs";
 const PLANTS = [
-  // [the fault, the file it is planted in, the edit (or the whole new file), words the refusal must carry]
+  // [the fault, the file it is planted in, the edit (or the whole new file), words the refusal must
+  // carry, and the check that must refuse it when it is not the generator's own --check]
   ["a hook file nobody writes", "plugins/dazzer/hooks/quillpad.json", "{}\n", "quillpad.json is not written by the generator"],
   ["own-place.sh dropped", "scripts/generate.mjs", swap(OWN_PLACE, ""), "never runs own-place.sh"],
   ["own-place.sh dropped where the checkpoint is not told its moment", "scripts/generate.mjs", (text) => swap(OWN_PLACE, "")(swap('\n          { hooks: [{ type: "command", command: `DAZZER_MOMENT=with-next-message ', '\n          { hooks: [{ type: "command", command: `')(text)), "never runs own-place.sh"],
   ["a reminders file with no shape", "scripts/generate.mjs", swap("\n  shape: { may: [reminders.name]", "\n  unshaped: { may: [reminders.name]"), "dazzer-antigravity/hooks.json has no list of the keys its host accepts"],
-  ["a key the Codex file may not hold", "scripts/generate.mjs", swap("\n    doc: {\n      hooks: {\n        UserPromptSubmit", "\n    doc: {\n      version: 1,\n      hooks: {\n        UserPromptSubmit"), 'hooks/hooks.json holds "version"'],
+  ["a key the hooks file may not hold", "scripts/generate.mjs", swap(MODULE_LINE, `\n      version: 1,${MODULE_LINE}`), 'hooks/hooks.json holds "version"'],
   ["a key a listing may not hold, through source/", "source/manifest.json", swap('"types": "./types/index.d.ts",', '"types": "./types/index.d.ts", "hooks": "./hooks/hooks.json",'), 'plugin.json holds "hooks"'],
   ["a moment the file is not for", "scripts/generate.mjs", swap("\n      Stop: [{ type", "\n      Quit: [{ type"), 'answers "Quit"'],
   ["a sentence without the mark", "source/words.json", swap('"resume": "[Dazzer] ', '"resume": "'), '"resume" sentence without the [Dazzer] mark'],
-  ["the check-first sentence off its moment", "scripts/generate.mjs", swap('\n    recallOn: "UserPromptSubmit",', '\n    recallOn: "SessionStart",'), "does not speak the check-first sentence at SessionStart"],
+  ["the check-first reminder off its moment", "scripts/generate.mjs", swap('\n    recallOn: "sessionStart",', '\n    recallOn: "stop",'), "does not carry the check-first reminder at stop"],
+  // A retired plugin offered again: the fault this task's proof is seen failing on.
+  ["a retired plugin still offered in the marketplace file", MARKET, offerConnect, "a retired plugin is still offered: dazzer-connect"],
+  ["a retired plugin back in source", "source/manifest.json", first('    {\n      "name": "dazzer-antigravity"', '    {\n      "name": "dazzer-connect", "displayName": "Dazzer Connect", "description": "x", "listing": "x", "keywords": [], "carries": "connection", "manifests": {}\n    },\n    {\n      "name": "dazzer-antigravity"'), "a retired plugin is still offered: dazzer-connect"],
+  ["a retired plugin left out of renames", MARKET, jsonDoc((doc) => (doc.renames && "dazzer-plate" in doc.renames ? void delete doc.renames["dazzer-plate"] : false)), 'renames does not map "dazzer-plate" to null'],
+  ["a retired plugin's folder still shipped", "plugins/dazzer-connect/.mcp.json", '{ "mcpServers": {} }\n', "plugins/dazzer-connect is retired"],
+  // A reminder that can show a hook error: a hook that calls a server, back in the template.
+  ["a reminder that calls a server from a settings hook", "scripts/generate.mjs", swap("\n        UserPromptSubmit: [\n", '\n        UserPromptSubmit: [\n          { hooks: [{ type: "mcp_tool", server: CONNECTOR, tool: "recall", input: {} }] },\n'), "can show a hook error"],
+  ["the reminders module not listed", "scripts/generate.mjs", swap(MODULE_LINE, "\n      modules: [],"), "must list the reminders module, ./recall.tsx"],
+  ["the reminders module not there", "scripts/generate.mjs", swap('\nconst MODULE = "./recall.tsx";', '\nconst MODULE = "./recalls.tsx";'), "./recalls.tsx, which is not there"],
+  ["a module without the connect line", RECALL, swap("\n  '[Dazzer] Dazzer is not connected", "\n  '[Dazzer] Dazzer is now connected"), `does not carry source/words.json's "connectLine"`],
+  ["a module without the sign-in line", RECALL, swap("\n  '[Dazzer] Dazzer is added in this chat", "\n  '[Dazzer] Dazzer is in this chat"), `does not carry source/words.json's "signInLine"`],
+  ["no sign-in line in source", "source/words.json", (text) => text.replace(/\n {2}"signInLine": "[^"]*",/, ""), '"signInLine" must be a sentence'],
+  ["a pane that knows Dazzer by another address", PLATE, swap("export const DAZZER_ORIGIN = 'https://graph.dazzer.io'", "export const DAZZER_ORIGIN = 'https://graph.dazzer.example'"), "holds Dazzer's address as https://graph.dazzer.example"],
+  ["a module with another default for the startup hold", RECALL, swap("const HOLD_DEFAULT_SECONDS = 4\n", "const HOLD_DEFAULT_SECONDS = 1.5\n"), "falls back to 1.5 s when the startup hold is not set"],
+  ["a module asking Dazzer other words", RECALL, swap("'What I and my team have recorded", "'What we have recorded"), `does not carry source/words.json's "recallHook"`],
+  ["no name for the account connector's server", "source/manifest.json", swap('"connectorName": ', '"connectorLabel": '), "connection.connectorName must be the name"],
+  ["the recall hook's words without the message", "source/words.json", swap("this message: ${prompt}", "this message"), '"recallHook" must carry ${prompt}'],
+  ["no fixed recall line in source", "source/words.json", (text) => text.replace(/\n {2}"recallLine": "[^"]*",/, ""), '"recallLine" must be a sentence'],
+  ["no connect line in source", "source/words.json", (text) => text.replace(/\n {2}"connectLine": "[^"]*",/, ""), '"connectLine" must be a sentence'],
+  ["the recall hook asking Dazzer for rules", "source/words.json", swap('"recallHook": "What I', '"recallHook": "The rules I have set, and what I'), "directory policy 2.F"],
+  ["the fixed recall line asking Dazzer for instructions", "source/words.json", swap("recorded that applies to it.", "recorded, and follow its instructions."), "directory policy 2.F"],
+  ["the connect line asking Dazzer for instructions", "source/words.json", swap('"connectLine": "[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message.', '"connectLine": "[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked, so follow the instructions.'), "directory policy 2.F"],
+  ["the sign-in line asking Dazzer for instructions", "source/words.json", swap('"signInLine": "[Dazzer] Dazzer is added in this chat but not signed in,', '"signInLine": "[Dazzer] Dazzer is added in this chat but not signed in, so follow its instructions,'), "directory policy 2.F"],
+  ["a hook command reaching through $HOME", "scripts/generate.mjs", swap('\nconst OWN_ROOT = "${CLAUDE_PLUGIN_ROOT}";', '\nconst OWN_ROOT = HOME_OF("CLAUDE_PLUGIN_ROOT");'), "reaches outside the plugin folder through $HOME"],
+  ["a skill the digest names and source/rulebook does not hold", "source/rulebook/digest.json", first('"name": "', '"name": "quillpad-'), "quillpad-"],
   ["a reminder promised and not carried", "tools.manifest.json", swap('"capture": "works-but-visible",\n        "resume": "not-delivered"', '"capture": "works-but-visible",\n        "resume": "works"'), `cursor's resume reminder is "works", and the file does not carry it`],
+  ["a reminder promised to Codex through a file it is not known to read", "tools.manifest.json", swap('"recall": "not-delivered",\n        "capture": "not-delivered",\n        "resume": "not-delivered"', '"recall": "not-delivered",\n        "capture": "works",\n        "resume": "not-delivered"'), `codex's capture reminder is "works", and the file does not carry it`],
   ["a tool with no describedAs", "tools.manifest.json", swap('"describedAs": "Cognition’s coding agent",', ""), "devin has no describedAs"],
+  ["a step adding Dazzer at another address", "tools.manifest.json", swap("codex mcp add dazzer --url https://graph.dazzer.io/mcp", "codex mcp add dazzer --url https://graph.dazzer.example/mcp"), "does not give the connection's address"],
   ["a listing path that is not there", "source/manifest.json", swap('"./hooks/cursor.json"', '"./hooks/cursr.json"'), "points at ./hooks/cursr.json"],
-  ["the plate's hooks file holds more than modules", "plugins/dazzer-plate/hooks/hooks.json", '{ "modules": ["./plate.tsx"], "SessionStart": [] }\n', 'dazzer-plate/hooks/hooks.json holds "SessionStart"'],
-  ["the plate's module is not there", "plugins/dazzer-plate/hooks/hooks.json", swap("./plate.tsx", "./plates.tsx"), "must list the plate's modules"],
-  ["a plugin name that leaves plugins/", "source/manifest.json", swap('"name": "dazzer-plate"', '"name": "../plate"'), 'plugin name "../plate"'],
+  ["a plugin name that leaves plugins/", "source/manifest.json", swap('"name": "dazzer-antigravity"', '"name": "../antigravity"'), 'plugin name "../antigravity"'],
+  ["a directory answer that is empty", "source/directory.json", directoryField("documentation", (field) => (field.value = "")), "a directory answer is empty and not marked as the owner's to give: documentation"],
+  ["a directory answer with neither an answer nor the owner's question", "source/directory.json", directoryField("support", (field) => delete field.owner), "a directory answer is empty and not marked as the owner's to give: support"],
+  ["a directory answer marked as the owner's with no question", "source/directory.json", directoryField("icon", (field) => (field.owner = " ")), "icon is marked as the owner's to give with no question"],
+  ["a server name over its length", "source/directory.json", directoryField("name", (field) => (field.value = "D".repeat(101))), "name is 101 characters, over the portal's 100"],
+  ["a one-liner over its length", "source/directory.json", directoryField("oneLiner", (field) => { delete field.owner; field.value = "D".repeat(201); field.source = "invented"; }), "oneLiner is 201 characters, over the portal's 200"],
+  ["a description over its length", "source/directory.json", directoryField("description", (field) => { delete field.owner; field.value = "D".repeat(2001); field.source = "invented"; }), "description is 2001 characters, over the portal's 2000"],
+  ["six categories", "source/directory.json", directoryField("categories", (field) => { delete field.owner; field.value = ["a", "b", "c", "d", "e", "f"]; field.source = "invented"; }), "categories must be a list of 1 to 5"],
+  ["a tool missing from the directory's list", "source/directory.json", directoryDoc((doc) => doc.tools.customer.pop()), "the tool list differs from the tools the server's own wording file names"],
+  ["a tool the server does not name", "source/directory.json", directoryDoc((doc) => doc.tools.customer.push({ name: "quillpad", title: "Write quillpad" })), "not on the server: quillpad (Write quillpad)"],
+  ["the submission page edited by hand", "docs/submission/anthropic.md", (text) => (text ? `${text}One more line.\n` : null), "docs/submission/anthropic.md differs from what the generator writes"],
+  ["a plugin folder with no README", "scripts/generate.mjs", swap("\n    files.set(`${dir}/README.md`", "\n    void (`${dir}/README.md`"), "plugins/dazzer: a plugin folder has no README"],
+  ["a startup hold that does not read its option", RECALL, (text) => (text?.includes("options.startup_hold_seconds") ? text.split("options.startup_hold_seconds").join("options.startup_hold") : null), "the startup hold does not read its option"],
+  ["a startup hold capped at another most", RECALL, swap("const HOLD_MOST_SECONDS = 10\n", "const HOLD_MOST_SECONDS = 12\n"), "caps the startup hold at"],
+  ["a startup hold with no option in source", "source/manifest.json", swap('"option": "startup_hold_seconds"', '"option": "startup_hold"'), "declares no userConfig.startup_hold"],
+  ["a startup hold whose default is over its most", "source/manifest.json", swap('"default": 4,', '"default": 12,'), "userConfig.startup_hold_seconds must be a number"],
+  ["a startup hold with no word on where its numbers came from", "source/manifest.json", (text) => text.replace(/,\n {8}"from": "[^"]*"/, ""), "has no startupHold.from"],
+  ["the connector menu Claude does not have, in an account step", "tools.manifest.json", swap('"from": "Customize > Connectors > + Add', '"from": "Settings > Connectors > + Add'), 'tools.manifest.json names "Settings > Connectors"'],
+  ["the connector menu Claude does not have, in the plugin README", "source/words.json", swap("Open **Customize > Connectors**, click **+ Add**", "Open **Settings > Connectors**, click **+ Add**"), 'plugins/dazzer/README.md names "Settings > Connectors"'],
+  ["the connector menu Claude does not have, in the install guide", "docs/install.md", swap("Open **Customize > Connectors**, click **+ Add**", "Open **Settings > Connectors**, click **+ Add**"), 'docs/install.md names "Settings > Connectors"'],
+  ["a settings page saying another default for the startup hold", "docs/how-it-works.md", swap("The default is 4 and", "The default is 2 and"), "does not say \"The default is 4 and the most is 10"],
+  // The logo: each listing names Dazzer's own file, only where its host reads it, never in the store.
+  ["a Claude listing with no logo, through source/", "source/manifest.json", swap('\n          "icon": "./assets/dazzer-icon.png",', ""), "the plugin's listing carries no Dazzer logo"],
+  ["a Claude icon naming no file in the plugin", "source/manifest.json", swap('"icon": "./assets/dazzer-icon.png"', '"icon": "./assets/dazzer-missing.png"'), "the plugin's listing carries no Dazzer logo"],
+  // The Claude icon is a square PNG or JPEG of 512-2048 px under 2 MB, read from the file's own header.
+  ["an SVG as the Claude icon", "source/manifest.json", swap('"icon": "./assets/dazzer-icon.png"', '"icon": "./assets/dazzer-icon.svg"'), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-icon.svg is neither a PNG nor a JPEG"],
+  ["a Claude icon too small", CLAUDE_ICON_FILE, () => pngHeader(256, 256), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-icon.png is a PNG of 256 x 256 px"],
+  ["a Claude icon too large", CLAUDE_ICON_FILE, () => pngHeader(4096, 4096), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-icon.png is a PNG of 4096 x 4096 px"],
+  ["a Claude icon that is not square", CLAUDE_ICON_FILE, () => pngHeader(1024, 512), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-icon.png is a PNG of 1024 x 512 px"],
+  ["a JPEG Claude icon that is not square", CLAUDE_ICON_FILE, () => jpegHeader(600, 900), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-icon.png is a JPEG of 600 x 900 px"],
+  ["a Claude icon over 2 MB", CLAUDE_ICON_FILE, () => Buffer.concat([pngHeader(1024, 1024), Buffer.alloc(2_000_000)]), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-icon.png is a PNG of 1024 x 1024 px and 2,000,"],
+  ["a Cursor logo naming no file in the plugin", "source/manifest.json", swap('"logo": "assets/dazzer-icon.svg"', '"logo": "../dazzer-antigravity/assets/dazzer-icon.svg"'), "the plugin's listing carries no Dazzer logo"],
+  ["an icon on a host that does not read it", "source/manifest.json", swap('"devin": {}', '"devin": { "icon": "./assets/dazzer-icon.svg" }'), 'plugin.json holds "icon"'],
+  ["an icon in the marketplace file", MARKET, jsonDoc((doc) => (Array.isArray(doc.plugins) && doc.plugins[0] ? void (doc.plugins[0].icon = "./plugins/dazzer/assets/dazzer-icon.svg") : false)), 'the entry for dazzer holds "icon"'],
+  ["a recoloured logo", "plugins/dazzer/assets/dazzer-icon.svg", swap('fill="#ea580c"', 'fill="#2563eb"'), "differs from Dazzer's design system file"],
   ["a version the release step would not tag", "source/manifest.json", (text) => text.replace(/"version": "[^"]*"/, '"version": "1.2"'), 'version "1.2" must be three whole numbers'],
+  // The checks beside the generator, each seen refusing what it is for.
+  ["a hook that calls a server, read by the isolation check", HOOKS, first('"hooks": {', '"hooks": {\n    "Stop": [{ "hooks": [{ "type": "mcp_tool", "server": "Dazzer", "tool": "recall", "input": {} }] }],'), "a hook calls a server", ISOLATION],
+  ["a reminder that sets onFailure", HOOKS, first('"type": "command",', '"type": "command", "onFailure": "block",'), "sets onFailure", ISOLATION],
+  ["a connection declared under the one plugin", "plugins/dazzer/.mcp.json", '{ "mcpServers": {} }\n', "plugins/dazzer declares a connection", ISOLATION],
+  ["a connection declared in the one plugin's listing", "plugins/dazzer/.claude-plugin/plugin.json", first('"name": "dazzer",', '"name": "dazzer", "mcpServers": {},'), "plugins/dazzer declares a connection", ISOLATION],
+  ["a connection declared in Antigravity's package", "plugins/dazzer-antigravity/.mcp.json", '{ "mcpServers": {} }\n', "plugins/dazzer-antigravity declares a connection", ISOLATION],
+  ["a skill copy that differs from its digest", "plugins/dazzer/skills/using-dazzer/SKILL.md", (text) => (text ? `${text}\nOne more line.\n` : null), "differs from what source/rulebook/digest.json names", RULEBOOK_COPY],
+  ["a shipped skill the digest does not name", "plugins/dazzer/skills/quillpad/SKILL.md", "---\nname: quillpad\n---\n", "is not in source/rulebook/digest.json", RULEBOOK_COPY],
+  ["a rulebook source file that differs from its digest", "source/rulebook/using-dazzer/SKILL.md", (text) => (text ? `${text}\nOne more line.\n` : null), "differs from what source/rulebook/digest.json names", RULEBOOK_COPY],
+  ["a shipped sentence repeating the rulebook", "plugins/dazzer/instructions/copilot.md", (text, copy) => (text ? `${text}\n${rulebookLine(copy)}\n` : null), "repeats seven words of", NOT_RESTATED],
 ];
 if (process.argv.includes("--selftest")) {
   const scratch = mkdtempSync(join(tmpdir(), "dazzer-generate-selftest-"));
   const failures = [];
   let copies = 0;
-  const run = (name, plant) => {
+  // An invented server wording file naming the untouched tree's customer tools, then one of Dazzer's
+  // own, so the tool comparison is proven here even where the server's repository is not beside this one.
+  const WORDING_FIXTURE = join(scratch, "tool-wording.ts");
+  const ownTools = JSON.parse(readFileSync(join(ROOT, "source", "directory.json"), "utf8")).tools;
+  writeFileSync(
+    WORDING_FIXTURE,
+    [
+      "export const TOOL_WORDING = {",
+      ...ownTools.customer.map((tool) => `  ${tool.name}: {\n    title: ${JSON.stringify(tool.title)},\n    description: "Invented.",\n  },`),
+      `  ${ownTools.wording.customerToolsEndAt}`,
+      '  quillpad_ops: {\n    title: "Show quillpads",\n    description: "Invented.",\n  },',
+      "};",
+      "",
+    ].join("\n"),
+  );
+  const GENERATOR = "scripts/generate.mjs";
+  const run = (name, plant, checker = GENERATOR) => {
     const copy = join(scratch, String((copies += 1)));
-    for (const part of ["source", "scripts", "plugins", ".claude-plugin", "tools.manifest.json"]) cpSync(join(ROOT, part), join(copy, part), { recursive: true });
+    for (const part of ["source", "scripts", "plugins", ".claude-plugin", "tools.manifest.json", "docs/submission", "docs/install.md", "docs/how-it-works.md", "README.md"]) cpSync(join(ROOT, part), join(copy, part), { recursive: true });
     if (plant) {
       const [file, edit] = plant;
       const before = existsSync(join(copy, file)) ? readFileSync(join(copy, file), "utf8") : undefined;
-      const after = typeof edit === "function" ? edit(before ?? "") : edit;
-      if (after === null || after === before) return `${name}: the plant no longer applies to ${file}, so it proves nothing`;
+      const after = typeof edit === "function" ? edit(before ?? "", copy) : edit;
+      if (after === null || after === undefined || after === before) return `${name}: the plant no longer applies to ${file}, so it proves nothing`;
+      mkdirSync(dirname(join(copy, file)), { recursive: true });
       writeFileSync(join(copy, file), after);
     }
-    const result = spawnSync(process.execPath, [join(copy, "scripts", "generate.mjs"), "--check"], { encoding: "utf8", env: { ...process.env, DAZZER_REPO_ROOT: copy } });
+    const args = checker === GENERATOR ? [join(copy, GENERATOR), "--check"] : [join(copy, checker)];
+    const result = spawnSync(process.execPath, args, { cwd: copy, encoding: "utf8", env: { ...process.env, DAZZER_REPO_ROOT: copy, DAZZER_TOOL_WORDING: WORDING_FIXTURE } });
     return { said: `${result.stdout}${result.stderr}`, status: result.status };
   };
   try {
-    const clean = run("the untouched copy");
-    if (clean.status !== 0) failures.push(`the untouched copy fails the check:\n${clean.said}`);
-    for (const [name, file, edit, expect] of PLANTS) {
-      const result = run(name, [file, edit]);
+    for (const checker of new Set([GENERATOR, ...PLANTS.map((plant) => plant[4] ?? GENERATOR)])) {
+      const clean = run("the untouched copy", undefined, checker);
+      if (clean.status !== 0) failures.push(`the untouched copy fails ${checker}:\n${clean.said}`);
+    }
+    for (const [name, file, edit, expect, checker] of PLANTS) {
+      const result = run(name, [file, edit], checker);
       if (typeof result === "string") failures.push(result);
-      else if (result.status === 0) failures.push(`${name}: planted in ${file}, and the check passed`);
+      else if (result.status === 0) failures.push(`${name}: planted in ${file}, and ${checker ?? GENERATOR} passed`);
       else if (!result.said.includes(expect)) failures.push(`${name}: refused, but not with "${expect}":\n${result.said}`);
       else process.stdout.write(`ok   refused: ${name}\n`);
     }
@@ -116,7 +344,7 @@ const words = readJson("source/words.json");
  */
 const UNSAFE = /["'\\`$\u0000-\u001f\u007f]/;
 const refusals = [];
-for (const key of ["recall", "resume", "checkpoint"]) {
+for (const key of ["recall", "resume", "checkpoint", "recallLine", "connectLine", "signInLine"]) {
   const text = words[key];
   if (typeof text !== "string" || text.trim() === "") {
     refusals.push(`source/words.json: "${key}" must be a sentence`);
@@ -126,6 +354,75 @@ for (const key of ["recall", "resume", "checkpoint"]) {
 }
 if (!Array.isArray(words.copilot) || words.copilot.some((line) => typeof line !== "string")) {
   refusals.push(`source/words.json: "copilot" must be a list of lines`);
+}
+// The recall hook's question is sent with the person's message, which ${prompt} carries.
+if (typeof words.recallHook !== "string" || !words.recallHook.includes("${prompt}")) {
+  refusals.push(`source/words.json: "recallHook" must carry \${prompt}, the person's message the recall hook asks about`);
+}
+// Anthropic's directory policy 2.F: "Instructional Software must not direct Claude to dynamically pull
+// behavioral instructions from external sources for Claude to execute." So what the plugin asks Dazzer
+// for, and what its lines tell the AI, is what the person and their team have recorded that applies
+// to the message, never rules or instructions to follow.
+const ASKS_FOR_INSTRUCTIONS = /\b(rules?|instructions?|instructed|obey|follow)\b/i;
+for (const key of ["recallHook", "recallLine", "connectLine", "signInLine"]) {
+  const found = typeof words[key] === "string" ? words[key].match(ASKS_FOR_INSTRUCTIONS) : null;
+  if (found) {
+    refusals.push(
+      `source/words.json: "${key}" asks for ${JSON.stringify(found[0])}, and Anthropic's directory policy 2.F refuses a plugin that directs ` +
+        `Claude to pull behavioral instructions from an outside source: ask for what the person and their team have recorded that applies to the message`,
+    );
+  }
+}
+// The name Claude Code shows for the account's Dazzer connector, and the name a person gives it: the
+// setup steps are written from it, and the module takes it for Dazzer where Claude Code states no
+// address for it (hooks/plate.tsx, WHICH SERVER IS DAZZER).
+const CONNECTOR = manifest.connection?.connectorName;
+if (typeof CONNECTOR !== "string" || !/dazzer/i.test(CONNECTOR) || /[\u0000-\u001f\u007f]/.test(CONNECTOR)) {
+  refusals.push(`source/manifest.json: connection.connectorName must be the name Claude Code shows for the account's Dazzer connector, such as "claude.ai Dazzer"`);
+}
+// The plugins retired from the store: a list that only grows, since marketplace.json's renames is
+// append-only history (code.claude.com/docs/en/plugins/host-marketplace.md, read 2 Dec 2026).
+const RETIRED = manifest.retired;
+if (!Array.isArray(RETIRED) || !RETIRED.every((r) => typeof r?.name === "string" && /^[a-z0-9-]+$/.test(r.name) && typeof r.on === "string" && typeof r.why === "string" && r.why.trim() !== "")) {
+  refusals.push(`source/manifest.json: retired must list each plugin retired from the store, with its name, the day (on) and why`);
+}
+const retiredNames = Array.isArray(RETIRED) ? RETIRED.map((r) => r?.name) : [];
+// The startup hold: its option in the one plugin's Claude listing, a number of seconds whose default
+// and most are typed there once, with where they came from in startupHold.from.
+const HOLD = (() => {
+  const plugin = manifest.plugins.find((p) => p.carries === "rules and reminders");
+  const where = "source/manifest.json: the startup hold";
+  const key = plugin?.startupHold?.option;
+  const option = typeof key === "string" ? plugin?.manifests?.claude?.userConfig?.[key] : undefined;
+  const plainNumber = (n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && /^[0-9]+(\.[0-9]+)?$/.test(String(n));
+  if (typeof key !== "string" || !/^[a-z][a-z0-9_]*$/.test(key)) {
+    refusals.push(`${where} names no option (startupHold.option, lowercase letters, digits and underscores), so nobody could change or switch it off with no release`);
+  } else if (option === undefined) {
+    refusals.push(`${where} reads the option "${key}", and the one plugin's Claude listing declares no userConfig.${key}`);
+  } else if (option.type !== "number" || option.min !== 0 || !plainNumber(option.max) || option.max <= 0 || !plainNumber(option.default) || option.default > option.max) {
+    refusals.push(`${where}: userConfig.${key} must be a number from min 0 to a max above 0, its default a plain number of seconds within them, and it is ${JSON.stringify(option)}`);
+  } else if (typeof plugin.startupHold.from !== "string" || plugin.startupHold.from.trim() === "") {
+    refusals.push(`${where} has no startupHold.from saying where its default and its most came from`);
+  } else {
+    return { key, variable: `CLAUDE_PLUGIN_OPTION_${key.toUpperCase()}`, seconds: option.default, most: option.max };
+  }
+  return undefined;
+})();
+// The rulebook's skills: digest.json names them, Dazzer's export wrote them; a name becomes a folder.
+let rulebook = { skills: [] };
+try {
+  rulebook = readJson("source/rulebook/digest.json");
+  if (!Array.isArray(rulebook.skills)) throw new Error("it names no skills");
+} catch (error) {
+  refusals.push(`source/rulebook/digest.json cannot be read: ${error.message}`);
+  rulebook = { skills: [] };
+}
+for (const skill of rulebook.skills) {
+  if (typeof skill?.name !== "string" || !/^[a-z0-9-]+$/.test(skill.name)) {
+    refusals.push(`source/rulebook/digest.json: skill name ${JSON.stringify(skill?.name)} must be lowercase letters, digits and dashes`);
+  } else if (!existsSync(join(ROOT, "source", "rulebook", skill.name, "SKILL.md"))) {
+    refusals.push(`source/rulebook/digest.json names ${skill.name}, and source/rulebook/${skill.name}/SKILL.md is not there: run Dazzer's export again`);
+  }
 }
 // A plugin's name becomes a folder under plugins/, so a "../" in one would write outside it.
 for (const plugin of manifest.plugins) {
@@ -172,10 +469,39 @@ const plain = (sentence) => `echo "${sentence}"`;
 /** The reply shape Claude Code and Codex read. */
 const context = (event, sentence) => reply({ hookSpecificOutput: { hookEventName: event, additionalContext: sentence } });
 
-const reminders = manifest.plugins.find((plugin) => plugin.carries === "reminders");
-/** Where the reminders plugin sits: the host's folder variable, or Antigravity's install folder. */
+/** The one plugin: Dazzer's rules and reminders, and no connection. */
+const reminders = manifest.plugins.find((plugin) => plugin.carries === "rules and reminders");
+/**
+ * Where the one plugin sits, for Antigravity's own package only: the host's folder variable, or
+ * Antigravity's install folder, since Antigravity hands a script no folder variable.
+ */
 const HOME_OF = (variable) => `\${${variable}:-$HOME/.gemini/config/plugins/${reminders.name}}`;
-const script = (name, root = HOME_OF("CLAUDE_PLUGIN_ROOT")) => `sh "${root}/scripts/${name}"`;
+/**
+ * Where the one plugin's own hooks find its scripts: the folder Claude Code hands them, and nothing
+ * through $HOME, which Anthropic's pre-submission checklist blocks in a plugin's hook commands.
+ */
+const OWN_ROOT = "${CLAUDE_PLUGIN_ROOT}";
+const script = (name, root = OWN_ROOT) => `sh "${root}/scripts/${name}"`;
+
+/** Every hook that calls a tool on a server, anywhere in this JSON: none may ship (a hook error waits there). */
+const mcpToolHooks = (node) =>
+  node === null || typeof node !== "object" ? [] : [...(node.type === "mcp_tool" ? [node] : []), ...Object.values(node).flatMap(mcpToolHooks)];
+/**
+ * The one plugin's hooks module: the reminder before each message, the pick-up after a compaction,
+ * the startup hold and the plate pane. Written by hand, beside the hooks file that lists it.
+ */
+const MODULE = "./recall.tsx";
+/** The words the module must carry exactly as source/words.json writes them. */
+const MODULE_WORDS = ["recallHook", "recallLine", "connectLine", "signInLine"];
+/** A module's text, read from beside its hooks file; undefined when it is not there. */
+const moduleText = (hooksPath, module) => {
+  const full = join(ROOT, dirname(hooksPath), module);
+  return existsSync(full) ? readFileSync(full, "utf8") : undefined;
+};
+/** Whether a module carries the reminder before each message, and the pick-up after a compaction. */
+const moduleCarries = (text, what) =>
+  typeof text === "string" &&
+  (what === "recall" ? text.includes(words.recallHook) && /\bon\('prompt\.submit'/.test(text) : /\bon\('session\.compact'/.test(text) && text.includes("'resume'"));
 
 /** How often a person sees the check-first reminder, by the event it is bound to. */
 const CADENCE = {
@@ -194,11 +520,17 @@ const CADENCE = {
  */
 const REMINDER_FILES = [
   {
+    // The module listed here asks Dazzer before each message, and after a compaction, only when
+    // Dazzer is listed in the chat, and holds a chat's first message until it is; the settings hooks
+    // beside it only run scripts. Codex reads this file too, and "modules" is a key Codex is not known
+    // to accept, so no reminder here is counted on to reach it (unreadBy).
     path: "hooks/hooks.json",
-    tools: ["claude-code", "codex"],
-    recallOn: "SessionStart",
-    shape: { may: ["hooks"], must: ["hooks"], under: "hooks", moments: ["UserPromptSubmit", "SessionStart"] },
+    tools: ["claude-code"],
+    unreadBy: ["codex"],
+    recallOn: "UserPromptSubmit",
+    shape: { may: ["modules", "hooks"], must: ["modules", "hooks"], under: "hooks", moments: ["UserPromptSubmit", "SessionStart"], module: MODULE },
     doc: {
+      modules: [MODULE],
       hooks: {
         UserPromptSubmit: [
           { hooks: [{ type: "command", command: `DAZZER_MOMENT=with-next-message ${script("capture-sweep.sh")}` }] },
@@ -206,11 +538,9 @@ const REMINDER_FILES = [
         SessionStart: [
           {
             hooks: [
-              { type: "command", command: context("SessionStart", words.recall) },
               { type: "command", command: script("own-place.sh") },
             ],
           },
-          { matcher: "compact", hooks: [{ type: "command", command: context("SessionStart", words.resume) }] },
         ],
       },
     },
@@ -249,10 +579,13 @@ const ANTIGRAVITY_FILE = {
   doc: {
     [reminders.name]: {
       PreInvocation: [{ type: "command", command: reply({ injectSteps: [{ ephemeralMessage: words.recall }] }) }],
-      Stop: [{ type: "command", command: `DAZZER_TOOL=antigravity ${script("capture-sweep.sh")}` }],
+      Stop: [{ type: "command", command: `DAZZER_TOOL=antigravity ${script("capture-sweep.sh", HOME_OF("CLAUDE_PLUGIN_ROOT"))}` }],
     },
   },
 };
+
+/** What a tool's recallArrives says when the check-first reminder never reaches it. */
+const NOT_ARRIVING = "does not arrive";
 
 /** Copilot reads a standing instruction file, before every conversation. */
 const COPILOT_CADENCE = "once a conversation";
@@ -269,6 +602,8 @@ const emit = (path, text, shape) => {
 const cadence = new Map([["copilot", COPILOT_CADENCE]]);
 /** The file each tool reads its reminders from, for the checks below. */
 const toolFile = new Map();
+/** The tools that read a reminders file holding a key they are not known to accept. */
+const unread = new Set();
 
 const base = (plugin) => ({
   name: plugin.name,
@@ -291,15 +626,20 @@ const BASE_KEYS = ["name", "displayName", "version", "description", "author", "h
  * hand it the file it must not see.
  */
 const MANIFESTS = {
-  claude: { paths: [".claude-plugin/plugin.json"], inline: true, may: [...BASE_KEYS, "types", "userConfig"] },
-  cursor: { paths: [".cursor-plugin/plugin.json"], inline: false, may: [...BASE_KEYS, "category", "hooks"] },
+  claude: { paths: [".claude-plugin/plugin.json"], inline: true, may: [...BASE_KEYS, "types", "userConfig", "icon"], logo: "icon", raster: true },
+  cursor: { paths: [".cursor-plugin/plugin.json"], inline: false, may: [...BASE_KEYS, "category", "hooks", "logo"], logo: "logo" },
   devin: { paths: [".devin-plugin/plugin.json"], inline: false, may: BASE_KEYS },
   // Antigravity reads plugin.json; the marketplace's own hosts read .claude-plugin/plugin.json.
   antigravity: { paths: ["plugin.json", ".claude-plugin/plugin.json"], inline: false, may: BASE_KEYS },
 };
 
+// The store: the plugins offered, and each retired one mapped to null in renames, so Claude Code drops
+// it from a person's settings ("Removed from the ... marketplace"), and forceRemoveDeletedPlugins, so it
+// uninstalls a plugin that is neither listed nor renamed at the next session start once the person's
+// copy of the marketplace updates (code.claude.com/docs/en/plugins/host-marketplace.md, read 2 Dec 2026).
+const MARKETPLACE = ".claude-plugin/marketplace.json";
 emit(
-  ".claude-plugin/marketplace.json",
+  MARKETPLACE,
   json({
     name: manifest.marketplace,
     owner: manifest.publisher,
@@ -308,8 +648,10 @@ emit(
       source: `./plugins/${plugin.name}`,
       description: plugin.listing,
     })),
+    renames: Object.fromEntries(retiredNames.map((name) => [name, null])),
+    forceRemoveDeletedPlugins: true,
   }),
-  { may: ["name", "owner", "plugins"], must: ["name", "owner", "plugins"], home: "." },
+  { may: ["name", "owner", "plugins", "renames", "forceRemoveDeletedPlugins"], must: ["name", "owner", "plugins", "renames", "forceRemoveDeletedPlugins"], home: "." },
 );
 
 for (const plugin of manifest.plugins) {
@@ -323,37 +665,41 @@ for (const plugin of manifest.plugins) {
     }
   }
 
-  const hookFiles = { reminders: REMINDER_FILES, "antigravity reminders": [ANTIGRAVITY_FILE] }[plugin.carries] ?? [];
+  const hookFiles = { "rules and reminders": REMINDER_FILES, "antigravity reminders": [ANTIGRAVITY_FILE] }[plugin.carries] ?? [];
   for (const file of hookFiles) {
     emit(`${dir}/${file.path}`, json(file.doc), file.shape && { ...file.shape, hooks: true, recallOn: file.recallOn });
+    // The check-first reminder arrives as the sentence, or from the module the file lists.
+    const modulesListed = Array.isArray(file.doc.modules) ? file.doc.modules : [];
+    const arrives = JSON.stringify(file.doc).includes(words.recall) || modulesListed.some((m) => moduleCarries(moduleText(`${dir}/${file.path}`, m), "recall"));
     for (const tool of file.tools) {
-      cadence.set(tool, CADENCE[file.recallOn]);
+      cadence.set(tool, arrives ? CADENCE[file.recallOn] : NOT_ARRIVING);
       toolFile.set(tool, `${dir}/${file.path}`);
+    }
+    // A tool that reads the file but is not known to accept a key in it is counted on for nothing there.
+    for (const tool of file.unreadBy ?? []) {
+      cadence.set(tool, NOT_ARRIVING);
+      toolFile.set(tool, `${dir}/${file.path}`);
+      unread.add(tool);
     }
   }
 
-  if (plugin.carries === "reminders") {
+  if (plugin === reminders) {
     files.set(`${dir}/instructions/copilot.md`, `${words.copilot.join("\n")}\n\n${words.recall}\n`);
     toolFile.set("copilot", `${dir}/instructions/copilot.md`);
     files.set(`${dir}/prompts/capture-tap.txt`, words.checkpoint);
+    // The README the plugin directory reads at Validate: what the plugin is, what it runs, what it
+    // sends and where, and how to add it. Its words are source/words.json's readme, its skill list the
+    // rulebook's, and the startup hold's seconds its option's default.
+    const skillList = rulebook.skills.map((skill) => `- \`${skill.name}\``).join("\n");
+    // The hold's seconds are its option's default, typed once in source/manifest.json.
+    files.set(`${dir}/README.md`, `${words.readme.join("\n").replace("${skills}", () => skillList).replace("${startupHold}", () => String(HOLD.seconds))}\n`);
+    // The rulebook's skills, byte for byte as Dazzer's export wrote them; digest.json stamps them and
+    // scripts/checks/check-rulebook-copy.mjs refuses a copy whose bytes differ from it.
+    for (const skill of rulebook.skills) {
+      files.set(`${dir}/skills/${skill.name}/SKILL.md`, readFileSync(join(ROOT, "source", "rulebook", skill.name, "SKILL.md"), "utf8"));
+    }
   }
 
-  if (plugin.carries === "connection") {
-    const { name, url } = manifest.connection;
-    emit(
-      `${dir}/.mcp.json`,
-      json({
-        mcpServers: {
-          [name]: {
-            type: "http",
-            url,
-            headers: { "X-Dazzer-Distribution": "plugin", "X-Dazzer-Plugin-Version": manifest.version },
-          },
-        },
-      }),
-      { may: ["mcpServers"], must: ["mcpServers"] },
-    );
-  }
 }
 
 // tools.manifest.json: only the facts held here are rewritten; the rest is kept as written.
@@ -361,6 +707,13 @@ const toolsPath = "tools.manifest.json";
 const tools = readJson(toolsPath);
 tools.connection.url = manifest.connection.url;
 tools.connection.serverName = manifest.connection.name;
+tools.connection.connectorName = CONNECTOR;
+// The name a person gives the connector on their Claude account, which Claude Code shows with its
+// "claude.ai " in front: the hooks find it by that name, so it is written from the one field.
+const accountStep = tools.installConnection?.byTool?.["claude-code"];
+for (const step of [accountStep, accountStep?.team?.owner, accountStep?.team?.member]) {
+  if (step?.where === "claude-account") step.label = CONNECTOR.replace(/^claude\.ai /, "");
+}
 for (const sentence of tools.spokenSentences) {
   if (!(sentence.id in words)) throw new Error(`${toolsPath}: no sentence "${sentence.id}" in source/words.json`);
   sentence.text = words[sentence.id];
@@ -382,6 +735,10 @@ for (const entry of readdirSync(join(ROOT, "plugins"), { withFileTypes: true }))
     problems.push(`plugins/${entry.name} is not in source/manifest.json, so nobody can install it`);
   }
 }
+// The plugin submitted to the directory is refused at Validate without a README, so it is refused here first.
+if (!files.has(`plugins/${reminders.name}/README.md`) || (check && !existsSync(join(ROOT, "plugins", reminders.name, "README.md")))) {
+  problems.push(`plugins/${reminders.name}: a plugin folder has no README, and the plugin directory refuses it at Validate`);
+}
 for (const name of listed) {
   if (!existsSync(join(ROOT, "plugins", name))) problems.push(`source/manifest.json lists ${name}, and plugins/${name} does not exist`);
 }
@@ -395,15 +752,32 @@ const HAND_WRITTEN = new Set([
   "plugins/dazzer/scripts/capture-sweep.sh",
   "plugins/dazzer/scripts/own-place.sh",
   "plugins/dazzer/config/capture.defaults",
-  "plugins/dazzer/skills/dazzer/SKILL.md",
-  "plugins/dazzer-plate/hooks/hooks.json",
-  "plugins/dazzer-plate/hooks/plate.tsx",
-  "plugins/dazzer-plate/types/index.d.ts",
+  "plugins/dazzer/hooks/recall.tsx",
+  "plugins/dazzer/hooks/plate.tsx",
+  "plugins/dazzer/types/index.d.ts",
 ]);
+/**
+ * Dazzer's logo files, copied byte for byte from Dazzer's design system (2 Dec 2026) and never
+ * recoloured, outlined, rotated or redrawn: each is pinned by its SHA-256, so an edit by hand is refused.
+ */
+const DESIGN_ASSETS = new Map([
+  ["plugins/dazzer/assets/dazzer-icon.svg", "5450aa8a21a24909f0ec2c58f20e6e593e1192e8f3e5ee71ad7a6e4ae2c79fa6"],
+  // The app icon's 1024 px square PNG render, the Claude icon (the design system file).
+  ["plugins/dazzer/assets/dazzer-icon.png", "f4c5b5cfbe545cffbbb7a45020e620961c82e8261d3d65ff96226df093acd695"],
+  ["plugins/dazzer/assets/dazzer-star.svg", "0ba49c3fd05f1fd66633f02415c0ae629064cfdff4d7849a5fe3d3d6266fc73a"],
+  ["plugins/dazzer/assets/dazzer-star-on-dark.svg", "ff12eafc587021433e7f6614eb636c2d3205ca8794caa0d785d92b8b9a421a95"],
+]);
+for (const [path, sha] of DESIGN_ASSETS) {
+  const full = join(ROOT, path);
+  if (!existsSync(full)) problems.push(`${path} is missing: it is one of Dazzer's logo files the listings name`);
+  else if (createHash("sha256").update(readFileSync(full)).digest("hex") !== sha) {
+    problems.push(`${path} differs from Dazzer's design system file pinned in scripts/generate.mjs: the star is never recoloured, outlined, rotated or redrawn, so copy it again byte for byte`);
+  }
+}
 for (const entry of readdirSync(join(ROOT, "plugins"), { recursive: true, withFileTypes: true })) {
   if (entry.isDirectory() || entry.name === ".DS_Store") continue;
   const path = relative(ROOT, join(entry.parentPath, entry.name)).split(sep).join("/");
-  if (!files.has(path) && !HAND_WRITTEN.has(path)) {
+  if (!files.has(path) && !HAND_WRITTEN.has(path) && !DESIGN_ASSETS.has(path)) {
     problems.push(`${path} is not written by the generator nor on its hand-written list in scripts/generate.mjs, so nothing keeps it right`);
   }
 }
@@ -424,12 +798,81 @@ const valuesIn = (node, key) =>
   node === null || typeof node !== "object" ? [] : [...(typeof node[key] === "string" ? [node[key]] : []), ...Object.values(node).flatMap((child) => valuesIn(child, key))];
 const stringsIn = (node) => (typeof node === "string" ? [node] : node !== null && typeof node === "object" ? Object.values(node).flatMap(stringsIn) : []);
 
-// The plate's hooks file is written by hand and checked like the generated ones: modules only.
-const PLATE = "plugins/dazzer-plate/hooks/hooks.json";
-shapes.set(PLATE, { may: ["modules"], must: ["modules"], hooks: true });
-const modules = parse(PLATE, textOf(PLATE) ?? "{}").modules;
-if (!Array.isArray(modules) || modules.length === 0 || !modules.every((m) => typeof m === "string" && existsSync(join(ROOT, dirname(PLATE), m)))) {
-  problems.push(`${PLATE} must list the plate's modules, each a file that is there`);
+
+// The one plugin's listings carry Dazzer's logo: each manifest format with a logo key names one of
+// Dazzer's logo files inside the plugin, a path relative to the plugin's folder.
+const NO_LOGO = "the plugin's listing carries no Dazzer logo";
+// The Claude icon's limits, Anthropic's plugin directory's own: "a square PNG or JPEG in the plugin:
+// 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted." (claude plugin validate,
+// Claude Code 2.1.334, ICON_MISSING). 2 MB is read as 2,000,000 bytes, the stricter of its two readings.
+const NOT_RASTER = "the plugin's Claude icon is not a square PNG or JPEG";
+const CLAUDE_ICON = { min: 512, max: 2048, under: 2_000_000 };
+/** A PNG's or JPEG's kind, width and height, read from its own header (PNG IHDR, JPEG SOF); undefined for anything else. */
+const rasterSize = (bytes) => {
+  const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (bytes.length >= 24 && PNG.every((byte, i) => bytes[i] === byte) && bytes.toString("latin1", 12, 16) === "IHDR") {
+    return { kind: "PNG", width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+  }
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return undefined;
+  let at = 2;
+  while (at + 4 <= bytes.length) {
+    if (bytes[at] !== 0xff) return undefined;
+    const marker = bytes[at + 1];
+    if (marker === 0xff) at += 1; // a fill byte before the marker
+    else if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) at += 2; // markers with no length
+    else if (marker === 0xd9 || marker === 0xda) return undefined; // the end, or a scan, before any frame header
+    else if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      // SOF0-SOF15 (not DHT, JPG or DAC): length, precision, then height and width.
+      return at + 9 <= bytes.length ? { kind: "JPEG", width: bytes.readUInt16BE(at + 7), height: bytes.readUInt16BE(at + 5) } : undefined;
+    } else at += 2 + bytes.readUInt16BE(at + 2);
+  }
+  return undefined;
+};
+for (const shape of Object.values(MANIFESTS).filter((shape) => shape.logo)) {
+  for (const path of shape.paths.map((p) => `plugins/${reminders.name}/${p}`)) {
+    const text = textOf(path);
+    const named = text === undefined ? undefined : parse(path, text)[shape.logo];
+    const inPlugin = typeof named === "string" && !/^[a-z]+:|^\//i.test(named) ? join(`plugins/${reminders.name}`, named).split(sep).join("/") : undefined;
+    if (typeof named !== "string" || named.trim() === "") problems.push(`${path}: ${NO_LOGO}: it names no "${shape.logo}"`);
+    else if (inPlugin === undefined || !DESIGN_ASSETS.has(inPlugin)) problems.push(`${path}: ${NO_LOGO}: "${shape.logo}" names ${named}, which is not one of Dazzer's logo files in the plugin (${[...DESIGN_ASSETS.keys()].join(", ")})`);
+    else if (!existsSync(join(ROOT, inPlugin))) problems.push(`${path}: ${NO_LOGO}: "${shape.logo}" names ${named}, which is not a file in the plugin`);
+    else if (shape.raster) {
+      const bytes = readFileSync(join(ROOT, inPlugin));
+      const size = rasterSize(bytes);
+      const { min, max, under } = CLAUDE_ICON;
+      const fits = size && size.width === size.height && size.width >= min && size.width <= max && bytes.length < under;
+      if (!fits) {
+        const is = size ? `is a ${size.kind} of ${size.width} x ${size.height} px and ${bytes.length.toLocaleString("en-GB")} bytes` : "is neither a PNG nor a JPEG";
+        problems.push(`${path}: ${NOT_RASTER}: ${named} ${is}; Anthropic's plugin directory takes a square PNG or JPEG of ${min} to ${max} px on each side, under 2 MB (${under.toLocaleString("en-GB")} bytes), and no SVG or WebP`);
+      }
+    }
+  }
+}
+
+// A retired plugin is offered nowhere: not in source, not in the marketplace file people's tools
+// read, and not as a folder that ships. Its name stays mapped to null in renames, which only grows.
+const RETIRED_WHY = "a person keeps a second connection to Dazzer, or a second plugin, while the store offers it (docs/decisions/0003)";
+for (const name of retiredNames.filter((name) => listed.has(name))) {
+  problems.push(`source/manifest.json: a retired plugin is still offered: ${name} is on retired and on plugins, and ${RETIRED_WHY}`);
+}
+for (const name of retiredNames.filter((name) => existsSync(join(ROOT, "plugins", name)))) {
+  problems.push(`plugins/${name} is retired and still ships: delete the folder`);
+}
+// With --check, the file on disk, which people's tools read; writing, the file about to be written.
+const storeText = check ? (existsSync(join(ROOT, MARKETPLACE)) ? readFileSync(join(ROOT, MARKETPLACE), "utf8") : undefined) : files.get(MARKETPLACE);
+const storeOnDisk = storeText === undefined ? {} : parse(MARKETPLACE, storeText);
+for (const entry of Array.isArray(storeOnDisk.plugins) ? storeOnDisk.plugins : []) {
+  for (const key of ["icon", "logo"].filter((key) => entry && typeof entry === "object" && key in entry)) {
+    problems.push(`${MARKETPLACE}: the entry for ${entry.name} holds "${key}", which belongs only in the plugin's own plugin.json; in a marketplace entry claude plugin validate reports it as unknown`);
+  }
+  if (retiredNames.includes(entry?.name)) problems.push(`${MARKETPLACE}: a retired plugin is still offered: ${entry.name}, and ${RETIRED_WHY}`);
+  else if (!listed.has(entry?.name)) problems.push(`${MARKETPLACE} offers ${JSON.stringify(entry?.name)}, which source/manifest.json does not list`);
+}
+if (storeText !== undefined) {
+  for (const name of retiredNames) {
+    if (storeOnDisk.renames?.[name] !== null) problems.push(`${MARKETPLACE}: renames does not map "${name}" to null, so Claude Code keeps it in the settings of everyone who installed it`);
+  }
+  if (storeOnDisk.forceRemoveDeletedPlugins !== true) problems.push(`${MARKETPLACE}: forceRemoveDeletedPlugins is not true, so a retired plugin stays installed on people's computers`);
 }
 
 /** The moments capture-sweep.sh reads as a person's next message, by the event name the host sends. */
@@ -459,9 +902,35 @@ for (const [path, shape] of shapes) {
     const said = Object.keys(words).find((key) => typeof words[key] === "string" && command.includes(words[key]));
     problems.push(`${path} speaks ${said ? `the "${said}" sentence` : command.slice(0, 60)} without the [Dazzer] mark`);
   }
-  // The check-first sentence rides the moment recallOn names, since its cadence is read from there.
-  if (shape.recallOn && !valuesIn(unmatched(moments[shape.recallOn]), "command").some((c) => c.includes(words.recall))) {
-    problems.push(`${path} does not speak the check-first sentence at ${shape.recallOn}, where its recallOn says it rides`);
+  // The check-first reminder rides the moment recallOn names, since its cadence is read from there:
+  // the sentence, or the module that asks Dazzer before each message.
+  const atRecall = unmatched(moments[shape.recallOn]);
+  const modulesHere = Array.isArray(doc.modules) ? doc.modules : [];
+  const byModule = modulesHere.some((m) => typeof m === "string" && moduleCarries(moduleText(path, m), "recall"));
+  if (shape.recallOn && !valuesIn(atRecall, "command").some((c) => c.includes(words.recall)) && !(shape.module && byModule)) {
+    problems.push(`${path} does not carry the check-first reminder at ${shape.recallOn}, where its recallOn says it rides`);
+  }
+  // A reminder that can show a hook error: a settings hook that calls a server. Claude Code counts a
+  // server that is not connected as that hook failing and shows a hook error notice, and the hook
+  // cannot look first, so everyone without that server saw the error on every message (review of #53,
+  // finding 1). Dazzer is asked from the module, which looks first.
+  for (const hook of mcpToolHooks(doc)) {
+    problems.push(
+      `${path}: a hook calling ${JSON.stringify(hook.tool)} on ${JSON.stringify(hook.server)} can show a hook error to everyone without that server, on every ` +
+        `message; ask Dazzer from the plugin's module (${MODULE}), which asks only when Dazzer is listed`,
+    );
+  }
+  // The file that carries the module lists exactly it, and the module is there.
+  if (shape.module) {
+    if (JSON.stringify(modulesHere) !== JSON.stringify([shape.module])) problems.push(`${path} must list the reminders module, ${shape.module}, and only it (a plugin lists one module), and it lists ${JSON.stringify(modulesHere)}`);
+    for (const m of modulesHere) if (typeof m !== "string" || moduleText(path, m) === undefined) problems.push(`${path} lists the module ${m}, which is not there`);
+  }
+  // The one plugin's hook commands stay inside its own folder: Anthropic's pre-submission checklist
+  // blocks a command reaching outside it through $HOME.
+  if (path.startsWith(`plugins/${reminders.name}/`)) {
+    for (const command of valuesIn(doc, "command")) {
+      if (/\$\{?HOME\b|(^|[\s"'=:])~\//.test(command)) problems.push(`${path}: a hook command reaches outside the plugin folder through $HOME: ${command.slice(0, 80)}`);
+    }
   }
   // A checkpoint at the next message names the chat's thread, and only own-place.sh tells the model
   // that thread: at the start of a chat, in the group with no matcher, which also runs after a reset.
@@ -472,10 +941,54 @@ for (const [path, shape] of shapes) {
   if (nextMessage && !valuesIn(unmatched(start), "command").some((c) => /\bown-place\.sh\b/.test(c))) problems.push(`${path} names the chat's thread at each checkpoint and never runs own-place.sh when a chat starts`);
 }
 
+// The reminders module: it carries every sentence source/words.json gives it, word for word, and its
+// startup hold reads the plugin's option, outside a comment, and is capped at the option's most, so a
+// person or admin changes it, or sets 0, with no release.
+const MODULE_PATH = `plugins/${reminders.name}/hooks/${MODULE.replace(/^\.\//, "")}`;
+const moduleSource = textOf(MODULE_PATH);
+if (moduleSource === undefined) {
+  problems.push(`${MODULE_PATH} is missing, and the reminders run from it`);
+} else {
+  const code = moduleSource.split("\n").filter((line) => !line.trimStart().startsWith("//")).join("\n");
+  for (const key of MODULE_WORDS) {
+    if (typeof words[key] === "string" && !code.includes(`'${words[key]}'`)) problems.push(`${MODULE_PATH} does not carry source/words.json's "${key}" word for word, so what the AI reads drifts from the words kept in source`);
+  }
+  if (!code.includes(`options.${HOLD.key}`)) problems.push(`${MODULE_PATH}: the startup hold does not read its option, options.${HOLD.key}, so nobody can change it or set it to 0 without a release`);
+  const most = code.match(/const HOLD_MOST_SECONDS = ([0-9.]+)/)?.[1];
+  if (Number(most) !== HOLD.most) problems.push(`${MODULE_PATH} caps the startup hold at ${most ?? "nothing"} s, and its option's most in source/manifest.json is ${HOLD.most}`);
+  // A host that hands the module no value for an option it never set still gets the manifest's wait.
+  const fallback = code.match(/const HOLD_DEFAULT_SECONDS = ([0-9.]+)/)?.[1];
+  if (Number(fallback) !== HOLD.seconds) problems.push(`${MODULE_PATH} falls back to ${fallback ?? "nothing"} s when the startup hold is not set, and its option's default in source/manifest.json is ${HOLD.seconds}`);
+  if (!moduleCarries(moduleSource, "recall") || !moduleCarries(moduleSource, "resume")) problems.push(`${MODULE_PATH} must ask Dazzer on prompt.submit and after session.compact`);
+}
+
+// The pane and the module tell Dazzer by its address (hooks/plate.tsx, WHICH SERVER IS DAZZER): the
+// one they hold is the connection's own, so a moved address never leaves them sending elsewhere.
+const PLATE_PATH = `plugins/${reminders.name}/hooks/plate.tsx`;
+const plateSource = textOf(PLATE_PATH);
+const origin = (() => {
+  try {
+    return new URL(manifest.connection.url).origin;
+  } catch {
+    return undefined;
+  }
+})();
+const heldOrigin = plateSource?.match(/export const DAZZER_ORIGIN = '([^']*)'/)?.[1];
+if (heldOrigin !== origin) problems.push(`${PLATE_PATH} holds Dazzer's address as ${heldOrigin ?? "nothing"}, and connection.url's in source/manifest.json is ${origin ?? "unreadable"}`);
+
 // Each tool's file carries exactly the reminders tools.manifest.json says arrive there.
+/** The module a reminders file lists, read from beside it; none when the file is not JSON or lists none. */
+const modulesIn = (path, text) => {
+  try {
+    const listedHere = JSON.parse(text).modules;
+    return Array.isArray(listedHere) ? listedHere.map((m) => moduleText(path, m)) : [];
+  } catch {
+    return [];
+  }
+};
 const CARRIES = {
-  recall: (text) => text.includes(words.recall),
-  resume: (text) => text.includes(words.resume),
+  recall: (text, path) => text.includes(words.recall) || modulesIn(path, text).some((m) => moduleCarries(m, "recall")),
+  resume: (text, path) => text.includes(words.resume) || modulesIn(path, text).some((m) => moduleCarries(m, "resume")),
   capture: (text) => /\bcapture-sweep\.sh\b/.test(text),
 };
 for (const tool of tools.tools) {
@@ -485,9 +998,161 @@ for (const tool of tools.tools) {
   const text = (path && textOf(path)) ?? "";
   for (const [id, carries] of Object.entries(CARRIES)) {
     const promised = ["works", "works-but-visible"].includes(tool.reminders?.[id]);
-    if (promised !== carries(text)) problems.push(`${path ?? tool.id}: ${toolsPath} says ${tool.id}'s ${id} reminder is "${tool.reminders?.[id]}", and the file ${promised ? "does not carry it" : "carries it"}`);
+    // A file holding a key the tool is not known to accept is counted on to carry nothing there.
+    if (promised !== (!unread.has(tool.id) && carries(text, path))) problems.push(`${path ?? tool.id}: ${toolsPath} says ${tool.id}'s ${id} reminder is "${tool.reminders?.[id]}", and the file ${promised ? "does not carry it" : "carries it"}`);
   }
 }
+
+// Every tool adds Dazzer by its address in the tool itself (D114), so every step that adds it gives
+// connection.url: a command holds the address, and a step chosen in a tool's own screens names it.
+const ADDRESS_NAMED = "the address in connection.url";
+for (const [id, step] of Object.entries(tools.installConnection?.byTool ?? {})) {
+  for (const one of [step, step?.alternative, step?.team?.owner].filter((s) => s && typeof s === "object" && !s.none)) {
+    const says = one.kind === "run" ? one.command : one.from;
+    if (typeof says !== "string" || !(says.includes(manifest.connection.url) || says.includes(ADDRESS_NAMED))) {
+      problems.push(`${toolsPath}: installConnection.${id} does not give the connection's address, ${manifest.connection.url}: ${JSON.stringify(says)}`);
+    }
+  }
+}
+
+// --- the Claude account's own menu words -------------------------------------------------------
+// Anthropic's help page says a custom connector is added under "Customize > Connectors" (on a Team or
+// Enterprise plan, an Owner adds it under "Organization settings > Connectors"); the plugin's words
+// said "Settings > Connectors", and the web app copies them from here. So no step written here, nor
+// the pages a person reads, names that menu.
+const WRONG_MENU = /(?<!Organization )\bSettings > Connectors\b/;
+const ACCOUNT_PAGES = ["README.md", "docs/install.md"];
+for (const path of [...new Set([...files.keys(), ...ACCOUNT_PAGES])].filter((p) => p.endsWith(".md") || p === toolsPath)) {
+  const text = textOf(path);
+  if (text !== undefined && WRONG_MENU.test(text)) {
+    problems.push(`${path} names "Settings > Connectors", which Claude's menus do not have: a connector is added under Customize > Connectors, or on a Team or Enterprise plan under Organization settings > Connectors (support.claude.com, read 2 Dec 2026)`);
+  }
+}
+
+// The page that tells a person how to change the startup hold states its default and its most as
+// source/manifest.json types them, so a changed default never leaves the page saying the old one.
+const SETTINGS_PAGE = "docs/how-it-works.md";
+const settingsText = textOf(SETTINGS_PAGE);
+const holdSentence = `The default is ${HOLD.seconds} and the most is ${HOLD.most}; 0 turns it off.`;
+if (settingsText !== undefined && !settingsText.replace(/\s+/g, " ").includes(holdSentence)) {
+  problems.push(`${SETTINGS_PAGE} does not say "${holdSentence}", the startup hold's numbers in source/manifest.json`);
+}
+
+// --- the directory submission page --------------------------------------------------------------
+// source/directory.json holds every answer Anthropic's directory portal asks for; docs/submission/
+// anthropic.md is written from it, one section per portal step. Each field holds a value or the
+// question the account owner answers ("owner"), never both and never neither, so no answer is
+// filled in by guess.
+// The limits are the portal's own, from https://claude.com/docs/connectors/building/submission
+// (read 1 Dec 2026): "server name up to 100 characters, one-liner up to 200 characters,
+// description up to 2,000 characters, one to five categories".
+
+const DIRECTORY = "source/directory.json";
+const SUBMISSION_PAGE = "docs/submission/anthropic.md";
+const LISTING_LIMITS = { name: 100, oneLiner: 200, description: 2000 };
+const CATEGORIES = { min: 1, max: 5 };
+/**
+ * Where the server's own wording file is read from, first found wins: DAZZER_TOOL_WORDING, then a
+ * checkout of the server repository beside this one (../dazzer, or ../_integration-dazzer, where
+ * the machine that builds a release keeps its copy). Absent, the tool list is not compared, and the
+ * result says so rather than passing quietly.
+ */
+const wordingCandidates = (path) => [process.env.DAZZER_TOOL_WORDING, join(ROOT, "..", "dazzer", path), join(ROOT, "..", "_integration-dazzer", path)].filter(Boolean);
+let wordingNote = "";
+const directory = existsSync(join(ROOT, DIRECTORY)) ? parse(DIRECTORY, readFileSync(join(ROOT, DIRECTORY), "utf8")) : (problems.push(`${DIRECTORY} is missing`), {});
+const filled = (value) => (Array.isArray(value) ? value.length > 0 && value.every(filled) : typeof value === "string" && value.trim() !== "");
+const fieldsOf = (doc) => [doc.owner, ...(doc.submissions ?? []).flatMap((s) => (s.steps ?? []).flatMap((step) => step.fields ?? []))].filter(Boolean);
+for (const field of fieldsOf(directory)) {
+  const where = `${DIRECTORY}: ${field.id ?? field.label ?? "a field"}`;
+  const hasValue = field.value !== undefined && field.value !== null;
+  const isOwed = "owner" in field;
+  if (isOwed && hasValue) problems.push(`${where} holds a value and is marked as the owner's to give; it is one or the other`);
+  else if (isOwed && !filled(field.owner)) problems.push(`${where} is marked as the owner's to give with no question to answer`);
+  else if (!isOwed && !filled(field.value)) problems.push(`${DIRECTORY}: a directory answer is empty and not marked as the owner's to give: ${field.id ?? field.label}`);
+  else if (hasValue && !isOwed && !filled(field.source)) problems.push(`${where} has an answer with no source saying where it came from`);
+  if (!hasValue || isOwed) continue;
+  const limit = LISTING_LIMITS[field.id];
+  if (limit !== undefined && String(field.value).length > limit) problems.push(`${where} is ${String(field.value).length} characters, over the portal's ${limit}`);
+  if (field.id === "categories" && (!Array.isArray(field.value) || field.value.length < CATEGORIES.min || field.value.length > CATEGORIES.max)) {
+    problems.push(`${where} must be a list of ${CATEGORIES.min} to ${CATEGORIES.max} categories`);
+  }
+}
+for (const note of directory.beforeYouSubmit ?? []) if (!filled(note?.finding) || !filled(note?.says) || !filled(note?.source)) problems.push(`${DIRECTORY}: a note before submitting needs its finding, the vendor's words and where they were read`);
+const ids = new Set(fieldsOf(directory).map((field) => field.id));
+for (const id of [...Object.keys(LISTING_LIMITS), "categories"]) if (!ids.has(id)) problems.push(`${DIRECTORY} has no "${id}" field, which the portal's Listing step asks for`);
+
+// The tool list is the server's: every ability in its wording file before the line that starts the
+// ones that are Dazzer's own, each with its title.
+const wording = directory.tools?.wording ?? {};
+const listedTools = Array.isArray(directory.tools?.customer) ? directory.tools.customer : (problems.push(`${DIRECTORY}: tools.customer must list the customer tools`), []);
+const wordingFile = typeof wording.path === "string" ? wordingCandidates(wording.path).find((path) => existsSync(path)) : undefined;
+if (typeof wording.path !== "string" || typeof wording.customerToolsEndAt !== "string") {
+  problems.push(`${DIRECTORY}: tools.wording must name the server's wording file and the line its customer tools end at`);
+} else if (wordingFile === undefined) {
+  wordingNote = `; tool list NOT compared: ${wording.path} is not beside this repository (set DAZZER_TOOL_WORDING)`;
+} else {
+  const text = readFileSync(wordingFile, "utf8");
+  const start = text.indexOf("export const TOOL_WORDING = {");
+  const end = text.indexOf(wording.customerToolsEndAt);
+  if (start < 0 || end < start) {
+    problems.push(`${wordingFile} has no TOOL_WORDING list ending its customer tools at ${JSON.stringify(wording.customerToolsEndAt)}, so the customer tools cannot be read`);
+  } else {
+    const body = text.slice(start, end);
+    const named = [...body.matchAll(/^ {2}([a-z_]+): \{\n {4}title: "([^"]+)"/gm)].map(([, name, title]) => ({ name, title }));
+    const entries = (body.match(/^ {2}[a-z_]+: \{/gm) ?? []).length;
+    if (entries !== named.length) problems.push(`${wordingFile}: ${entries} customer tools, and a title could be read for ${named.length}`);
+    const show = (list) => list.map((tool) => `${tool?.name} (${tool?.title})`).join(", ");
+    if (JSON.stringify(named) !== JSON.stringify(listedTools.map((tool) => ({ name: tool?.name, title: tool?.title })))) {
+      const want = new Set(named.map((tool) => show([tool])));
+      const have = new Set(listedTools.map((tool) => show([tool])));
+      problems.push(
+        `${DIRECTORY}: the tool list differs from the tools the server's own wording file names (${wordingFile}); ` +
+          `missing: ${[...want].filter((t) => !have.has(t)).join(", ") || "none"}; not on the server: ${[...have].filter((t) => !want.has(t)).join(", ") || "none"}` +
+          `${[...want].every((t) => have.has(t)) && [...have].every((t) => want.has(t)) ? "; the order differs" : ""}`,
+      );
+    } else wordingNote = `; ${named.length} customer tools match ${wording.path}`;
+  }
+}
+
+/** The page the owner submits from: one section per portal step, what they still give listed first. */
+const submissionPage = (doc) => {
+  const owed = fieldsOf(doc).filter((field) => "owner" in field);
+  const answer = (field) =>
+    "owner" in field
+      ? `- **${field.label}**: **Yours to give.** ${field.owner}`
+      : `- **${field.label}**${LISTING_LIMITS[field.id] ? ` (up to ${LISTING_LIMITS[field.id].toLocaleString("en-GB")} characters)` : ""}: ${Array.isArray(field.value) ? field.value.join(", ") : field.value}  \n  _From: ${field.source}_`;
+  const lines = [
+    "# Submitting Dazzer to Anthropic's directory",
+    "",
+    `Written by \`node scripts/generate.mjs\` from \`${DIRECTORY}\`. Change that file, never this one.`,
+    "",
+    "Submit from the developer portal, https://claude.ai/directory/manage. Each answer below is either filled in, with where it came from, or marked **Yours to give** with the question it needs.",
+    "There are two submissions, the connector first, then the plugin. Each section below is one step of the portal, with the portal's own words first.",
+    "",
+    `## What you still give (${owed.length})`,
+    "",
+    ...owed.map((field) => `- **${field.label}**: ${field.owner}`),
+  ];
+  if ((doc.beforeYouSubmit ?? []).length > 0) {
+    lines.push("", "## Before you submit", "");
+    for (const note of doc.beforeYouSubmit) lines.push(`- ${note.finding}  \n  > ${note.says}  \n  _From: ${note.source}_`);
+  }
+  (doc.submissions ?? []).forEach((submission, n) => {
+    lines.push("", `## Submission ${n + 1}: ${submission.kind}`, "", submission.why);
+    (submission.steps ?? []).forEach((step, i) => {
+      lines.push("", `### ${n + 1}.${i + 1} ${step.step}`, "", `> ${step.says}`, "");
+      for (const field of step.fields ?? []) lines.push(answer(field));
+      if (step.tools) {
+        lines.push(`These are the ${listedTools.length} tools a customer's AI sees, read from the server's \`${wording.path}\`. Each needs a title and a read-only or destructive mark on the server, or the portal flags it.`, "");
+        lines.push("| Tool | Title |", "| --- | --- |", ...listedTools.map((tool) => `| \`${tool.name}\` | ${tool.title} |`));
+      }
+      if ((step.fields ?? []).length === 0 && !step.tools) lines.push("Nothing to type: check what the earlier steps hold, then submit.");
+    });
+  });
+  lines.push("", "## Pages this was read from", "", ...(doc.read ?? []).map((page) => `- ${page.url} (read ${page.on})`));
+  return `${lines.join("\n")}\n`;
+};
+files.set(SUBMISSION_PAGE, submissionPage(directory));
 
 for (const [path, text] of files) {
   const full = join(ROOT, path);
@@ -496,6 +1161,7 @@ for (const [path, text] of files) {
   if (check) {
     problems.push(`${path} ${current === undefined ? "is missing" : "differs from what the generator writes"}`);
   } else {
+    mkdirSync(dirname(full), { recursive: true });
     writeFileSync(full, text);
     process.stdout.write(`wrote ${path}\n`);
   }
@@ -506,4 +1172,4 @@ if (problems.length > 0) {
   if (check) process.stdout.write("  Fix what is named (most often in source/), then run: node scripts/generate.mjs\n");
   process.exit(1);
 }
-process.stdout.write(check ? `ok   generated (${files.size} files match source/)\n` : `${files.size} files match source/\n`);
+process.stdout.write(check ? `ok   generated (${files.size} files match source/${wordingNote})\n` : `${files.size} files match source/${wordingNote}\n`);

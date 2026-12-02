@@ -1,5 +1,5 @@
 {
-  "version": "0.16.0",
+  "version": "1.0.0",
   "marketplace": "dazzer",
   "publisher": {
     "name": "Dazzer",
@@ -10,36 +10,47 @@
   "license": "MIT",
   "connection": {
     "name": "dazzer",
-    "url": "https://graph.dazzer.io/mcp"
+    "url": "https://graph.dazzer.io/mcp",
+    "connectorName": "claude.ai Dazzer"
   },
   "plugins": [
     {
       "name": "dazzer",
       "displayName": "Dazzer",
-      "description": "Makes your AI check your Dazzer Brain before it answers, and save decisions and facts to it as they come up. Adds no connection of its own, so it is safe to install alongside one you already have.",
-      "listing": "Makes your AI check your Dazzer Brain before it answers, and save decisions and facts as they come up. Safe beside an existing connection: it adds none of its own.",
-      "keywords": ["memory", "knowledge", "brain", "mcp"],
-      "carries": "reminders",
+      "description": "Dazzer's rules and reminders for your AI. It adds no connection of its own: it works through the one Dazzer connection you add, the connector on your Claude account or Dazzer by its address in your tool. In Claude Code, before each message it asks Dazzer what applies, sending your message to Dazzer; it reminds the AI to save what settles, restores its place after a reset, and shows your plate in a pane when you type /plate. Adds Dazzer's rules for using it as skills.",
+      "listing": "Dazzer's rules as skills and, in Claude Code, reminders that ask Dazzer what applies before each message (sending your message to Dazzer), prompt a save, restore the AI's place after a reset, and a plate pane on /plate. Uses the Dazzer connector on your Claude account; adds no connection of its own.",
+      "keywords": ["memory", "knowledge", "brain", "mcp", "plate"],
+      "carries": "rules and reminders",
+      "startupHold": {
+        "option": "startup_hold_seconds",
+        "from": "The default: timing runs of 2 Dec 2026 on one test account, the first message sent at once. With the plugin at f28d530 (8 fresh chats on Claude Code 2.1.334), the account connector finished connecting 2.4 to 3.6 s after a chat started and was listed to the module 1.0 to 1.6 s after that, 3.35 to 5.22 s after the start; each first message, sent 0.8 to 4.1 s in, waited 0.28 to 3.36 s for it (3.65 s in a further chat), and Dazzer answered the first message in all 8. In the earlier runs at 02e5ba5 a 1.5 s hold gave up before the connector was listed in 6 of 8. So 4 s: above the longest first-message wait seen, 3.65 s, by more than one of the module's quarter-second looks; a chat whose connector is listed later still misses the hold, as one listed 5.22 s in would on a message sent at once. A connector listed after the hold, or a hold of 0, gets the line asking the AI to call Dazzer recall itself on the first message, never the line saying Dazzer is not added. The wait ends the moment Dazzer is listed, so the 4 s are spent in full only when Dazzer is still not ready, or not there at all, on a chat's first message. The most: 10 s, about twice the slowest listing seen, 5.22 s, chosen rather than measured, so a mistyped value never keeps a person waiting long."
+      },
       "manifests": {
-        "claude": {},
+        "claude": {
+          "types": "./types/index.d.ts",
+          "icon": "./assets/dazzer-icon.png",
+          "userConfig": {
+            "startup_hold_seconds": {
+              "type": "number",
+              "title": "Startup hold",
+              "description": "The most seconds a new chat's first message waits for your Dazzer connection to be listed, so Dazzer is asked about that message too. 0: no wait.",
+              "default": 4,
+              "min": 0,
+              "max": 10
+            },
+            "plate": {
+              "type": "string",
+              "title": "Plate pane",
+              "description": "command: /plate opens your plate in a pane. off: no /plate at all. It never opens by itself.",
+              "default": "command",
+              "options": ["command", "off"]
+            }
+          }
+        },
         "cursor": {
           "category": "developer-tools",
+          "logo": "assets/dazzer-icon.svg",
           "hooks": "./hooks/cursor.json"
-        },
-        "devin": {}
-      }
-    },
-    {
-      "name": "dazzer-connect",
-      "displayName": "Dazzer Connect",
-      "description": "The Dazzer Brain connection, which the reminders need to reach your Brain. Install it alongside them; signing in is a separate step, described in the install guide.",
-      "listing": "The Dazzer Brain connection itself, which the reminders need. Signing in is a separate step: see the install guide.",
-      "keywords": ["memory", "knowledge", "brain", "mcp"],
-      "carries": "connection",
-      "manifests": {
-        "claude": {},
-        "cursor": {
-          "category": "developer-tools"
         },
         "devin": {}
       }
@@ -54,27 +65,18 @@
       "manifests": {
         "antigravity": {}
       }
+    }
+  ],
+  "retired": [
+    {
+      "name": "dazzer-connect",
+      "on": "2026-12-02",
+      "why": "A second connection to Dazzer beside the account connector (D113, D114): Claude users add the Dazzer connector on their Claude account, and every other tool adds Dazzer by its address in the tool itself."
     },
     {
       "name": "dazzer-plate",
-      "displayName": "Dazzer plate",
-      "description": "Your plate from your Dazzer board in a pane beside the chat, in Claude Code: what needs you now, what waits on someone else, and what is coming up. It opens only when you type /plate, and reads through the Dazzer connection you already have, carrying none of its own.",
-      "listing": "Your plate in a pane beside the chat, in Claude Code only: what needs you now, what waits on someone else, what is coming up. Opens only when you type /plate, and reads through the Dazzer connection you already have.",
-      "keywords": ["memory", "knowledge", "brain", "plate"],
-      "manifests": {
-        "claude": {
-          "types": "./types/index.d.ts",
-          "userConfig": {
-            "plate": {
-              "type": "string",
-              "title": "Plate pane",
-              "description": "command: /plate opens your plate in a pane. off: no /plate at all. It never opens by itself.",
-              "default": "command",
-              "options": ["command", "off"]
-            }
-          }
-        }
-      }
+      "on": "2026-12-02",
+      "why": "The plate pane folded into the dazzer plugin (D113): one plugin per person."
     }
   ]
 }

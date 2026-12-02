@@ -1,5 +1,10 @@
 // The plate pane: a person's plate from their Dazzer board, drawn beside the chat when they ask.
 //
+// PART OF THE DAZZER PLUGIN. It was a plugin of its own, dazzer-plate, until 2 Dec 2026, when it
+// folded into the one plugin (docs/decisions/0003): its state is kept under the plugin's name,
+// 'dazzer', so a session's saved pane state started fresh once with that move. hooks/recall.tsx is
+// the plugin's one hooks module and registers these hooks through `register` below.
+//
 // WHEN IT DRAWS. Only once the person asks: /plate, or the pane's own refresh once it is open.
 // Nothing here opens a pane, reads the board or sets a status line from the session's start, a
 // timer or anything the AI does on its own; until the person asks, the pane's state is "unasked"
@@ -15,12 +20,21 @@
 // fields (no part, moved, about or later groups) still draws every tag, and later as a count.
 //
 // HOW IT READS. It holds no connection and no credentials. It finds the board among the tools the
-// session has connected now: a server offering both `recall` and `track`, so the person's words,
-// zone and conversation name never go to a server that is not a board. It calls that server's
+// session has connected now: a server that is Dazzer (WHICH SERVER IS DAZZER, below) offering both
+// `recall` and `track`, so the person's words, zone and conversation name never go to a server that
+// is not Dazzer's board, whatever its name. It calls that server's
 // `recall` for the plate view through the session's own connection (`$.mcp.call`); the first whose
 // answer holds a plate is the board. Opening a later group reads that group (`part`) from the board
 // the plate came from, the same way. Every read ends within 20 seconds, in what it read or in one
 // failed line, never in an endless "Reading".
+//
+// NOT LISTED IS NOT ABSENT. When no Dazzer board is listed, the pane says Dazzer was not found and how
+// to connect it only when the engine's own list of the session's servers holds none that is or may be
+// Dazzer, and the person has sent the chat a message: before that, as on a chat's first message in
+// the reminders, no Dazzer may only mean not listed yet. A Dazzer server still connecting, waiting for
+// a sign-in, or one whose address is not known yet, shows that Dazzer is not ready here yet, with
+// Refresh; and when the engine does not say which servers the session has, the pane does not take
+// that as none.
 //
 // WHERE THE ENGINE WILL NOT LET IT. In auto mode the engine's classifier refuses the pane's own
 // call (seen live in the Desktop app). Only for a read the person started (/plate, Refresh, or
@@ -69,7 +83,7 @@
 // and is only ever plain text, never a link or a control.
 
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, McpToolResult, Register, ToolCallResult, ToolInfo } from 'claude-code'
+import type { EngineInterface, McpToolResult, Register, ToolCallResult, ToolInfo, ToolMcpServer } from 'claude-code'
 
 import type {
   PlateAsk,
@@ -83,6 +97,7 @@ import type {
   PlateRow,
   PlateTab,
   PlateView,
+  ServerFacts,
 } from '../types'
 
 /** The one pane, by id and title. */
@@ -130,23 +145,146 @@ const ACTIVE = ['now', 'waiting', 'coming'] as const
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-/** The line that says how to connect, as the connection step in docs/install.md says it. */
+/** The line that says how to connect, as the connection steps in docs/install.md say it. */
 const CONNECT =
-  'To connect it, type /plugin install dazzer-connect@dazzer in Claude Code in a terminal, then restart and sign in. Already connected? Try Refresh.'
+  'To connect it, add the Dazzer connector on your Claude account: Customize > Connectors > + Add > Add custom connector, named Dazzer, at https://graph.dazzer.io/mcp, then Connect and sign in. On a Team or Enterprise plan an Owner adds it first, under Organization settings > Connectors, and you then click Connect. With no Claude account, run claude mcp add --transport http dazzer --scope user https://graph.dazzer.io/mcp in a terminal and sign in from /mcp. Already connected? Try Refresh.'
+/** The line while Dazzer is there, or may be, and cannot be read yet. */
+const UNREADY = 'It may still be connecting. Try Refresh in a moment, or after your next message.'
+/** The line while Dazzer waits for the person to sign in. */
+const SIGN_IN = 'Sign in to it from /mcp, or on your Claude account under Customize > Connectors, then Refresh.'
 
-const view = atom({ plugin: 'dazzer-plate', key: 'view' } as const, { kind: 'unasked' } as PlateView)
-const asked = atom({ plugin: 'dazzer-plate', key: 'asked' } as const, {} as Record<string, PlateAsk>)
-const talks = atom({ plugin: 'dazzer-plate', key: 'talks' } as const, {} as Record<string, PlateAsk>)
-const boards = atom({ plugin: 'dazzer-plate', key: 'boards' } as const, [] as string[])
-const source = atom({ plugin: 'dazzer-plate', key: 'source' } as const, null as string | null)
-const question = atom({ plugin: 'dazzer-plate', key: 'question' } as const, { state: 'none' } as PlateQuestion)
-const refusedHere = atom({ plugin: 'dazzer-plate', key: 'refusedHere' } as const, false)
-const runningTurn = atom({ plugin: 'dazzer-plate', key: 'runningTurn' } as const, null as string | null)
-const tab = atom({ plugin: 'dazzer-plate', key: 'tab' } as const, 'now' as PlateTab)
-const openCard = atom({ plugin: 'dazzer-plate', key: 'openCard' } as const, null as number | null)
-const openGroup = atom({ plugin: 'dazzer-plate', key: 'openGroup' } as const, null as string | null)
-const groups = atom({ plugin: 'dazzer-plate', key: 'groups' } as const, {} as Record<string, PlateGroupView>)
-const plateHeld = atom({ plugin: 'dazzer-plate', key: 'plateHeld' } as const, false)
+// ---------------------------------------------------------------------------------------------
+// WHICH SERVER IS DAZZER (second review of PR 53, findings 1 and 2), for the pane and for the
+// reminders in hooks/recall.tsx alike. Dazzer is a server whose tools Claude Code describes as coming
+// from Dazzer's own address, https://graph.dazzer.io; where Claude Code states no address, the Claude
+// account's connector named Dazzer (claude.ai Dazzer, spelled claude_ai_Dazzer in a tool's name). A
+// name that merely holds "dazzer" is never Dazzer: nothing is sent to it. It only keeps either part
+// from saying Dazzer is absent, since it may be Dazzer whose address is not known yet.
+//
+// Claude Code gives a server's address only with a tool's description (`tool.describe`, its
+// `mcpServer`), never in the list of tools, and describes a tool when it first puts it in front of the
+// model, so a server added in a terminal is known by its address from a chat's first answer on. What
+// each description said is kept for the session (`described`), by the server's name.
+
+/** Dazzer's address, as Claude Code states a server's: connection.url's origin in source/manifest.json. */
+export const DAZZER_ORIGIN = 'https://graph.dazzer.io'
+/** The Claude account's connector named Dazzer, as a tool's name spells it. */
+const ACCOUNT_DAZZER = /^claude_ai_Dazzer$/i
+/** A name that may be Dazzer's: enough to not call Dazzer absent, never enough to send it anything. */
+const MAY_BE_DAZZER = /dazzer/i
+/** An MCP server's tool, as the session names it: mcp__<server>__<tool>. */
+const MCP_TOOL = /^mcp__(.+)__([A-Za-z0-9_-]+)$/
+
+/** Dazzer, maybe Dazzer (a name holding "dazzer" with no address known), or another server. */
+export type Kin = 'dazzer' | 'maybe' | 'other'
+
+const described = atom({ plugin: 'dazzer', key: 'described' } as const, {} as Record<string, ServerFacts>)
+
+/** A server's name as a tool's name spells it: the /mcp name "claude.ai Dazzer" is claude_ai_Dazzer. */
+export const spelled = (name: string): string => name.replace(/[^A-Za-z0-9_-]/g, '_')
+
+/** The server and the tool a session's tool name holds; none for a tool that is not a server's. */
+export function serverOf(name: string): { server: string; tool: string } | undefined {
+  const parts = MCP_TOOL.exec(name)
+  return parts === null ? undefined : { server: parts[1]!, tool: parts[2]! }
+}
+
+/** Which a server is, by the address its descriptions gave, else, with none, by the account connector's name. */
+export function kinOf(server: string, known: Readonly<Record<string, ServerFacts>>): Kin {
+  const facts = Object.prototype.hasOwnProperty.call(known, server) ? known[server] : undefined
+  if (facts?.origin !== undefined) return facts.origin === DAZZER_ORIGIN ? 'dazzer' : 'other'
+  if (ACCOUNT_DAZZER.test(server) && (facts === undefined || facts.type === 'claudeai-proxy')) return 'dazzer'
+  return MAY_BE_DAZZER.test(server) ? 'maybe' : 'other'
+}
+
+/** What this session's tool descriptions said of each server; none when it cannot be read. */
+export async function knownServers($: EngineInterface): Promise<Record<string, ServerFacts>> {
+  try {
+    return await read($, described)
+  } catch {
+    return {}
+  }
+}
+
+/** Keeps what one tool's description says of its server, when it says anything new. */
+export async function noteDescribed($: EngineInterface, tool: string, server: ToolMcpServer | undefined): Promise<void> {
+  const name = serverOf(tool)?.server
+  if (name === undefined || server === undefined) return
+  const facts: ServerFacts = server.origin === undefined ? { type: server.type } : { type: server.type, origin: server.origin }
+  const known = await read($, described)
+  const was = Object.prototype.hasOwnProperty.call(known, name) ? known[name] : undefined
+  if (was?.type === facts.type && was?.origin === facts.origin) return
+  await update($, described, (current): Record<string, ServerFacts> => ({ ...current, [name]: facts }))
+}
+
+/** The session's MCP servers as the engine lists them; undefined when it does not say. */
+export type EngineServer = { name: string; state: string }
+
+/** The engine's own list of the session's servers and how each connection stands; undefined when it does not say. */
+export async function engineServers($: EngineInterface): Promise<readonly EngineServer[] | undefined> {
+  try {
+    const servers = (await $.state.get({ plugin: 'engine', key: 'servers' })).value
+    return Array.isArray(servers) ? servers.filter(one => typeof one?.name === 'string' && typeof one?.state === 'string') : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Why no Dazzer tool is listed now. `connecting`: a Dazzer server is still connecting. `sign-in`: one
+ * waits for the person to sign in. `unready`: one is there and not ready, one may be Dazzer whose
+ * address is not known yet, or the engine does not say which servers the session has. `absent`: only
+ * when the engine's list is read and neither it nor the tools listed hold a server that is or may be
+ * Dazzer. Neither part calls Dazzer absent until the person has sent the chat a message
+ * (`hadMessage`): the account connector may be listed only after the first message's wait.
+ */
+export type Unlisted = 'connecting' | 'sign-in' | 'unready' | 'absent'
+
+export function whyUnlisted(
+  tools: readonly ToolInfo[],
+  servers: readonly EngineServer[] | undefined,
+  known: Readonly<Record<string, ServerFacts>>,
+): Unlisted {
+  const dazzer = (servers ?? []).filter(one => kinOf(spelled(one.name), known) === 'dazzer')
+  if (dazzer.some(one => one.state === 'pending')) return 'connecting'
+  if (dazzer.some(one => one.state === 'needs-auth')) return 'sign-in'
+  if (dazzer.length > 0) return 'unready'
+  const listed = tools.flatMap(one => (one.mcp ? [serverOf(one.name)?.server] : [])).filter((one): one is string => one !== undefined)
+  if (listed.some(one => kinOf(one, known) !== 'other')) return 'unready'
+  if ((servers ?? []).some(one => kinOf(spelled(one.name), known) !== 'other')) return 'unready'
+  return servers === undefined ? 'unready' : 'absent'
+}
+
+/**
+ * Whether every Dazzer server the engine lists has stopped short of ready (waiting for a sign-in,
+ * failed or switched off), so waiting longer cannot bring it: false while none is listed, or one is
+ * connecting or connected.
+ */
+export function settledUnready(servers: readonly EngineServer[] | undefined, known: Readonly<Record<string, ServerFacts>>): boolean {
+  const dazzer = (servers ?? []).filter(one => kinOf(spelled(one.name), known) === 'dazzer')
+  return dazzer.length > 0 && dazzer.every(one => one.state === 'needs-auth' || one.state === 'failed' || one.state === 'disabled')
+}
+
+/**
+ * Whether this session has had a message from the person: only its first waits for Dazzer, and until
+ * it has, neither the reminders nor the pane say Dazzer is not connected. Set by hooks/recall.tsx,
+ * which makes the same atom: a module reads state only through an atom made in its own file.
+ */
+const hadMessage = atom({ plugin: 'dazzer', key: 'hadMessage' } as const, false)
+
+const view = atom({ plugin: 'dazzer', key: 'view' } as const, { kind: 'unasked' } as PlateView)
+const asked = atom({ plugin: 'dazzer', key: 'asked' } as const, {} as Record<string, PlateAsk>)
+const talks = atom({ plugin: 'dazzer', key: 'talks' } as const, {} as Record<string, PlateAsk>)
+const boards = atom({ plugin: 'dazzer', key: 'boards' } as const, [] as string[])
+const source = atom({ plugin: 'dazzer', key: 'source' } as const, null as string | null)
+const question = atom({ plugin: 'dazzer', key: 'question' } as const, { state: 'none' } as PlateQuestion)
+const refusedHere = atom({ plugin: 'dazzer', key: 'refusedHere' } as const, false)
+const runningTurn = atom({ plugin: 'dazzer', key: 'runningTurn' } as const, null as string | null)
+const tab = atom({ plugin: 'dazzer', key: 'tab' } as const, 'now' as PlateTab)
+const openCard = atom({ plugin: 'dazzer', key: 'openCard' } as const, null as number | null)
+const openGroup = atom({ plugin: 'dazzer', key: 'openGroup' } as const, null as string | null)
+const groups = atom({ plugin: 'dazzer', key: 'groups' } as const, {} as Record<string, PlateGroupView>)
+const plateHeld = atom({ plugin: 'dazzer', key: 'plateHeld' } as const, false)
 
 /** The newest plate read; an older one that answers late changes nothing. */
 let newestRead = 0
@@ -199,13 +337,14 @@ function theQuestion(): string {
   return zone === undefined ? 'What is on my plate?' : `What is on my plate? My time zone is ${zone}.`
 }
 
-/** The servers offering both recall and track, each once, in the order the session lists them. */
-function boardsAmong(tools: readonly ToolInfo[]): string[] {
+/** The Dazzer servers offering both recall and track, each once, in the order the session lists them. */
+function boardsAmong(tools: readonly ToolInfo[], known: Readonly<Record<string, ServerFacts>>): string[] {
   const names = new Set(tools.filter(tool => tool.mcp).map(tool => tool.name))
   const found: string[] = []
   for (const name of names) {
     const server = RECALL.exec(name)?.[1]
-    if (server !== undefined && names.has(`mcp__${server}__track`) && !found.includes(server)) found.push(server)
+    if (server === undefined || !names.has(`mcp__${server}__track`) || found.includes(server)) continue
+    if (kinOf(server, known) === 'dazzer') found.push(server)
   }
   return found
 }
@@ -558,6 +697,7 @@ type Found = { servers?: string[] } & (
   | { kind: 'refused' }
   | { kind: 'blocked' }
   | { kind: 'absent' }
+  | { kind: 'unready'; signIn: boolean }
   | { kind: 'off' }
   | { kind: 'failed' }
 )
@@ -565,12 +705,22 @@ type Found = { servers?: string[] } & (
 /** Finds the board among the connected tools and asks it for the plate; changes nothing. */
 async function findThePlate($: EngineInterface): Promise<Found> {
   let servers: string[]
+  let tools: readonly ToolInfo[]
+  const known = await knownServers($)
   try {
-    servers = boardsAmong(await $.tool.list())
+    tools = await $.tool.list()
+    servers = boardsAmong(tools, known)
   } catch {
     return { kind: 'failed' }
   }
-  if (servers.length === 0) return { kind: 'absent', servers }
+  if (servers.length === 0) {
+    const why = whyUnlisted(tools, await engineServers($), known)
+    // Until the person has sent the chat a message, no Dazzer may only mean not listed yet, as the
+    // reminders read it on a first message (third review of PR 53).
+    return why === 'absent' && (await read($, hadMessage))
+      ? { kind: 'absent', servers }
+      : { kind: 'unready', signIn: why === 'sign-in', servers }
+  }
   const zone = machineZone()
   const args = { query: WORDS, view: 'plate', ...(zone === undefined ? {} : { time_zone: zone }), conversation: CONVERSATION }
   let isRefused = false
@@ -584,9 +734,13 @@ async function findThePlate($: EngineInterface): Promise<Found> {
       const blocks = blocksOf(result)
       const answer = result.isError ? undefined : answerAmong(blocks)
       if (answer?.kind === 'plate') return { kind: 'plate', plate: answer.plate, server, named: servers.length > 1, servers }
-      // Answered, and not with a plate: a server that is not this person's board. An error the
-      // board itself answered is the board's word, never the engine refusing the pane.
-      if (!result.isError) continue
+      // Answered, and not with a plate: Dazzer was reached and gave no plate, which the pane
+      // cannot show. An error the board itself answered is the board's word, never the engine
+      // refusing the pane.
+      if (!result.isError) {
+        isFailed = true
+        continue
+      }
       words = blocks.join('\n')
     } catch (error) {
       words = error instanceof Error ? error.message : String(error)
@@ -602,7 +756,8 @@ async function findThePlate($: EngineInterface): Promise<Found> {
   }
   if (isRefused) return { kind: 'refused', servers }
   if (isBlocked) return { kind: 'blocked', servers }
-  return { kind: isFailed ? 'failed' : isOff ? 'off' : 'absent', servers }
+  // Dazzer is listed here, so whatever it answered, it is never called absent.
+  return { kind: isOff && !isFailed ? 'off' : 'failed', servers }
 }
 
 /**
@@ -799,6 +954,9 @@ async function readPlate($: EngineInterface, by: 'person' | 'ai'): Promise<void>
     if (by === 'person') await askTheAI($, theQuestion())
   } else if (found.kind === 'blocked') {
     if (by === 'person') await update($, view, (current): PlateView => ({ kind: 'blocked', last: lastOf(current) }))
+  } else if (found.kind === 'unready') {
+    const signIn = found.signIn
+    await update($, view, (): PlateView => ({ kind: 'unready', signIn }))
   } else {
     const kind = found.kind
     await update($, view, (): PlateView => ({ kind }))
@@ -1531,6 +1689,21 @@ export const register: Register = (on, options) => {
               <Text>Dazzer was not found here.</Text>
             </Box>
             <Text>{CONNECT}</Text>
+          </Box>
+          {refresh}
+        </Box>
+      )
+    }
+
+    if (current.kind === 'unready') {
+      return (
+        <Box flexDirection="column">
+          {held}
+          <Box gap={1}>
+            <Box key="status:unready">
+              <Text>{current.signIn ? 'Dazzer is waiting for you to sign in.' : 'Dazzer is not ready here yet.'}</Text>
+            </Box>
+            <Text>{current.signIn ? SIGN_IN : UNREADY}</Text>
           </Box>
           {refresh}
         </Box>

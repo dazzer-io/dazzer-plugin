@@ -3,6 +3,10 @@ status: accepted
 date: 2026-11-18
 ---
 
+> **2 Dec 2026:** the reminders still carry no connection, and now no plugin does.
+> `dazzer-connect`, the plugin this record made the connection, left the store; every tool adds
+> Dazzer by its address instead ([decision 0003](0003-one-way-in.md)).
+
 # Reminders ship apart from the connection, in each tool's own format
 
 ## Context and Problem Statement

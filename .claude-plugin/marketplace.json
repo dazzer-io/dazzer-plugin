@@ -8,22 +8,17 @@
     {
       "name": "dazzer",
       "source": "./plugins/dazzer",
-      "description": "Makes your AI check your Dazzer Brain before it answers, and save decisions and facts as they come up. Safe beside an existing connection: it adds none of its own."
-    },
-    {
-      "name": "dazzer-connect",
-      "source": "./plugins/dazzer-connect",
-      "description": "The Dazzer Brain connection itself, which the reminders need. Signing in is a separate step: see the install guide."
+      "description": "Dazzer's rules as skills and, in Claude Code, reminders that ask Dazzer what applies before each message (sending your message to Dazzer), prompt a save, restore the AI's place after a reset, and a plate pane on /plate. Uses the Dazzer connector on your Claude account; adds no connection of its own."
     },
     {
       "name": "dazzer-antigravity",
       "source": "./plugins/dazzer-antigravity",
       "description": "The Dazzer reminders in the one shape Antigravity accepts. Only for Antigravity, and only alongside the main plugin - every other tool reads its reminders from that one."
-    },
-    {
-      "name": "dazzer-plate",
-      "source": "./plugins/dazzer-plate",
-      "description": "Your plate in a pane beside the chat, in Claude Code only: what needs you now, what waits on someone else, what is coming up. Opens only when you type /plate, and reads through the Dazzer connection you already have."
     }
-  ]
+  ],
+  "renames": {
+    "dazzer-connect": null,
+    "dazzer-plate": null
+  },
+  "forceRemoveDeletedPlugins": true
 }

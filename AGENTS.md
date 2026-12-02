@@ -14,12 +14,12 @@ This repository is public. Every file, commit message and branch name is public.
 | --- | --- |
 | `source/` | The one place the per-tool files come from: `manifest.json` (the version, the plugins, what each tool's listing adds) and `words.json` (every sentence the plugins say). |
 | `scripts/generate.mjs` | The generator. Writes every per-tool file from `source/`, and lists them. |
-| `plugins/` | What installs on people's machines: `dazzer`, `dazzer-connect`, `dazzer-plate` and `dazzer-antigravity`. The listings, hook files, Copilot instruction file, save prompt and connection file are generated. The shell scripts, the skill, the settings defaults and the plate pane are written by hand; the generator names them and refuses any other file there. |
-| `.claude-plugin/` | The marketplace listing tools install from. Generated. |
+| `plugins/` | What installs on people's machines: `dazzer` and `dazzer-antigravity`. The listings, hook files, Copilot instruction file and save prompt are generated. The shell scripts, the skill, the settings defaults, and Claude Code's module (`hooks/recall.tsx`, the reminders, which registers `hooks/plate.tsx`, the plate pane) are written by hand; the generator names them, refuses any other file there, and refuses a module whose sentences differ from `source/words.json`. |
+| `.claude-plugin/` | The marketplace listing tools install from. Generated. A plugin retired from it stays in `source/manifest.json`'s `retired` list, which writes it into `renames` as removed with `forceRemoveDeletedPlugins`, so Claude Code takes it off people's machines; the generator refuses a retired plugin still offered or still in `plugins/`. |
 | `tools.manifest.json` | The install facts in a form a screen can render. The generator rewrites four things in it: the connection's address and name, the text of each reminder sentence, and how often the check-before-answering note arrives in each tool. Everything else is written by hand, including the tool list, what reaches each tool, and the install, sign-in, update and run-log commands, which must match `docs/install.md`. |
 | `scripts/baseline.mjs`, `scripts/checks/` | The check runner and the checks it runs. Plain Node, no dependencies. |
 | `tests/` | Every test. Nothing here installs. |
-| `package.json`, `package-lock.json` | For working here only: they pin the Claude Code that runs the plate pane's tests. Nothing in them installs with a plugin. |
+| `package.json`, `package-lock.json` | For working here only: they pin the Claude Code that runs the module's tests. Nothing in them installs with a plugin. |
 | `docs/` | The install guide, how it works, and the decision records. |
 | `.github/` | The workflows, and `CODEOWNERS`, which makes the organisation's maintainer the reviewer of every file. |
 
@@ -39,8 +39,8 @@ node scripts/baseline.mjs
 SHELL_UNDER_TEST=bash node scripts/baseline.mjs --shell-suites
 ```
 
-- The first line installs the pinned Claude Code the plate pane's tests run with. Without it, the
-  check runner falls back to `claude` on your PATH and says so.
+- The first line installs the pinned Claude Code the module's tests (`tests/dazzer-plate/`) run
+  with. Without it, the check runner falls back to `claude` on your PATH and says so.
 - The second line is the check runner: every check and every test, in one command.
 - The third runs the shell tests again under bash. The shipped scripts are POSIX shell and run
   under whatever the person's system shell is: bash in POSIX mode on a Mac, dash on Linux, and the
@@ -69,16 +69,20 @@ message. Everything under `plugins/` ships to every user, and this repository is
 
 ## Rules that exist because something broke
 
-1. **`plugins/dazzer` never contains a connection**, at any depth, not even for telemetry. A
-   bundled connection once replaced people's signed-in connections with signed-out ones.
-2. **A shipped connection points at an address Dazzer owns** (`graph.dazzer.io`), never a hostname
-   a hosting provider generated, so moving providers never breaks installed copies.
-3. **Shipped files say when, never what.** A file in `plugins/` may say when to reach for the Brain
+1. **No plugin contains a connection**, at any depth, not even for telemetry. A bundled connection
+   once replaced people's signed-in connections with signed-out ones, and a second plugin that was
+   only a connection gave people two ways in and a hook error on every message. Each tool adds
+   Dazzer by its address, in the tool itself.
+2. **No hook calls a server.** A settings hook that names a server shows a hook error whenever that
+   server is not connected. What asks Dazzer is Claude Code's module, which looks first.
+3. **Every connection step gives an address Dazzer owns** (`graph.dazzer.io`), never a hostname a
+   hosting provider generated, so moving providers never breaks a person's setup.
+4. **Shipped files say when, never what.** A file in `plugins/` may say when to reach for the Brain
    and where Dazzer's instructions are served, never what they say. A copy here would survive a
    deploy and drift.
-4. **The save-prompt script fails open.** Doing nothing is the default; only a comparison that
+5. **The save-prompt script fails open.** Doing nothing is the default; only a comparison that
    succeeded turns it on.
-5. **Everything a tool hands a script is untrusted input.** Read named fields, check their shape,
+6. **Everything a tool hands a script is untrusted input.** Read named fields, check their shape,
    and confine anything that becomes a file name to the plugin's own folder.
 
 A new design decision gets one short file of its own in `docs/decisions/`, numbered after the last

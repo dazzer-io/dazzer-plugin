@@ -1,65 +1,130 @@
 # How it works
 
-The plugins add short notes to what your AI reads at set points in a chat: when it starts, when you
-send a message, at the end of a reply, or after the chat is compacted. The notes say when to check
-your Dazzer Brain and when to save to it. Everything else happens through the connection your tool
-holds: your AI reads from your Brain and saves to it there.
+The Dazzer plugin carries Dazzer's rules as skills, and hooks that act at set points in a chat: when
+it starts, when you send a message, at the end of a reply, or after the chat is compacted. In Claude
+Code the plugin's module asks Dazzer itself what applies before each message, and where the chat
+stood after compaction, but only when a Dazzer connection is listed in the chat; when none is, it
+adds one line telling your AI how you connect Dazzer, so no message shows you an error. In other
+tools the hooks add short fixed notes, and Claude chat and Cowork run no hooks at all. Everything
+else happens through the connection your tool holds: your AI reads from your Brain and saves to it
+there.
 
 ## Words used in these docs
 
 | Word | Meaning |
 | --- | --- |
 | Dazzer Brain | Your shared record, kept by Dazzer, of what you and your team know and decide. |
-| Connection | How your tool reaches your Brain, signed in as you. `dazzer-connect` adds one. |
+| Connection | How your tool reaches your Brain, signed in as you. On a Claude account it is the Dazzer connector; every other tool adds Dazzer by its address, `https://graph.dazzer.io/mcp`, in the tool itself. |
 | Hook | A small command your tool runs at a set point in a chat. The plugins' hooks add the notes. |
+| Module | Code a Claude Code plugin runs inside Claude Code, beside its hooks. The Dazzer plugin's module asks Dazzer before each message and draws the plate pane. |
 | Reminders | The notes the hooks add: check before answering, prompt to save, note after compaction. |
 | Prompt to save | The note asking your AI to save what was decided. It starts `Dazzer checkpoint`. |
 | Compaction | When your tool shortens a long chat to make room. Your AI can lose what it was told earlier. |
 | Saved progress | Where the work in a chat stands, which your AI saves to your Brain and restores after compaction. |
 | Plate | Your open items in your Brain: what needs you, what waits on others, what is coming up, what can wait. |
-| Skill | A short instruction file your tool loads when a request matches its description. `dazzer` ships one. |
+| Skill | An instruction file your tool loads when a request matches its description. `dazzer` ships Dazzer's rulebook as seven of them. |
 | Marketplace | The list of plugins in this repository that your tool installs from. Its name in your tool is `dazzer`. |
 
 ## The pieces
 
 | Piece | What it is | Who needs it |
 | --- | --- | --- |
-| `dazzer` | The reminders, the prompt to save and a skill. Carries no connection. | Everyone |
-| `dazzer-connect` | The connection to your Brain, at `https://graph.dazzer.io/mcp`, and nothing else. | Everyone: the reminders need it to reach your Brain |
-| `dazzer-antigravity` | The same reminders in Antigravity's format. | Antigravity only |
-| `dazzer-plate` | The plate pane. Reads through the connection you already have. | Claude Code only, optional |
+| `dazzer` | Dazzer's rules as skills, the hooks, the prompt to save, and in Claude Code the module and the plate pane. Carries no connection. | Everyone |
+| The Dazzer connector | The connection to your Brain, added on your Claude account. | Claude Code, Claude chat and Cowork |
+| Dazzer by its address | The connection to your Brain, `https://graph.dazzer.io/mcp`, added in the tool itself. | Every other tool, and Claude Code without a Claude account |
+| `dazzer-antigravity` | The same reminders in Antigravity's format. Carries no connection. | Antigravity only |
 
-The reminders and the connection are separate on purpose, so installing the reminders never touches
-a connection. Installing `dazzer-connect` beside a Dazzer connection you set up another way has not
-been tested. The [decision record](decisions/0001-reminders-apart-from-the-connection.md) explains
-why.
+No plugin carries a connection, on purpose. In Claude Code a plugin's own connection outranks the
+connector on your Claude account and asks you to sign in a second time, so there is one way in per
+tool and you sign in once. Two plugins left the store on 2 Dec 2026: `dazzer-connect`, which was a
+second connection, and `dazzer-plate`, the plate pane, now part of `dazzer`. Claude Code removes
+both from your computer once your copy of the store updates. The decision records explain why:
+[the first](decisions/0001-reminders-apart-from-the-connection.md),
+[the account connector](decisions/0002-one-plugin-uses-the-account-connector.md) and
+[one way in](decisions/0003-one-way-in.md).
 
 ## What reaches your AI
 
 | Note | What your AI is told |
 | --- | --- |
-| Check before answering | Look in your Brain before answering anything it may already know, and say so plainly if the Brain cannot be reached. |
+| Check before answering | In Claude Code: what Dazzer finds applies to your message, asked before each message when Dazzer is listed in the chat. If that ask fails, or Dazzer is still connecting, one fixed line: call Dazzer recall with the message before answering. If Dazzer waits for you to sign in, one line asking your AI to tell you to. If the chat has no Dazzer connection at all, from its second message on, one line saying Dazzer is not connected here and how you connect it, which your AI passes on once. Elsewhere: look in your Brain before answering anything it may already know, and say so plainly if the Brain cannot be reached. |
 | Prompt to save | Save what was decided; say nothing if nothing was. |
-| After compaction | Restore your saved progress before carrying on, and before asking you to repeat anything. |
+| After compaction | In Claude Code: this chat's saved progress, asked of Dazzer, with your next message. Elsewhere: restore your saved progress before carrying on, and before asking you to repeat anything. |
 
 When each note arrives, by tool:
 
 | Tool | Check before answering | Prompt to save | After compaction |
 | --- | --- | --- | --- |
-| Claude Code, Codex | Start of each chat | With your next message | Yes, with this chat's label |
+| Claude Code | Before each message, from Dazzer | With your next message | Yes, from Dazzer, with your next message |
+| Codex | Does not arrive | Not promised: not watched | Does not arrive |
+| Claude chat and Cowork | Dazzer's rules arrive as skills | No | No |
 | Copilot | Start of each conversation, from the instruction file | Does not arrive | Does not arrive |
 | Cursor | Start of each chat | End of a reply, as a message in your chat | None |
 | Antigravity | Every message | End of a reply | None |
 | Devin | Every message | Does not run | Yes, without a label |
 
-Every note a hook adds starts with `[Dazzer]` or `Dazzer checkpoint`, so it cannot be mistaken for
-your own words. In Copilot the same sentence sits in the instruction file. The notes go to your AI
+Every fixed note the plugin adds starts with `[Dazzer]` or `Dazzer checkpoint`, so it cannot be
+mistaken for your own words. In Copilot the same sentence sits in the instruction file. In Claude
+Code, what the check before each message and the pick-up after compaction add is Dazzer's own
+answer, decided by Dazzer's settings for you, not a sentence in the plugin. The notes go to your AI
 model as part of the chat, like anything else in it.
 
-The skill is a short file that tells your AI when to reach for your Brain and that Dazzer's
-instructions for using it, such as what is worth saving and how to record it, are read from the
-Brain itself. Neither the notes nor the skill carry those instructions: your AI reads the current
-ones from your Brain when it needs them, so Dazzer can change them without a plugin update.
+Codex reads the same hooks file as Claude Code. That file lists the plugin's module, which Codex does
+not run, and a tool that meets a key it does not know may drop the whole file. Whether Codex still
+runs the file's prompt to save has not been watched, so nothing here promises it. Dazzer's rules
+reach Codex as the plugin's skills.
+
+The skills are Dazzer's rulebook: what Dazzer is, checking before answering, saving and correcting,
+what is worth saving, keeping your place, handing over documents, and talking with you. They are
+copied byte for byte from what Dazzer itself serves, and a check refuses a copy that differs, so
+the rules a skill says and the rules Dazzer serves never disagree. A new rulebook reaches you with
+the next plugin version; Dazzer also serves the current rules through the connection.
+
+### Before each message, in Claude Code
+
+The plugin's module looks among the tools the chat has for Dazzer's `recall`. Dazzer is a
+connection Claude Code reports at Dazzer's address, `https://graph.dazzer.io`, or, where Claude Code
+states no address, the connector on your Claude account named Dazzer (`claude.ai Dazzer`), which is
+asked first. A connection is never taken for Dazzer because its name holds "dazzer": nothing is sent
+to it. Claude Code states a connection's address only once it has shown that connection's tools to
+your AI, so one added in a terminal as `dazzer` is asked from a chat's second message on, and the
+first gets the fixed line below.
+
+Found, it sends your message to Dazzer inside one question, waits up to 30 seconds for the answer,
+and puts the answer beside your message for your AI only. If the ask fails, it adds one fixed line
+asking your AI to call Dazzer recall itself.
+
+Not listed is not the same as not there. When Dazzer's `recall` is not listed, the module reads
+Claude Code's own list of the chat's connections and how each stands. A Dazzer connection still
+connecting, one whose address is not known yet, or no list at all, gets the same fixed line; one
+waiting for you to sign in gets one line asking your AI to tell you to sign in. Only on a message
+after the chat's first, when that list holds no connection that is or may be Dazzer, does it add one
+line telling your AI that Dazzer is not connected here and how you connect it. Whatever happens,
+your message goes on, and no message shows you a hook error.
+
+Until 2 Dec 2026 this was a hook that called the connector by its name. A hook like that cannot look
+first, and Claude Code shows a hook error whenever the server it names is not connected, so everyone
+without that exact connector saw an error on every message. That is why it moved into the module.
+
+### The first message of a chat
+
+Claude Code lists the connector on your Claude account only after a new chat opens. In the timing
+runs of 2 Dec 2026 (8 new chats, the plugin at f28d530) it finished connecting 2.4 to 3.6 seconds
+in and was listed 1.0 to 1.6 seconds after that, 3.35 to 5.22 seconds in, so a first message sent
+straight away found no Dazzer. So on a chat's first message only, when Dazzer is not listed yet, the
+module holds the message and looks again every quarter second, for at most the **Startup hold**
+(4 seconds unless you change it), and lets it go the moment Dazzer is listed, or as soon as Claude
+Code says every Dazzer connection it lists waits for a sign-in, failed or is switched off. In those
+8 chats a first message waited 0.28 to 3.36 seconds, and Dazzer answered it every time; a 1.5
+second wait had missed the connector in 6 of 8 earlier runs.
+
+If Dazzer is still not listed when the wait ends, for any reason (it is slower than the hold, the
+hold is 0, or there is no Dazzer connection at all), the first message gets the fixed line asking
+your AI to call Dazzer recall itself. A first message is never told that Dazzer is not connected:
+that line comes only on a later message, once Claude Code's list still holds no Dazzer. Since early
+in a chat a Dazzer not listed yet cannot be told from none, a chat without any Dazzer connection
+waits the whole hold on its first message. The hold only waits; it sends nothing. To change it, see
+[Settings](#settings).
 
 ### The prompt to save
 
@@ -70,7 +135,7 @@ prompt goes out. In a busy chat that is roughly every six of your messages; in a
 every twenty. Your AI judges what is worth keeping, saves it, and tells you in one line what it
 saved. If nothing was decided, it says nothing.
 
-In Claude Code and Codex the prompt rides with your next message, so nothing appears on screen.
+In Claude Code the prompt rides with your next message, so nothing appears on screen.
 Cursor and Antigravity offer no such point, so there it goes at the end of a reply. In Cursor it
 appears in your chat as a message, as though you had typed it. To keep a prompt from answering
 itself in these two tools, the plugin leaves a one-time note on disk that the very next reply reads
@@ -79,10 +144,12 @@ a plugin nothing about how long the chat has grown, so there the prompt never ru
 
 ### After compaction
 
-Your AI saves its progress in a chat as it goes. After compaction it is told to restore that
-progress before carrying on. In Claude Code and Codex, the note at the start of the chat, the prompt
-to save and the note after compaction all carry the same label for the chat, made from the id your
-tool already gives it, so your AI saves under it and restores from it, never another chat's work.
+Your AI saves its progress in a chat as it goes. After compaction it is put back on track. In Claude
+Code the module asks Dazzer for the chat's saved progress itself, by the chat's id, when Dazzer lists
+`resume`, and adds the answer to the next message you send. Where an organization manages Claude
+Code, Claude Code passes a user's hooks on a compaction over, so there it does not arrive. The note
+at the start of the chat and the prompt to save use a label for the chat made from the same id, so
+your AI saves under it and restores from it, never another chat's work.
 In Devin the note carries no label, so if several chats have saved progress your AI may be shown a
 list to choose from.
 
@@ -91,19 +158,21 @@ list to choose from.
 Tools read hooks in different formats, and most ignore a whole file over one entry they do not
 recognise. So each tool reads its own file, with the same words:
 
-- **Claude Code and Codex** share one file.
+- **Claude Code and Codex** share one file. It lists the module that asks Dazzer, which only
+  Claude Code runs, beside the hooks that run the plugin's scripts.
 - **Cursor** and **Devin** each read a file of their own.
 - **Antigravity** looks for the same file name as Devin but needs a different format inside it, so
   its hooks ship as the separate `dazzer-antigravity` plugin.
 - **Copilot** runs a plugin's hooks but does not pass what they say to the AI. The check before
   answering goes in as an instruction file instead, which you copy in during the install.
-- **Claude chats outside Claude Code** cannot run hooks.
+- **Claude chats outside Claude Code** cannot run hooks; the plugin's skills reach them.
 
 ## The plate pane
 
-Claude Code only, and optional. Type `/plate` to open it; nothing opens or reads anything until you
-do. At the top: the day and one line of counts. Below: four tabs, **Needs you**, **Waiting**,
-**Coming up** and **Later**, each with its count.
+Part of the Dazzer plugin, in Claude Code only. Type `/plate` to open it; nothing opens or reads
+anything until you do. Until 2 Dec 2026 it was a plugin of its own, `dazzer-plate`. At the top: the
+day and one line of counts. Below: four tabs, **Needs you**, **Waiting**, **Coming up** and
+**Later**, each with its count.
 
 Each item is a card. Its tag says why it is there, for example `8 DAYS LATE` or `DUE SAT 10 OCT`,
 with `(A GUESS)` when Dazzer read it from the item's own words and is not sure. Then
@@ -138,12 +207,16 @@ goes to disk, and nothing is shared with another session or account.
 
 ## What leaves your machine
 
-- **The reminders and the prompt to save send nothing over the network.** They run on your
-  machine and only add notes to the chat.
+- **Before each message, in Claude Code, the plugin sends your message to Dazzer**, inside one
+  question asking what applies to it, through your Dazzer connection, and only when one is listed in
+  the chat.
+- **After compaction, in Claude Code, it sends the chat's id to Dazzer** to ask for that chat's
+  saved progress.
+- **Everywhere else, the reminders and the prompt to save send nothing over the network.** They
+  run on your machine and only add notes to the chat.
 - **The connection** is how your tool talks to your Brain at `https://graph.dazzer.io/mcp`, signed
-  in as you. Each request carries two headers naming the plugin and its version,
-  `X-Dazzer-Distribution: plugin` and `X-Dazzer-Plugin-Version`. What your AI looks up and saves
-  travels this way.
+  in as you: the Dazzer connector on your Claude account, or Dazzer added by its address in your
+  tool. What your AI looks up and saves travels this way.
 - **The plate pane** sends what is listed above, through the same connection.
 - **The notes themselves** reach your AI model's provider as part of the chat, like everything else
   you send.
@@ -179,12 +252,22 @@ Elsewhere:
   delete it.
 - **In Antigravity**, the `dazzer-plugin` folder you downloaded.
 
-The sign-in to your Brain is held by your tool, not by the plugins.
+The sign-in to your Brain is held by your Claude account or your tool, not by the plugins.
 
 ## Settings
 
-Set any of these in your environment to override the shipped value. A value that is not a whole
-number never takes effect and never causes an error: the shipped default is used instead.
+**The startup hold**, in Claude Code: the most a new chat's first message waits for Dazzer to be
+listed, in seconds. The default is 4 and the most is 10; 0 turns it off. Set it under **Startup
+hold** in `/config`, the plugin's option `startup_hold_seconds`; when it is not set, the module waits
+the default. An admin can set it for everyone in
+managed settings, under `pluginConfigs`, `dazzer@dazzer`, `options`. A value that is not a number
+waits not at all, and one over the most waits the most. Changing it needs no new plugin version.
+
+**The plate pane**, in Claude Code: `command` (the default) offers `/plate`; `off` removes it. Set
+it under **Plate pane** in `/config`, the plugin's option `plate`.
+
+The prompt to save reads the settings below. Set any of these in your environment to override the
+shipped value. A value that is not a whole number never takes effect and never causes an error: the shipped default is used instead.
 
 | Variable | Default | Effect |
 | --- | --- | --- |
