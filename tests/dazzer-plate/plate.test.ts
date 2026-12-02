@@ -6,8 +6,10 @@
 // answering for the board.
 //
 // RUN FROM A COPY. `claude plugin test` runs the tests inside a mod's folder, and nothing that
-// installs may carry a test, so scripts/baseline.mjs copies plugins/dazzer-plate into a temporary
-// folder, puts this file in its tests/ folder and runs it there.
+// installs may carry a test, so scripts/baseline.mjs copies plugins/dazzer, which carries the pane
+// since dazzer-plate folded into it, into a temporary folder, puts this file in its tests/ folder
+// and runs it there. The plugin's one module is hooks/recall.tsx, which registers the pane; its own
+// reminders are tested in the last block of this file.
 //
 // KEPT STATES. `claude plugin test` gives a test no file system, so each state the person can see
 // is printed as one line, "kept-state <state>-<surface> <page>", for anything outside the test that
@@ -19,18 +21,18 @@
 // tag read from the row's own fields, a card that opens in place with what it is, Done and Talk
 // about it, and later as groups that open through the same reading rules as the plate itself.
 
-import { expect, mock, test } from 'claude-code/testing'
+import { describe, expect, mock, test } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
-import type { PlateLaterGroup, PlateLaterRow, PlateReply, PlateRow } from '../../plugins/dazzer-plate/types'
+import type { PlateLaterGroup, PlateLaterRow, PlateReply, PlateRow } from '../../plugins/dazzer/types'
 
 // The test's environment has a console and timers (no DOM, so its lib declares neither): the
 // console is how a kept state leaves the test, and a timer lets a held read be looked at mid-way.
 declare const console: { log: (line: string) => void }
 declare function setTimeout(run: () => void, ms: number): unknown
 
-const PLUGIN = 'dazzer-plate'
+const PLUGIN = 'dazzer'
 const PANE = 'plate'
 const SURFACES = ['terminal', 'desktop'] as const
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -613,7 +615,7 @@ test('with no board found it says so in one line, and how to connect it', async 
   for (const surface of SURFACES) {
     const ui = await mount($, surface)
     expect(await textAt(ui, 'status:absent')).toBe('Dazzer was not found here.')
-    expect(wordsOf(await ui.drawn())).toContain('/plugin install dazzer-connect@dazzer')
+    expect(wordsOf(await ui.drawn())).toContain('Customize > Connectors > + Add > Add custom connector, named Dazzer')
     expect(wordsOf(await ui.drawn())).not.toContain('Needs you')
     expect(await buttonsOf(ui)).toEqual(['refresh'])
     await keep('not-connected', ui)
@@ -2227,4 +2229,161 @@ test('with the plate set to off, there is no /plate at all', { options: OFF }, a
   await $.session.start(STARTED)
   expect(w.registered).toEqual([])
   expect(w.opened).toEqual([])
+})
+
+// ---------------------------------------------------------------------------------------------
+// THE REMINDERS MODULE (hooks/recall.tsx), the plugin's one module. Before each message the person
+// sends, it asks Dazzer, only when Dazzer is listed among the chat's tools, and otherwise adds one
+// line on how to connect; nothing it meets ever stops the message or shows the person an error.
+// After a compaction, the next message also carries Dazzer's answer to resume. A chat's first message
+// waits for Dazzer to be listed, for at most the Startup hold option.
+
+describe('the reminders module', () => {
+  /** source/words.json's sentences, as the module must carry them. */
+  const RECALL_LINE =
+    '[Dazzer] If no answer from Dazzer recall for this message is already in front of you, call Dazzer recall with this message before you answer, to see what this person and their team have recorded that applies to it.'
+  const CONNECT_START = '[Dazzer] Dazzer is not connected in this chat'
+  const ASKED = (text: string) => `What I and my team have recorded that applies to this message: ${text}`
+
+  /** The account connector's Dazzer, as Claude Code names its tools. */
+  const ACCOUNT_TOOLS = [tool('Read', false), tool('mcp__claude_ai_Dazzer__recall'), tool('mcp__claude_ai_Dazzer__track'), tool('mcp__claude_ai_Dazzer__resume')]
+  /** Another connector with a recall of its own: never Dazzer, never asked. */
+  const OTHER_TOOLS = [tool('Read', false), tool('mcp__notes__recall'), tool('mcp__figma__get_screenshot')]
+  const NO_HOLD: PluginOptions = { startup_hold_seconds: 0 }
+  const HOLD: PluginOptions = { startup_hold_seconds: 1.5 }
+
+  type Sent = { text: string; context: readonly string[] }
+  type Reminders = { calls: Call[]; sent: Sent[]; clock: MockClock; listed: () => number }
+
+  const said = (text: string): McpAnswer => ({ content: [{ type: 'text', text }], isError: false })
+  /** What a compaction leaves: one summary message. */
+  const SUMMARY = { role: 'user', text: 'Summary of the chat so far.', toolUses: [] } as const
+
+  /**
+   * The world beneath the module: the chat's tools (which may change as time passes), what each
+   * Dazzer tool answers, and the prompt as it entered with what the AI reads beside it.
+   */
+  function reminders(on: On, tools: (now: number) => ToolInfo[], answer: (tool: string, args: Record<string, unknown>) => ServerAnswer): Reminders {
+    let lists = 0
+    const r: Reminders = { calls: [], sent: [], clock: mock.clock(on, { now: 0 }), listed: () => lists }
+    on('tool.list', () => {
+      lists += 1
+      return { value: tools(r.clock.now()) }
+    })
+    on('mcp.call', ($, e) => {
+      r.calls.push({ server: e.server, tool: e.tool, args: e.args })
+      const a = answer(e.tool, e.args)
+      return 'refuse' in a ? { deny: a.refuse } : { value: a }
+    })
+    on('session.id', () => ({ value: 'chat-7f3a' }))
+    on('session.compact', () => ({ messages: [SUMMARY] }))
+    on('prompt.submit', ($, e) => {
+      r.sent.push({ text: e.text, context: e.context ?? [] })
+      return { text: e.text, context: e.context }
+    })
+    return r
+  }
+
+  /** The person typing a message and pressing Enter. */
+  const send = ($: Engine, text: string) => $.prompt.submit({ text, origin: { kind: 'composer' }, wait: false } as never)
+
+  test('with Dazzer listed, a message carries what Dazzer answers about it, and nothing else is asked', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => ACCOUNT_TOOLS, () => said('Recorded: the project is called Lumen.'))
+    await send($, 'What is our project called?')
+
+    expect(r.calls).toEqual([
+      { server: 'claude_ai_Dazzer', tool: 'recall', args: { query: ASKED('What is our project called?'), view: 'answer', limit: 10, reply_as: 'text' } },
+    ])
+    expect(r.sent).toEqual([{ text: 'What is our project called?', context: ['Recorded: the project is called Lumen.'] }])
+  })
+
+  test('with no Dazzer listed, a message carries one line on how to connect, asks nothing and goes on', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => OTHER_TOOLS, () => said('a notes answer'))
+    await send($, 'What is our project called?')
+    await send($, 'And who leads it?')
+
+    expect(r.calls, 'a server that is not Dazzer was sent the message').toEqual([])
+    expect(r.sent.map(one => one.text)).toEqual(['What is our project called?', 'And who leads it?'])
+    for (const one of r.sent) {
+      expect(one.context).toHaveLength(1)
+      expect(one.context[0]!.startsWith(CONNECT_START), `not the connect line: ${one.context[0]}`).toBe(true)
+      expect(one.context[0]).toContain('https://graph.dazzer.io/mcp')
+    }
+  })
+
+  test('Dazzer is found under any name holding Dazzer, the account connector first', { options: NO_HOLD }, async ($, on) => {
+    const tools = [tool('mcp__dazzer__recall'), tool('mcp__Dazzer_Brain__recall'), tool('mcp__claude_ai_Dazzer__recall')]
+    const r = reminders(on, () => tools, () => said('Recorded: nothing yet.'))
+    await send($, 'Hello')
+    expect(r.calls.map(call => call.server)).toEqual(['claude_ai_Dazzer'])
+  })
+
+  test('a terminal-added server named dazzer is asked when it is the one listed', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => [tool('Read', false), tool('mcp__dazzer__recall')], () => said('Recorded: nothing yet.'))
+    await send($, 'Hello')
+    expect(r.calls.map(call => `${call.server} ${call.tool}`)).toEqual(['dazzer recall'])
+  })
+
+  test('a Dazzer call that is refused or answers an error gives the fixed line, and the message goes on', { options: NO_HOLD }, async ($, on) => {
+    let n = 0
+    const r = reminders(on, () => ACCOUNT_TOOLS, () => ((n += 1) === 1 ? { refuse: 'MCP server not connected' } : { content: [{ type: 'text', text: 'boom' }], isError: true }))
+    await send($, 'First')
+    await send($, 'Second')
+    expect(r.sent).toEqual([
+      { text: 'First', context: [RECALL_LINE] },
+      { text: 'Second', context: [RECALL_LINE] },
+    ])
+  })
+
+  test("a plugin's own prompt passes untouched, and Dazzer is not asked about it", { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => ACCOUNT_TOOLS, () => said('Recorded: nothing yet.'))
+    await $.prompt.submit({ text: 'What is on my plate?', origin: { kind: 'plugin', name: 'other', asUser: true }, wait: false } as never)
+    expect(r.calls).toEqual([])
+    expect(r.sent).toEqual([{ text: 'What is on my plate?', context: [] }])
+  })
+
+  test("a chat's first message waits for Dazzer to be listed, and goes on the moment it is", { options: HOLD }, async ($, on) => {
+    // Dazzer is listed 0.6 s into the chat, as the account connector was in the timing runs.
+    const r = reminders(on, now => (now >= 600 ? ACCOUNT_TOOLS : OTHER_TOOLS), () => said('Recorded: the project is called Lumen.'))
+    const first = send($, 'What is our project called?')
+    for (let step = 0; step < 4; step++) await r.clock.advance(250)
+    await first
+
+    expect(r.calls.map(call => call.tool)).toEqual(['recall'])
+    expect(r.sent[0]!.context).toEqual(['Recorded: the project is called Lumen.'])
+    // It looked again every quarter second until Dazzer was there: at 0, 250, 500 and 750 ms.
+    expect(r.listed()).toBe(4)
+  })
+
+  test('with no Dazzer at all, the first message waits at most the Startup hold, then carries the connect line; later ones do not wait', { options: HOLD }, async ($, on) => {
+    const r = reminders(on, () => OTHER_TOOLS, () => said('never'))
+    let entered = false
+    const first = send($, 'Hello').then(() => (entered = true))
+    for (let step = 0; step < 5; step++) await r.clock.advance(250)
+    await new Promise<void>(resolve => setTimeout(resolve, 5))
+    expect(entered, 'the first message entered before the hold ran out').toBe(false)
+    await r.clock.advance(250)
+    await first
+    expect(r.sent[0]!.context[0]!.startsWith(CONNECT_START)).toBe(true)
+
+    const listedBefore = r.listed()
+    await send($, 'Again')
+    expect(r.listed() - listedBefore, 'a later message waited for Dazzer').toBe(1)
+  })
+
+  test('after a compaction, the next message also carries Dazzer\'s answer to resume for this chat', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => ACCOUNT_TOOLS, t => said(t === 'resume' ? 'Your place: drafting the Lumen launch note.' : 'Recorded: nothing new.'))
+    await send($, 'Before')
+    await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
+    await send($, 'After')
+    await send($, 'Later')
+
+    expect(r.calls.map(call => call.tool)).toEqual(['recall', 'resume', 'recall', 'recall'])
+    expect(r.calls[1]).toEqual({ server: 'claude_ai_Dazzer', tool: 'resume', args: { thread: 'chat-7f3a', reply_as: 'text' } })
+    expect(r.sent.map(one => one.context)).toEqual([
+      ['Recorded: nothing new.'],
+      ['Your place: drafting the Lumen launch note.', 'Recorded: nothing new.'],
+      ['Recorded: nothing new.'],
+    ])
+  })
 })

@@ -1,4 +1,5 @@
-// The plate pane's contract: the reply it reads and the state it draws from.
+// The Dazzer plugin's contract: the plate pane's reply and the state it draws from, kept under the
+// plugin's own name.
 
 /**
  * What an item is part of: its readable parent, by number and name, or, for work not filed yet,
@@ -133,7 +134,7 @@ export type PlateView =
 
 declare module 'claude-code' {
   interface PluginState {
-    'dazzer-plate': {
+    'dazzer': {
       /**
        * What the pane shows. The last plate this session read lives here and nowhere else: held by
        * the host for this session, never written to disk, never shared with another session.

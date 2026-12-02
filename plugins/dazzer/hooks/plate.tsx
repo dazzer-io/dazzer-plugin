@@ -1,5 +1,10 @@
 // The plate pane: a person's plate from their Dazzer board, drawn beside the chat when they ask.
 //
+// PART OF THE DAZZER PLUGIN. It was a plugin of its own, dazzer-plate, until 2 Dec 2026, when it
+// folded into the one plugin (docs/decisions/0003): its state is kept under the plugin's name,
+// 'dazzer', so a session's saved pane state started fresh once with that move. hooks/recall.tsx is
+// the plugin's one hooks module and registers these hooks through `register` below.
+//
 // WHEN IT DRAWS. Only once the person asks: /plate, or the pane's own refresh once it is open.
 // Nothing here opens a pane, reads the board or sets a status line from the session's start, a
 // timer or anything the AI does on its own; until the person asks, the pane's state is "unasked"
@@ -132,21 +137,21 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 /** The line that says how to connect, as the connection step in docs/install.md says it. */
 const CONNECT =
-  'To connect it, type /plugin install dazzer-connect@dazzer in Claude Code in a terminal, then restart and sign in. Already connected? Try Refresh.'
+  'To connect it, add the Dazzer connector on your Claude account: Customize > Connectors > + Add > Add custom connector, named Dazzer, at https://graph.dazzer.io/mcp, then Connect and sign in. Already connected? Try Refresh.'
 
-const view = atom({ plugin: 'dazzer-plate', key: 'view' } as const, { kind: 'unasked' } as PlateView)
-const asked = atom({ plugin: 'dazzer-plate', key: 'asked' } as const, {} as Record<string, PlateAsk>)
-const talks = atom({ plugin: 'dazzer-plate', key: 'talks' } as const, {} as Record<string, PlateAsk>)
-const boards = atom({ plugin: 'dazzer-plate', key: 'boards' } as const, [] as string[])
-const source = atom({ plugin: 'dazzer-plate', key: 'source' } as const, null as string | null)
-const question = atom({ plugin: 'dazzer-plate', key: 'question' } as const, { state: 'none' } as PlateQuestion)
-const refusedHere = atom({ plugin: 'dazzer-plate', key: 'refusedHere' } as const, false)
-const runningTurn = atom({ plugin: 'dazzer-plate', key: 'runningTurn' } as const, null as string | null)
-const tab = atom({ plugin: 'dazzer-plate', key: 'tab' } as const, 'now' as PlateTab)
-const openCard = atom({ plugin: 'dazzer-plate', key: 'openCard' } as const, null as number | null)
-const openGroup = atom({ plugin: 'dazzer-plate', key: 'openGroup' } as const, null as string | null)
-const groups = atom({ plugin: 'dazzer-plate', key: 'groups' } as const, {} as Record<string, PlateGroupView>)
-const plateHeld = atom({ plugin: 'dazzer-plate', key: 'plateHeld' } as const, false)
+const view = atom({ plugin: 'dazzer', key: 'view' } as const, { kind: 'unasked' } as PlateView)
+const asked = atom({ plugin: 'dazzer', key: 'asked' } as const, {} as Record<string, PlateAsk>)
+const talks = atom({ plugin: 'dazzer', key: 'talks' } as const, {} as Record<string, PlateAsk>)
+const boards = atom({ plugin: 'dazzer', key: 'boards' } as const, [] as string[])
+const source = atom({ plugin: 'dazzer', key: 'source' } as const, null as string | null)
+const question = atom({ plugin: 'dazzer', key: 'question' } as const, { state: 'none' } as PlateQuestion)
+const refusedHere = atom({ plugin: 'dazzer', key: 'refusedHere' } as const, false)
+const runningTurn = atom({ plugin: 'dazzer', key: 'runningTurn' } as const, null as string | null)
+const tab = atom({ plugin: 'dazzer', key: 'tab' } as const, 'now' as PlateTab)
+const openCard = atom({ plugin: 'dazzer', key: 'openCard' } as const, null as number | null)
+const openGroup = atom({ plugin: 'dazzer', key: 'openGroup' } as const, null as string | null)
+const groups = atom({ plugin: 'dazzer', key: 'groups' } as const, {} as Record<string, PlateGroupView>)
+const plateHeld = atom({ plugin: 'dazzer', key: 'plateHeld' } as const, false)
 
 /** The newest plate read; an older one that answers late changes nothing. */
 let newestRead = 0

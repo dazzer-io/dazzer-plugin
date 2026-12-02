@@ -1,31 +1,9 @@
 {
+  "modules": [
+    "./recall.tsx"
+  ],
   "hooks": {
     "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "mcp_tool",
-            "server": "claude.ai Dazzer",
-            "tool": "recall",
-            "input": {
-              "query": "What I and my team have recorded that applies to this message: ${prompt}",
-              "view": "answer",
-              "limit": 10,
-              "reply_as": "hook",
-              "once_within_ms": 30000
-            },
-            "timeout": 30
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "printf %s '{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[Dazzer] If no answer from Dazzer recall for this message is already in front of you, call Dazzer recall with this message before you answer, to see what this person and their team have recorded that applies to it.\"}}'"
-          }
-        ]
-      },
       {
         "hooks": [
           {
@@ -41,29 +19,6 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/own-place.sh\""
-          }
-        ]
-      },
-      {
-        "matcher": "startup",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/startup-hold.sh\" 1.5 10"
-          }
-        ]
-      },
-      {
-        "matcher": "compact",
-        "hooks": [
-          {
-            "type": "mcp_tool",
-            "server": "claude.ai Dazzer",
-            "tool": "resume",
-            "input": {
-              "thread": "${session_id}",
-              "reply_as": "hook"
-            }
           }
         ]
       }

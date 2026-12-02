@@ -30,15 +30,16 @@ On a Claude account, two adds and one sign-in, and no terminal:
 - **The Dazzer connector**, added on your Claude account. It is how Claude reaches your Brain, in
   chat, Cowork and Claude Code, and adding it is your one sign-in.
 - **`dazzer`, the Dazzer plugin**, added on the same account. It carries Dazzer's rules as skills,
-  and hooks: small commands your AI tool runs at set points in a chat. In Claude Code and Cowork
-  they ask Dazzer what applies before each message, prompt your AI to save what settles, and put it
-  back on track after compaction. It adds no connection of its own: it uses the connector.
-- **`dazzer-plate`, the plate pane.** Optional, Claude Code only. Your plate is your open items in
-  your Brain: what needs you, what waits on others, what is coming up and what can wait. The pane
-  lists them beside the chat.
+  and hooks: small commands your AI tool runs at set points in a chat. In Claude Code they ask
+  Dazzer what applies before each message, prompt your AI to save what settles, and put it back on
+  track after compaction. It adds no connection of its own: it uses the connector. In Claude Code
+  it also has the plate pane: your plate is your open items in your Brain, what needs you, what
+  waits on others, what is coming up and what can wait, listed beside the chat.
 
-Every other tool uses `dazzer` with **`dazzer-connect`, the connection**, in place of the connector.
-Antigravity needs one more piece, `dazzer-antigravity`: the reminders in Antigravity's own format.
+Every other tool uses `dazzer` and adds Dazzer by its address, `https://graph.dazzer.io/mcp`, in the
+tool itself, in place of the connector: one way in per tool. Antigravity needs one more piece,
+`dazzer-antigravity`: the reminders in Antigravity's own format. The plugins `dazzer-connect` and
+`dazzer-plate` left the store on 2 Dec 2026.
 
 ## Supported tools
 
@@ -47,8 +48,8 @@ which can drop what your AI was told earlier; the note after it tells your AI to
 
 | Tool | Check before answering | Prompt to save | After compaction | Guide |
 | --- | --- | --- | --- | --- |
-| Claude Code, in a terminal or the Claude desktop app | Before each message, from Dazzer | With your next message | Yes, with this chat's saved progress | [Install](docs/install.md#claude-code) |
-| Codex | No: Dazzer's rules arrive as skills | With your next message | No | [Install](docs/install.md#codex) |
+| Claude Code, in a terminal or the Claude desktop app | Before each message, from Dazzer | With your next message | Yes, with this chat's saved progress, with your next message | [Install](docs/install.md#claude-code) |
+| Codex | No: Dazzer's rules arrive as skills | Not promised: not yet watched | No | [Install](docs/install.md#codex) |
 | GitHub Copilot | From an instruction file you copy in | No | No | [Install](docs/install.md#github-copilot) |
 | Cursor | At the start of each chat | Posted in your chat as a message | No | [Install](docs/install.md#cursor) |
 | Antigravity | With every message | At the end of a reply | No | [Install](docs/install.md#antigravity) |
@@ -65,7 +66,7 @@ on the web or in the desktop app:
 
 1. Open **Customize > Connectors**, click **+ Add**, then **Add custom connector**. Name it
    **Dazzer**, give it the address `https://graph.dazzer.io/mcp`, click **Add**, then **Connect**,
-   and sign in. Name it exactly **Dazzer**: the plugin finds the connector by that name.
+   and sign in. Keep **Dazzer** in its name: the plugin finds your connection by it.
 2. Open **Customize > Plugins**, click **Add**, then **Add marketplace**, and enter
    `dazzer-io/dazzer-plugin`. Then open the **Discover** tab, choose **Dazzer**, and click **Add**.
 
@@ -89,20 +90,18 @@ More checks, every other tool, updates and removal: [docs/install.md](docs/insta
 
 ## What reaches your AI, and what leaves your machine
 
-- **To your AI:** Dazzer's rules, as skills; in Claude Code and Cowork, what Dazzer finds applies
-  to your message, one fixed line asking your AI to ask Dazzer itself when that answer is not in
-  front of it, and, after compaction, the chat's saved progress; elsewhere, short notes that start
-  with `[Dazzer]`. A new Claude Code chat holds your first message for a moment, so the connector is
-  ready before Dazzer is asked; `/config` changes the wait. A note starting `Dazzer checkpoint` asks it to save what was decided. In
-  Claude Code and Codex the notes also carry a label for the chat, made from the id your tool
-  already gives it.
+- **To your AI:** Dazzer's rules, as skills; in Claude Code, what Dazzer finds applies to your
+  message and, after compaction, the chat's saved progress, or, with no Dazzer connection in the
+  chat, one line saying how you connect it; elsewhere, short notes that start with `[Dazzer]`. A new
+  Claude Code chat's first message waits a moment for the connector, at most the time set in
+  `/config`. A note starting `Dazzer checkpoint` asks it to save what was decided; in Claude Code
+  it carries a label for the chat, made from the id your tool already gives it.
 - **Over the network:** what your AI looks up in or saves to your Brain goes to Dazzer's servers.
-  In Claude Code and Cowork the plugin itself sends your message to Dazzer before each message,
-  asking what applies to it, and the chat's label after compaction, both through the Dazzer
-  connector on your Claude account; elsewhere the plugins send none of your conversation. Your tool
-  reaches your Brain at `https://graph.dazzer.io/mcp`, signed in as you; through `dazzer-connect`
-  each request also names the plugin and its version. The plate pane asks the same connection for
-  your open items, with your computer's time zone. How Dazzer keeps and handles that data is in
+  In Claude Code the plugin itself sends your message to Dazzer before each message, asking what
+  applies to it, and the chat's id after compaction, both through your Dazzer connection and only
+  when one is in the chat; elsewhere the plugins send none of your conversation. Your tool reaches
+  your Brain at `https://graph.dazzer.io/mcp`, signed in as you. The plate pane asks the same
+  connection for your open items, with your computer's time zone. How Dazzer keeps and handles that data is in
   the [privacy policy](https://dazzer.io/privacy).
 - **On disk:** a short run log and a small counter per chat, never what was said. On Copilot, the
   instruction file you copy in. [How it works](docs/how-it-works.md#what-is-stored-on-your-machine)
@@ -112,8 +111,7 @@ More checks, every other tool, updates and removal: [docs/install.md](docs/insta
 
 - **Brings Dazzer's rules.** Your AI gets Dazzer's rulebook as skills: checking before answering,
   saving and correcting, keeping its place, and the rest.
-- **Checks before answering.** In Claude Code and Cowork, Dazzer is asked what applies before each
-  message. Elsewhere your AI is told to look in your Brain before answering anything you may have
+- **Checks before answering.** In Claude Code, Dazzer is asked what applies before each message. Elsewhere your AI is told to look in your Brain before answering anything you may have
   told it before, and to say so plainly when it cannot reach the Brain rather than guess.
 - **Prompts a save.** Once enough of the chat has built up, your AI is asked to save what was
   decided. It chooses what to keep and tells you in one line what it saved. If nothing was
@@ -125,9 +123,9 @@ More checks, every other tool, updates and removal: [docs/install.md](docs/insta
 
 ## What it never does
 
-- **The Dazzer plugin never touches a connection.** Installing it adds none and changes none; it
-  uses the connector on your Claude account. Installing `dazzer-connect` beside a Dazzer connection
-  you set up another way has not been tested.
+- **No plugin here touches a connection.** Installing one adds none and changes none; the Dazzer
+  plugin uses the connection you added, the connector on your Claude account or Dazzer by its
+  address.
 - **It never decides what is saved, and never writes to your Brain itself.** Your AI does the
   saving, through its own connection.
 - **It never stores your chat.** To know when to prompt a save it counts the lines of your tool's

@@ -1,7 +1,7 @@
 # Install, sign in and update
 
 - [Before you start](#before-you-start)
-- [Claude Code](#claude-code), with [the plate pane](#the-plate-pane-optional)
+- [Claude Code](#claude-code), with [the plate pane](#the-plate-pane)
 - [Claude chat apps](#claude-chat-apps)
 - [Codex](#codex)
 - [ChatGPT app](#chatgpt-app)
@@ -23,20 +23,20 @@ no terminal:
 - **The Dazzer connector**, added on your Claude account. It is how Claude reaches your Brain, and
   adding it is your one sign-in.
 - **The Dazzer plugin**, added on the same account. It carries Dazzer's rules as skills, and in
-  Claude Code and Cowork it asks Dazzer what applies before each message, prompts your AI to save
-  what settles, and puts it back on track after a long chat is compacted. It carries no connection
-  of its own: it uses the connector, or `dazzer-connect` where that is the connection you have.
+  Claude Code it asks Dazzer what applies before each message, prompts your AI to save what
+  settles, and puts it back on track after a long chat is compacted. It carries no connection of
+  its own: it uses the one you added.
 
-**Every other tool** needs two plugins from this repository instead: `dazzer`, the same plugin, and
-`dazzer-connect`, the connection, for tools that have no Claude account's connector. A hook is a
-small command your tool runs at a set point in a chat, such as its start.
+**Every other tool** takes the same plugin from this repository, and adds Dazzer by its address,
+`https://graph.dazzer.io/mcp`, in the tool itself: one step, in that tool's own words. No plugin
+carries a connection, so there is one way in per tool. A hook is a small command your tool runs at
+a set point in a chat, such as its start.
 
 The plugins install from a marketplace, the plugin store your tool installs from. Here it is the
 list of plugins in this repository, and its name in your tool is `dazzer`.
 
-**Signing in.** On a Claude account, adding the connector opens Dazzer's sign-in. With
-`dazzer-connect`, signing in is a separate step: in most tools nothing asks during the install, so
-restart the tool and sign in when it asks. Each tool's section says what happens there. The sign-in
+**Signing in.** On a Claude account, adding the connector opens Dazzer's sign-in. In the other
+tools, signing in is its own step, and each tool's section says what happens there. The sign-in
 opens Dazzer's sign-in page in your browser and uses the Dazzer account your browser is signed in
 to, without asking which. To use a different account, sign out of Dazzer in your browser first, or
 what your AI saves lands in the wrong Brain.
@@ -51,8 +51,8 @@ or in the desktop app. Plugins need a paid Claude plan: Pro, Max, Ultra, Team or
 
 1. **Add the connector.** Open **Customize > Connectors**, click **+ Add**, then **Add custom
    connector**. Name it **Dazzer**, give it the address `https://graph.dazzer.io/mcp`, and click
-   **Add**. Then click **Connect**: Dazzer's sign-in opens, so sign in. Name it exactly **Dazzer**:
-   the plugin's hooks find the connector by that name.
+   **Add**. Then click **Connect**: Dazzer's sign-in opens, so sign in. Keep **Dazzer** in its
+   name: the plugin finds your connection by it.
 2. **Add the plugin.** Open **Customize > Plugins**, click **Add**, then **Add marketplace**, and
    enter `dazzer-io/dazzer-plugin`. Then open the **Discover** tab, choose **Dazzer**, and click
    **Add**. No GitHub account is needed: the repository is public.
@@ -66,17 +66,18 @@ Owner says which are permitted.
 
 The plugin then reaches Claude Code from your account on its own, and updates itself.
 
-**The first message, and `dazzer-connect`.** The check before each message and the pick-up after
-compaction ask Dazzer through the connector on your Claude account only. Claude Code lists that
-connector only after a new chat starts, so the plugin holds your first message for a moment
-and the check runs once the connector is ready. To change the wait, or
-set 0 for none, open `/config` and set **Startup hold**; an admin can set it for everyone
-([how](how-it-works.md#settings)). A connector slower than the hold still misses the first message, so
-the plugin also adds one fixed line, starting `[Dazzer]`, to every message: if Dazzer's answer for
-that message is not already in front of your AI, it asks Dazzer itself before answering. The same
-line covers you if `dazzer-connect` is your connection. Until 2 Dec 2026 the plugin asked `dazzer-connect`'s server too, and everyone without
-`dazzer-connect` saw a hook error on every message; that is why it no longer does. Nothing breaks when
-the plugin updates itself, and there is nothing to change.
+**Before each message.** The plugin asks Dazzer what applies to your message only when a Dazzer
+connection is listed in the chat. When none is, it asks nothing and tells your AI that Dazzer is not
+connected and how you connect it, and your AI passes that on. Claude Code lists the connector only
+after a new chat starts, so on a chat's first message the plugin waits for it, for at most a moment,
+and goes on as soon as it is there. To change the most it waits, or set 0 for none, open `/config`
+and set **Startup hold**; an admin can set it for everyone ([how](how-it-works.md#settings)). A
+connector slower than that still misses the first message.
+
+Until 2 Dec 2026 these reminders were hooks that called Dazzer by one fixed name, and everyone whose
+connection had another name saw a hook error on every message.
+[How it works](how-it-works.md#before-each-message-in-claude-code) says what changed. Where your
+organization manages Claude Code, the pick-up after compaction does not run.
 
 **Using only the terminal, or Claude Code without a Claude account?** Type these into Claude
 Code's own prompt, not into your shell:
@@ -86,37 +87,41 @@ Code's own prompt, not into your shell:
 /plugin install dazzer@dazzer
 ```
 
-Without a Claude account there is no connector to use, so add the connection too:
-
-```text
-/plugin install dazzer-connect@dazzer
-```
-
 The install command does not exist inside the Claude desktop app. Open Claude Code in a terminal
 once, by typing `claude`, and type the lines there. The app and the terminal share one set of
-settings, so the plugins appear in the app's next Claude Code chat. Then restart Claude Code and
-sign in when it asks. If nothing asks, type `/mcp`, choose `plugin:dazzer-connect:dazzer`, and sign
-in there.
+settings, so the plugin appears in the app's next Claude Code chat.
+
+Without a Claude account there is no connector to use, so add Dazzer by its address, in a terminal:
+
+```sh
+claude mcp add --transport http dazzer --scope user https://graph.dazzer.io/mcp
+```
+
+Then type `/mcp` in Claude Code, choose **dazzer**, and sign in. On a Claude account, add the
+connector instead: two Dazzer connections each need their own sign-in.
 
 **Updates.** Added from your Claude account, the plugin updates itself. Installed by the typed
 lines, Claude Code turns automatic updates off by default for a marketplace like this one, so you
 keep the version you installed until you update. To turn them on, type `/plugin`, go to
-**Marketplaces**, choose **dazzer**, and select **Enable auto-update**. Claude Code then keeps the
-plugins current.
+**Marketplaces**, choose **dazzer**, and select **Enable auto-update**. An admin can turn them on for
+everyone by setting `"autoUpdate": true` on the `dazzer` entry of `extraKnownMarketplaces` in managed
+settings.
 
 To update by hand instead, type the lines below into a terminal, not into Claude Code, in this
-order, then restart Claude Code. Skip the third line if you did not install `dazzer-connect`, and
-the fourth if you did not install the plate pane.
+order, then restart Claude Code:
 
 ```sh
 claude plugin marketplace update dazzer
 claude plugin update dazzer@dazzer
-claude plugin update dazzer-connect@dazzer
-claude plugin update dazzer-plate@dazzer
 ```
 
 The first line only refreshes the list of plugins. It prints a success message and changes nothing
-you run. The lines after it update the plugins, and only a restart applies them.
+you run. The second updates the plugin, and only a restart applies it.
+
+**`dazzer-connect` and `dazzer-plate` are gone.** Both left the store on 2 Dec 2026: the first was a
+second connection, and the second, the plate pane, is now part of the Dazzer plugin. Once your copy
+of the store updates, Claude Code removes both. If you used `dazzer-connect` as your connection, add
+the connector or Dazzer by its address as above. To remove them by hand, see [Remove](#remove).
 
 **Run log.** The prompt to save writes one line to its run log each time it runs
 ([what a line holds](#check-it-worked)). Read the last lines in a terminal:
@@ -127,35 +132,28 @@ tail ~/.claude/plugins/data/dazzer-dazzer/capture/receipts.jsonl
 
 **Removal.** See [Remove](#remove).
 
-**Not yet confirmed:** that a hook may call the connector on your Claude account in the desktop app
-(watched working in a terminal, on Claude Code 2.1.333); that Claude Code asks for no second
-sign-in; whether Claude Code asks you to approve the hooks before they run; and whether adding the
-plugin asks you to confirm its **Startup hold** option. The
-checks under [Check it worked](#check-it-worked) show what reached your AI.
+**Not yet confirmed:** that the plugin's module asks the connector on your Claude account in the
+desktop app (only the test kit has run it, on Claude Code 2.1.326); how long the first message's
+wait takes in a real chat; that Claude Code asks for no second sign-in; whether Claude Code asks you
+to approve the plugin before it runs; whether adding the plugin asks you to confirm its options; and
+that the retired plugins are removed on their own. The checks under
+[Check it worked](#check-it-worked) show what reached your AI.
 
-### The plate pane (optional)
+### The plate pane
 
 Your plate is your open items in your Brain. The plate pane lists them beside the chat, in four
-tabs: **Needs you**, **Waiting**, **Coming up** and **Later**. Claude Code only. Install it after
-the steps above, typed into Claude Code's prompt:
-
-```text
-/plugin install dazzer-plate@dazzer
-```
-
-Then type `/plate`. Nothing opens or reads anything until you do.
+tabs: **Needs you**, **Waiting**, **Coming up** and **Later**. Claude Code only. It comes with the
+Dazzer plugin: type `/plate`. Nothing opens or reads anything until you do.
 
 To hide it, set the **Plate pane** option to **off** in `/config`: `/plate` disappears from the list
-of commands, but the plugin stays installed. To remove it entirely,
-uninstall `dazzer-plate` (see [Remove](#remove)).
-[How it works](how-it-works.md#the-plate-pane) says what it reads and sends.
+of commands. [How it works](how-it-works.md#the-plate-pane) says what it reads and sends.
 
 ## Claude chat apps
 
 Claude chat and Cowork take Dazzer the same way as Claude Code: the connector and the plugin, both
-added on your Claude account, as in the [first two steps above](#claude-code). Ordinary chats run no
-hooks, so no note arrives there; the plugin's skills carry Dazzer's rules, and the connector reaches
-your Brain.
+added on your Claude account, as in the [first two steps above](#claude-code). They run no hooks, so
+no note arrives there; the plugin's skills carry Dazzer's rules, and the connector reaches your
+Brain.
 
 **Not yet confirmed:** that the plugin's skills load in Claude chat and Cowork.
 
@@ -166,17 +164,16 @@ In a terminal:
 ```sh
 codex plugin marketplace add dazzer-io/dazzer-plugin
 codex plugin add dazzer@dazzer
-codex plugin add dazzer-connect@dazzer
+codex mcp add dazzer --url https://graph.dazzer.io/mcp
 ```
 
-Codex asks you to approve a plugin's reminders before it runs them. Approve them, or nothing runs;
-if [the checks](#check-it-worked) show no note reached your AI, check this first.
+The third line adds Dazzer by its address.
 
-Codex reads the same hooks as Claude Code, and the check before each message and the pick-up after
-compaction call Dazzer through a Claude account's connector, which Codex does not have. So neither is
-counted on to arrive in Codex. The fixed `[Dazzer]` line beside them, asking your AI to look in
-Dazzer itself, may arrive, but has not been watched there. Dazzer's rules reach it as the plugin's
-skills, and the prompt to save still runs.
+Codex reads the same hooks file as Claude Code, but the check before each message and the pick-up
+after compaction are a Claude Code module, which Codex does not run, so neither arrives in Codex.
+Whether Codex runs the file's prompt to save has not been watched, so it is not promised here.
+Dazzer's rules reach it as the plugin's skills. Codex asks you to approve a plugin's hooks before it
+runs them.
 
 **Sign in.** Nothing asks on its own. Sign in straight away:
 
@@ -184,15 +181,15 @@ skills, and the prompt to save still runs.
 codex mcp login dazzer
 ```
 
-**Run log.** The prompt to save writes one line to its run log each time it runs
+**Run log.** If the prompt to save runs, it writes one line to its run log each time
 ([what a line holds](#check-it-worked)). Read the last lines in a terminal:
 
 ```sh
 tail ~/.codex/plugins/data/dazzer-dazzer/capture/receipts.jsonl
 ```
 
-**Not yet confirmed:** that Codex loads the plugin's other hooks beside the two it cannot reach,
-the fixed line among them, an update step, and how to remove the plugins.
+**Not yet confirmed:** the connection step (written from Codex's own page, not yet run), that
+Codex runs any of the plugin's hooks, an update step, and how to remove the plugin.
 
 ## ChatGPT app
 
@@ -206,10 +203,10 @@ In a terminal:
 copilot plugin marketplace add dazzer-io/dazzer-plugin
 copilot plugin install dazzer@dazzer
 mkdir -p ~/.copilot/instructions && cp ~/.copilot/installed-plugins/dazzer/dazzer/instructions/copilot.md ~/.copilot/instructions/dazzer.instructions.md
-copilot plugin install dazzer-connect@dazzer
+copilot mcp add --transport http dazzer https://graph.dazzer.io/mcp
 ```
 
-The third line is part of the install. Copilot runs a plugin's hooks but does not pass what they
+The third line is part of the install, and the fourth adds Dazzer by its address. Copilot runs a plugin's hooks but does not pass what they
 say to the AI. So the check-before-answering note goes in as an instruction file in
 `~/.copilot/instructions/`, which Copilot reads at the start of every conversation, and it points
 your AI at the plugin's skills, which carry Dazzer's rules. It is a copy, because Copilot ignores a
@@ -217,7 +214,8 @@ link, so **run that line again after every update**.
 
 The prompt to save and the note after compaction do not reach the AI in Copilot.
 
-**Sign in.** Nothing asks during the install. The sign-in appears the next time you start Copilot.
+**Sign in.** Copilot's page says a server added this way is ready at once, with no restart. When
+its sign-in appears for Dazzer has not been watched; if nothing asks, restart Copilot.
 
 **Run log.** The prompt to save still runs in Copilot, though what it says does not reach the AI,
 and writes one line to its run log each time ([what a line holds](#check-it-worked)). Read the
@@ -229,8 +227,8 @@ tail ~/.copilot/plugin-data/dazzer/dazzer/capture/receipts.jsonl
 
 **Removal.** The instruction file stays until you delete it; see [Remove](#remove).
 
-**Not yet confirmed:** that Copilot loads the plugin's skills, an update step, and how to remove the
-plugins.
+**Not yet confirmed:** the connection step and the sign-in (written from Copilot's own page, not yet
+run), that Copilot loads the plugin's skills, an update step, and how to remove the plugin.
 
 ## Cursor
 
@@ -240,8 +238,11 @@ In a terminal:
 cursor-agent plugin marketplace add https://github.com/dazzer-io/dazzer-plugin.git
 ```
 
-Then, in Cursor, type `/add-plugin` and choose **dazzer**. Do it once more and choose
-**dazzer-connect**.
+Then, in Cursor, type `/add-plugin` and choose **dazzer**.
+
+Then add Dazzer by its address: in the file `~/.cursor/mcp.json` in your home folder, under
+`mcpServers`, add an entry named `dazzer` whose `url` is `https://graph.dazzer.io/mcp`. Create the
+file if it is not there. Cursor's own page shows the shape.
 
 - **If some other Dazzer setup is already wired into Cursor, take it out first**, or both run on
   every reply and you see the prompt to save twice.
@@ -249,7 +250,8 @@ Then, in Cursor, type `/add-plugin` and choose **dazzer**. Do it once more and c
   appears in your chat as a message, as though you had typed it.
 - No note reaches the AI after compaction in Cursor.
 
-**Sign in.** Restart Cursor, sign in if it asks, and [check it worked](#check-it-worked).
+**Sign in.** Cursor's page says it signs in to servers that need it. Restart Cursor, sign in if it
+asks, and [check it worked](#check-it-worked).
 
 **Updates.** Cursor's update command reports success without fetching anything new. Instead,
 remove the marketplace and add it again, in a terminal:
@@ -259,7 +261,8 @@ cursor-agent plugin marketplace remove dazzer
 cursor-agent plugin marketplace add https://github.com/dazzer-io/dazzer-plugin.git
 ```
 
-Then type `/add-plugin` in Cursor and choose **dazzer** and **dazzer-connect** again.
+Then type `/add-plugin` in Cursor and choose **dazzer** again. The connection in `~/.cursor/mcp.json`
+stays as it is.
 
 **Run log.** The prompt to save writes one line to its run log each time it runs
 ([what a line holds](#check-it-worked)). Read the last lines in a terminal:
@@ -268,7 +271,8 @@ Then type `/add-plugin` in Cursor and choose **dazzer** and **dazzer-connect** a
 tail ~/.dazzer/capture/receipts.jsonl
 ```
 
-**Not yet confirmed:** the sign-in, and how to remove the plugins.
+**Not yet confirmed:** the connection step and the sign-in (written from Cursor's own page, not yet
+run), and how to remove the plugin.
 
 ## Antigravity
 
@@ -278,7 +282,6 @@ Antigravity installs from a downloaded copy of this repository. In a terminal:
 git clone https://github.com/dazzer-io/dazzer-plugin.git
 agy plugin install ./dazzer-plugin/plugins/dazzer
 agy plugin install ./dazzer-plugin/plugins/dazzer-antigravity
-agy plugin install ./dazzer-plugin/plugins/dazzer-connect
 ```
 
 The first line creates a `dazzer-plugin` folder where you run it. Antigravity cannot read the main
@@ -286,10 +289,16 @@ reminders file, so `dazzer-antigravity` carries the same notes in Antigravity's 
 check-before-answering note arrives with every message, and the prompt to save at the end of a
 reply. Antigravity has no point after compaction at which a note could be added.
 
-**Sign in.** Restart Antigravity, sign in if it asks, and [check it worked](#check-it-worked).
+Then add Dazzer by its address: in the agent side panel, open the **…** menu at the top, then **MCP
+Servers**, **Manage MCP Servers** and **View raw config**. In that file
+(`~/.gemini/config/mcp_config.json`), under `mcpServers`, add an entry named `dazzer` whose
+`serverUrl` is `https://graph.dazzer.io/mcp`.
+
+**Sign in.** Antigravity's page says remote servers sign in on their own. Restart Antigravity, sign
+in if it asks, and [check it worked](#check-it-worked).
 
 **Updates.** Refresh the downloaded copy, from the folder you ran the first line in, then run the
-three `agy` lines above again:
+two `agy` lines above again:
 
 ```sh
 git -C dazzer-plugin pull
@@ -302,8 +311,9 @@ git -C dazzer-plugin pull
 tail ~/.dazzer/capture/receipts.jsonl
 ```
 
-**Not yet confirmed:** the sign-in (in one test it never reached the Brain at all), that the update
-step works, and how to remove the plugins.
+**Not yet confirmed:** the connection step and the sign-in (written from Antigravity's own page, not
+yet run; with the retired plugin's connection it once never reached the Brain at all), that the
+update step works, and how to remove the plugins.
 
 ## Devin
 
@@ -311,17 +321,24 @@ In a terminal:
 
 ```sh
 devin plugins install dazzer-io/dazzer-plugin#plugins/dazzer
-devin plugins install dazzer-io/dazzer-plugin#plugins/dazzer-connect
+devin mcp add -s user dazzer https://graph.dazzer.io/mcp
 ```
+
+The second line adds Dazzer by its address.
 
 The check-before-answering note arrives with every message, and a note after compaction. That note
 carries no label for the chat, so if you have saved progress from several chats, your AI may be
 shown a list to choose from. The prompt to save does not work in Devin: Devin tells a plugin nothing
 about how long the chat has grown, so the plugin cannot tell when to prompt, and writes no run log.
 
-**Sign in.** In testing, Devin signed in without asking. If yours asks, sign in then.
+**Sign in.** In a terminal:
 
-**Not yet confirmed:** an update step, and how to remove the plugins.
+```sh
+devin mcp login dazzer
+```
+
+**Not yet confirmed:** the connection step and the sign-in (written from Devin's own page, not yet
+run), an update step, and how to remove the plugin.
 
 ## Check it worked
 
@@ -334,8 +351,8 @@ about how long the chat has grown, so the plugin cannot tell when to prompt, and
    chat, ask `What is our project called?` An answer of Lumen came from your Brain.
 3. **The reminders.** Ask your AI `Quote the note starting [Dazzer] that you were given in this
    chat.` If it quotes one, the reminders reached it. In Claude Code the note before each message
-   is the fixed line asking it to look in Dazzer, and Dazzer's own answer beside it once the
-   connector is ready; ask also what Dazzer told it before your message.
+   is Dazzer's own answer, so ask instead what Dazzer told it before your message; a note saying
+   Dazzer is not connected means the plugin found no Dazzer connection in the chat.
 4. **The run log.** The prompt to save writes one line to a run log each time it runs: when, which
    tool, which version, and what it decided and why, never what was said. The check-before-answering
    note writes nothing. Each tool's **Run log** line above reads its own log:
@@ -354,15 +371,16 @@ Installed by the typed lines, in Claude Code, typed into its prompt. Remove the 
 /plugin uninstall dazzer@dazzer
 ```
 
-The connection, if you want it gone too. Keep it if Dazzer is still how you reach your Brain:
+The connection added by its address, if you want it gone too, in a terminal:
+
+```sh
+claude mcp remove dazzer --scope user
+```
+
+The retired plugins, if Claude Code has not removed them already:
 
 ```text
 /plugin uninstall dazzer-connect@dazzer
-```
-
-The plate pane, if you installed it:
-
-```text
 /plugin uninstall dazzer-plate@dazzer
 ```
 

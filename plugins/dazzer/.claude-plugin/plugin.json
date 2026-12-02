@@ -2,7 +2,7 @@
   "name": "dazzer",
   "displayName": "Dazzer",
   "version": "1.0.0",
-  "description": "Dazzer's rules and reminders for your AI. It adds no connection of its own: it works through the Dazzer connector you add on your Claude account, signed in once. Before each message in Claude Code and Cowork it asks Dazzer what applies, sending your message to Dazzer; it reminds the AI to save what settles and restores its place after a reset. Adds Dazzer's rules for using it as skills.",
+  "description": "Dazzer's rules and reminders for your AI. It adds no connection of its own: it works through the one Dazzer connection you add, the connector on your Claude account or Dazzer by its address in your tool. In Claude Code, before each message it asks Dazzer what applies, sending your message to Dazzer; it reminds the AI to save what settles, restores its place after a reset, and shows your plate in a pane when you type /plate. Adds Dazzer's rules for using it as skills.",
   "author": {
     "name": "Dazzer",
     "url": "https://dazzer.io"
@@ -10,15 +10,23 @@
   "homepage": "https://dazzer.io",
   "repository": "https://github.com/dazzer-io/dazzer-plugin",
   "license": "MIT",
-  "keywords": ["memory", "knowledge", "brain", "mcp"],
+  "keywords": ["memory", "knowledge", "brain", "mcp", "plate"],
+  "types": "./types/index.d.ts",
   "userConfig": {
     "startup_hold_seconds": {
       "type": "number",
       "title": "Startup hold",
-      "description": "Seconds a new chat's first message waits for your Dazzer connector to be ready, so Dazzer is asked about that message too. 0: no wait.",
+      "description": "The most seconds a new chat's first message waits for your Dazzer connection to be listed, so Dazzer is asked about that message too. 0: no wait.",
       "default": 1.5,
       "min": 0,
       "max": 10
+    },
+    "plate": {
+      "type": "string",
+      "title": "Plate pane",
+      "description": "command: /plate opens your plate in a pane. off: no /plate at all. It never opens by itself.",
+      "default": "command",
+      "options": ["command", "off"]
     }
   }
 }

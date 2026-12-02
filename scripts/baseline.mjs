@@ -14,7 +14,9 @@
  *   tests/<mod>/*.test.ts       a mod's tests (a plugin whose hooks/hooks.json lists modules), run
  *                               by `claude plugin test` on a copy of plugins/<mod> with the tests in
  *                               its tests/ folder, because that command runs only tests inside the
- *                               mod's folder and nothing that installs may carry one
+ *                               mod's folder and nothing that installs may carry one. tests/dazzer-plate
+ *                               runs on plugins/dazzer, which carries the plate pane and the reminders
+ *                               module since dazzer-plate folded into it (docs/decisions/0003)
  *
  * `claude plugin test` comes from the Claude Code version package-lock.json pins
  * (`npm ci --ignore-scripts`); only when that is not installed does it fall back to `claude` on
@@ -41,7 +43,7 @@ const GATES = [
   { id: "generated-selftest", name: "every generator check refuses its planted fault", cmd: "node", args: ["scripts/generate.mjs", "--selftest"] },
 
   // The two constraints that exist because something broke in the field.
-  { id: "connection-isolation", name: "the one plugin ships no connection; its hooks name the account connector", ...CHECK("check-connection-isolation") },
+  { id: "connection-isolation", name: "no plugin ships a connection; no hook calls a server", ...CHECK("check-connection-isolation") },
   { id: "connection-address", name: "connection address is product-owned", ...CHECK("check-connection-address") },
 
   // What installs on a person's machine.
@@ -59,6 +61,13 @@ const GATES = [
   // What a stranger can read: Gates runs the shared leak check, pinned, on every change.
   { id: "leak-gate", name: "Gates runs the pinned leak check", ...CHECK("check-leak-gate") },
 ];
+
+/**
+ * A test folder named for a plugin that folded into another, and the plugin its tests now run on.
+ * Kept by its old name so the pane's tests keep their history.
+ */
+const RUNS_ON = { "dazzer-plate": "dazzer" };
+const pluginOf = (entry) => RUNS_ON[entry] ?? entry;
 
 /** The suites that must be there: found tests that vanish would otherwise just stop running. */
 const REQUIRED = ["capture-sweep", "own-place", "dazzer-plate"];
@@ -113,7 +122,7 @@ function isMod(plugin) {
 function claudeCode() {
   const pinned = join(ROOT, "node_modules", "@anthropic-ai", "claude-code", "cli-wrapper.cjs");
   if (existsSync(pinned)) return { cmd: "node", args: [pinned] };
-  process.stdout.write("note: the pinned Claude Code is not installed (npm ci --ignore-scripts), so the plate tests run on the claude on the PATH, whatever version that is\n");
+  process.stdout.write("note: the pinned Claude Code is not installed (npm ci --ignore-scripts), so the module's tests run on the claude on the PATH, whatever version that is\n");
   return { cmd: "claude", args: [] };
 }
 
@@ -126,8 +135,8 @@ function testGates() {
       gates.push({ id: entry.replace(/\.test\.sh$/, ""), name: `tests/${entry}`, cmd: "sh", args: [`tests/${entry}`], broken: suiteContract(entry) });
     } else if (SHELL_ONLY) {
       continue;
-    } else if (statSync(path).isDirectory() && isMod(entry)) {
-      gates.push({ id: entry, name: `tests/${entry}/, on a copy of plugins/${entry}`, mod: entry });
+    } else if (statSync(path).isDirectory() && isMod(pluginOf(entry))) {
+      gates.push({ id: entry, name: `tests/${entry}/, on a copy of plugins/${pluginOf(entry)}`, mod: entry });
     } else {
       gates.push({ id: entry, name: `tests/${entry}`, unrunnable: true });
     }
@@ -140,12 +149,13 @@ function testGates() {
 }
 
 /** Runs a mod's tests on a copy of its plugin folder, with the tests in the copy's tests/ folder. */
-function runMod(plugin) {
+function runMod(suite) {
   const scratch = mkdtempSync(join(tmpdir(), "dazzer-mod-"));
   try {
+    const plugin = pluginOf(suite);
     const copy = join(scratch, plugin);
     cpSync(join(ROOT, "plugins", plugin), copy, { recursive: true });
-    cpSync(join(TESTS, plugin), join(copy, "tests"), { recursive: true });
+    cpSync(join(TESTS, suite), join(copy, "tests"), { recursive: true });
     const { cmd, args } = claudeCode();
     // The runner is a whole Claude Code: kept from updating itself or reporting home mid-test.
     const env = { ...process.env, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" };
@@ -165,7 +175,7 @@ for (const gate of [...(SHELL_ONLY ? [] : GATES), ...testGates()]) {
   if (gate.missing) {
     run = { status: 1, stdout: "", stderr: "is missing: it is one of the suites this run requires, so deleting it fails rather than going quiet" };
   } else if (gate.unrunnable) {
-    run = { status: 1, stdout: "", stderr: "nothing runs this: a shell suite is named tests/<name>.test.sh, and a folder runs only as the tests of a mod named in plugins/ (today, dazzer-plate)" };
+    run = { status: 1, stdout: "", stderr: "nothing runs this: a shell suite is named tests/<name>.test.sh, and a folder runs only as the tests of a mod named in plugins/ (today, tests/dazzer-plate on plugins/dazzer)" };
   } else if (gate.broken?.length > 0) {
     run = { status: 1, stdout: "", stderr: gate.broken.join("\n") };
   } else if (gate.mod) {

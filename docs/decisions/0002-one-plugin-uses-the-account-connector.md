@@ -1,7 +1,14 @@
 ---
-status: accepted
+status: accepted, superseded in part by decision 0003
 date: 2026-12-01
 ---
+
+> **Superseded in part, 2 Dec 2026, by [decision 0003](0003-one-way-in.md).** The one plugin and the
+> account connector stand. What changed: the hooks that called Dazzer, the fixed line on every
+> message and the startup hold script became Claude Code's module, which asks Dazzer only when it is
+> listed; `dazzer-connect` left the store, and every other tool adds Dazzer by its address. Where
+> this record says a person on Dazzer Connect sees no error, or that the hooks find the connector by
+> its exact name, it no longer holds: read 0003. The record below is kept as it was decided.
 
 # One plugin, carrying Dazzer's rules and hooks, using the connector on the person's Claude account
 
@@ -98,7 +105,9 @@ Chosen option: 2, because it is the only one with one sign-in and no terminal on
   Code prompts for a plugin's options when the plugin is enabled, so adding the plugin may now show
   one question, the **Startup hold** with 1.5 filled in.
 - Good, because a person with Dazzer Connect and no account connector keeps the check before each
-  message, through the fixed line, and sees no error.
+  message, through the fixed line. (No longer promised: the recall hook named the account
+  connector's server, and Claude Code showed a hook error whenever that server was not connected,
+  so this person saw one on every message. Decision 0003 is the fix.)
 - Bad, because the hooks find the connector by a name the person types. A connector named anything
   but `Dazzer` leaves the hooks reaching nothing unless Dazzer Connect is there, though the skills
   and the connector still work.
