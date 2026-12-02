@@ -86,6 +86,11 @@
  * them as unknown. The image files are Dazzer's design system's own, copied byte for byte under
  * plugins/dazzer/assets/ and pinned here by SHA-256, since the star is never recoloured, outlined,
  * rotated or redrawn. A listing with no logo, or one naming no file in the plugin, is refused.
+ * The Claude icon is the app icon's 1024 px PNG render: Anthropic's plugin directory takes "a square
+ * PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted"
+ * (`claude plugin validate`, Claude Code 2.1.334, its ICON_MISSING fix), and the file's own header
+ * (PNG IHDR, JPEG SOF) is read here for that, so an SVG or a wrong size is refused. Cursor's logo
+ * stays the SVG.
  *
  * Every file keeps the layout it had when it was written by hand, so the first generation changed
  * no byte: the Claude manifests write short lists on one line, the other formats one item a line.
@@ -144,6 +149,40 @@ const offerConnect = jsonDoc((doc) => {
   if (!Array.isArray(doc.plugins)) return false;
   doc.plugins.push({ name: "dazzer-connect", source: "./plugins/dazzer-connect", description: "The Dazzer connection." });
 });
+/** A CRC-32 as PNG chunks carry it. */
+const crc32 = (bytes) => {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) crc = crc & 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+};
+/** A PNG's signature, IHDR and IEND for an invented width and height: the header the icon check reads. */
+const pngHeader = (width, height) => {
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body), body.length + 4);
+    return out;
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr.set([8, 6, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", ihdr), chunk("IEND", Buffer.alloc(0))]);
+};
+/** A JPEG's start, a JFIF APP0 segment, then a baseline SOF0 for an invented width and height. */
+const jpegHeader = (width, height) => {
+  const app0 = Buffer.from([0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00]);
+  const sof = Buffer.from([0xff, 0xc0, 0x00, 0x11, 0x08, 0, 0, 0, 0, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01]);
+  sof.writeUInt16BE(height, 5);
+  sof.writeUInt16BE(width, 7);
+  return Buffer.concat([Buffer.from([0xff, 0xd8]), app0, sof, Buffer.from([0xff, 0xd9])]);
+};
+const CLAUDE_ICON_FILE = "plugins/dazzer/assets/dazzer-app-icon.png";
 const ISOLATION = "scripts/checks/check-connection-isolation.mjs";
 const RULEBOOK_COPY = "scripts/checks/check-rulebook-copy.mjs";
 const NOT_RESTATED = "scripts/checks/check-rules-not-restated.mjs";
@@ -211,8 +250,15 @@ const PLANTS = [
   ["the connector menu Claude does not have, in the install guide", "docs/install.md", swap("Open **Customize > Connectors**, click **+ Add**", "Open **Settings > Connectors**, click **+ Add**"), 'docs/install.md names "Settings > Connectors"'],
   ["a settings page saying another default for the startup hold", "docs/how-it-works.md", swap("The default is 4 and", "The default is 2 and"), "does not say \"The default is 4 and the most is 10"],
   // The logo: each listing names Dazzer's own file, only where its host reads it, never in the store.
-  ["a Claude listing with no logo, through source/", "source/manifest.json", swap('\n          "icon": "./assets/dazzer-app-icon.svg",', ""), "the plugin's listing carries no Dazzer logo"],
-  ["a Claude icon naming no file in the plugin", "source/manifest.json", swap('"icon": "./assets/dazzer-app-icon.svg"', '"icon": "./assets/dazzer-icon.svg"'), "the plugin's listing carries no Dazzer logo"],
+  ["a Claude listing with no logo, through source/", "source/manifest.json", swap('\n          "icon": "./assets/dazzer-app-icon.png",', ""), "the plugin's listing carries no Dazzer logo"],
+  ["a Claude icon naming no file in the plugin", "source/manifest.json", swap('"icon": "./assets/dazzer-app-icon.png"', '"icon": "./assets/dazzer-icon.png"'), "the plugin's listing carries no Dazzer logo"],
+  // The Claude icon is a square PNG or JPEG of 512-2048 px under 2 MB, read from the file's own header.
+  ["an SVG as the Claude icon", "source/manifest.json", swap('"icon": "./assets/dazzer-app-icon.png"', '"icon": "./assets/dazzer-app-icon.svg"'), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-app-icon.svg is neither a PNG nor a JPEG"],
+  ["a Claude icon too small", CLAUDE_ICON_FILE, () => pngHeader(256, 256), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-app-icon.png is a PNG of 256 x 256 px"],
+  ["a Claude icon too large", CLAUDE_ICON_FILE, () => pngHeader(4096, 4096), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-app-icon.png is a PNG of 4096 x 4096 px"],
+  ["a Claude icon that is not square", CLAUDE_ICON_FILE, () => pngHeader(1024, 512), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-app-icon.png is a PNG of 1024 x 512 px"],
+  ["a JPEG Claude icon that is not square", CLAUDE_ICON_FILE, () => jpegHeader(600, 900), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-app-icon.png is a JPEG of 600 x 900 px"],
+  ["a Claude icon over 2 MB", CLAUDE_ICON_FILE, () => Buffer.concat([pngHeader(1024, 1024), Buffer.alloc(2_000_000)]), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-app-icon.png is a PNG of 1024 x 1024 px and 2,000,"],
   ["a Cursor logo naming no file in the plugin", "source/manifest.json", swap('"logo": "assets/dazzer-app-icon.svg"', '"logo": "../dazzer-antigravity/assets/dazzer-app-icon.svg"'), "the plugin's listing carries no Dazzer logo"],
   ["an icon on a host that does not read it", "source/manifest.json", swap('"devin": {}', '"devin": { "icon": "./assets/dazzer-app-icon.svg" }'), 'plugin.json holds "icon"'],
   ["an icon in the marketplace file", MARKET, jsonDoc((doc) => (Array.isArray(doc.plugins) && doc.plugins[0] ? void (doc.plugins[0].icon = "./plugins/dazzer/assets/dazzer-app-icon.svg") : false)), 'the entry for dazzer holds "icon"'],
@@ -580,7 +626,7 @@ const BASE_KEYS = ["name", "displayName", "version", "description", "author", "h
  * hand it the file it must not see.
  */
 const MANIFESTS = {
-  claude: { paths: [".claude-plugin/plugin.json"], inline: true, may: [...BASE_KEYS, "types", "userConfig", "icon"], logo: "icon" },
+  claude: { paths: [".claude-plugin/plugin.json"], inline: true, may: [...BASE_KEYS, "types", "userConfig", "icon"], logo: "icon", raster: true },
   cursor: { paths: [".cursor-plugin/plugin.json"], inline: false, may: [...BASE_KEYS, "category", "hooks", "logo"], logo: "logo" },
   devin: { paths: [".devin-plugin/plugin.json"], inline: false, may: BASE_KEYS },
   // Antigravity reads plugin.json; the marketplace's own hosts read .claude-plugin/plugin.json.
@@ -716,6 +762,8 @@ const HAND_WRITTEN = new Set([
  */
 const DESIGN_ASSETS = new Map([
   ["plugins/dazzer/assets/dazzer-app-icon.svg", "5450aa8a21a24909f0ec2c58f20e6e593e1192e8f3e5ee71ad7a6e4ae2c79fa6"],
+  // The app icon's 1024 px square PNG render, the Claude icon (the design system's dazzer-app-icon-1024.png).
+  ["plugins/dazzer/assets/dazzer-app-icon.png", "f4c5b5cfbe545cffbbb7a45020e620961c82e8261d3d65ff96226df093acd695"],
   ["plugins/dazzer/assets/dazzer-star.svg", "0ba49c3fd05f1fd66633f02415c0ae629064cfdff4d7849a5fe3d3d6266fc73a"],
   ["plugins/dazzer/assets/dazzer-star-on-dark.svg", "ff12eafc587021433e7f6614eb636c2d3205ca8794caa0d785d92b8b9a421a95"],
 ]);
@@ -754,6 +802,32 @@ const stringsIn = (node) => (typeof node === "string" ? [node] : node !== null &
 // The one plugin's listings carry Dazzer's logo: each manifest format with a logo key names one of
 // Dazzer's logo files inside the plugin, a path relative to the plugin's folder.
 const NO_LOGO = "the plugin's listing carries no Dazzer logo";
+// The Claude icon's limits, Anthropic's plugin directory's own: "a square PNG or JPEG in the plugin:
+// 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted." (claude plugin validate,
+// Claude Code 2.1.334, ICON_MISSING). 2 MB is read as 2,000,000 bytes, the stricter of its two readings.
+const NOT_RASTER = "the plugin's Claude icon is not a square PNG or JPEG";
+const CLAUDE_ICON = { min: 512, max: 2048, under: 2_000_000 };
+/** A PNG's or JPEG's kind, width and height, read from its own header (PNG IHDR, JPEG SOF); undefined for anything else. */
+const rasterSize = (bytes) => {
+  const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (bytes.length >= 24 && PNG.every((byte, i) => bytes[i] === byte) && bytes.toString("latin1", 12, 16) === "IHDR") {
+    return { kind: "PNG", width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+  }
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return undefined;
+  let at = 2;
+  while (at + 4 <= bytes.length) {
+    if (bytes[at] !== 0xff) return undefined;
+    const marker = bytes[at + 1];
+    if (marker === 0xff) at += 1; // a fill byte before the marker
+    else if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) at += 2; // markers with no length
+    else if (marker === 0xd9 || marker === 0xda) return undefined; // the end, or a scan, before any frame header
+    else if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      // SOF0-SOF15 (not DHT, JPG or DAC): length, precision, then height and width.
+      return at + 9 <= bytes.length ? { kind: "JPEG", width: bytes.readUInt16BE(at + 7), height: bytes.readUInt16BE(at + 5) } : undefined;
+    } else at += 2 + bytes.readUInt16BE(at + 2);
+  }
+  return undefined;
+};
 for (const shape of Object.values(MANIFESTS).filter((shape) => shape.logo)) {
   for (const path of shape.paths.map((p) => `plugins/${reminders.name}/${p}`)) {
     const text = textOf(path);
@@ -762,6 +836,16 @@ for (const shape of Object.values(MANIFESTS).filter((shape) => shape.logo)) {
     if (typeof named !== "string" || named.trim() === "") problems.push(`${path}: ${NO_LOGO}: it names no "${shape.logo}"`);
     else if (inPlugin === undefined || !DESIGN_ASSETS.has(inPlugin)) problems.push(`${path}: ${NO_LOGO}: "${shape.logo}" names ${named}, which is not one of Dazzer's logo files in the plugin (${[...DESIGN_ASSETS.keys()].join(", ")})`);
     else if (!existsSync(join(ROOT, inPlugin))) problems.push(`${path}: ${NO_LOGO}: "${shape.logo}" names ${named}, which is not a file in the plugin`);
+    else if (shape.raster) {
+      const bytes = readFileSync(join(ROOT, inPlugin));
+      const size = rasterSize(bytes);
+      const { min, max, under } = CLAUDE_ICON;
+      const fits = size && size.width === size.height && size.width >= min && size.width <= max && bytes.length < under;
+      if (!fits) {
+        const is = size ? `is a ${size.kind} of ${size.width} x ${size.height} px and ${bytes.length.toLocaleString("en-GB")} bytes` : "is neither a PNG nor a JPEG";
+        problems.push(`${path}: ${NOT_RASTER}: ${named} ${is}; Anthropic's plugin directory takes a square PNG or JPEG of ${min} to ${max} px on each side, under 2 MB (${under.toLocaleString("en-GB")} bytes), and no SVG or WebP`);
+      }
+    }
   }
 }
 

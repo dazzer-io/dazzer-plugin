@@ -28,7 +28,7 @@
       "manifests": {
         "claude": {
           "types": "./types/index.d.ts",
-          "icon": "./assets/dazzer-app-icon.svg",
+          "icon": "./assets/dazzer-app-icon.png",
           "userConfig": {
             "startup_hold_seconds": {
               "type": "number",

@@ -114,7 +114,7 @@
             {
               "id": "icon",
               "label": "Icon",
-              "owner": "Which image file is Dazzer's icon for the listing?"
+              "owner": "Will you upload plugins/dazzer/assets/dazzer-app-icon.png, Dazzer's app icon as a 1024 px square PNG, as the icon here? The connector listing (https://claude.ai/directory/manage) takes it by upload, and the plugin listing takes the same file from the plugin's plugin.json, which names it; the plugin's first save or submission in the portal fixes its icon, and changing the file later does not change it."
             },
             {
               "id": "slug",
