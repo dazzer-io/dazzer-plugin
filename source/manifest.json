@@ -28,7 +28,7 @@
       "manifests": {
         "claude": {
           "types": "./types/index.d.ts",
-          "icon": "./assets/dazzer-app-icon.png",
+          "icon": "./assets/dazzer-icon.png",
           "userConfig": {
             "startup_hold_seconds": {
               "type": "number",
@@ -49,7 +49,7 @@
         },
         "cursor": {
           "category": "developer-tools",
-          "logo": "assets/dazzer-app-icon.svg",
+          "logo": "assets/dazzer-icon.svg",
           "hooks": "./hooks/cursor.json"
         },
         "devin": {}

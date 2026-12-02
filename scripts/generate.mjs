@@ -182,7 +182,7 @@ const jpegHeader = (width, height) => {
   sof.writeUInt16BE(width, 7);
   return Buffer.concat([Buffer.from([0xff, 0xd8]), app0, sof, Buffer.from([0xff, 0xd9])]);
 };
-const CLAUDE_ICON_FILE = "plugins/dazzer/assets/dazzer-app-icon.png";
+const CLAUDE_ICON_FILE = "plugins/dazzer/assets/dazzer-icon.png";
 const ISOLATION = "scripts/checks/check-connection-isolation.mjs";
 const RULEBOOK_COPY = "scripts/checks/check-rulebook-copy.mjs";
 const NOT_RESTATED = "scripts/checks/check-rules-not-restated.mjs";
@@ -250,19 +250,19 @@ const PLANTS = [
   ["the connector menu Claude does not have, in the install guide", "docs/install.md", swap("Open **Customize > Connectors**, click **+ Add**", "Open **Settings > Connectors**, click **+ Add**"), 'docs/install.md names "Settings > Connectors"'],
   ["a settings page saying another default for the startup hold", "docs/how-it-works.md", swap("The default is 4 and", "The default is 2 and"), "does not say \"The default is 4 and the most is 10"],
   // The logo: each listing names Dazzer's own file, only where its host reads it, never in the store.
-  ["a Claude listing with no logo, through source/", "source/manifest.json", swap('\n          "icon": "./assets/dazzer-app-icon.png",', ""), "the plugin's listing carries no Dazzer logo"],
-  ["a Claude icon naming no file in the plugin", "source/manifest.json", swap('"icon": "./assets/dazzer-app-icon.png"', '"icon": "./assets/dazzer-icon.png"'), "the plugin's listing carries no Dazzer logo"],
+  ["a Claude listing with no logo, through source/", "source/manifest.json", swap('\n          "icon": "./assets/dazzer-icon.png",', ""), "the plugin's listing carries no Dazzer logo"],
+  ["a Claude icon naming no file in the plugin", "source/manifest.json", swap('"icon": "./assets/dazzer-icon.png"', '"icon": "./assets/dazzer-missing.png"'), "the plugin's listing carries no Dazzer logo"],
   // The Claude icon is a square PNG or JPEG of 512-2048 px under 2 MB, read from the file's own header.
-  ["an SVG as the Claude icon", "source/manifest.json", swap('"icon": "./assets/dazzer-app-icon.png"', '"icon": "./assets/dazzer-app-icon.svg"'), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-app-icon.svg is neither a PNG nor a JPEG"],
-  ["a Claude icon too small", CLAUDE_ICON_FILE, () => pngHeader(256, 256), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-app-icon.png is a PNG of 256 x 256 px"],
-  ["a Claude icon too large", CLAUDE_ICON_FILE, () => pngHeader(4096, 4096), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-app-icon.png is a PNG of 4096 x 4096 px"],
-  ["a Claude icon that is not square", CLAUDE_ICON_FILE, () => pngHeader(1024, 512), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-app-icon.png is a PNG of 1024 x 512 px"],
-  ["a JPEG Claude icon that is not square", CLAUDE_ICON_FILE, () => jpegHeader(600, 900), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-app-icon.png is a JPEG of 600 x 900 px"],
-  ["a Claude icon over 2 MB", CLAUDE_ICON_FILE, () => Buffer.concat([pngHeader(1024, 1024), Buffer.alloc(2_000_000)]), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-app-icon.png is a PNG of 1024 x 1024 px and 2,000,"],
-  ["a Cursor logo naming no file in the plugin", "source/manifest.json", swap('"logo": "assets/dazzer-app-icon.svg"', '"logo": "../dazzer-antigravity/assets/dazzer-app-icon.svg"'), "the plugin's listing carries no Dazzer logo"],
-  ["an icon on a host that does not read it", "source/manifest.json", swap('"devin": {}', '"devin": { "icon": "./assets/dazzer-app-icon.svg" }'), 'plugin.json holds "icon"'],
-  ["an icon in the marketplace file", MARKET, jsonDoc((doc) => (Array.isArray(doc.plugins) && doc.plugins[0] ? void (doc.plugins[0].icon = "./plugins/dazzer/assets/dazzer-app-icon.svg") : false)), 'the entry for dazzer holds "icon"'],
-  ["a recoloured logo", "plugins/dazzer/assets/dazzer-app-icon.svg", swap('fill="#ea580c"', 'fill="#2563eb"'), "differs from Dazzer's design system file"],
+  ["an SVG as the Claude icon", "source/manifest.json", swap('"icon": "./assets/dazzer-icon.png"', '"icon": "./assets/dazzer-icon.svg"'), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-icon.svg is neither a PNG nor a JPEG"],
+  ["a Claude icon too small", CLAUDE_ICON_FILE, () => pngHeader(256, 256), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-icon.png is a PNG of 256 x 256 px"],
+  ["a Claude icon too large", CLAUDE_ICON_FILE, () => pngHeader(4096, 4096), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-icon.png is a PNG of 4096 x 4096 px"],
+  ["a Claude icon that is not square", CLAUDE_ICON_FILE, () => pngHeader(1024, 512), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-icon.png is a PNG of 1024 x 512 px"],
+  ["a JPEG Claude icon that is not square", CLAUDE_ICON_FILE, () => jpegHeader(600, 900), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-icon.png is a JPEG of 600 x 900 px"],
+  ["a Claude icon over 2 MB", CLAUDE_ICON_FILE, () => Buffer.concat([pngHeader(1024, 1024), Buffer.alloc(2_000_000)]), "the plugin's Claude icon is not a square PNG or JPEG: ./assets/dazzer-icon.png is a PNG of 1024 x 1024 px and 2,000,"],
+  ["a Cursor logo naming no file in the plugin", "source/manifest.json", swap('"logo": "assets/dazzer-icon.svg"', '"logo": "../dazzer-antigravity/assets/dazzer-icon.svg"'), "the plugin's listing carries no Dazzer logo"],
+  ["an icon on a host that does not read it", "source/manifest.json", swap('"devin": {}', '"devin": { "icon": "./assets/dazzer-icon.svg" }'), 'plugin.json holds "icon"'],
+  ["an icon in the marketplace file", MARKET, jsonDoc((doc) => (Array.isArray(doc.plugins) && doc.plugins[0] ? void (doc.plugins[0].icon = "./plugins/dazzer/assets/dazzer-icon.svg") : false)), 'the entry for dazzer holds "icon"'],
+  ["a recoloured logo", "plugins/dazzer/assets/dazzer-icon.svg", swap('fill="#ea580c"', 'fill="#2563eb"'), "differs from Dazzer's design system file"],
   ["a version the release step would not tag", "source/manifest.json", (text) => text.replace(/"version": "[^"]*"/, '"version": "1.2"'), 'version "1.2" must be three whole numbers'],
   // The checks beside the generator, each seen refusing what it is for.
   ["a hook that calls a server, read by the isolation check", HOOKS, first('"hooks": {', '"hooks": {\n    "Stop": [{ "hooks": [{ "type": "mcp_tool", "server": "Dazzer", "tool": "recall", "input": {} }] }],'), "a hook calls a server", ISOLATION],
@@ -761,9 +761,9 @@ const HAND_WRITTEN = new Set([
  * recoloured, outlined, rotated or redrawn: each is pinned by its SHA-256, so an edit by hand is refused.
  */
 const DESIGN_ASSETS = new Map([
-  ["plugins/dazzer/assets/dazzer-app-icon.svg", "5450aa8a21a24909f0ec2c58f20e6e593e1192e8f3e5ee71ad7a6e4ae2c79fa6"],
-  // The app icon's 1024 px square PNG render, the Claude icon (the design system's dazzer-app-icon-1024.png).
-  ["plugins/dazzer/assets/dazzer-app-icon.png", "f4c5b5cfbe545cffbbb7a45020e620961c82e8261d3d65ff96226df093acd695"],
+  ["plugins/dazzer/assets/dazzer-icon.svg", "5450aa8a21a24909f0ec2c58f20e6e593e1192e8f3e5ee71ad7a6e4ae2c79fa6"],
+  // The app icon's 1024 px square PNG render, the Claude icon (the design system file).
+  ["plugins/dazzer/assets/dazzer-icon.png", "f4c5b5cfbe545cffbbb7a45020e620961c82e8261d3d65ff96226df093acd695"],
   ["plugins/dazzer/assets/dazzer-star.svg", "0ba49c3fd05f1fd66633f02415c0ae629064cfdff4d7849a5fe3d3d6266fc73a"],
   ["plugins/dazzer/assets/dazzer-star-on-dark.svg", "ff12eafc587021433e7f6614eb636c2d3205ca8794caa0d785d92b8b9a421a95"],
 ]);

@@ -13,7 +13,7 @@ There are two submissions, the connector first, then the plugin. Each section be
 - **Categories**: Which one to five of the portal's categories does Dazzer belong in? The portal shows the list.
 - **What the privacy page says about the connection**: https://dazzer.io/privacy does not yet mention AI apps or the connection. What should it say about what an AI app sends to Dazzer, what Dazzer keeps, for how long, and who it is shared with?
 - **Support contact**: Which email address or page do people use to get help with Dazzer?
-- **Icon**: Will you upload plugins/dazzer/assets/dazzer-app-icon.png, Dazzer's app icon as a 1024 px square PNG, as the icon here? The connector listing (https://claude.ai/directory/manage) takes it by upload, and the plugin listing takes the same file from the plugin's plugin.json, which names it; the plugin's first save or submission in the portal fixes its icon, and changing the file later does not change it.
+- **Icon**: Will you upload plugins/dazzer/assets/dazzer-icon.png, Dazzer's app icon as a 1024 px square PNG, as the icon here? The connector listing (https://claude.ai/directory/manage) takes it by upload, and the plugin listing takes the same file from the plugin's plugin.json, which names it; the plugin's first save or submission in the portal fixes its icon, and changing the file later does not change it.
 - **URL slug**: What is the listing page's slug? It is permanent once published.
 - **Primary use cases**: Which uses lead the listing (for example asking what is known before answering, saving what settles, tracking work)?
 - **Primary contact for review updates**: Who does Anthropic write to about the review, and at which address?
@@ -118,7 +118,7 @@ These are the 40 tools a customer's AI sees, read from the server's `packages/gr
   _From: the live privacy page_
 - **What the privacy page says about the connection**: **Yours to give.** https://dazzer.io/privacy does not yet mention AI apps or the connection. What should it say about what an AI app sends to Dazzer, what Dazzer keeps, for how long, and who it is shared with?
 - **Support contact**: **Yours to give.** Which email address or page do people use to get help with Dazzer?
-- **Icon**: **Yours to give.** Will you upload plugins/dazzer/assets/dazzer-app-icon.png, Dazzer's app icon as a 1024 px square PNG, as the icon here? The connector listing (https://claude.ai/directory/manage) takes it by upload, and the plugin listing takes the same file from the plugin's plugin.json, which names it; the plugin's first save or submission in the portal fixes its icon, and changing the file later does not change it.
+- **Icon**: **Yours to give.** Will you upload plugins/dazzer/assets/dazzer-icon.png, Dazzer's app icon as a 1024 px square PNG, as the icon here? The connector listing (https://claude.ai/directory/manage) takes it by upload, and the plugin listing takes the same file from the plugin's plugin.json, which names it; the plugin's first save or submission in the portal fixes its icon, and changing the file later does not change it.
 - **URL slug**: **Yours to give.** What is the listing page's slug? It is permanent once published.
 
 ### 1.4 Use cases
