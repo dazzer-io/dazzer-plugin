@@ -8,13 +8,13 @@ Dazzer is a memory for your AI: what you and your team know and decide, kept in 
 - **The plate pane**, in Claude Code. Type `/plate` to see your open items beside the chat: what needs you, what waits on someone else, what is coming up and what can wait. Nothing opens or reads anything until you do; set **Plate pane** to off in `/config` to hide it.
 - **Dazzer's rules, as seven skills**, copied word for word from Dazzer's own rulebook, in every Claude surface that loads skills:
 
-- `capturing-what-settles`
-- `checking-before-answering`
-- `handing-over-documents`
-- `keeping-your-place`
-- `saving-and-correcting`
-- `talking-with-the-person`
-- `using-dazzer`
+- `capturing-what-settles`: when your AI keeps what was decided or learned
+- `checking-before-answering`: how your AI answers from what you have recorded
+- `handing-over-documents`: how a whole document goes into your Dazzer Brain and comes back
+- `keeping-your-place`: how your AI picks up where it left off
+- `saving-and-correcting`: how a record is kept, and changed when it is wrong
+- `talking-with-the-person`: how your AI writes for you
+- `using-dazzer`: where Dazzer starts, and what its tools do
 
 Claude chat and Cowork run no reminders; there the skills and the connector carry Dazzer.
 

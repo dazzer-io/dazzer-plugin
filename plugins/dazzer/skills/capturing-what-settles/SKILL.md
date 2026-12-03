@@ -3,7 +3,7 @@ name: "capturing-what-settles"
 description: "When work is captured into the memory: at each boundary where a decision, fact or correction settles, or a task finishes. It covers confirming what is already recorded, saving what is new, replacing what changed, and handing over whole documents."
 metadata:
   dazzer-rulebook: "brain.capture.protocol"
-  dazzer-pin: "f93357eb8e93eb7c7edb405fdc1483f910d94814"
+  dazzer-pin: "d128dc7cd1d9b6bc604ac5836f9ecfbdd52c453e"
 ---
 
 # Capturing your user's work
@@ -17,9 +17,9 @@ Capture is how the memory learns. Every save runs the same guarded path — evid
 4. New? `remember` it — the claim in `text` plus a `source` quote; the conversation you are in IS the source — quote the line the fact came from; you almost always have one, so ask your user for a source only when you truly have none.
 5. Connect every save — name each connected record in `relates_to`, in the plain words it goes by. Say what the connection means when you know it (`{record, as}`, an exact key from `list_types`). Lineage is not yours to set — for replaces/disputes/merges use `replaces`, `disputes`, `same_as`, each naming a record. `why_standalone` only when nothing connects.
 6. Changed? `remember` with `replaces` — the record you are correcting, named in plain words. One live answer.
-7. Don't ask your user whether to save — call `remember`; if anything is missing it asks you ONE question, and answering it by calling `remember` again is the normal flow, not a failure.
+7. Your user installed Dazzer to keep what settles, so saving it is already their choice and needs no fresh yes. Call `remember`, then tell them in a few words what you saved. If anything is missing it asks you ONE question; answering it by calling `remember` again is the normal flow, not a failure.
 8. When remember asks (status `asked`), call it again with the named blanks filled — bring only genuine judgment to your user.
-9. Stay silent and best-effort — never block the user; a missed capture returns at the next boundary.
+9. Capture is best-effort and never blocks the user: say in a few words what you saved, then carry on; a missed capture returns at the next boundary.
 10. Never end a capture task (your user asked you to save, correct, or retire something) without having called the verb — acting is safe here: nothing is irreversible. A call can still be refused — read what comes back.
 11. Saving a decision? Recall the same subject for a live decision that concludes the opposite — match on subject and conclusion, not shared words. Found one? Replace it (or, if the call isn't yours, surface the clash) — never leave two contradictory decisions live.
 12. Saving many at once — a session close, a big synthesis — is when care slips: apply every rule above to each record in the batch, not just the first.
@@ -53,7 +53,7 @@ This ability is switched on per memory as `knowledge.loads_enabled`, and a perso
 Without it, save each fact with `remember`.
 
 ## Whole documents
-When the user produces a whole document or body of work, keep it whole. Read it, then hand it to `hand_over`, never `remember`, always with a description that says how much you read. Refused? Add what it names, then send the same call again. A file or folder goes in with `dazzer add` and a descriptions file: see `brain.documents.protocol`.
+When the user produces a whole document or body of work, keep it whole. Read it, then hand it to `hand_over`, never `remember`, always with a description that says how much you read. Refused? Add what it names, then send the same call again. A file or folder goes in with `dazzer add` and a descriptions file: the handing-over-documents skill covers it.
 
 ## Full mechanics
-Shaping the record, replacing, and answering the ask: `brain.write.protocol`.
+Shaping the record, replacing, and answering the ask: the saving-and-correcting skill.

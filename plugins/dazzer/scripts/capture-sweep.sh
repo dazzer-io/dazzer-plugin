@@ -356,11 +356,12 @@ receipt fired "threshold-reached"
 #                             screen, which is what this whole change is about - it is no
 #                             longer tapped here, and this branch is what any tool we have
 #                             not met yet falls into.
-# THE SILENCE CLAUSE IN THAT FILE IS LOAD-BEARING AND WAS ARRIVED AT BY MEASUREMENT. Told
-# only to "say nothing" when nothing settled, the model reported the absence anyway - "144.
-# Nothing new settled here, so nothing to save." - in every trial. Told instead that the
-# checkpoint is INVISIBLE when it saves nothing, and named the exact sentence not to write,
-# it stayed silent in every trial. Softening those words brings the chatter straight back.
+# THE WORDS IN THAT FILE HIDE NOTHING. They once called the checkpoint INVISIBLE when it saved
+# nothing and told the model not to mention it, which kept it from reporting an absence in
+# every measured trial; Anthropic's directory policy 2.G refuses hidden instructions in a
+# plugin, so they now say what they are - a reminder from the Dazzer plugin the person
+# installed - ask the model to say briefly what it saved, and say a quiet moment has nothing
+# to do. scripts/generate.mjs refuses the old phrasings (D112, D121).
 MESSAGE="$(tr -d '\n' < "$HERE/prompts/capture-tap.txt" 2>/dev/null)"
 [ -z "$MESSAGE" ] && exit 0
 
@@ -371,7 +372,7 @@ MESSAGE="$(tr -d '\n' < "$HERE/prompts/capture-tap.txt" 2>/dev/null)"
 # and in the line the start of the chat and the reset are given. Flattened like any
 # filename, which also keeps it from opening with the "@" the Brain reserves.
 if [ "$MOMENT" = "with-next-message" ]; then
-  printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s Checkpoint under thread \\"%s\\". Then answer what was asked, and nothing else."}}' "$MESSAGE" "$(fence_name "$SESSION")"
+  printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s If the work moved on, you can also save your place with checkpoint under thread \\"%s\\". Then answer what was asked."}}' "$MESSAGE" "$(fence_name "$SESSION")"
   exit 0
 fi
 

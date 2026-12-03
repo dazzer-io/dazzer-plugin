@@ -12,8 +12,10 @@
 // typed, or one a plugin submitted, such as the plate pane's questions), it looks among the chat's
 // tools for Dazzer's recall. Dazzer is a server whose tools Claude Code describes as coming from
 // Dazzer's address, https://graph.dazzer.io, or, where Claude Code states no address, the Claude
-// account's connector named Dazzer, the account connector's first (WHICH SERVER IS DAZZER in
-// hooks/plate.tsx); a name that merely holds "dazzer" is never sent anything. Found, it asks Dazzer
+// account's connector named Dazzer, the account connector's first, or, in the desktop app, an account
+// connector the host vouches for (a connectorId, no address) offering Dazzer's whole tool set (WHICH
+// SERVER IS DAZZER in hooks/plate.tsx); a name that merely holds "dazzer", or a connector offering
+// only part of that set, is never sent anything. Found, it asks Dazzer
 // what the person and their team have recorded that applies to the message, as plain text, and adds
 // the answer beside the message, for the AI only. A call that fails or has not answered in 30 seconds
 // adds the fixed line asking the AI to ask Dazzer itself. Nothing here ever stops a message: whatever
@@ -107,7 +109,7 @@ export function dazzerServers(tools: readonly ToolInfo[], tool: string, known: R
     if (!listed.mcp) continue
     const parts = serverOf(listed.name)
     if (parts === undefined || parts.tool !== tool) continue
-    if (kinOf(parts.server, known) === 'dazzer' && !found.includes(parts.server)) found.push(parts.server)
+    if (kinOf(parts.server, known, tools) === 'dazzer' && !found.includes(parts.server)) found.push(parts.server)
   }
   return [...found.filter(server => ACCOUNT.test(server)), ...found.filter(server => !ACCOUNT.test(server))]
 }

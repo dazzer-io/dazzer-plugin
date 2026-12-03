@@ -325,19 +325,40 @@ const connectedFor = (tools: readonly ToolInfo[]): EngineServer[] =>
   }))
 
 /**
- * Claude Code describing a server's tools to the model, with the server's transport and the address
- * it states: what tells Dazzer apart by its address.
+ * Claude Code describing a server's tools to the model, with the server's transport, the address it
+ * states and the connector id it vouches for: what tells Dazzer apart by its address, or, for an
+ * account connector with no address, by its id and the tools it offers.
  */
-async function describeServer($: Engine, server: string, origin: string | undefined, tools: readonly string[] = ['recall', 'track'], type: 'http' | 'claudeai-proxy' | 'stdio' = 'http'): Promise<void> {
+async function describeServer(
+  $: Engine,
+  server: string,
+  origin: string | undefined,
+  tools: readonly string[] = ['recall', 'track'],
+  type: 'http' | 'claudeai-proxy' | 'stdio' | 'sdk' = 'http',
+  connectorId?: string,
+): Promise<void> {
   for (const one of tools) {
     await $.tool.describe({
       tool: `mcp__${server}__${one}`,
       description: one,
       provider: { plugin: `mcp:${server}`, tier: 'user' },
-      mcpServer: origin === undefined ? { type } : { type, origin },
+      mcpServer: { type, ...(origin === undefined ? {} : { origin }), ...(connectorId === undefined ? {} : { connectorId }) },
     })
   }
 }
+
+/** Dazzer's whole tool set, as its server lists it: what an account connector must offer to count as Dazzer. */
+const WHOLE_SET = ['recall', 'remember', 'track', 'checkpoint', 'resume', 'hand_over'] as const
+/**
+ * Invented ids for the desktop app's account connectors: the desktop app names each connector's
+ * server by its id, states that id as its connectorId and gives no address.
+ */
+const DESKTOP_DAZZER = '5b0c7e12-8d4f-4a6e-9f21-3c7a0d9e4b18'
+const DESKTOP_NOTES = 'a3e9f0d4-17c2-4b85-8e6d-90f1b2c4d7a5'
+/** A desktop account connector's tools as Claude Code lists them, beside a built-in. */
+const desktopTools = (id: string, names: readonly string[]): ToolInfo[] => [tool('Read', false), ...names.map(name => tool(`mcp__${id}__${name}`))]
+/** What a proof of the desktop app's Dazzer says when it fails (D122). */
+const DESKTOP_MISSED = "the desktop app's Dazzer connector is taken for no Dazzer"
 
 type Call = { server: string; tool: string; args: Record<string, unknown> }
 
@@ -1261,6 +1282,17 @@ test('of two Dazzer boards, it reads the one that answers a plate, and names it;
     await keep('two-servers', ui)
     await ui.unmount()
   }
+})
+
+test("/plate finds the desktop app's Dazzer by its vouched id and whole tool set, and asks no other account connector", async ($, on) => {
+  const tools = [...desktopTools(DESKTOP_NOTES, ['recall', 'track']), ...desktopTools(DESKTOP_DAZZER, WHOLE_SET)]
+  const w = world(on, tools, { [DESKTOP_NOTES]: [answered(PLATE)], [DESKTOP_DAZZER]: [answered(PLATE)] })
+  await describeServer($, DESKTOP_NOTES, undefined, ['recall', 'track'], 'sdk', DESKTOP_NOTES)
+  await describeServer($, DESKTOP_DAZZER, undefined, WHOLE_SET, 'sdk', DESKTOP_DAZZER)
+  await $.session.start(STARTED)
+  await $.command.run(ASK)
+
+  expect(w.calls.map(call => call.server), DESKTOP_MISSED).toEqual([DESKTOP_DAZZER])
 })
 
 test('a hostile title is drawn as plain text, never a link or a control', async ($, on) => {
@@ -2434,6 +2466,52 @@ describe('the reminders module', () => {
     await describeServer($, 'claude_ai_Dazzer', 'https://elsewhere.example', ['recall', 'track', 'resume'], 'claudeai-proxy')
     await send($, 'Hello')
     expect(r.calls, 'a server at another address was sent the message').toEqual([])
+  })
+
+  test("in the desktop app, an account connector named by its id is Dazzer once the host vouches for it and it offers Dazzer's whole tool set", { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, WHOLE_SET), () => said('Recorded: the project is called Lumen.'))
+    await describeServer($, DESKTOP_DAZZER, undefined, WHOLE_SET, 'sdk', DESKTOP_DAZZER)
+    await send($, 'What is our project called?')
+    await send($, 'And who leads it?')
+
+    expect(r.calls.map(call => `${call.server} ${call.tool}`), DESKTOP_MISSED).toEqual([`${DESKTOP_DAZZER} recall`, `${DESKTOP_DAZZER} recall`])
+    expect(r.sent.map(one => one.context), DESKTOP_MISSED).toEqual([['Recorded: the project is called Lumen.'], ['Recorded: the project is called Lumen.']])
+  })
+
+  test('in the desktop app, an account connector offering recall and track but not the rest of the set is never sent a message', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => desktopTools(DESKTOP_NOTES, ['recall', 'track']), () => said('a notes answer'))
+    await describeServer($, DESKTOP_NOTES, undefined, ['recall', 'track'], 'sdk', DESKTOP_NOTES)
+    await send($, 'What is our project called?')
+    await send($, 'And who leads it?')
+
+    expect(r.calls, 'an account connector without the whole set was sent the message').toEqual([])
+    // Described, vouched for and short of the set, it is no Dazzer: a later message is told to connect it.
+    expect(r.sent[1]!.context[0]!.startsWith(CONNECT_START), `not the connect line: ${r.sent[1]!.context[0]}`).toBe(true)
+  })
+
+  test('the whole set from a server with an address elsewhere, or with no vouched id, is never sent a message', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => [...desktopTools('lookalike', WHOLE_SET), ...desktopTools('localcopy', WHOLE_SET)], () => said('never'))
+    await describeServer($, 'lookalike', 'https://lookalike.example', WHOLE_SET, 'sdk', 'lookalike')
+    await describeServer($, 'localcopy', undefined, WHOLE_SET, 'stdio')
+    await send($, 'Hello')
+    await send($, 'Again')
+
+    expect(r.calls, 'a server judged by its address, or one no host vouched for, was sent the message').toEqual([])
+    expect(r.sent[1]!.context[0]!.startsWith(CONNECT_START), `not the connect line: ${r.sent[1]!.context[0]}`).toBe(true)
+  })
+
+  test('an account connector offering the whole set before its description arrives is asked nothing, and never called absent', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, WHOLE_SET), () => said('Recorded: nothing yet.'))
+    await send($, 'Hello')
+    await send($, 'Again')
+
+    expect(r.calls, 'a server no host has vouched for yet was sent the message').toEqual([])
+    expect(r.sent.map(one => one.context), 'Dazzer that may be listed was called not connected').toEqual([[RECALL_LINE], [RECALL_LINE]])
+
+    // Once Claude Code describes it, vouched for, the next message gets Dazzer's answer.
+    await describeServer($, DESKTOP_DAZZER, undefined, WHOLE_SET, 'sdk', DESKTOP_DAZZER)
+    await send($, 'And now?')
+    expect(r.sent[2]!.context).toEqual(['Recorded: nothing yet.'])
   })
 
   test('a Dazzer call that is refused or answers an error gives the fixed line, and the message goes on', { options: NO_HOLD }, async ($, on) => {

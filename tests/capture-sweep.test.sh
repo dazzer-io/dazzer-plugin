@@ -286,14 +286,25 @@ case_run "envelope:with-next-message-hands-the-turn-back" fire "$(payload e3 "$B
 # The checkpoint names this chat's own place, by the id the host gave it - the same label
 # the start of the chat and the reset are told. Without it every chat saves to one shared
 # slot, and a restore can bring back another chat's work.
-EXPECT_ENVELOPE='Checkpoint under thread \"e3a\"' FORBID_ENVELOPE=""
+EXPECT_ENVELOPE='save your place with checkpoint under thread \"e3a\"' FORBID_ENVELOPE=""
 case_run "envelope:with-next-message-names-the-chats-own-place" fire "$(payload e3a "$BIG")" DAZZER_TOOL=claude-code
 
-# The clause that keeps a checkpoint which saved nothing from announcing itself. Measured:
-# without these words the model reported the absence in every trial, with them in none. It
-# is pinned here because it reads like ordinary wording and is not.
-EXPECT_ENVELOPE='THIS CHECKPOINT IS INVISIBLE' FORBID_ENVELOPE=""
-case_run "the-checkpoint-that-saved-nothing-stays-quiet" fire "$(payload e3b "$BIG")" DAZZER_TOOL=claude-code
+# The words a checkpoint ends on when nothing settled: the model just carries on, and nothing
+# is hidden. They replace "THIS CHECKPOINT IS INVISIBLE: do not mention it", which Anthropic's
+# directory policy 2.G refuses as a hidden instruction (D112, D121), and "there is nothing to
+# do", which invites the model to tell the person it saved nothing; both old wordings are
+# forbidden here, so neither can come back.
+EXPECT_ENVELOPE='If nothing settled, just carry on.' FORBID_ENVELOPE='INVISIBLE'
+case_run "the-checkpoint-that-saved-nothing-hides-nothing" fire "$(payload e3b "$BIG")" DAZZER_TOOL=claude-code
+EXPECT_ENVELOPE='If nothing settled, just carry on.' FORBID_ENVELOPE='nothing to do'
+case_run "the-checkpoint-that-saved-nothing-just-carries-on" fire "$(payload e3e "$BIG")" DAZZER_TOOL=claude-code
+
+# The checkpoint says plainly what it is and asks the model to say what it saved: nothing in
+# it is hidden from the person (D112, D121).
+EXPECT_ENVELOPE='a reminder from the Dazzer plugin this person installed' FORBID_ENVELOPE='do not mention'
+case_run "the-checkpoint-says-what-it-is" fire "$(payload e3c "$BIG")" DAZZER_TOOL=claude-code
+EXPECT_ENVELOPE='tell them briefly what you saved' FORBID_ENVELOPE='and nothing else'
+case_run "the-checkpoint-asks-for-what-was-saved-to-be-said" fire "$(payload e3d "$BIG")" DAZZER_TOOL=claude-code
 
 EXPECT_ENVELOPE="" FORBID_ENVELOPE=""
 case_run "envelope:claude-code-is-not-tapped-at-the-end-of-a-reply" silent "$(stop_payload e4 "$BIG")" DAZZER_TOOL=claude-code

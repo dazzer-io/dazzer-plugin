@@ -6,4 +6,4 @@ answer in a conversation, read the `using-dazzer` skill, then use the skill that
 
 This is the same note every other tool receives as its recall reminder, word for word:
 
-[Dazzer] Before answering anything your Brain may already know, recall it - answer from what is recorded, not from assumption. If you cannot reach the Brain, say so plainly - never present files, transcripts or guesses as what it holds. As real decisions accumulate in this session, checkpoint your progress so a context reset cannot lose your place.
+[Dazzer] A reminder from the Dazzer plugin this person installed: before answering anything they or their team may have recorded, check Dazzer with recall and answer from what is recorded, not from assumption. If you cannot reach Dazzer, say so plainly - never present files, transcripts or guesses as what it holds. When something settles, save it with Dazzer and tell them briefly what you saved.
