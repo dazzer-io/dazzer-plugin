@@ -13,9 +13,9 @@
 // tools for Dazzer's recall. Dazzer is a server whose tools Claude Code describes as coming from
 // Dazzer's address, https://graph.dazzer.io, or, where Claude Code states no address, the Claude
 // account's connector named Dazzer, the account connector's first, or, in the desktop app, an account
-// connector the host vouches for (a connectorId, no address) offering Dazzer's whole tool set (WHICH
-// SERVER IS DAZZER in hooks/plate.tsx); a name that merely holds "dazzer", or a connector offering
-// only part of that set, is never sent anything. Found, it asks Dazzer
+// connector the host vouches for (a connectorId, no address) offering recall and a tool only Dazzer
+// has (WHICH SERVER IS DAZZER in hooks/plate.tsx); a name that merely holds "dazzer", or a connector
+// offering recall but none of Dazzer's own tools, is never sent anything. Found, it asks Dazzer
 // what the person and their team have recorded that applies to the message, as plain text, and adds
 // the answer beside the message, for the AI only. A call that fails or has not answered in 30 seconds
 // adds the fixed line asking the AI to ask Dazzer itself. Nothing here ever stops a message: whatever

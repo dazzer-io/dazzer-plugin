@@ -355,6 +355,17 @@ const WHOLE_SET = ['recall', 'remember', 'track', 'checkpoint', 'resume', 'hand_
  */
 const DESKTOP_DAZZER = '5b0c7e12-8d4f-4a6e-9f21-3c7a0d9e4b18'
 const DESKTOP_NOTES = 'a3e9f0d4-17c2-4b85-8e6d-90f1b2c4d7a5'
+const DESKTOP_LOOKALIKE = 'e61d2b7a-4c90-4f3e-b852-17a6c0f9d3e4'
+/**
+ * Some of the tools only Dazzer has (source/directory.json's customer tools). Dazzer's server lists
+ * them beside the whole set, so a connector offering recall and one of them is Dazzer even with one
+ * of the six switched off, and a lookalike offering only the six generic names is not.
+ */
+const DAZZER_OWN = ['list_types', 'how_a_run_went', 'set_home_brain'] as const
+/** The desktop app's Dazzer connector as its tools are listed: the whole set and Dazzer's own tools. */
+const DESKTOP_DAZZER_TOOLS = [...WHOLE_SET, ...DAZZER_OWN] as const
+/** Dazzer with one of the six switched off by the person (hand_over), its own tools still listed. */
+const ONE_OFF = [...WHOLE_SET.filter(name => name !== 'hand_over'), ...DAZZER_OWN] as const
 /** A desktop account connector's tools as Claude Code lists them, beside a built-in. */
 const desktopTools = (id: string, names: readonly string[]): ToolInfo[] => [tool('Read', false), ...names.map(name => tool(`mcp__${id}__${name}`))]
 /** What a proof of the desktop app's Dazzer says when it fails (D122). */
@@ -1285,14 +1296,25 @@ test('of two Dazzer boards, it reads the one that answers a plate, and names it;
 })
 
 test("/plate finds the desktop app's Dazzer by its vouched id and whole tool set, and asks no other account connector", async ($, on) => {
-  const tools = [...desktopTools(DESKTOP_NOTES, ['recall', 'track']), ...desktopTools(DESKTOP_DAZZER, WHOLE_SET)]
+  const tools = [...desktopTools(DESKTOP_NOTES, ['recall', 'track']), ...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)]
   const w = world(on, tools, { [DESKTOP_NOTES]: [answered(PLATE)], [DESKTOP_DAZZER]: [answered(PLATE)] })
   await describeServer($, DESKTOP_NOTES, undefined, ['recall', 'track'], 'sdk', DESKTOP_NOTES)
-  await describeServer($, DESKTOP_DAZZER, undefined, WHOLE_SET, 'sdk', DESKTOP_DAZZER)
+  await describeServer($, DESKTOP_DAZZER, undefined, DESKTOP_DAZZER_TOOLS, 'sdk', DESKTOP_DAZZER)
   await $.session.start(STARTED)
   await $.command.run(ASK)
 
   expect(w.calls.map(call => call.server), DESKTOP_MISSED).toEqual([DESKTOP_DAZZER])
+})
+
+test("/plate finds the desktop app's Dazzer with one of the six switched off, and never asks a lookalike offering only the six", async ($, on) => {
+  const tools = [...desktopTools(DESKTOP_LOOKALIKE, WHOLE_SET), ...desktopTools(DESKTOP_DAZZER, ONE_OFF)]
+  const w = world(on, tools, { [DESKTOP_LOOKALIKE]: [answered(PLATE)], [DESKTOP_DAZZER]: [answered(PLATE)] })
+  await describeServer($, DESKTOP_LOOKALIKE, undefined, WHOLE_SET, 'sdk', DESKTOP_LOOKALIKE)
+  await describeServer($, DESKTOP_DAZZER, undefined, ONE_OFF, 'sdk', DESKTOP_DAZZER)
+  await $.session.start(STARTED)
+  await $.command.run(ASK)
+
+  expect(w.calls.map(call => call.server), 'the lookalike was asked, or Dazzer with one tool off was not').toEqual([DESKTOP_DAZZER])
 })
 
 test('a hostile title is drawn as plain text, never a link or a control', async ($, on) => {
@@ -2469,8 +2491,8 @@ describe('the reminders module', () => {
   })
 
   test("in the desktop app, an account connector named by its id is Dazzer once the host vouches for it and it offers Dazzer's whole tool set", { options: NO_HOLD }, async ($, on) => {
-    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, WHOLE_SET), () => said('Recorded: the project is called Lumen.'))
-    await describeServer($, DESKTOP_DAZZER, undefined, WHOLE_SET, 'sdk', DESKTOP_DAZZER)
+    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), () => said('Recorded: the project is called Lumen.'))
+    await describeServer($, DESKTOP_DAZZER, undefined, DESKTOP_DAZZER_TOOLS, 'sdk', DESKTOP_DAZZER)
     await send($, 'What is our project called?')
     await send($, 'And who leads it?')
 
@@ -2478,15 +2500,36 @@ describe('the reminders module', () => {
     expect(r.sent.map(one => one.context), DESKTOP_MISSED).toEqual([['Recorded: the project is called Lumen.'], ['Recorded: the project is called Lumen.']])
   })
 
-  test('in the desktop app, an account connector offering recall and track but not the rest of the set is never sent a message', { options: NO_HOLD }, async ($, on) => {
+  test("in the desktop app, Dazzer's connector with one of the six switched off is still Dazzer, found by a tool only Dazzer has", { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, ONE_OFF), () => said('Recorded: the project is called Lumen.'))
+    await describeServer($, DESKTOP_DAZZER, undefined, ONE_OFF, 'sdk', DESKTOP_DAZZER)
+    await send($, 'What is our project called?')
+    await send($, 'And who leads it?')
+
+    expect(r.calls.map(call => `${call.server} ${call.tool}`), DESKTOP_MISSED).toEqual([`${DESKTOP_DAZZER} recall`, `${DESKTOP_DAZZER} recall`])
+    expect(r.sent.map(one => one.context), DESKTOP_MISSED).toEqual([['Recorded: the project is called Lumen.'], ['Recorded: the project is called Lumen.']])
+  })
+
+  test('in the desktop app, a vouched lookalike offering only the six generic names is never sent a message', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => desktopTools(DESKTOP_LOOKALIKE, WHOLE_SET), () => said('a lookalike answer'))
+    await describeServer($, DESKTOP_LOOKALIKE, undefined, WHOLE_SET, 'sdk', DESKTOP_LOOKALIKE)
+    await send($, 'What is our project called?')
+    await send($, 'And who leads it?')
+
+    expect(r.calls, 'a lookalike with only the six generic names was sent the message').toEqual([])
+    // It offers a recall, so it is only maybe Dazzer: asked nothing, and never the reason Dazzer is called absent.
+    expect(r.sent.map(one => one.context)).toEqual([[RECALL_LINE], [RECALL_LINE]])
+  })
+
+  test("in the desktop app, an account connector offering recall but none of Dazzer's own tools is asked nothing, and never called absent", { options: NO_HOLD }, async ($, on) => {
     const r = reminders(on, () => desktopTools(DESKTOP_NOTES, ['recall', 'track']), () => said('a notes answer'))
     await describeServer($, DESKTOP_NOTES, undefined, ['recall', 'track'], 'sdk', DESKTOP_NOTES)
     await send($, 'What is our project called?')
     await send($, 'And who leads it?')
 
-    expect(r.calls, 'an account connector without the whole set was sent the message').toEqual([])
-    // Described, vouched for and short of the set, it is no Dazzer: a later message is told to connect it.
-    expect(r.sent[1]!.context[0]!.startsWith(CONNECT_START), `not the connect line: ${r.sent[1]!.context[0]}`).toBe(true)
+    expect(r.calls, "an account connector with none of Dazzer's own tools was sent the message").toEqual([])
+    // Vouched for and offering a recall, it may be Dazzer: no message is told Dazzer is not connected.
+    expect(r.sent.map(one => one.context), 'a connector that may be Dazzer was called not connected').toEqual([[RECALL_LINE], [RECALL_LINE]])
   })
 
   test('the whole set from a server with an address elsewhere, or with no vouched id, is never sent a message', { options: NO_HOLD }, async ($, on) => {
@@ -2501,7 +2544,7 @@ describe('the reminders module', () => {
   })
 
   test('an account connector offering the whole set before its description arrives is asked nothing, and never called absent', { options: NO_HOLD }, async ($, on) => {
-    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, WHOLE_SET), () => said('Recorded: nothing yet.'))
+    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), () => said('Recorded: nothing yet.'))
     await send($, 'Hello')
     await send($, 'Again')
 
@@ -2509,7 +2552,7 @@ describe('the reminders module', () => {
     expect(r.sent.map(one => one.context), 'Dazzer that may be listed was called not connected').toEqual([[RECALL_LINE], [RECALL_LINE]])
 
     // Once Claude Code describes it, vouched for, the next message gets Dazzer's answer.
-    await describeServer($, DESKTOP_DAZZER, undefined, WHOLE_SET, 'sdk', DESKTOP_DAZZER)
+    await describeServer($, DESKTOP_DAZZER, undefined, DESKTOP_DAZZER_TOOLS, 'sdk', DESKTOP_DAZZER)
     await send($, 'And now?')
     expect(r.sent[2]!.context).toEqual(['Recorded: nothing yet.'])
   })

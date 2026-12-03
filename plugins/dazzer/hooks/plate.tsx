@@ -165,10 +165,13 @@ const SIGN_IN = 'Sign in to it from /mcp, or on your Claude account under Custom
 // Claude Code as an `sdk` server named by the connector's own id, with that id as its connectorId
 // (which Claude Code reports only where the host vouches for it) and no address: Drive, a notes
 // service and Dazzer all look alike that way. So a server with a vouched connectorId and no address
-// counts as Dazzer only when it offers Dazzer's whole tool set as the list of tools shows it
-// (DAZZER_TOOL_SET); one offering only some of it, a recall and a track among them, is never sent
-// the person's words. Before its description arrives, a server offering the whole set is only maybe
-// Dazzer, like a name holding "dazzer": asked nothing, and never the reason Dazzer is called absent.
+// counts as Dazzer when the list of tools shows it offering recall and at least one tool only Dazzer
+// has (DAZZER_OWN_TOOLS), whichever of the generic six (DAZZER_TOOL_SET) the person switched off or
+// a rename took away. One offering recall but none of Dazzer's own tools, a lookalike offering only
+// the six generic names among them, is only maybe Dazzer, like a name holding "dazzer": never sent
+// the person's words, and never the reason Dazzer is called absent (round 2, review of PR 54).
+// Before its description arrives, a server offering recall and either the whole set or one of
+// Dazzer's own tools is maybe Dazzer the same way.
 // A description that arrives while a chat's first message waits is not seen by that message, so
 // there the AI gets the fixed line asking it to call Dazzer's recall itself; from the next message
 // on Dazzer is asked directly. A server with an address is judged by its address alone, whatever it
@@ -184,10 +187,39 @@ export const DAZZER_ORIGIN = 'https://graph.dazzer.io'
 /** The Claude account's connector named Dazzer, as a tool's name spells it. */
 const ACCOUNT_DAZZER = /^claude_ai_Dazzer$/i
 /**
- * Dazzer's whole tool set, as its server lists it (source/directory.json's tools): what a host-vouched
- * account connector with no address must offer, every one of them, to count as Dazzer.
+ * Dazzer's six main tools, as its server lists them (source/directory.json's customer tools). Their
+ * names are generic, so offering them tells nothing on its own: another service may name its tools
+ * the same. Before a server's description arrives, offering all six with recall still makes it maybe
+ * Dazzer.
  */
 export const DAZZER_TOOL_SET = ['recall', 'remember', 'track', 'checkpoint', 'resume', 'hand_over'] as const
+/**
+ * Tools only Dazzer has: the customer tools in source/directory.json whose names no other service is
+ * likely to give its own (its plain words, such as fetch, query, history or connect, are left out).
+ * A host-vouched account connector with no address offering recall and any one of these is Dazzer.
+ */
+export const DAZZER_OWN_TOOLS = [
+  'report_gap',
+  'resolve_mentions',
+  'fix_contact',
+  'fix_call',
+  'list_types',
+  'verify_recordset',
+  'set_home_brain',
+  'set_recall_default',
+  'set_learning_consent',
+  'create_figure',
+  'serve_figure',
+  'list_ways',
+  'browse_ways',
+  'read_way',
+  'read_way_file',
+  'how_a_run_went',
+  'ability_numbers',
+  'take_way',
+  'drop_way',
+  'remember_many',
+] as const
 /** A name that may be Dazzer's: enough to not call Dazzer absent, never enough to send it anything. */
 const MAY_BE_DAZZER = /dazzer/i
 /** An MCP server's tool, as the session names it: mcp__<server>__<tool>. */
@@ -207,25 +239,27 @@ export function serverOf(name: string): { server: string; tool: string } | undef
   return parts === null ? undefined : { server: parts[1]!, tool: parts[2]! }
 }
 
-/** Whether the listed tools hold every tool of Dazzer's whole set from this one server. */
-export function offersDazzerSet(server: string, tools: readonly ToolInfo[]): boolean {
+/** What the listed tools show one server offering of Dazzer's: its recall, its whole set, and any tool only Dazzer has. */
+export function dazzerOffer(server: string, tools: readonly ToolInfo[]): { recall: boolean; wholeSet: boolean; own: boolean } {
   const offered = new Set(tools.flatMap(one => (one.mcp ? [one.name] : [])))
-  return DAZZER_TOOL_SET.every(name => offered.has(`mcp__${server}__${name}`))
+  const has = (name: string) => offered.has(`mcp__${server}__${name}`)
+  return { recall: has('recall'), wholeSet: DAZZER_TOOL_SET.every(has), own: DAZZER_OWN_TOOLS.some(has) }
 }
 
 /**
  * Which a server is: by the address its descriptions gave; with none, by the account connector's
  * name; else, for a server the host vouches for as an account connector (a connectorId and no
- * address), by whether the listed tools hold Dazzer's whole set. With no tools given, no server is
- * judged by its tools.
+ * address), by its listed tools: recall and a tool only Dazzer has is Dazzer, recall without one is
+ * maybe. With no tools given, no server is judged by its tools.
  */
 export function kinOf(server: string, known: Readonly<Record<string, ServerFacts>>, tools: readonly ToolInfo[] = []): Kin {
   const facts = Object.prototype.hasOwnProperty.call(known, server) ? known[server] : undefined
   if (facts?.origin !== undefined) return facts.origin === DAZZER_ORIGIN ? 'dazzer' : 'other'
   if (ACCOUNT_DAZZER.test(server) && (facts === undefined || facts.type === 'claudeai-proxy')) return 'dazzer'
-  if (offersDazzerSet(server, tools)) {
-    if (facts === undefined) return 'maybe'
-    if (facts.connectorId !== undefined) return 'dazzer'
+  const offer = dazzerOffer(server, tools)
+  if (offer.recall) {
+    if (facts === undefined && (offer.wholeSet || offer.own)) return 'maybe'
+    if (facts?.connectorId !== undefined) return offer.own ? 'dazzer' : 'maybe'
   }
   return MAY_BE_DAZZER.test(server) ? 'maybe' : 'other'
 }
