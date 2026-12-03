@@ -1,41 +1,41 @@
 {
-  "pin": "f93357eb8e93eb7c7edb405fdc1483f910d94814",
+  "pin": "d128dc7cd1d9b6bc604ac5836f9ecfbdd52c453e",
   "skills": [
     {
       "name": "capturing-what-settles",
       "key": "brain.capture.protocol",
-      "sha256": "4c8f3ffd9f732a7aef54b443d9c5da26944a5e1d225014f75137c21a1f8ca420"
+      "sha256": "1529db1e8f738d91935b5172b1b8068e6e6be1f70875c61b8b1e945bebd4a5ca"
     },
     {
       "name": "checking-before-answering",
       "key": "brain.retrieval.protocol",
-      "sha256": "0b04a3bf573cbc0506b4d4bf1e4faa09ec35fdb025f4e44cb6b896919ef6ebc0"
+      "sha256": "181a39ad179469dc05b355e74b1ba83eb4751e28e899551796a819d8950bde3f"
     },
     {
       "name": "handing-over-documents",
       "key": "brain.documents.protocol",
-      "sha256": "158cc3b43803ae7546270fe3486a5bf5c9df9bd027f276d8d994c7bb506c6f81"
+      "sha256": "2275427bc6661e15f2a78795d035f835968dc78b7cfd9446fd4416f711baf30d"
     },
     {
       "name": "keeping-your-place",
       "key": "brain.working.memory.contract",
-      "sha256": "07d177e89e0a8d6cb24955405fd694fc673dfbf2082817dab8234ceffee38ffb"
+      "sha256": "84480d1cbc63de94d6b7943e63ae83f4b1d1c04970820ceb6b676714eec400d4"
     },
     {
       "name": "saving-and-correcting",
       "key": "brain.write.protocol",
-      "sha256": "12b36a064ff945cd7522c8110cd78d917bc596fcd43ca8a51a71bb2211791d43"
+      "sha256": "1d4d5879ca6925eb37e786752a769cf7426de8eba8515ca0de21a6d939f1f406"
     },
     {
       "name": "talking-with-the-person",
       "key": "brain.communication.protocol",
-      "sha256": "1de67ac3b41cacd2f8c08f32ae2a4ff70a45a7a40287615b7669bbfcca6ae42d"
+      "sha256": "7b5252856b7f2aafb740846d3a1c56c1f3ad68cffd45caa781eca0c358e4c970"
     },
     {
       "name": "using-dazzer",
       "key": "brain.door.entrance",
-      "sha256": "31f03fca2a51f1bea2b706919e24e1fd92fbd55e4d3f3a36feb6eb170d8b5ee2"
+      "sha256": "278fa1a08c39473b3338385a53ea5f7596a41edce3296505486f1e04766f26ea"
     }
   ],
-  "sha256": "3e1189782ee66574801d1d37ac318213893eeaceaae01f1e83322b6996a23bdc"
+  "sha256": "c1f7c64da337f27e2cc17d281871726a2d84418d82bb504b4a444ce0dfbb8376"
 }

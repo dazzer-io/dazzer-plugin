@@ -3,7 +3,7 @@ name: "saving-and-correcting"
 description: "How a record is saved and changed: one live answer per claim, a correction that replaces rather than duplicates, and subjects that only gather. Every fact carries a quoted source and its connections. It applies to every save and every correction."
 metadata:
   dazzer-rulebook: "brain.write.protocol"
-  dazzer-pin: "f93357eb8e93eb7c7edb405fdc1483f910d94814"
+  dazzer-pin: "d128dc7cd1d9b6bc604ac5836f9ecfbdd52c453e"
 ---
 
 # Saving and changing records
@@ -17,7 +17,7 @@ Two kinds of record live here. One claims something; the other only gathers. Rea
 4. The claim as one plain sentence in `text`; longer detail in `details`.
 5. Quote the conversation line in `source`. Documents go to `hand_over` described with how much you read, or refused: resend with what it names.
 6. Connect every save — name each connected record in `relates_to`, in the plain words it goes by. Say what the connection means when you know it (`{record, as}`, an exact key from `list_types`). Lineage is not yours to set — for replaces/disputes/merges use `replaces`, `disputes`, `same_as`, each naming a record. `why_standalone` only when nothing connects.
-7. Don't ask your user whether to save — call `remember`; if anything is missing it asks you ONE question, and answering it by calling `remember` again is the normal flow, not a failure.
+7. Your user installed Dazzer to keep what settles, so saving it is already their choice and needs no fresh yes. Call `remember`, then tell them in a few words what you saved. If anything is missing it asks you ONE question; answering it by calling `remember` again is the normal flow, not a failure.
 8. When remember asks (status `asked`), call it again with the named blanks filled.
 9. Mis-saved? Correct it with `remember` and `replaces` — the wrong answer retires. `forget` only hides a record. `repair` can bring it back.
 10. A claim that answers several questions lives once. Connect it from the others with `relates_to`, never copy it. A copy is a stale answer waiting to happen.
