@@ -263,6 +263,7 @@ const PLANTS = [
   ["a startup hold with no word on where its numbers came from", "source/manifest.json", (text) => text.replace(/,\n {8}"from": "[^"]*"/, ""), "has no startupHold.from"],
   ["the connector menu Claude does not have, in an account step", "tools.manifest.json", swap('"from": "Customize > Connectors > + Add', '"from": "Settings > Connectors > + Add'), 'tools.manifest.json names "Settings > Connectors"'],
   ["the connector menu Claude does not have, in the plugin README", "source/words.json", swap("Open **Customize > Connectors**, click **+ Add**", "Open **Settings > Connectors**, click **+ Add**"), 'plugins/dazzer/README.md names "Settings > Connectors"'],
+  ["a skill the README lists with no gloss", "source/words.json", jsonDoc((doc) => void delete doc.skillGlosses["talking-with-the-person"]), '"skillGlosses" gives no plain gloss for the skill talking-with-the-person'],
   ["the connector menu Claude does not have, in the install guide", "docs/install.md", swap("Open **Customize > Connectors**, click **+ Add**", "Open **Settings > Connectors**, click **+ Add**"), 'docs/install.md names "Settings > Connectors"'],
   ["a settings page saying another default for the startup hold", "docs/how-it-works.md", swap("The default is 4 and", "The default is 2 and"), "does not say \"The default is 4 and the most is 10"],
   // The logo: each listing names Dazzer's own file, only where its host reads it, never in the store.
@@ -443,6 +444,11 @@ for (const skill of rulebook.skills) {
     refusals.push(`source/rulebook/digest.json: skill name ${JSON.stringify(skill?.name)} must be lowercase letters, digits and dashes`);
   } else if (!existsSync(join(ROOT, "source", "rulebook", skill.name, "SKILL.md"))) {
     refusals.push(`source/rulebook/digest.json names ${skill.name}, and source/rulebook/${skill.name}/SKILL.md is not there: run Dazzer's export again`);
+  }
+  // The README lists each skill with a plain gloss of what it is for, never bare names side by side.
+  const gloss = words.skillGlosses?.[skill?.name];
+  if (typeof gloss !== "string" || gloss.trim() === "") {
+    refusals.push(`source/words.json: "skillGlosses" gives no plain gloss for the skill ${skill?.name}, so the README cannot list it`);
   }
 }
 // A plugin's name becomes a folder under plugins/, so a "../" in one would write outside it.
@@ -710,8 +716,10 @@ for (const plugin of manifest.plugins) {
     files.set(`${dir}/prompts/capture-tap.txt`, words.checkpoint);
     // The README the plugin directory reads at Validate: what the plugin is, what it runs, what it
     // sends and where, and how to add it. Its words are source/words.json's readme, its skill list the
-    // rulebook's, and the startup hold's seconds its option's default.
-    const skillList = rulebook.skills.map((skill) => `- \`${skill.name}\``).join("\n");
+    // rulebook's, and the startup hold's seconds its option's default. Each skill name carries its gloss
+    // from words.json's skillGlosses, so no two names sit side by side as bare words: a skill that lists
+    // them would otherwise share seven words in a row with this file (check-rules-not-restated.mjs).
+    const skillList = rulebook.skills.map((skill) => `- \`${skill.name}\`: ${words.skillGlosses[skill.name]}`).join("\n");
     // The hold's seconds are its option's default, typed once in source/manifest.json.
     files.set(`${dir}/README.md`, `${words.readme.join("\n").replace("${skills}", () => skillList).replace("${startupHold}", () => String(HOLD.seconds))}\n`);
     // The rulebook's skills, byte for byte as Dazzer's export wrote them; digest.json stamps them and
@@ -1127,7 +1135,9 @@ for (const entry of readdirSync(join(ROOT, "plugins"), { withFileTypes: true }))
   }
 }
 for (const path of [...skillPaths].sort()) {
-  const onDisk = existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : undefined;
+  // Writing replaces a skill this generator writes, so its old copy on disk is judged only by --check.
+  const judgeDisk = (check || !files.has(path)) && existsSync(join(ROOT, path));
+  const onDisk = judgeDisk ? readFileSync(join(ROOT, path), "utf8") : undefined;
   for (const text of new Set([files.get(path), onDisk].filter((t) => typeof t === "string"))) {
     const [, front = "", ...rest] = text.startsWith("---\n") ? text.split(/^---\n/m) : ["", "", text];
     const description = front.match(/^description:\s*(.*)$/m)?.[1]?.replace(/^"|"$/g, "") ?? "";
