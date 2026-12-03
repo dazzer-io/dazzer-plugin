@@ -11,6 +11,11 @@ export type ServerFacts = {
   type: string
   /** Scheme, host and any port, as `URL.origin` gives it; absent where the host withholds it. */
   origin?: string
+  /**
+   * The account connector's id, only where Claude Code vouches for it: claude.ai's own connector, or
+   * the id a host such as the desktop app states on its own `sdk` server. Never one a file wrote.
+   */
+  connectorId?: string
 }
 
 /**
@@ -184,7 +189,8 @@ declare module 'claude-code' {
       plateHeld: boolean
       /**
        * What each MCP server's tool descriptions said of it in this session, by the server's name
-       * as a tool name spells it (`claude_ai_Dazzer`): how Dazzer is told by its address.
+       * as a tool name spells it (`claude_ai_Dazzer`): how Dazzer is told by its address, or, for an
+       * account connector the host vouches for with no address, by its connectorId and tool set.
        */
       described: Record<string, ServerFacts>
       /**

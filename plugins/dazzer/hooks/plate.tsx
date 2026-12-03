@@ -161,6 +161,19 @@ const SIGN_IN = 'Sign in to it from /mcp, or on your Claude account under Custom
 // name that merely holds "dazzer" is never Dazzer: nothing is sent to it. It only keeps either part
 // from saying Dazzer is absent, since it may be Dazzer whose address is not known yet.
 //
+// THE DESKTOP APP (D122). The Claude desktop app hands each of the person's account connectors to
+// Claude Code as an `sdk` server named by the connector's own id, with that id as its connectorId
+// (which Claude Code reports only where the host vouches for it) and no address: Drive, a notes
+// service and Dazzer all look alike that way. So a server with a vouched connectorId and no address
+// counts as Dazzer only when it offers Dazzer's whole tool set as the list of tools shows it
+// (DAZZER_TOOL_SET); one offering only some of it, a recall and a track among them, is never sent
+// the person's words. Before its description arrives, a server offering the whole set is only maybe
+// Dazzer, like a name holding "dazzer": asked nothing, and never the reason Dazzer is called absent.
+// A description that arrives while a chat's first message waits is not seen by that message, so
+// there the AI gets the fixed line asking it to call Dazzer's recall itself; from the next message
+// on Dazzer is asked directly. A server with an address is judged by its address alone, whatever it
+// offers.
+//
 // Claude Code gives a server's address only with a tool's description (`tool.describe`, its
 // `mcpServer`), never in the list of tools, and describes a tool when it first puts it in front of the
 // model, so a server added in a terminal is known by its address from a chat's first answer on. What
@@ -170,6 +183,11 @@ const SIGN_IN = 'Sign in to it from /mcp, or on your Claude account under Custom
 export const DAZZER_ORIGIN = 'https://graph.dazzer.io'
 /** The Claude account's connector named Dazzer, as a tool's name spells it. */
 const ACCOUNT_DAZZER = /^claude_ai_Dazzer$/i
+/**
+ * Dazzer's whole tool set, as its server lists it (source/directory.json's tools): what a host-vouched
+ * account connector with no address must offer, every one of them, to count as Dazzer.
+ */
+export const DAZZER_TOOL_SET = ['recall', 'remember', 'track', 'checkpoint', 'resume', 'hand_over'] as const
 /** A name that may be Dazzer's: enough to not call Dazzer absent, never enough to send it anything. */
 const MAY_BE_DAZZER = /dazzer/i
 /** An MCP server's tool, as the session names it: mcp__<server>__<tool>. */
@@ -189,11 +207,26 @@ export function serverOf(name: string): { server: string; tool: string } | undef
   return parts === null ? undefined : { server: parts[1]!, tool: parts[2]! }
 }
 
-/** Which a server is, by the address its descriptions gave, else, with none, by the account connector's name. */
-export function kinOf(server: string, known: Readonly<Record<string, ServerFacts>>): Kin {
+/** Whether the listed tools hold every tool of Dazzer's whole set from this one server. */
+export function offersDazzerSet(server: string, tools: readonly ToolInfo[]): boolean {
+  const offered = new Set(tools.flatMap(one => (one.mcp ? [one.name] : [])))
+  return DAZZER_TOOL_SET.every(name => offered.has(`mcp__${server}__${name}`))
+}
+
+/**
+ * Which a server is: by the address its descriptions gave; with none, by the account connector's
+ * name; else, for a server the host vouches for as an account connector (a connectorId and no
+ * address), by whether the listed tools hold Dazzer's whole set. With no tools given, no server is
+ * judged by its tools.
+ */
+export function kinOf(server: string, known: Readonly<Record<string, ServerFacts>>, tools: readonly ToolInfo[] = []): Kin {
   const facts = Object.prototype.hasOwnProperty.call(known, server) ? known[server] : undefined
   if (facts?.origin !== undefined) return facts.origin === DAZZER_ORIGIN ? 'dazzer' : 'other'
   if (ACCOUNT_DAZZER.test(server) && (facts === undefined || facts.type === 'claudeai-proxy')) return 'dazzer'
+  if (offersDazzerSet(server, tools)) {
+    if (facts === undefined) return 'maybe'
+    if (facts.connectorId !== undefined) return 'dazzer'
+  }
   return MAY_BE_DAZZER.test(server) ? 'maybe' : 'other'
 }
 
@@ -210,10 +243,12 @@ export async function knownServers($: EngineInterface): Promise<Record<string, S
 export async function noteDescribed($: EngineInterface, tool: string, server: ToolMcpServer | undefined): Promise<void> {
   const name = serverOf(tool)?.server
   if (name === undefined || server === undefined) return
-  const facts: ServerFacts = server.origin === undefined ? { type: server.type } : { type: server.type, origin: server.origin }
+  const facts: ServerFacts = { type: server.type }
+  if (server.origin !== undefined) facts.origin = server.origin
+  if (server.connectorId !== undefined) facts.connectorId = server.connectorId
   const known = await read($, described)
   const was = Object.prototype.hasOwnProperty.call(known, name) ? known[name] : undefined
-  if (was?.type === facts.type && was?.origin === facts.origin) return
+  if (was?.type === facts.type && was?.origin === facts.origin && was?.connectorId === facts.connectorId) return
   await update($, described, (current): Record<string, ServerFacts> => ({ ...current, [name]: facts }))
 }
 
@@ -245,13 +280,13 @@ export function whyUnlisted(
   servers: readonly EngineServer[] | undefined,
   known: Readonly<Record<string, ServerFacts>>,
 ): Unlisted {
-  const dazzer = (servers ?? []).filter(one => kinOf(spelled(one.name), known) === 'dazzer')
+  const dazzer = (servers ?? []).filter(one => kinOf(spelled(one.name), known, tools) === 'dazzer')
   if (dazzer.some(one => one.state === 'pending')) return 'connecting'
   if (dazzer.some(one => one.state === 'needs-auth')) return 'sign-in'
   if (dazzer.length > 0) return 'unready'
   const listed = tools.flatMap(one => (one.mcp ? [serverOf(one.name)?.server] : [])).filter((one): one is string => one !== undefined)
-  if (listed.some(one => kinOf(one, known) !== 'other')) return 'unready'
-  if ((servers ?? []).some(one => kinOf(spelled(one.name), known) !== 'other')) return 'unready'
+  if (listed.some(one => kinOf(one, known, tools) !== 'other')) return 'unready'
+  if ((servers ?? []).some(one => kinOf(spelled(one.name), known, tools) !== 'other')) return 'unready'
   return servers === undefined ? 'unready' : 'absent'
 }
 
@@ -344,7 +379,7 @@ function boardsAmong(tools: readonly ToolInfo[], known: Readonly<Record<string, 
   for (const name of names) {
     const server = RECALL.exec(name)?.[1]
     if (server === undefined || !names.has(`mcp__${server}__track`) || found.includes(server)) continue
-    if (kinOf(server, known) === 'dazzer') found.push(server)
+    if (kinOf(server, known, tools) === 'dazzer') found.push(server)
   }
   return found
 }
