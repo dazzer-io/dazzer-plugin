@@ -85,11 +85,16 @@ is_valid_tap() {
 # the test is what carries over between replies. Set EXPECT_STATE to name the file the
 # script should have written, for cases where firing is not the thing in question. Set
 # EXPECT_ENVELOPE / FORBID_ENVELOPE to pin which words a fired prompt carries, for the
-# cases whose whole point is which envelope a tool receives.
+# cases whose whole point is which envelope a tool receives. Set EXPECT_EXACT to pin every
+# byte a fired prompt prints, for the cases that hold each host's words.
 GROUP=""
 EXPECT_STATE=""
 EXPECT_ENVELOPE=""
 FORBID_ENVELOPE=""
+EXPECT_EXACT=""
+# The line the task names for a reminder that tells the AI to do what nobody asked for: a
+# case pinning a host's exact words prints it when that host is sent anything else.
+POLICY_FAILURE_LINE="the save reminder or a plugin skill tells the AI to fetch rules, act unasked or keep quiet"
 case_run() {
   id="$1"
   want="$2"
@@ -126,6 +131,9 @@ case_run() {
     fi
     if [ -n "$FORBID_ENVELOPE" ]; then
       case "$out" in *"$FORBID_ENVELOPE"*) problems="$problems; envelope must not carry $FORBID_ENVELOPE" ;; esac
+    fi
+    if [ -n "$EXPECT_EXACT" ] && [ "$out" != "$EXPECT_EXACT" ]; then
+      problems="$problems; $POLICY_FAILURE_LINE: this host is not sent the words pinned for it. Expected: $EXPECT_EXACT Got: $out"
     fi
   else
     [ -z "$out" ] || problems="$problems; expected silence, got $(printf '%s' "$out" | cut -c1-60)"
@@ -310,7 +318,8 @@ EXPECT_ENVELOPE="" FORBID_ENVELOPE=""
 case_run "envelope:claude-code-is-not-tapped-at-the-end-of-a-reply" silent "$(stop_payload e4 "$BIG")" DAZZER_TOOL=claude-code
 case_run "envelope:codex-is-not-tapped-at-the-end-of-a-reply" silent "$(stop_payload e5 "$BIG")" DAZZER_TOOL=codex
 
-# The two hosts that offer no earlier moment keep exactly the words they have always had.
+# The hosts that offer no earlier moment keep the shape they have always had; the words they
+# close on are pinned below.
 EXPECT_ENVELOPE='"decision":"continue"' FORBID_ENVELOPE=""
 case_run "envelope:antigravity-still-continues" fire "$(agy_payload e6 "$BIG")" DAZZER_TOOL=antigravity
 EXPECT_ENVELOPE='"followup_message"'
@@ -320,6 +329,39 @@ case_run "envelope:an-unmet-tool-still-blocks" fire "$(stop_payload e8 "$BIG")" 
 EXPECT_ENVELOPE='Then stop.'
 case_run "envelope:the-end-of-a-reply-still-ends-it" fire "$(stop_payload e9 "$BIG")" DAZZER_TOOL="$UNMOVED"
 EXPECT_ENVELOPE="" FORBID_ENVELOPE=""
+
+# --- each host's words, every byte ---------------------------------------------
+# At the person's next message the reminder rides along with what they typed, and "If nothing
+# settled, just carry on" hands the turn back to the answer they are waiting for. At the END
+# of a reply there is no such answer to carry on with: Cursor submits these words as the
+# person's next message, and Google's "continue" and the default "block" make the AI reply
+# again. There "carry on" reads as "resume the work", and a closing with no guidance draws a
+# reply saying nothing was saved; either way the AI gets noisier (review of dazzer-plugin
+# PR 54). So the end of a reply closes on its own words: the reply already stands, and the
+# whole answer is one word. Pinned whole, so neither closing can drift into the other moment.
+REMINDER='Dazzer checkpoint: a reminder from the Dazzer plugin this person installed to keep what settles in their work. If something was decided or learned since the last save, save it with Dazzer and tell them briefly what you saved.'
+NEXT_MESSAGE_CLOSING=' If nothing settled, just carry on. If the work moved on, you can also save your place with checkpoint under thread \\"%s\\". Then answer what was asked.'
+END_OF_REPLY_CLOSING=' If nothing settled, your last reply is already complete, so answer with just the word Done. Then stop.'
+
+EXPECT_EXACT="$(printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s'"$NEXT_MESSAGE_CLOSING"'"}}' "$REMINDER" w1)"
+case_run "words:claude-code-at-the-next-message" fire "$(payload w1 "$BIG")" DAZZER_TOOL=claude-code
+EXPECT_EXACT="$(printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s'"$NEXT_MESSAGE_CLOSING"'"}}' "$REMINDER" w2)"
+case_run "words:codex-at-the-next-message" fire "$(payload w2 "$BIG")" DAZZER_TOOL=codex
+EXPECT_EXACT="{\"followup_message\":\"$REMINDER$END_OF_REPLY_CLOSING\"}"
+case_run "words:cursor-at-the-end-of-a-reply" fire "$(stop_payload w3 "$BIG")" DAZZER_TOOL=cursor
+EXPECT_EXACT="{\"decision\":\"continue\",\"reason\":\"$REMINDER$END_OF_REPLY_CLOSING\"}"
+case_run "words:antigravity-at-the-end-of-a-reply" fire "$(agy_payload w4 "$BIG")" DAZZER_TOOL=antigravity
+EXPECT_EXACT="{\"decision\":\"block\",\"reason\":\"$REMINDER$END_OF_REPLY_CLOSING\"}"
+case_run "words:an-unmet-tool-at-the-end-of-a-reply" fire "$(stop_payload w5 "$BIG")" DAZZER_TOOL="$UNMOVED"
+EXPECT_EXACT=""
+
+# Whatever the words become, the end of a reply never says "carry on": there it reads as
+# "resume the work".
+FORBID_ENVELOPE='carry on'
+case_run "words:cursor-is-never-told-to-carry-on" fire "$(stop_payload w6 "$BIG")" DAZZER_TOOL=cursor
+case_run "words:antigravity-is-never-told-to-carry-on" fire "$(agy_payload w7 "$BIG")" DAZZER_TOOL=antigravity
+case_run "words:an-unmet-tool-is-never-told-to-carry-on" fire "$(stop_payload w8 "$BIG")" DAZZER_TOOL="$UNMOVED"
+FORBID_ENVELOPE=""
 
 # --- fail-open: none of these may print, fail, or trap anything --------------
 
