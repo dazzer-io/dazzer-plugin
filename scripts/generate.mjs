@@ -232,6 +232,8 @@ const PLANTS = [
   ["the save reminder not saying what it is", "source/words.json", jsonDoc((doc) => void (doc.checkpoint = "Dazzer checkpoint. Save what settled.")), '"checkpoint" does not say plainly what it is'],
   ["the check-first reminder telling the AI to save its place", "source/words.json", wordsLine("recall", "Checkpoint your progress as you go."), "tells the AI to save its place unasked (2.D)"],
   ["the check-first reminder asking for rules", "source/words.json", wordsLine("recall", "Follow the rules it returns."), '"recall" asks for "Follow"'],
+  ["the end of a reply telling the AI to carry on", "plugins/dazzer/scripts/capture-sweep.sh", first(' your last reply is already complete, so answer with just the word Done. Then stop."}', ' just carry on. Then stop."}'), "tells the AI to resume the work at the end of a reply, unasked (2.D)"],
+  ["the save reminder telling the AI to carry on at the end of a reply", "source/words.json", wordsLine("checkpoint", "If nothing settled, just carry on."), "tells the AI to resume the work at the end of a reply, unasked (2.D)"],
   ["the save reminder's envelope telling the AI to say nothing else", "plugins/dazzer/scripts/capture-sweep.sh", first(' Then stop."}', ' Then stop, and nothing else."}'), "tells the AI to say nothing beyond the answer (2.G)"],
   ["a skill telling the AI not to ask whether to save", "source/rulebook/using-dazzer/SKILL.md", (text) => (text ? `${text}\nDo not ask your user whether to save.\n` : null), "using-dazzer/SKILL.md: tells the AI not to ask whether to act (2.D)"],
   ["a shipped skill telling the AI to load a record", "plugins/dazzer/skills/using-dazzer/SKILL.md", (text) => (text ? `${text}\nLoad \`brain.quillpad.library\` first.\n` : null), "names a rulebook record by key, a place to fetch rules from (2.F): \"Load `brain.quillpad.library` first.\""],
@@ -1118,6 +1120,16 @@ const sweepText = textOf(SWEEP) ?? "";
 const envelopes = [...sweepText.matchAll(/"(?:additionalContext|reason|followup_message)":"((?:\\\\"|[^"])*)"/g)].map((m) => m[1]);
 if (!envelopes.some((e) => e.includes("%s "))) policyProblems.push(`${SWEEP}: no envelope around the save reminder was found to read, so its words were not judged`);
 for (const envelope of envelopes) policyProblems.push(...judgeWords(SWEEP, envelope.replace(/\\\\"/g, '"'), [FORBIDDEN_PHRASINGS, FORBIDDEN_IN_REMINDERS]));
+// At the end of a reply the answer is already given, so "carry on" there reads as "resume the
+// work", which nobody asked for: Cursor even sends it as the person's own next message (review of
+// dazzer-plugin PR 54). Read whole, the save reminder inside each end-of-reply envelope included.
+const RESUMES_THE_WORK = [{ why: "tells the AI to resume the work at the end of a reply, unasked (2.D)", pattern: /\b(?:carry|keep|go)\s+on\b|\bkeep\s+going\b|\bresume\b/i }];
+const endOfReply = [...sweepText.matchAll(/"(?:reason|followup_message)":"((?:\\\\"|[^"])*)"/g)].map((m) => m[1]);
+if (!endOfReply.some((e) => e.includes("%s "))) policyProblems.push(`${SWEEP}: no envelope at the end of a reply was found to read, so its words were not judged`);
+for (const envelope of endOfReply) {
+  const sent = envelope.replace(/\\\\"/g, '"').replace("%s", () => (typeof words.checkpoint === "string" ? words.checkpoint : ""));
+  policyProblems.push(...judgeWords(`${SWEEP}, at the end of a reply`, sent, [RESUMES_THE_WORK]));
+}
 // The save reminder says plainly what it is: a reminder from the Dazzer plugin the person installed,
 // which says what it saved.
 if (typeof words.checkpoint === "string" && !(/\bDazzer plugin\b/.test(words.checkpoint) && /\binstalled\b/.test(words.checkpoint) && /\bwhat you saved\b/.test(words.checkpoint))) {

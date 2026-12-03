@@ -333,13 +333,14 @@ find "$STATE_DIR" -maxdepth 1 -name '*.last' -mtime "+$STATE_TTL_DAYS" -exec rm 
 receipt fired "threshold-reached"
 
 # The tap. One message for every tool and every moment, held in one file; what differs is
-# the envelope around it and the single sentence that closes it.
+# the envelope around it and the sentences that close it, which are the moment's own.
 #
 # WITH THE PERSON'S NEXT MESSAGE the words ride along with what they typed and nothing is
-# drawn on their screen. It closes by handing the turn back, because the person is waiting
-# on an answer and the checkpoint is a chore taken on the way there, never the point of the
-# turn. Anthropic's tool and OpenAI's both read this shape - it is the same one the recall
-# reminder has used at this moment since the beginning, which is what proves it arrives.
+# drawn on their screen. It closes by handing the turn back - if nothing settled, just carry
+# on, then answer what was asked - because the person is waiting on an answer and the
+# checkpoint is a chore taken on the way there, never the point of the turn. Anthropic's tool
+# and OpenAI's both read this shape - it is the same one the recall reminder has used at this
+# moment since the beginning, which is what proves it arrives.
 #
 # AT THE END OF A REPLY there is no private channel, so the message is printed on the
 # person's screen whatever we do. Only the two tools that offer no earlier moment are still
@@ -356,12 +357,22 @@ receipt fired "threshold-reached"
 #                             screen, which is what this whole change is about - it is no
 #                             longer tapped here, and this branch is what any tool we have
 #                             not met yet falls into.
+#
+# All three close on the same words, and never on "carry on": the reply has already ended, so
+# there it reads as "resume the work", and Cursor sends it as the person's own next message,
+# which the AI must answer. A closing with no guidance draws a reply saying nothing was saved.
+# So when nothing settled they say the last reply is already complete and the whole answer is
+# the one word Done - plain, visible to the person like everything printed here, hiding
+# nothing, and the shortest answer these hosts let a forced reply be (review of
+# dazzer-plugin PR 54).
+#
 # THE WORDS IN THAT FILE HIDE NOTHING. They once called the checkpoint INVISIBLE when it saved
 # nothing and told the model not to mention it, which kept it from reporting an absence in
 # every measured trial; Anthropic's directory policy 2.G refuses hidden instructions in a
 # plugin, so they now say what they are - a reminder from the Dazzer plugin the person
-# installed - ask the model to say briefly what it saved, and say a quiet moment has nothing
-# to do. scripts/generate.mjs refuses the old phrasings (D112, D121).
+# installed - and ask the model to say briefly what it saved; what it does when nothing
+# settled is each moment's closing below. scripts/generate.mjs refuses the old phrasings, and
+# "carry on" at the end of a reply (D112, D121).
 MESSAGE="$(tr -d '\n' < "$HERE/prompts/capture-tap.txt" 2>/dev/null)"
 [ -z "$MESSAGE" ] && exit 0
 
@@ -372,13 +383,13 @@ MESSAGE="$(tr -d '\n' < "$HERE/prompts/capture-tap.txt" 2>/dev/null)"
 # and in the line the start of the chat and the reset are given. Flattened like any
 # filename, which also keeps it from opening with the "@" the Brain reserves.
 if [ "$MOMENT" = "with-next-message" ]; then
-  printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s If the work moved on, you can also save your place with checkpoint under thread \\"%s\\". Then answer what was asked."}}' "$MESSAGE" "$(fence_name "$SESSION")"
+  printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s If nothing settled, just carry on. If the work moved on, you can also save your place with checkpoint under thread \\"%s\\". Then answer what was asked."}}' "$MESSAGE" "$(fence_name "$SESSION")"
   exit 0
 fi
 
 case "$TOOL" in
-  cursor) printf '{"followup_message":"%s Then stop."}' "$MESSAGE" ;;
-  antigravity) printf '{"decision":"continue","reason":"%s Then stop."}' "$MESSAGE" ;;
-  *) printf '{"decision":"block","reason":"%s Then stop."}' "$MESSAGE" ;;
+  cursor) printf '{"followup_message":"%s If nothing settled, your last reply is already complete, so answer with just the word Done. Then stop."}' "$MESSAGE" ;;
+  antigravity) printf '{"decision":"continue","reason":"%s If nothing settled, your last reply is already complete, so answer with just the word Done. Then stop."}' "$MESSAGE" ;;
+  *) printf '{"decision":"block","reason":"%s If nothing settled, your last reply is already complete, so answer with just the word Done. Then stop."}' "$MESSAGE" ;;
 esac
 exit 0
