@@ -17,6 +17,7 @@
 
 import { join } from "node:path";
 import { REPO_ROOT, exists, read, readJson, rel, runGate } from "./lib/gate.mjs";
+import { OPEN, blank, closing } from "./lib/module-code.mjs";
 
 const PLUGIN = join(REPO_ROOT, "plugins", "dazzer");
 const MODULE = join(PLUGIN, "hooks", "recall.tsx");
@@ -42,74 +43,6 @@ const FINDINGS = { dazzer: "R1, R3, R4, R5", ai: "R2" };
 const HOOK_FINDINGS = { "prompt.submit": "N2", "tool.describe": "N3", "tool.call": "R1" };
 
 // --- reading code ---------------------------------------------------------------------------
-
-/** The source with comments and the insides of strings and templates blanked, newlines kept. */
-function blank(src) {
-  const spaces = (text) => text.replace(/[^\n]/g, " ");
-  let out = "";
-  let i = 0;
-  while (i < src.length) {
-    const c = src[i];
-    if (c === "/" && src[i + 1] === "/") {
-      const end = src.indexOf("\n", i);
-      const j = end < 0 ? src.length : end;
-      out += spaces(src.slice(i, j));
-      i = j;
-    } else if (c === "/" && src[i + 1] === "*") {
-      const end = src.indexOf("*/", i + 2);
-      const j = end < 0 ? src.length : end + 2;
-      out += spaces(src.slice(i, j));
-      i = j;
-    } else if (c === "'" || c === '"') {
-      // A quote string ends at its line: an apostrophe in JSX text blanks that line's end, no more.
-      let j = i + 1;
-      while (j < src.length && src[j] !== c && src[j] !== "\n") j += src[j] === "\\" ? 2 : 1;
-      const closed = src[j] === c;
-      out += c + spaces(src.slice(i + 1, j)) + (closed ? c : "");
-      i = closed ? j + 1 : j;
-    } else if (c === "`") {
-      let j = i + 1;
-      let depth = 0;
-      while (j < src.length && !(depth === 0 && src[j] === "`")) {
-        if (src[j] === "\\") j += 1;
-        else if (src[j] === "$" && src[j + 1] === "{") (depth += 1), (j += 1);
-        else if (depth > 0 && src[j] === "{") depth += 1;
-        else if (depth > 0 && src[j] === "}") depth -= 1;
-        j += 1;
-      }
-      out += "`" + spaces(src.slice(i + 1, j)) + "`";
-      i = j + 1;
-    } else if (c === "/" && (/[(,=:[!&|?{};]$/.test(out.trimEnd()) || /\b(?:return|typeof|case)$/.test(out.trimEnd()))) {
-      // A regular expression, whose quotes and backticks are not strings: /`/g.
-      let j = i + 1;
-      let inClass = false;
-      while (j < src.length && src[j] !== "\n" && !(src[j] === "/" && !inClass)) {
-        if (src[j] === "\\") j += 1;
-        else if (src[j] === "[") inClass = true;
-        else if (src[j] === "]") inClass = false;
-        j += 1;
-      }
-      out += "/" + spaces(src.slice(i + 1, j)) + "/";
-      i = j + 1;
-    } else {
-      out += c;
-      i += 1;
-    }
-  }
-  return out;
-}
-
-const OPEN = { "(": ")", "[": "]", "{": "}" };
-
-/** The index of the bracket closing the one at `at`. */
-function closing(code, at) {
-  let depth = 0;
-  for (let i = at; i < code.length; i++) {
-    if (OPEN[code[i]]) depth += 1;
-    else if (")]}".includes(code[i]) && --depth === 0) return i;
-  }
-  return code.length;
-}
 
 /** The parts of the text between `open` and its closing bracket, split at top-level commas, as [start, end] offsets. */
 function partsIn(code, open) {

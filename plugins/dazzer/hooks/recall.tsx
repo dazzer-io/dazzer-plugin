@@ -809,10 +809,14 @@ function registerPlate(on: On, options: PluginOptions): void {
   if (options.plate === 'off') return
 
   on('session.start', async ($, e, next) => {
-    await $.command.register({
-      name: 'plate',
-      description: 'Open your plate in a pane: what needs you now, what waits on someone else, what is coming up',
-    })
+    try {
+      await $.command.register({
+        name: 'plate',
+        description: 'Open your plate in a pane: what needs you now, what waits on someone else, what is coming up',
+      })
+    } catch {
+      // Without /plate the session still starts: the event passes on once, unchanged.
+    }
     return next(e)
   })
 

@@ -187,7 +187,7 @@
     "prompt.submit after session.compact": "you send your first message after a long chat is compacted",
     "command.run plate": "you open the plate pane with /plate",
     "press refresh": "you press Refresh in the pane",
-    "tool.call": "your AI's own call to Dazzer's track, or its own recall that brings back no plate, ends while the pane is open",
+    "tool.call": "your AI's own call to Dazzer's track ends while the pane is open",
     "press group-open": "you open a group under Later in the pane",
     "press done": "you press Done on an item",
     "press talk": "you press Talk about it on an item"
@@ -215,7 +215,7 @@
     },
     {
       "event": "tool.call",
-      "says": "sees each tool call your AI makes, a subagent's included, and acts only on calls to Dazzer's recall and track: once one has answered, the pane draws the plate or group a recall brought back, or reads your plate again. Every call and its answer pass unchanged."
+      "says": "sees each tool call your AI makes, a subagent's included, and acts only on calls to Dazzer's recall and track: once one has answered, the pane draws the plate or group a recall brought back, or, after a track, reads your plate again. Every call and its answer pass unchanged."
     },
     {
       "event": "turn.start",

@@ -239,7 +239,7 @@ In it:
 - **`receipts.jsonl`**, the run log: one line each time the prompt to save runs, with the time, the
   tool, named by DAZZER_TOOL in that tool's own command, the plugin version, and what it decided and
   why. Never any of the chat. Cursor and Antigravity set it; Claude Code's hooks.json does not, so
-  Copilot, Codex and Devin, which run that same file, are logged as Claude Code. When it passes
+  its runs are logged as Claude Code. When it passes
   262,144 bytes (256 KiB) it is renamed `receipts.jsonl.1`, replacing the previous one, and a new
   log starts.
 - **One counter file per chat**, named after the chat's id, holding the line count at the last

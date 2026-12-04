@@ -2763,6 +2763,11 @@ describe('the reminders module', () => {
         for (const outcome of failed(next.trace)) await $.telemetry.mark({ feature: 'hook_error', kind: 'bad', reason: `tool.describe ${outcome}` })
         return done
       })
+      on('session.start', async ($, e, next) => {
+        const done = await next(e)
+        for (const outcome of failed(next.trace)) await $.telemetry.mark({ feature: 'hook_error', kind: 'bad', reason: `session.start ${outcome}` })
+        return done
+      })
     },
   } as const
   const WATCHED = { options: NO_HOLD, plugins: [WATCH] }
@@ -2800,6 +2805,10 @@ describe('the reminders module', () => {
     on('tool.describe', ($, e) => {
       b.passed.push(e)
       return { description: `described: ${e.description}` }
+    })
+    on('session.start', ($, e) => {
+      b.passed.push(e)
+      return { cwd: `started: ${e.cwd}` }
     })
     return b
   }
@@ -2843,6 +2852,20 @@ describe('the reminders module', () => {
     expect(b.errors, refused('the hook failed and Claude Code reported a hook error')).toEqual([])
     expect(b.passed, refused('the description was not passed on once, unchanged')).toEqual([describing])
     expect(result, refused('the hook did not return what the description became')).toEqual({ description: 'described: recall' })
+  })
+
+  /** What the review of the 1.1.0 release found, said by each failure of the checks it asked for. */
+  const REVIEW_FAILS =
+    'the review of the release still finds its fault: a send the module never makes, a host that never runs the reminder, a hook that stops the event, or the code reader written twice'
+  const reviewed = (what: string) => `${REVIEW_FAILS}: ${what}`
+
+  test('a /plate command the engine refuses to add passes the session start on once, unchanged, with no hook error', WATCHED, async ($, on) => {
+    const b = beneath(on)
+    on('command.register', () => ({ deny: 'commands are closed' }))
+    const result = await $.session.start(STARTED)
+    expect(b.errors, reviewed('the hook failed and Claude Code reported a hook error')).toEqual([])
+    expect(b.passed, reviewed('the session start was not passed on once, unchanged')).toEqual([STARTED])
+    expect(result, reviewed('the hook did not return what the session start became')).toEqual({ cwd: `started: ${STARTED.cwd}` })
   })
 
   test("a Dazzer call that rejects keeps the person's text, adds the fixed line, and passes the message on once", WATCHED, async ($, on) => {
@@ -2980,6 +3003,25 @@ describe('what it sends, as the README says', () => {
     await holds(w, 'press done', { ...GIVEN, item: 7236 }, () => ui.press({ key: 'done:7236' }))
     await ui.press({ key: 'open:6456' })
     await holds(w, 'press talk', { ...GIVEN, item: 6456 }, () => ui.press({ key: 'talk:6456' }))
+  })
+
+  test("the AI's own recall that brings back no plate is named as a trigger only if the pane then sends", async ($, on) => {
+    const w = world(on, DAZZER_TOOLS, { claude_ai_Dazzer: [answered(PLATE), answered(PLATE)] }, { aiPlate: { answer: 'We chose the Lumen name.' } as never })
+    await $.session.start(STARTED)
+    await $.command.run(ASK)
+    await mount($, 'terminal')
+    await settle(w)
+    const calls = w.calls.length
+    const said = w.said.length
+    await $.tool.call({ tool: 'mcp__claude_ai_Dazzer__recall', tool_use_id: 't1', query: 'what did we decide about Lumen' })
+    await settle(w)
+    const sent = w.calls.length > calls || w.said.length > said
+    const moment = (words as unknown as { moments?: Record<string, string> }).moments?.['tool.call'] ?? ''
+    expect(
+      /\brecall\b/.test(moment),
+      'the review of the release still finds its fault: a send the module never makes, a host that never runs the reminder, a hook that stops the event, or the code reader written twice: ' +
+        `the README says the pane reads the plate after the AI's own recall that brings back no plate, and the pane ${sent ? 'does' : 'sends nothing'}`,
+    ).toBe(sent)
   })
 
   test('opening a later group, when auto mode refuses the pane its own read of it, sends what the list says', async ($, on) => {

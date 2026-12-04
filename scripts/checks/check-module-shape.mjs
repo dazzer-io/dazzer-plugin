@@ -15,85 +15,14 @@
 
 import { dirname, join, relative } from "node:path";
 import { REPO_ROOT, exists, read, readJson, rel, runGate, walk } from "./lib/gate.mjs";
+import { CLOSE, OPEN, blank, closing } from "./lib/module-code.mjs";
 
 /** The names the directory keeps: the capability object, the registrar, a hook's third parameter. */
 const KEPT = new Set(["$", "on", "next"]);
 const IDENT = /[\w$]/;
-
-/** The source with comments, strings, templates and regular expressions blanked, newlines kept. */
-function blank(src) {
-  const blanked = (text) => text.replace(/[^\n]/g, " ");
-  let out = "";
-  let i = 0;
-  /** The last character of code written, and the word it ends, to tell a regex from a division. */
-  const before = () => {
-    const code = out.trimEnd();
-    return { char: code.at(-1) ?? "", word: code.match(/[\w$]+$/)?.[0] ?? "" };
-  };
-  while (i < src.length) {
-    const c = src[i];
-    const d = src[i + 1];
-    if (c === "/" && d === "/") {
-      const end = src.indexOf("\n", i);
-      const j = end < 0 ? src.length : end;
-      out += blanked(src.slice(i, j));
-      i = j;
-    } else if (c === "/" && d === "*") {
-      const end = src.indexOf("*/", i + 2);
-      const j = end < 0 ? src.length : end + 2;
-      out += blanked(src.slice(i, j));
-      i = j;
-    } else if (c === "'" || c === '"') {
-      // A quote string ends at its line: an apostrophe in JSX text blanks that line's end, no more.
-      let j = i + 1;
-      while (j < src.length && src[j] !== c && src[j] !== "\n") j += src[j] === "\\" ? 2 : 1;
-      const closed = src[j] === c;
-      out += c + blanked(src.slice(i + 1, j)) + (closed ? c : "");
-      i = closed ? j + 1 : j;
-    } else if (c === "`") {
-      let j = i + 1;
-      let depth = 0;
-      while (j < src.length && !(depth === 0 && src[j] === "`")) {
-        if (src[j] === "\\") j += 1;
-        else if (src[j] === "$" && src[j + 1] === "{") (depth += 1), (j += 1);
-        else if (depth > 0 && src[j] === "{") depth += 1;
-        else if (depth > 0 && src[j] === "}") depth -= 1;
-        j += 1;
-      }
-      out += "`" + blanked(src.slice(i + 1, j)) + "`";
-      i = j + 1;
-    } else if (c === "/" && (/^$|[(,=:[!&|?{};+\-*%~^]/.test(before().char) || ["return", "typeof", "case"].includes(before().word))) {
-      let j = i + 1;
-      let inClass = false;
-      while (j < src.length && src[j] !== "\n" && !(src[j] === "/" && !inClass)) {
-        if (src[j] === "\\") j += 1;
-        else if (src[j] === "[") inClass = true;
-        else if (src[j] === "]") inClass = false;
-        j += 1;
-      }
-      while (IDENT.test(src[j + 1] ?? "")) j += 1;
-      out += "/" + blanked(src.slice(i + 1, j + 1));
-      i = j + 1;
-    } else {
-      out += c;
-      i += 1;
-    }
-  }
-  return out;
-}
-
-const OPEN = { "(": ")", "[": "]", "{": "}" };
-const CLOSE = { ")": "(", "]": "[", "}": "{" };
-
-/** The index of the bracket closing the one at `at`; the text's end when it never closes. */
-function closing(code, at) {
-  let depth = 0;
-  for (let i = at; i < code.length; i++) {
-    if (OPEN[code[i]]) depth += 1;
-    else if (CLOSE[code[i]] && --depth === 0) return i;
-  }
-  return code.length;
-}
+/** What the review of the 1.1.0 release found, said by each of its findings still standing here. */
+const REVIEW_FAILS =
+  "the review of the release still finds its fault: a send the module never makes, a host that never runs the reminder, a hook that stops the event, or the code reader written twice";
 
 /** The bracket left open around `at`, and its index; none at the top of the file. */
 function enclosing(code, at) {
@@ -313,6 +242,14 @@ runGate({
       const plugin = dirname(dirname(hooks));
       for (const file of walk(plugin).filter((f) => /\.(?:ts|tsx|js|jsx|mjs)$/.test(f) && !f.endsWith(".d.ts"))) {
         findings.push(...shapeOf(file, modules.has(file)));
+      }
+    }
+    // The code reader is written once: two copies drifted apart (the review of 1.1.0), so a check
+    // that declares its own reads the module differently from the others.
+    const READER = join(REPO_ROOT, "scripts", "checks", "lib", "module-code.mjs");
+    for (const file of walk(join(REPO_ROOT, "scripts", "checks")).filter((f) => f.endsWith(".mjs") && f !== READER)) {
+      for (const m of read(file).matchAll(/^function\s+(blank|closing)\s*\(/gm)) {
+        findings.push({ file: rel(file), line: read(file).slice(0, m.index).split("\n").length, message: `${REVIEW_FAILS}: declares its own ${m[1]}(), the code reader written twice; import it from scripts/checks/lib/module-code.mjs` });
       }
     }
   },
