@@ -9,7 +9,7 @@
     "Stop": [
       {
         "type": "command",
-        "command": "DAZZER_TOOL=antigravity sh \"${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/dazzer}/scripts/capture-sweep.sh\""
+        "command": "DAZZER_TOOL=antigravity CLAUDE_PLUGIN_ROOT=\"${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/dazzer}\" sh \"${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/dazzer}/scripts/capture-sweep.sh\""
       }
     ]
   }

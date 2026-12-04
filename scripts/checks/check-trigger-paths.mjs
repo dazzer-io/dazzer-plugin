@@ -7,8 +7,8 @@
  */
 
 import { existsSync } from "node:fs";
-import { join } from "node:path";
-import { REPO_ROOT, readJson, rel, runGate, walk } from "./lib/gate.mjs";
+import { join, relative, sep } from "node:path";
+import { REPO_ROOT, lines, read, readJson, rel, runGate, walk } from "./lib/gate.mjs";
 
 /**
  * The variables tools set to this plugin's own folder. Named one by one on purpose: any
@@ -22,6 +22,53 @@ const PLUGIN_ROOT_VARS = ["${CLAUDE_PLUGIN_ROOT}", "${CURSOR_PLUGIN_ROOT}"];
  * what it ships, never whatever sits in the project somebody happens to have open.
  */
 const PROJECT_VAR = "CLAUDE_PROJECT_DIR";
+
+/**
+ * How a shipped script names a file its plugin ships: ${CLAUDE_PLUGIN_ROOT}/ and the file's fixed
+ * path, nothing set at run time, no "..", no fallback. It is the one form Anthropic's plugin
+ * directory can confirm stays the same after it is checked (its R7); a folder found from the
+ * script's own place, or a root held in a variable of our own, is one it cannot.
+ */
+const SHIPPED_ROOT = "${CLAUDE_PLUGIN_ROOT}/";
+const SCRIPTED_PLUGIN = "plugins/dazzer";
+/** The task's whole failure line, so a refusal here says what the proof for it says. */
+const FAILS =
+  "the icon is not at .claude-plugin/icon.png, a script names a shipped file other than at a fixed ${CLAUDE_PLUGIN_ROOT}/ path, or the save reminder no longer taps or reads the transcript in Claude Code, Cursor or Antigravity";
+const PATH_CHAR = /[A-Za-z0-9._/-]/;
+
+/** Every line of a shipped script that names a shipped file other than at ${CLAUDE_PLUGIN_ROOT}/<its path>. */
+function looseReads(findings) {
+  const plugin = join(REPO_ROOT, SCRIPTED_PLUGIN);
+  // Longest first, so a path ending in a shorter one's name is judged as itself.
+  const shipped = walk(plugin)
+    .map((f) => relative(plugin, f).split(sep).join("/"))
+    .sort((a, b) => b.length - a.length);
+  const refuse = (file, n, why) => findings.push({ file: rel(file), line: n, message: `${FAILS}: ${why}` });
+  for (const script of walk(join(plugin, "scripts"))) {
+    for (const { n, text } of lines(read(script))) {
+      if (text.trimStart().startsWith("#")) continue; // words about a file, not a read of it
+      for (const path of shipped) {
+        for (let at = text.indexOf(path); at !== -1; at = text.indexOf(path, at + 1)) {
+          const before = text[at - 1] ?? "";
+          if (PATH_CHAR.test(text[at + path.length] ?? "") || (before !== "/" && PATH_CHAR.test(before))) continue; // part of another name
+          if (text.slice(0, at).endsWith(SHIPPED_ROOT)) continue;
+          // The tail of a longer shipped path at the same place is judged as that path.
+          if (before === "/" && shipped.some((longer) => longer.endsWith(`/${path}`) && text.slice(at - longer.length + path.length, at + path.length) === longer)) continue;
+          refuse(script, n, `names ${path} as ${JSON.stringify(text.slice(Math.max(0, text.lastIndexOf(" ", at) + 1), at + path.length).replace(/^["'(<]+/, ""))}, not as ${SHIPPED_ROOT}${path}`);
+        }
+      }
+      // The root itself: where it opens a path, it is exactly ${CLAUDE_PLUGIN_ROOT}/ and a shipped file's whole path.
+      for (const match of text.matchAll(/\$(\{CLAUDE_PLUGIN_ROOT[^}]*\}|CLAUDE_PLUGIN_ROOT(?![A-Za-z0-9_]))/g)) {
+        const rest = text.slice(match.index + match[0].length);
+        if (!rest.startsWith("/")) continue; // the root alone, read as a value, names no file
+        const named = shipped.find((path) => rest.startsWith(`/${path}`) && !PATH_CHAR.test(rest[path.length + 1] ?? ""));
+        if (match[0] !== SHIPPED_ROOT.slice(0, -1) || named === undefined) {
+          refuse(script, n, `${match[0]}${rest.match(/^[^\s"']*/)[0]} is not ${SHIPPED_ROOT} followed by the whole path of a file the plugin ships`);
+        }
+      }
+    }
+  }
+}
 
 /** Every command string declared anywhere in a trigger file. */
 function commands(node, out = []) {
@@ -38,8 +85,10 @@ function commands(node, out = []) {
 runGate({
   id: "trigger-paths",
   purpose: "Every trigger runs a script that is really there.",
-  rule: "a trigger that runs a script must address it from the plugin folder variable its tool sets, and the script must exist",
+  rule: "a trigger that runs a script must address it from the plugin folder variable its tool sets, and the script must exist; a shipped script reads each file its plugin ships at ${CLAUDE_PLUGIN_ROOT}/<its fixed path>",
   assert(findings) {
+    looseReads(findings);
+
     const triggerFiles = walk(join(REPO_ROOT, "plugins")).filter((f) => /(^|\/)hooks\.json$/.test(f) || /\/hooks\/[^/]+\.json$/.test(f));
 
     if (triggerFiles.length === 0) {
@@ -73,9 +122,15 @@ runGate({
         // Sliced rather than string-replaced: a replace only touches the first brace it
         // finds, which reads as sanitisation and is not what is meant here.
         const opensWith = (v) => v.slice(0, -1);
-        const rootVar = PLUGIN_ROOT_VARS.find((v) => command.includes(opensWith(v)));
+        // Every place a root variable opens: a command may set one root from another before it
+        // runs its script, as the hosts that hand a script no CLAUDE_PLUGIN_ROOT do.
+        const opens = [];
+        for (const v of PLUGIN_ROOT_VARS) {
+          for (let at = command.indexOf(opensWith(v)); at !== -1; at = command.indexOf(opensWith(v), at + 1)) opens.push(at);
+        }
+        opens.sort((a, b) => a - b);
 
-        if (rootVar === undefined) {
+        if (opens.length === 0) {
           findings.push({
             file: rel(file),
             message:
@@ -89,11 +144,10 @@ runGate({
         // over one hard-coded name, the file a second tool reads sat outside this check
         // entirely and a script that does not exist could ship in it; spelled as a pattern
         // over any name, an unset variable would pass - the same wildcard the list above
-        // exists to refuse.
-        const opensAt = command.indexOf(opensWith(rootVar));
-        const after = command.slice(command.indexOf("}", opensAt) + 1);
-        const scriptPath = after.match(/^\/[^\s"']+\.sh/)?.[0];
+        // exists to refuse. The script is the one a root opens onto, wherever that root sits.
+        const scriptPath = opens.map((at) => command.slice(command.indexOf("}", at) + 1).match(/^\/[^\s"']+\.sh/)?.[0]).find(Boolean);
         if (!scriptPath) continue;
+        const opensAt = opens[0];
 
         // Normally a trigger's script sits in its own plugin. One does not, and cannot: a
         // tool that needs its reminders in a plugin of their own still shares the one

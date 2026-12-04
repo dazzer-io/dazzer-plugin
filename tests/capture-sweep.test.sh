@@ -21,6 +21,8 @@ set -u
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SUBJECT="${DAZZER_SWEEP_BIN:-$HERE/../plugins/dazzer/scripts/capture-sweep.sh}"
+# The plugin folder the script ships in: every host hands it as CLAUDE_PLUGIN_ROOT, or its command sets it.
+PLUGIN="$(cd "${SUBJECT%/*}/.." && pwd)"
 SHELL_UNDER_TEST="${SHELL_UNDER_TEST:-sh}"
 
 ROOT="$(mktemp -d)"
@@ -104,7 +106,7 @@ case_run() {
   sandbox="$ROOT/case-${GROUP:-$id}"
   mkdir -p "$sandbox/data"
 
-  printf '%s' "$payload" | env "$@" CLAUDE_PLUGIN_DATA="$sandbox/data" \
+  printf '%s' "$payload" | env CLAUDE_PLUGIN_ROOT="$PLUGIN" "$@" CLAUDE_PLUGIN_DATA="$sandbox/data" \
     "$SHELL_UNDER_TEST" "$SUBJECT" > "$ROOT/.out" 2> "$ROOT/.err"
   status=$?
 
@@ -379,6 +381,77 @@ case_run "pretty-printed-message" fire \
 
 mkdir -p "$ROOT/case-cannot-record/data/capture/b1.last"
 case_run "cannot-record" silent "$(payload b1 "$BIG")"
+
+# --- each host's own command, with only that host's own root -------------------
+# Every case above hands the script its folder. A host does not always: Cursor sets only its own
+# root, and Antigravity none at all, and the script reads each file it ships at
+# ${CLAUDE_PLUGIN_ROOT}/<its path> with no fallback. So each host's command is read from the very
+# file that host reads, and run with nothing else from its world: the host's own root, a home, a
+# PATH. It must tap on real work and stay quiet on little, and its receipt must name the tool and
+# the version read from the plugin's own manifest, which shows it found its files and counted the
+# transcript the host named.
+HOST_FAILS='the icon is not at .claude-plugin/icon.png, a script names a shipped file other than at a fixed ${CLAUDE_PLUGIN_ROOT}/ path, or the save reminder no longer taps or reads the transcript in Claude Code, Cursor or Antigravity'
+VERSION_SHIPPED="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$PLUGIN/.claude-plugin/plugin.json" | head -1)"
+
+# hook_command <hooks file> -> the one command in it that runs the save reminder
+hook_command() {
+  node -e '
+    const find = (n) => n === null || typeof n !== "object" ? [] :
+      [...(typeof n.command === "string" && n.command.includes("capture-sweep.sh") ? [n.command] : []), ...Object.values(n).flatMap(find)];
+    const found = find(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")));
+    if (found.length !== 1) { console.error(`${process.argv[1]}: ${found.length} commands run capture-sweep.sh`); process.exit(1); }
+    process.stdout.write(found[0]);' "$1"
+}
+
+# host_case <id> <tool> <hooks file> <fire|silent> <payload> <envelope> [ROOT_VAR=value ...]
+host_case() {
+  id="$1" tool="$2" file="$3" want="$4" payload="$5" envelope="$6"
+  shift 6
+  sandbox="$ROOT/host-$id"
+  mkdir -p "$sandbox/home"
+  problems=""
+  if ! command="$(hook_command "$file" 2> "$ROOT/.err")"; then
+    problems="; $(cat "$ROOT/.err")"
+  else
+    # Antigravity hands a script no folder: the plugin is where it installs it, under the home.
+    if [ "$tool" = antigravity ]; then
+      mkdir -p "$sandbox/home/.gemini/config/plugins"
+      cp -R "$PLUGIN" "$sandbox/home/.gemini/config/plugins/dazzer"
+    fi
+    printf '%s' "$payload" | env -i PATH="$PATH" HOME="$sandbox/home" "$@" "$SHELL_UNDER_TEST" -c "$command" > "$ROOT/.out" 2> "$ROOT/.err"
+    status=$?
+    out="$(cat "$ROOT/.out")"
+    err="$(cat "$ROOT/.err")"
+    [ "$status" -eq 0 ] || problems="$problems; exited $status"
+    [ -z "$err" ] || problems="$problems; printed to the error channel: $(printf '%s' "$err" | tr '\n' ' ' | cut -c1-160)"
+    if [ "$want" = fire ]; then
+      receipt="\"tool\":\"$tool\",\"version\":\"$VERSION_SHIPPED\",\"status\":\"fired\",\"reason\":\"threshold-reached\""
+      case "$out" in *"$envelope"*) : ;; *) problems="$problems; did not tap: expected $envelope, got ${out:-silence}" ;; esac
+    else
+      receipt="\"tool\":\"$tool\",\"version\":\"$VERSION_SHIPPED\",\"status\":\"quiet\",\"reason\":\"below-threshold\""
+      [ -z "$out" ] || problems="$problems; expected silence on little work, got $(printf '%s' "$out" | cut -c1-60)"
+    fi
+    grep -qF "$receipt" "$sandbox/home/.dazzer/capture/receipts.jsonl" 2>/dev/null ||
+      problems="$problems; no receipt carrying $receipt, so it did not read its files or the transcript"
+  fi
+  if [ -z "$problems" ]; then
+    PASS=$((PASS + 1))
+    printf 'ok   host:%s\n' "$id"
+  else
+    FAIL=$((FAIL + 1))
+    printf 'FAIL host:%s - %s%s\n' "$id" "$HOST_FAILS" "$problems"
+  fi
+}
+
+CLAUDE_HOOKS="$PLUGIN/hooks/hooks.json"
+CURSOR_HOOKS="$PLUGIN/hooks/cursor.json"
+ANTIGRAVITY_HOOKS="$PLUGIN/../dazzer-antigravity/hooks.json"
+host_case "claude-code-taps" claude-code "$CLAUDE_HOOKS" fire "$(payload h1 "$BIG")" '"hookEventName":"UserPromptSubmit"' CLAUDE_PLUGIN_ROOT="$PLUGIN"
+host_case "claude-code-counts" claude-code "$CLAUDE_HOOKS" silent "$(payload h2 "$SMALL")" "" CLAUDE_PLUGIN_ROOT="$PLUGIN"
+host_case "cursor-taps" cursor "$CURSOR_HOOKS" fire "$(stop_payload h3 "$BIG")" '"followup_message"' CURSOR_PLUGIN_ROOT="$PLUGIN"
+host_case "cursor-counts" cursor "$CURSOR_HOOKS" silent "$(stop_payload h4 "$SMALL")" "" CURSOR_PLUGIN_ROOT="$PLUGIN"
+host_case "antigravity-taps" antigravity "$ANTIGRAVITY_HOOKS" fire "$(agy_payload h5 "$BIG")" '"decision":"continue"'
+host_case "antigravity-counts" antigravity "$ANTIGRAVITY_HOOKS" silent "$(agy_payload h6 "$SMALL")" ""
 
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

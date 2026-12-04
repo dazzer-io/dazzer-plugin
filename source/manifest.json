@@ -1,5 +1,5 @@
 {
-  "version": "1.0.2",
+  "version": "1.1.0",
   "marketplace": "dazzer",
   "publisher": {
     "name": "Dazzer",
@@ -28,7 +28,7 @@
       "manifests": {
         "claude": {
           "types": "./types/index.d.ts",
-          "icon": "./assets/dazzer-icon.png",
+          "icon": "./.claude-plugin/icon.png",
           "userConfig": {
             "startup_hold_seconds": {
               "type": "number",

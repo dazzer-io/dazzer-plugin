@@ -1,7 +1,7 @@
 {
   "name": "dazzer",
   "displayName": "Dazzer",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Dazzer's rules and reminders for your AI. It adds no connection of its own: it works through the one Dazzer connection you add, the connector on your Claude account or Dazzer by its address in your tool. In Claude Code, before each message it asks Dazzer what applies, sending your message to Dazzer; it reminds the AI to save what settles, restores its place after a reset, and shows your plate in a pane when you type /plate. Adds Dazzer's rules for using it as skills.",
   "author": {
     "name": "Dazzer",
@@ -12,7 +12,7 @@
   "license": "MIT",
   "keywords": ["memory", "knowledge", "brain", "mcp", "plate"],
   "types": "./types/index.d.ts",
-  "icon": "./assets/dazzer-icon.png",
+  "icon": "./.claude-plugin/icon.png",
   "userConfig": {
     "startup_hold_seconds": {
       "type": "number",

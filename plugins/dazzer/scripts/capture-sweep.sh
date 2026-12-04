@@ -35,8 +35,12 @@ set +eu
 
 # --- settings ----------------------------------------------------------------
 
-HERE="${CLAUDE_PLUGIN_ROOT:-$(dirname "$0")/..}"
-DEFAULTS="$HERE/config/capture.defaults"
+# EVERY FILE THIS PLUGIN SHIPS IS READ AT ${CLAUDE_PLUGIN_ROOT}/<its fixed path>, and nowhere else:
+# that is the one form Anthropic's plugin directory can confirm stays the same after it is checked
+# (its R7). There is no fallback to this script's own folder; a host that sets no root has its
+# command set one (scripts/generate.mjs), and with none the reads below find nothing and it stays
+# quiet. scripts/checks/check-trigger-paths.mjs holds this file to it.
+DEFAULTS="${CLAUDE_PLUGIN_ROOT}/config/capture.defaults"
 
 # Read a packaged default. The file is parsed, never executed - it is data, not code.
 default_for() { sed -n "s/^$1=//p" "$DEFAULTS" 2>/dev/null | head -1; }
@@ -70,7 +74,8 @@ RECEIPTS="$STATE_DIR/receipts.jsonl"
 # wrong tool, and - more importantly - the word for "keep going" is not the same everywhere.
 #
 # Anthropic's tool and OpenAI's both hand us a folder variable; Google's hands us nothing,
-# so being run without one and finding ourselves under its plugins folder is the tell.
+# so its command sets the root to the plugin's install folder, and a root under its plugins
+# folder is the tell.
 # DAZZER_TOOL overrides, for anywhere those guesses are wrong.
 # ORDER MATTERS HERE. Several tools set the same folder variables as each other for
 # compatibility - Microsoft's sets all three of them - so the only reliable tell is each
@@ -86,15 +91,13 @@ elif [ -n "${PLUGIN_ROOT:-}" ]; then
   TOOL="codex"
 elif [ -n "${DEVIN_PROJECT_DIR:-}" ]; then
   TOOL="devin"
-elif [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then
-  TOOL="claude-code"
 else
-  case "$HERE" in
+  case "${CLAUDE_PLUGIN_ROOT}" in
     *"/.gemini/"*) TOOL="antigravity" ;;
     *) TOOL="claude-code" ;;
   esac
 fi
-VERSION="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$HERE/.claude-plugin/plugin.json" 2>/dev/null | head -1)"
+VERSION="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json" 2>/dev/null | head -1)"
 
 # --- reading the message -------------------------------------------------------
 #
@@ -373,7 +376,7 @@ receipt fired "threshold-reached"
 # installed - and ask the model to say briefly what it saved; what it does when nothing
 # settled is each moment's closing below. scripts/generate.mjs refuses the old phrasings, and
 # "carry on" at the end of a reply (D112, D121).
-MESSAGE="$(tr -d '\n' < "$HERE/prompts/capture-tap.txt" 2>/dev/null)"
+MESSAGE="$(tr -d '\n' < "${CLAUDE_PLUGIN_ROOT}/prompts/capture-tap.txt" 2>/dev/null)"
 [ -z "$MESSAGE" ] && exit 0
 
 # THE PLACE IS THIS CHAT'S OWN. A checkpoint with no thread lands in one slot every chat
