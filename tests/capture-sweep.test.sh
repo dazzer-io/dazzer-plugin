@@ -397,11 +397,13 @@ case_run "cannot-record" silent "$(payload b1 "$BIG")"
 # by their own word, and Copilot and Codex, which run Claude Code's file and set their own folder
 # variables beside its one, as claude-code - the label is all they lose, since there every tool
 # is tapped with the person's next message in the same envelope.
+# shellcheck disable=SC2016 # the ${CLAUDE_PLUGIN_ROOT} here is literal text, never expanded
 HOST_FAILS='the icon is not at .claude-plugin/icon.png, a script names a shipped file other than at a fixed ${CLAUDE_PLUGIN_ROOT}/ path, the save reminder no longer taps or reads the transcript in Claude Code, Cursor or Antigravity, or a tool is labelled from the folder it hands over rather than the word its command names'
 VERSION_SHIPPED="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$PLUGIN/.claude-plugin/plugin.json" | head -1)"
 
 # hook_command <hooks file> -> the one command in it that runs the save reminder
 hook_command() {
+  # shellcheck disable=SC2016 # the script is JavaScript, its $ and backticks are for node
   node -e '
     const find = (n) => n === null || typeof n !== "object" ? [] :
       [...(typeof n.command === "string" && n.command.includes("capture-sweep.sh") ? [n.command] : []), ...Object.values(n).flatMap(find)];

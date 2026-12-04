@@ -187,7 +187,7 @@ function moduleSends(findings) {
   /** A constant's text: written at the top of the module, or exported by the helpers it imports. */
   const constant = (name) => {
     for (const file of [mod, helpers].filter(Boolean)) {
-      const m = file.src.match(new RegExp(`^(?:export\\s+)?const\\s+${name.replace("$", "\\$")}\\s*=\\s*(.+)$`, "m"));
+      const m = file.src.match(new RegExp(`^(?:export\\s+)?const\\s+${name.replaceAll("$", "\\$")}\\s*=\\s*(.+)$`, "m"));
       if (m && isText(m[1].trim())) return textOf(m[1].trim());
     }
     return undefined;
@@ -205,7 +205,7 @@ function moduleSends(findings) {
     const id = expr.trim();
     if (!/^[\w$]+$/.test(id) || fn === undefined || seen.has(`${fn.name}:${id}`)) return [{ fn, at, expr: id }];
     seen.add(`${fn.name}:${id}`);
-    const local = new RegExp(`\\b(?:const|let)\\s+${id.replace("$", "\\$")}\\s*(?::[^=]+)?=\\s*`, "g");
+    const local = new RegExp(`\\b(?:const|let)\\s+${id.replaceAll("$", "\\$")}\\s*(?::[^=]+)?=\\s*`, "g");
     const m = local.exec(mod.code.slice(fn.start, fn.end));
     if (m) {
       const from = fn.start + m.index + m[0].length;
