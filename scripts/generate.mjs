@@ -466,6 +466,33 @@ if (refusals.length > 0) {
   process.exit(1);
 }
 
+// --- what the README says the module sends ------------------------------------------------------
+
+/** "a, b and c". */
+const inWords = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
+
+/** A sentence with each ${source} written as what fills it, in brackets: "Mark item [the item's number] done." */
+const withSources = (sentence) => sentence.replace(/\$\{(\w+)\}/g, (_, source) => `[${words.sources?.[source] ?? source}]`);
+
+/** One argument as the README says it: its fixed value, or where its value comes from. */
+function argWords(key, value) {
+  if (value === null || typeof value !== "object") return `\`${key}\` set to \`${value}\``;
+  return `\`${key}\` set to ${value.as === undefined ? (words.sources?.[value.from] ?? value.from) : `"${withSources(value.as)}"`}`;
+}
+
+/** One send as a README line: when, what it does, and exactly what goes. */
+function sendLine(send) {
+  const when = `When ${send.when.map((moment) => words.moments?.[moment] ?? moment).join(", or when ")}, ${send.says}`;
+  if (send.to === "ai") return `- ${when} The words are ${send.sentences.map((sentence) => `"${withSources(sentence)}"`).join(" or ")}`;
+  return `- ${when} It calls Dazzer's \`${send.tool}\` with ${inWords(Object.entries(send.args).map(([key, value]) => argWords(key, value)))}.`;
+}
+
+/** A hook's event as the README names it: `command.run`, for `/plate`. */
+function hookName(event) {
+  const [name, command] = event.split(" ");
+  return command === undefined ? `\`${name}\`` : `\`${name}\`, for \`/${command}\`,`;
+}
+
 // --- layout -------------------------------------------------------------------------------------
 
 /** JSON with two-space indents; `inline` writes a list of plain values on one line. */
@@ -722,8 +749,19 @@ for (const plugin of manifest.plugins) {
     // from words.json's skillGlosses, so no two names sit side by side as bare words: a skill that lists
     // them would otherwise share seven words in a row with this file (check-rules-not-restated.mjs).
     const skillList = rulebook.skills.map((skill) => `- \`${skill.name}\`: ${words.skillGlosses[skill.name]}`).join("\n");
+    // What the module sends, to where and when, and what each of its hooks sees and changes, are
+    // words.json's sends and hooks, which scripts/checks/check-readme-discloses.mjs and the plate
+    // suite hold to the module itself (Anthropic's directory check of 4 Dec 2026, R1 to R5, N2, N3).
+    const sendList = (words.sends ?? []).map(sendLine).join("\n");
+    const hookList = (words.hooks ?? []).map(({ event, says }) => `- ${hookName(event)} ${says}`).join("\n");
     // The hold's seconds are its option's default, typed once in source/manifest.json.
-    files.set(`${dir}/README.md`, `${words.readme.join("\n").replace("${skills}", () => skillList).replace("${startupHold}", () => String(HOLD.seconds))}\n`);
+    const readme = words.readme
+      .join("\n")
+      .replace("${skills}", () => skillList)
+      .replace("${sends}", () => sendList)
+      .replace("${hooks}", () => hookList)
+      .replace("${startupHold}", () => String(HOLD.seconds));
+    files.set(`${dir}/README.md`, `${readme}\n`);
     // The rulebook's skills, byte for byte as Dazzer's export wrote them; digest.json stamps them and
     // scripts/checks/check-rulebook-copy.mjs refuses a copy whose bytes differ from it.
     for (const skill of rulebook.skills) {

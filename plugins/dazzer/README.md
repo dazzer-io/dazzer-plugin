@@ -20,7 +20,30 @@ Claude chat and Cowork run no reminders; there the skills and the connector carr
 
 ## What it sends, and where
 
-Before each reply in Claude Code, the reminder sends your message to Dazzer, and nowhere else: only to a connection Claude Code reports at Dazzer's address, or to the connector on your Claude account named Dazzer, never to another connection because its name contains dazzer, and only when one is listed in the chat. When that call fails, one fixed line asks your AI to ask Dazzer itself. After a compaction, the plugin asks Dazzer for your saved place. The plate pane asks Dazzer for your plate only when you open it or press Refresh. The wait on a new chat's first message sends nothing: it only waits. The prompt to save sends nothing: it only reminds your AI, and writes one line to a run log on your own computer saying when it ran and what it decided, never what was said.
+Everything it asks Dazzer goes to your own Dazzer connection, and nowhere else: the connector on your Claude account named Dazzer, or a connection Claude Code reports at Dazzer's address, `https://graph.dazzer.io`, found among the connections Claude Code lists in the chat, never another connection because its name contains dazzer, and only when one is listed. It asks through Claude Code's own connection to Dazzer, with the sign-in you already gave it: the plugin holds no key and opens no connection of its own. What it sends your AI goes into this chat as your own message, where you see it. Its module calls no other tool and runs no command. It sends only this:
+
+- When you send a message, or when you send your first message after a long chat is compacted, it asks Dazzer what you and your team have recorded that applies to your message, and hands your AI the answer beside it. It calls Dazzer's `recall` with `query` set to "What I and my team have recorded that applies to this message: [your message]", `view` set to `answer`, `limit` set to `10` and `reply_as` set to `text`.
+- When you send your first message after a long chat is compacted, it also asks Dazzer for the place this chat saved, and hands your AI that answer too. It calls Dazzer's `resume` with `thread` set to this chat's session id and `reply_as` set to `text`.
+- When you open the plate pane with /plate, or when you press Refresh in the pane, or when your AI's own call to Dazzer's track, or its own recall that brings back no plate, ends while the pane is open, the plate pane asks Dazzer for your plate, in your computer's time zone when it reports one. It calls Dazzer's `recall` with `query` set to `what is on my plate`, `view` set to `plate`, `time_zone` set to your computer's time zone and `conversation` set to `plate-pane`.
+- When you open a group under Later in the pane, the plate pane asks Dazzer for that group's items, in your computer's time zone when it reports one. It calls Dazzer's `recall` with `query` set to `what can wait until later`, `view` set to `plate`, `part` set to the group's number (or unfiled, or none), `time_zone` set to your computer's time zone and `conversation` set to `plate-pane`.
+- When you open the plate pane with /plate, or when you press Refresh in the pane, and Claude Code's auto mode refuses the pane its own read, the pane sends your AI a question as your own message, so your AI reads your plate for you; the shorter form when your computer reports no time zone. The words are "What is on my plate? My time zone is [your computer's time zone]." or "What is on my plate?"
+- When you open a group under Later in the pane, and auto mode refuses the pane its own read of that group, the pane sends your AI a question as your own message, carrying the group's number and never its name. The words are "Show my later items in plate group [the group's number (or unfiled, or none)]."
+- When you press Done on an item, the pane sends your AI a request as your own message, carrying only the item's number: your AI marks it done with Dazzer, and the pane itself changes nothing. The words are "Mark item [the item's number] done."
+- When you press Talk about it on an item, the pane sends your AI a request as your own message, carrying only the item's number. The words are "Tell me about item [the item's number]."
+
+When a call to Dazzer fails, one fixed line asks your AI to ask Dazzer itself. The wait on a new chat's first message sends nothing: it only waits. The prompt to save sends nothing: it only reminds your AI, and writes one line to a run log on your own computer saying when it ran and what it decided, never what was said.
+
+What each of its hooks in Claude Code sees and changes:
+
+- `prompt.submit` sees each message you send, and adds Dazzer's answer, or one fixed line saying why there is none, beside it for your AI only. It never changes your words, and leaves slash commands, hidden prompts and messages a plugin sends alone.
+- `session.compact` notes that the main chat was compacted, so your next message also asks Dazzer for your saved place. The compaction passes unchanged.
+- `tool.describe` reads, as Claude Code describes each tool to your AI, the address and connector id of the server the tool comes from, to tell which one is Dazzer. Every description passes unchanged.
+- `session.start` adds the /plate command, unless the plate pane is set to off.
+- `command.run`, for `/plate`, opens the pane.
+- `tool.call` sees each tool call your AI makes, a subagent's included, and acts only on calls to Dazzer's recall and track: once one has answered, the pane draws the plate or group a recall brought back, or reads your plate again. Every call and its answer pass unchanged.
+- `turn.start` reads the words each turn of the chat opens with, only to tell whether it is the pane's own question, so the pane can say when your AI answers it. The turn passes unchanged.
+- `turn.complete` notes when a turn ends, so a question the pane sent stops waiting once its turn is over. The turn passes unchanged.
+- `ui.render` draws the pane from what it last read.
 
 ## How to add it
 

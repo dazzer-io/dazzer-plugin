@@ -24,7 +24,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,6 +57,7 @@ const GATES = [
   // What people are told, against what ships.
   { id: "docs-truth", name: "settings and removal steps match the code", ...CHECK("check-docs-truth") },
   { id: "install-parity", name: "printed and rendered install steps agree", ...CHECK("check-install-parity") },
+  { id: "readme-discloses", name: "the README says what the module sends, to where and when", ...CHECK("check-readme-discloses") },
   { id: "connection-coverage", name: "every tool has a way to reach the Brain", ...CHECK("check-connection-coverage") },
 
   // What a stranger can read: Gates runs the shared leak check, pinned, on every change.
@@ -157,6 +158,9 @@ function runMod(suite) {
     const copy = join(scratch, plugin);
     cpSync(join(ROOT, "plugins", plugin), copy, { recursive: true });
     cpSync(join(TESTS, suite), join(copy, "tests"), { recursive: true });
+    // The test runner loads only code and gives a test no file system, so the words the README is
+    // written from reach the tests as a module: the plate suite holds the module's sends to them.
+    writeFileSync(join(copy, "tests", "words.ts"), `export default ${readFileSync(join(ROOT, "source", "words.json"), "utf8").trim()}\n`);
     const { cmd, args } = claudeCode();
     // The runner is a whole Claude Code: kept from updating itself or reporting home mid-test.
     const env = { ...process.env, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" };

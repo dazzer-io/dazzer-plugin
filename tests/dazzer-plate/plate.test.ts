@@ -26,6 +26,9 @@ import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 import type { PlateLaterGroup, PlateLaterRow, PlateReply, PlateRow } from '../../plugins/dazzer/types'
+// source/words.json, which scripts/baseline.mjs writes beside this file in the copy it runs, as a
+// module: the runner loads only code. Its "sends" list is what the README says the module sends.
+import words from './words'
 
 // The test's environment has a console and timers (no DOM, so its lib declares neither): the
 // console is how a kept state leaves the test, and a timer lets a held read be looked at mid-way.
@@ -2848,5 +2851,143 @@ describe('the reminders module', () => {
     expect(b.errors, refused('the hook failed and Claude Code reported a hook error')).toEqual([])
     expect(b.passed, refused('the message was not passed on once, with its text and the fixed line')).toEqual([{ ...TYPED, context: [RECALL_LINE] }])
     expect(result, refused('the hook did not return what the message became')).toEqual({ text: `taken: ${TYPED.text}`, context: [RECALL_LINE] })
+  })
+})
+
+// ---------------------------------------------------------------------------------------------
+// WHAT IT SENDS, AS THE README SAYS. source/words.json's "sends" list renders the README's "What it
+// sends, and where" (Anthropic's directory check of 4 Dec 2026, R1 to R5). Here the host drives each
+// trigger, every Dazzer call and every sentence submitted as the person is captured, and each is
+// compared with the list: the tool and where it went, each argument's value (a fixed one, or what the
+// host gave the source the list names), and the trigger it came on. scripts/checks/check-readme-discloses.mjs
+// holds the same list to the module's source.
+
+describe('what it sends, as the README says', () => {
+  const FAILS =
+    'a call, argument value, value source, trigger or submitted sentence the module makes differs from what the README says, or the README names one the module does not make'
+
+  type Value = string | number | boolean | { from: string; as?: string }
+  type Listed = { to: 'dazzer' | 'ai'; when: string[]; tool?: string; args?: Record<string, Value>; sentences?: string[] }
+  const LISTED = (words as unknown as { sends?: Listed[] }).sends ?? []
+  /** What went out: a call to Dazzer, or to any other server by its name, or a sentence to the AI. */
+  type Seen = { to: string; tool: string; args: Record<string, unknown> } | { to: 'ai'; text: string }
+  /** What the host gave each source the list names, while it drove a trigger. */
+  type Given = Record<string, string | number>
+
+  /** Every trigger driven below, so a trigger the list names that nothing here drives fails. */
+  const DRIVEN = [
+    'prompt.submit',
+    'session.compact',
+    'prompt.submit after session.compact',
+    'session.start',
+    'command.run plate',
+    'turn.start',
+    'turn.complete',
+    'ui.render',
+    'press refresh',
+    'tool.describe',
+    'tool.call',
+    'press tab',
+    'press open',
+    'press done',
+    'press talk',
+    'press group-open',
+  ]
+  const GIVEN: Given = { timeZone: ZONE }
+  const SUMMARY = { role: 'user', text: 'Summary of the chat so far.', toolUses: [] } as const
+
+  const filled = (template: string, given: Given) => template.replace(/\$\{(\w+)\}/g, (_, source: string) => String(given[source]))
+
+  /** What the list says goes out on `trigger`, filled with what the host gave. */
+  function listedOn(trigger: string, given: Given): Seen[] {
+    return LISTED.filter(one => one.when.includes(trigger)).map((one): Seen => {
+      if (one.to === 'ai') {
+        // The first form whose every source the host gave: the time zone's when the machine reports one.
+        const sentences = one.sentences ?? []
+        const sentence = sentences.find(s => [...s.matchAll(/\$\{(\w+)\}/g)].every(m => given[m[1]!] !== undefined)) ?? sentences[0] ?? ''
+        return { to: 'ai', text: filled(sentence, given) }
+      }
+      const args = Object.fromEntries(
+        Object.entries(one.args ?? {}).flatMap(([key, value]) => {
+          if (typeof value !== 'object') return [[key, value]]
+          if (given[value.from] === undefined) return []
+          return [[key, value.as === undefined ? given[value.from] : filled(value.as, given)]]
+        }),
+      )
+      return { to: 'dazzer', tool: one.tool ?? '', args }
+    })
+  }
+
+  /** Drives one trigger and holds what went out to what the list says goes out on it. */
+  async function holds(w: World, trigger: string, given: Given, act: () => Promise<unknown>): Promise<void> {
+    const calls = w.calls.length
+    const said = w.said.length
+    await act()
+    await settle(w)
+    const seen: Seen[] = [
+      ...w.calls.slice(calls).map((call): Seen => ({ to: call.server === 'claude_ai_Dazzer' ? 'dazzer' : call.server, tool: call.tool, args: call.args })),
+      ...w.said
+        .slice(said)
+        .filter(one => (one.origin as { kind?: string } | undefined)?.kind === 'plugin')
+        .map((one): Seen => ({ to: 'ai', text: one.text })),
+    ]
+    const sorted = (list: Seen[]) => list.map(one => JSON.stringify(one)).sort()
+    expect(sorted(seen), `${FAILS}: on ${trigger}`).toEqual(sorted(listedOn(trigger, given)))
+  }
+
+  test('every trigger the list names is one driven here', async () => {
+    for (const one of LISTED) for (const trigger of one.when) expect(DRIVEN, `${FAILS}: nothing here drives ${trigger}`).toContain(trigger)
+  })
+
+  test('a typed message, a compaction and the next message send what the list says, and nothing more', async ($, on) => {
+    const w = world(on, [...DAZZER_TOOLS, tool('mcp__claude_ai_Dazzer__resume')], { claude_ai_Dazzer: [answered(PLATE)] })
+    on('session.id', () => ({ value: 'chat-5e21' }))
+    on('session.compact', () => ({ messages: [SUMMARY] }))
+    const given = { ...GIVEN, message: 'What did we decide about Lumen?', session: 'chat-5e21' }
+    const typed = () => $.prompt.submit({ text: given.message, origin: { kind: 'composer' }, wait: false } as never)
+
+    await holds(w, 'prompt.submit', given, typed)
+    await holds(w, 'session.compact', given, () => $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never))
+    await holds(w, 'prompt.submit after session.compact', given, typed)
+  })
+
+  test('opening the pane and Refresh, when auto mode refuses the pane its own read, send what the list says', async ($, on) => {
+    const w = world(on, DAZZER_TOOLS, { claude_ai_Dazzer: [{ refuse: REFUSED }] })
+    await holds(w, 'session.start', GIVEN, () => $.session.start(STARTED))
+    await holds(w, 'command.run plate', GIVEN, () => $.command.run(ASK))
+    // The question's own turn ends it, so the one question slot is free for Refresh.
+    await holds(w, 'turn.start', GIVEN, () => $.turn.start({ text: QUESTION, turnId: 'turn-1' }))
+    await holds(w, 'turn.complete', GIVEN, () =>
+      $.turn.complete({ answer: 'I could not read your plate.', durationMs: 900, isAborted: false, turnId: 'turn-1', reason: 'answer' }),
+    )
+    let ui: Awaited<ReturnType<typeof mount>> | undefined
+    await holds(w, 'ui.render', GIVEN, async () => {
+      ui = await mount($, 'terminal')
+      await ui.drawn()
+    })
+    await holds(w, 'press refresh', GIVEN, () => ui!.press({ key: 'refresh' }))
+  })
+
+  test("a tool described, the AI's own track while the pane is open, Done and Talk about it send what the list says", async ($, on) => {
+    const w = world(on, DAZZER_TOOLS, { claude_ai_Dazzer: [answered(PLATE)] })
+    await $.session.start(STARTED)
+    await $.command.run(ASK)
+    const ui = await mount($, 'terminal')
+    await holds(w, 'tool.describe', GIVEN, () => describeServer($, 'claude_ai_Dazzer', DAZZER_ORIGIN))
+    await holds(w, 'tool.call', GIVEN, () => $.tool.call({ tool: 'mcp__claude_ai_Dazzer__track', tool_use_id: 't1', id: 7236 }))
+    await holds(w, 'press tab', GIVEN, () => ui.press({ key: 'tab:coming' }))
+    await holds(w, 'press open', GIVEN, () => ui.press({ key: 'open:7236' }))
+    await holds(w, 'press done', { ...GIVEN, item: 7236 }, () => ui.press({ key: 'done:7236' }))
+    await ui.press({ key: 'open:6456' })
+    await holds(w, 'press talk', { ...GIVEN, item: 6456 }, () => ui.press({ key: 'talk:6456' }))
+  })
+
+  test('opening a later group, when auto mode refuses the pane its own read of it, sends what the list says', async ($, on) => {
+    const w = world(on, DAZZER_TOOLS, { claude_ai_Dazzer: [answered(PLATE_CTX)] }, { groups: { '7001': [{ refuse: REFUSED }] } })
+    await $.session.start(STARTED)
+    await $.command.run(ASK)
+    const ui = await mount($, 'terminal')
+    await ui.press({ key: 'tab:later' })
+    await holds(w, 'press group-open', { ...GIVEN, group: 7001 }, () => ui.press({ key: 'group-open:7001' }))
   })
 })
