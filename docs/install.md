@@ -360,7 +360,8 @@ run), an update step, and how to remove the plugin.
    means Dazzer did not answer, or was still connecting.
 4. **The run log.** The prompt to save writes one line to a run log each time it runs: when, which
    tool, which version, and what it decided and why, never what was said. The check-before-answering
-   note writes nothing. Each tool's **Run log** line above reads its own log:
+   note writes nothing. A tool running Claude Code's own hook file (Codex, GitHub Copilot) is logged as
+   claude-code; Cursor and Antigravity are logged under their own names. Each tool's **Run log** line above reads its own log:
    [Claude Code](#claude-code), [Codex](#codex), [GitHub Copilot](#github-copilot),
    [Cursor](#cursor) and [Antigravity](#antigravity). Lines there mean the prompt to save ran; no
    file means it never has. Devin writes no run log.
