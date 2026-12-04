@@ -107,8 +107,8 @@ Chosen option: 3. Dazzer decided on 2 Dec 2026 to retire every second way into D
   4 s is above the longest wait seen, and Dazzer answered the first message in all 8. A connector
   listed after the hold, or a hold of 0, gets `recallLine` on the first message, never
   `connectLine` (`startupHold.from` in `source/manifest.json`).
-- **The plate pane is part of `dazzer`**, `hooks/plate.tsx`, registered by the module, with its
-  types in `types/index.d.ts` and its **Plate pane** option on the same plugin.
+- **The plate pane is part of `dazzer`**: `hooks/plate.tsx` holds only its words and pure helpers,
+  and the pane and its registration are in `hooks/recall.tsx`, with its types in `types/index.d.ts` and its **Plate pane** option on the same plugin.
 - **The pages say only what was watched.** Cowork and Claude chat run no hooks and get Dazzer's
   rules as skills. Codex does not run the module, and whether it runs the hooks file's prompt to
   save has not been watched, so nothing promises it there. The install guide no longer promises that
