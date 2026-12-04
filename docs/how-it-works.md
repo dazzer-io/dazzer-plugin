@@ -277,5 +277,5 @@ shipped value. A value that is not a whole number never takes effect and never c
 | `DAZZER_CAPTURE_STATE_TTL_DAYS` | `30` | How many days an untouched counter file is kept before it is deleted. |
 | `DAZZER_CAPTURE_RECEIPTS_MAX_BYTES` | `262144` | How large the run log may grow, in bytes, before it is renamed and a new one started. |
 | `DAZZER_CAPTURE_MAX_INPUT_BYTES` | `100000` | The most the plugin reads of what your tool hands it at once. A guard, not a tuning dial. |
-| `DAZZER_TOOL` | works itself out | Which tool this is running inside, recorded in the run log. Set it only where the automatic answer is wrong. |
+| `DAZZER_TOOL` | `claude-code` | Which tool this is running inside, recorded in the run log. Cursor's and Antigravity's own hook commands set it to their names. Setting it anywhere else changes only the label in the run log. |
 | `DAZZER_MOMENT` | set by the hook | Whether the prompt to save is running with your next message or at the end of a reply. The plugin's own hook sets it; leave it unset. |

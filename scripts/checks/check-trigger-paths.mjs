@@ -48,7 +48,6 @@ const ROOT_NAMES = ["CLAUDE_PLUGIN_ROOT", "CURSOR_PLUGIN_ROOT", "COPILOT_PLUGIN_
 const NAMES = ROOT_NAMES.join("|");
 /** Any mention of a root variable: ${NAME...}, $NAME, or the bare name (an assignment, a quoted word). */
 const ROOT_MENTION = new RegExp(`\\$\\{(?:${NAMES})[^}]*\\}|\\$(?:${NAMES})(?![A-Za-z0-9_])|(?<![A-Za-z0-9_{$])(?:${NAMES})(?![A-Za-z0-9_])`, "g");
-/** What a shipped script's comment may not hold: the directory reads comments as it reads code. */
 /**
  * Claude Code's hooks file, which Codex and Copilot read too and which cannot tell them apart; a
  * script it runs is labelled by the script's default, claude-code. Every other host's command names
@@ -56,6 +55,7 @@ const ROOT_MENTION = new RegExp(`\\$\\{(?:${NAMES})[^}]*\\}|\\$(?:${NAMES})(?![A
  */
 const SHARED_HOOKS = "plugins/dazzer/hooks/hooks.json";
 const NAMES_ITS_TOOL = /(^|\s)DAZZER_TOOL=[a-z][a-z-]*\s/;
+/** What a shipped script's comment may not hold: the directory reads comments as it reads code. */
 const COMMENT_WORDS = ["${", "$CLAUDE_", "CLAUDE_PLUGIN_ROOT", "CLAUDE_PLUGIN_DATA", ".."];
 
 /** Every line of a shipped script that names a shipped file other than at ${CLAUDE_PLUGIN_ROOT}/<its path>. */
