@@ -14,7 +14,7 @@ This repository is public. Every file, commit message and branch name is public.
 | --- | --- |
 | `source/` | The one place the per-tool files come from: `manifest.json` (the version, the plugins, what each tool's listing adds) and `words.json` (every sentence the plugins say). |
 | `scripts/generate.mjs` | The generator. Writes every per-tool file from `source/`, and lists them. |
-| `plugins/` | What installs on people's machines: `dazzer` and `dazzer-antigravity`. The listings, hook files, Copilot instruction file and save prompt are generated. The shell scripts, the skill, the settings defaults, and Claude Code's module (`hooks/recall.tsx`, the reminders, which registers `hooks/plate.tsx`, the plate pane) are written by hand; the generator names them, refuses any other file there, and refuses a module whose sentences differ from `source/words.json`. |
+| `plugins/` | What installs on people's machines: `dazzer` and `dazzer-antigravity`. The listings, hook files, Copilot instruction file and save prompt are generated. The shell scripts, the skill, the settings defaults, and Claude Code's module (`hooks/recall.tsx`: the reminders and the plate pane's hooks, with the pane's words and pure helpers in `hooks/plate.tsx`) are written by hand; the generator names them, refuses any other file there, and refuses a module whose sentences differ from `source/words.json`. |
 | `.claude-plugin/` | The marketplace listing tools install from. Generated. A plugin retired from it stays in `source/manifest.json`'s `retired` list, which writes it into `renames` as removed with `forceRemoveDeletedPlugins`, so Claude Code takes it off people's machines; the generator refuses a retired plugin still offered or still in `plugins/`. |
 | `tools.manifest.json` | The install facts in a form a screen can render. The generator rewrites four things in it: the connection's address and name, the text of each reminder sentence, and how often the check-before-answering note arrives in each tool. Everything else is written by hand, including the tool list, what reaches each tool, and the install, sign-in, update and run-log commands, which must match `docs/install.md`. |
 | `scripts/baseline.mjs`, `scripts/checks/` | The check runner and the checks it runs. Plain Node, no dependencies. |
@@ -84,6 +84,12 @@ message. Everything under `plugins/` ships to every user, and this repository is
    succeeded turns it on.
 6. **Everything a tool hands a script is untrusted input.** Read named fields, check their shape,
    and confine anything that becomes a file name to the plugin's own folder.
+7. **The hooks module is written the way Anthropic's plugin directory reads it.** Its check called
+   the plugin not completely readable over a local named `on` and `$` passed to a helper in another
+   file. Every function given `$` or `on` lives in the listed module, declared at its top; no other
+   name is `$`, `on` or `next`; each registration is `on('event', hook)` on its own line with no
+   chained `.catch`, so each hook recovers inside itself with try/catch.
+   `scripts/checks/check-module-shape.mjs` holds the module to this.
 
 A new design decision gets one short file of its own in `docs/decisions/`, numbered after the last
 one, with its context, the options considered and the outcome. `README.md` stays a landing page: no

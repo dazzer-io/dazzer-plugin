@@ -3,7 +3,7 @@
   "hooks": {
     "stop": [
       {
-        "command": "sh \"${CURSOR_PLUGIN_ROOT}/scripts/capture-sweep.sh\""
+        "command": "DAZZER_TOOL=cursor CLAUDE_PLUGIN_ROOT=\"${CURSOR_PLUGIN_ROOT}\" sh \"${CURSOR_PLUGIN_ROOT}/scripts/capture-sweep.sh\""
       }
     ],
     "sessionStart": [
