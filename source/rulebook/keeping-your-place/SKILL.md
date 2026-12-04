@@ -3,7 +3,7 @@ name: "keeping-your-place"
 description: "How an agent's working place survives a reset, a compaction or a fresh session. Keeping that place is part of what the person installed Dazzer for. It covers resuming when work carries on from an earlier session, and checkpointing the goal, plan, decisions, current step and pointers along the way. Saving a place needs no fresh yes and is not hidden. The person hears of saves in a few words at a natural stop, not after each one. A checkpoint updates the one private session rather than adding another."
 metadata:
   dazzer-rulebook: "brain.working.memory.contract"
-  dazzer-pin: "d128dc7cd1d9b6bc604ac5836f9ecfbdd52c453e"
+  dazzer-pin: "837d190d90ee01c4901b0bdf0526f876153d77e5"
 ---
 
 # 🧠 Your working memory — save your place, pick it up later
