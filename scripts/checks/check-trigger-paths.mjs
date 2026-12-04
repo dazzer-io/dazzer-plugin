@@ -35,6 +35,28 @@ const SCRIPTED_PLUGIN = "plugins/dazzer";
 const FAILS =
   "the icon is not at .claude-plugin/icon.png, a script names a shipped file other than at a fixed ${CLAUDE_PLUGIN_ROOT}/ path, or the save reminder no longer taps or reads the transcript in Claude Code, Cursor or Antigravity";
 const PATH_CHAR = /[A-Za-z0-9._/-]/;
+/** This task's failure line (y4), for what Anthropic's directory still refused after the line above held. */
+const FAILS_ALONE = "the save reminder's script names the plugin's folder alone, or a finding a probe showed a change clears is back";
+/**
+ * The folder variables a host may hand a script. A shipped script names none of them, in code or in a
+ * comment, except as ${CLAUDE_PLUGIN_ROOT}/ and a shipped file's whole path. Anthropic's directory kept
+ * refusing capture-sweep.sh (its R7) while the script told the tool from these and its comments spelled
+ * a root or a parent-folder step, and cleared it once both were gone (probes of 4 Dec 2026). The tool
+ * is named instead by a literal DAZZER_TOOL in its own command.
+ */
+const ROOT_NAMES = ["CLAUDE_PLUGIN_ROOT", "CURSOR_PLUGIN_ROOT", "COPILOT_PLUGIN_ROOT", "PLUGIN_ROOT", "DEVIN_PROJECT_DIR"];
+const NAMES = ROOT_NAMES.join("|");
+/** Any mention of a root variable: ${NAME...}, $NAME, or the bare name (an assignment, a quoted word). */
+const ROOT_MENTION = new RegExp(`\\$\\{(?:${NAMES})[^}]*\\}|\\$(?:${NAMES})(?![A-Za-z0-9_])|(?<![A-Za-z0-9_{$])(?:${NAMES})(?![A-Za-z0-9_])`, "g");
+/** What a shipped script's comment may not hold: the directory reads comments as it reads code. */
+/**
+ * Claude Code's hooks file, which Codex and Copilot read too and which cannot tell them apart; a
+ * script it runs is labelled by the script's default, claude-code. Every other host's command names
+ * its tool.
+ */
+const SHARED_HOOKS = "plugins/dazzer/hooks/hooks.json";
+const NAMES_ITS_TOOL = /(^|\s)DAZZER_TOOL=[a-z][a-z-]*\s/;
+const COMMENT_WORDS = ["${", "$CLAUDE_", "CLAUDE_PLUGIN_ROOT", "CLAUDE_PLUGIN_DATA", ".."];
 
 /** Every line of a shipped script that names a shipped file other than at ${CLAUDE_PLUGIN_ROOT}/<its path>. */
 function looseReads(findings) {
@@ -43,10 +65,16 @@ function looseReads(findings) {
   const shipped = walk(plugin)
     .map((f) => relative(plugin, f).split(sep).join("/"))
     .sort((a, b) => b.length - a.length);
-  const refuse = (file, n, why) => findings.push({ file: rel(file), line: n, message: `${FAILS}: ${why}` });
+  const refuse = (file, n, why, fails = FAILS) => findings.push({ file: rel(file), line: n, message: `${fails}: ${why}` });
   for (const script of walk(join(plugin, "scripts"))) {
     for (const { n, text } of lines(read(script))) {
-      if (text.trimStart().startsWith("#")) continue; // words about a file, not a read of it
+      if (text.trimStart().startsWith("#")) {
+        // Words about a file, not a read of it; but the directory reads them all the same.
+        if (!(n === 1 && text.startsWith("#!"))) {
+          for (const word of COMMENT_WORDS.filter((word) => text.includes(word))) refuse(script, n, `a comment holds ${JSON.stringify(word)}; say it in plain words`, FAILS_ALONE);
+        }
+        continue;
+      }
       for (const path of shipped) {
         for (let at = text.indexOf(path); at !== -1; at = text.indexOf(path, at + 1)) {
           const before = text[at - 1] ?? "";
@@ -57,10 +85,13 @@ function looseReads(findings) {
           refuse(script, n, `names ${path} as ${JSON.stringify(text.slice(Math.max(0, text.lastIndexOf(" ", at) + 1), at + path.length).replace(/^["'(<]+/, ""))}, not as ${SHIPPED_ROOT}${path}`);
         }
       }
-      // The root itself: where it opens a path, it is exactly ${CLAUDE_PLUGIN_ROOT}/ and a shipped file's whole path.
-      for (const match of text.matchAll(/\$(\{CLAUDE_PLUGIN_ROOT[^}]*\}|CLAUDE_PLUGIN_ROOT(?![A-Za-z0-9_]))/g)) {
+      // A root: only ever exactly ${CLAUDE_PLUGIN_ROOT}/ and a shipped file's whole path, never alone.
+      for (const match of text.matchAll(ROOT_MENTION)) {
         const rest = text.slice(match.index + match[0].length);
-        if (!rest.startsWith("/")) continue; // the root alone, read as a value, names no file
+        if (!rest.startsWith("/")) {
+          refuse(script, n, `${match[0]} is read alone; a script names a root only as ${SHIPPED_ROOT}<a shipped file's path>, and a tool by DAZZER_TOOL in its command`, FAILS_ALONE);
+          continue;
+        }
         const named = shipped.find((path) => rest.startsWith(`/${path}`) && !PATH_CHAR.test(rest[path.length + 1] ?? ""));
         if (match[0] !== SHIPPED_ROOT.slice(0, -1) || named === undefined) {
           refuse(script, n, `${match[0]}${rest.match(/^[^\s"']*/)[0]} is not ${SHIPPED_ROOT} followed by the whole path of a file the plugin ships`);
@@ -85,7 +116,7 @@ function commands(node, out = []) {
 runGate({
   id: "trigger-paths",
   purpose: "Every trigger runs a script that is really there.",
-  rule: "a trigger that runs a script must address it from the plugin folder variable its tool sets, and the script must exist; a shipped script reads each file its plugin ships at ${CLAUDE_PLUGIN_ROOT}/<its fixed path>",
+  rule: "a trigger that runs a script must address it from the plugin folder variable its tool sets, and the script must exist; a shipped script reads each file its plugin ships at ${CLAUDE_PLUGIN_ROOT}/<its fixed path>, names no root alone in code or comment, and every host's command but Claude Code's names its tool",
   assert(findings) {
     looseReads(findings);
 
@@ -111,6 +142,9 @@ runGate({
           continue;
         }
         if (!command.includes(".sh")) continue; // a trigger that just prints text runs no script
+        if (/\bcapture-sweep\.sh\b/.test(command) && rel(file) !== SHARED_HOOKS && !NAMES_ITS_TOOL.test(command)) {
+          findings.push({ file: rel(file), message: `${FAILS_ALONE}: runs capture-sweep.sh without naming its tool as DAZZER_TOOL=<word>: ${command.trim()}` });
+        }
 
         // A command must address its script from a variable holding the plugin's own
         // folder. It may carry a default for a tool that hands over no variable at all -

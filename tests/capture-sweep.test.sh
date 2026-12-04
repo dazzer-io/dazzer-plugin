@@ -390,7 +390,14 @@ case_run "cannot-record" silent "$(payload b1 "$BIG")"
 # PATH. It must tap on real work and stay quiet on little, and its receipt must name the tool and
 # the version read from the plugin's own manifest, which shows it found its files and counted the
 # transcript the host named.
-HOST_FAILS='the icon is not at .claude-plugin/icon.png, a script names a shipped file other than at a fixed ${CLAUDE_PLUGIN_ROOT}/ path, or the save reminder no longer taps or reads the transcript in Claude Code, Cursor or Antigravity'
+#
+# THE TOOL IS NAMED BY ITS OWN COMMAND, never told from the folder it hands over (Anthropic's
+# directory refused the script while it was, its R7). So each host runs with exactly the folder
+# variables it sets, and the receipt must name the tool its command names: Cursor and Antigravity
+# by their own word, and Copilot and Codex, which run Claude Code's file and set their own folder
+# variables beside its one, as claude-code - the label is all they lose, since there every tool
+# is tapped with the person's next message in the same envelope.
+HOST_FAILS='the icon is not at .claude-plugin/icon.png, a script names a shipped file other than at a fixed ${CLAUDE_PLUGIN_ROOT}/ path, the save reminder no longer taps or reads the transcript in Claude Code, Cursor or Antigravity, or a tool is labelled from the folder it hands over rather than the word its command names'
 VERSION_SHIPPED="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$PLUGIN/.claude-plugin/plugin.json" | head -1)"
 
 # hook_command <hooks file> -> the one command in it that runs the save reminder
@@ -450,6 +457,10 @@ host_case "claude-code-taps" claude-code "$CLAUDE_HOOKS" fire "$(payload h1 "$BI
 host_case "claude-code-counts" claude-code "$CLAUDE_HOOKS" silent "$(payload h2 "$SMALL")" "" CLAUDE_PLUGIN_ROOT="$PLUGIN"
 host_case "cursor-taps" cursor "$CURSOR_HOOKS" fire "$(stop_payload h3 "$BIG")" '"followup_message"' CURSOR_PLUGIN_ROOT="$PLUGIN"
 host_case "cursor-counts" cursor "$CURSOR_HOOKS" silent "$(stop_payload h4 "$SMALL")" "" CURSOR_PLUGIN_ROOT="$PLUGIN"
+# Copilot sets its own folder variable, Claude Code's and the shared one; Codex the shared one and
+# Claude Code's. Neither variable names the tool any more, so both are labelled claude-code.
+host_case "copilot-taps-as-claude-code" claude-code "$CLAUDE_HOOKS" fire "$(payload h7 "$BIG")" '"hookEventName":"UserPromptSubmit"' COPILOT_PLUGIN_ROOT="$PLUGIN" CLAUDE_PLUGIN_ROOT="$PLUGIN" PLUGIN_ROOT="$PLUGIN"
+host_case "codex-taps-as-claude-code" claude-code "$CLAUDE_HOOKS" fire "$(payload h8 "$BIG")" '"hookEventName":"UserPromptSubmit"' PLUGIN_ROOT="$PLUGIN" CLAUDE_PLUGIN_ROOT="$PLUGIN"
 host_case "antigravity-taps" antigravity "$ANTIGRAVITY_HOOKS" fire "$(agy_payload h5 "$BIG")" '"decision":"continue"'
 host_case "antigravity-counts" antigravity "$ANTIGRAVITY_HOOKS" silent "$(agy_payload h6 "$SMALL")" ""
 
