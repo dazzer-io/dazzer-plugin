@@ -2731,4 +2731,122 @@ describe('the reminders module', () => {
       ['Recorded: nothing new.'],
     ])
   })
+
+  // RECOVERY. Each hook registers as on('event', hook) alone, the form Anthropic's plugin directory
+  // reads, so its recovery lives inside it: a failure in its own work passes the event on once,
+  // unchanged, with no hook error. Claude Code passes the event on by itself when a hook throws and
+  // reports a hook error, so what tells the two apart is the chain's own record: a plugin loaded
+  // above Dazzer reads how Dazzer's link settled (`next.trace`) and marks each one that failed.
+
+  /** Above Dazzer: marks each of Dazzer's links that failed (skipped, kept, caught or expired) as a hook error. */
+  const WATCH = {
+    name: 'watch',
+    tier: 'prepend',
+    register(on: On) {
+      const failed = (trace: readonly { plugin: string; outcome: string }[]) =>
+        trace.filter(link => link.plugin === 'dazzer' && link.outcome !== 'returned' && link.outcome !== 'passed').map(link => link.outcome)
+      on('prompt.submit', async ($, e, next) => {
+        const done = await next(e)
+        for (const outcome of failed(next.trace)) await $.telemetry.mark({ feature: 'hook_error', kind: 'bad', reason: `prompt.submit ${outcome}` })
+        return done
+      })
+      on('session.compact', async ($, e, next) => {
+        const done = await next(e)
+        for (const outcome of failed(next.trace)) await $.telemetry.mark({ feature: 'hook_error', kind: 'bad', reason: `session.compact ${outcome}` })
+        return done
+      })
+      on('tool.describe', async ($, e, next) => {
+        const done = await next(e)
+        for (const outcome of failed(next.trace)) await $.telemetry.mark({ feature: 'hook_error', kind: 'bad', reason: `tool.describe ${outcome}` })
+        return done
+      })
+    },
+  } as const
+  const WATCHED = { options: NO_HOLD, plugins: [WATCH] }
+
+  type Beneath = { passed: unknown[]; errors: string[]; failing: { key?: string } }
+
+  /**
+   * The world beneath, for a recovery: Dazzer listed and answering, every event the hooks pass on
+   * recorded as it arrives, and the store refusing its read or write of `failing.key` once that is set.
+   */
+  function beneath(on: On, answer: () => ServerAnswer = () => said('Recorded: nothing new.')): Beneath {
+    const b: Beneath = { passed: [], errors: [], failing: {} }
+    const isFailing = (e: unknown) => (e as { plugin?: string; key?: string }).plugin === 'dazzer' && (e as { key?: string }).key === b.failing.key
+    on('state.get', ($, e, next) => (isFailing(e) ? { deny: 'the store is unavailable' } : next(e)))
+    on('state.set', ($, e, next) => (isFailing(e) ? { deny: 'the store is unavailable' } : next(e)))
+    on('telemetry.mark', ($, e) => {
+      b.errors.push(String(e.reason))
+      return { value: undefined }
+    })
+    on('tool.list', () => ({ value: ACCOUNT_TOOLS }))
+    on('state.get', { plugin: 'engine', key: 'servers' }, () => ({ value: { value: connectedFor(ACCOUNT_TOOLS), version: 1 } }))
+    on('mcp.call', () => {
+      const a = answer()
+      return 'refuse' in a ? { deny: a.refuse } : { value: a }
+    })
+    on('session.id', () => ({ value: 'chat-7f3a' }))
+    on('prompt.submit', ($, e) => {
+      b.passed.push(e)
+      return { text: `taken: ${e.text}`, context: e.context }
+    })
+    on('session.compact', ($, e) => {
+      b.passed.push(e)
+      return { messages: [SUMMARY] }
+    })
+    on('tool.describe', ($, e) => {
+      b.passed.push(e)
+      return { description: `described: ${e.description}` }
+    })
+    return b
+  }
+
+  /** What the module's shape and these recoveries keep from happening, said by each failure here. */
+  const REFUSED =
+    "a function given $ or on sits outside the module file, a name other than a hook's parameter is declared on or $, a hook whose store work fails stops, repeats or changes the event, or a rejected Dazzer call loses the person's text or the fallback line"
+  const refused = (what: string) => `${REFUSED}: ${what}`
+
+  const TYPED = { text: 'What did we decide about Lumen?', origin: { kind: 'composer' }, wait: false } as const
+
+  test('a store read that fails before a message passes the message on once, unchanged, with no hook error', WATCHED, async ($, on) => {
+    const b = beneath(on)
+    b.failing.key = 'hadMessage'
+    const result = await $.prompt.submit(TYPED as never)
+    expect(b.errors, refused('the hook failed and Claude Code reported a hook error')).toEqual([])
+    expect(b.passed, refused('the message was not passed on once, unchanged')).toEqual([TYPED])
+    expect(result, refused('the hook did not return what the message became')).toEqual({ text: `taken: ${TYPED.text}` })
+  })
+
+  test('a store update that fails after a compaction passes it on once, unchanged, with no hook error', WATCHED, async ($, on) => {
+    const b = beneath(on)
+    const compaction = { trigger: 'manual', messages: [SUMMARY] } as const
+    b.failing.key = 'compacted'
+    const result = await $.session.compact(compaction as never)
+    expect(b.errors, refused('the hook failed and Claude Code reported a hook error')).toEqual([])
+    expect(b.passed, refused('the compaction was not passed on once, unchanged')).toEqual([compaction])
+    expect(result, refused('the hook did not return what the compaction became')).toEqual({ messages: [SUMMARY] })
+  })
+
+  test('a store update that fails while a tool is described passes the description on once, unchanged, with no hook error', WATCHED, async ($, on) => {
+    const b = beneath(on)
+    const describing = {
+      tool: 'mcp__dazzer__recall',
+      description: 'recall',
+      provider: { plugin: 'mcp:dazzer', tier: 'user' },
+      mcpServer: { type: 'http', origin: DAZZER_ORIGIN },
+    } as const
+    b.failing.key = 'described'
+    const result = await $.tool.describe(describing as never)
+    expect(b.errors, refused('the hook failed and Claude Code reported a hook error')).toEqual([])
+    expect(b.passed, refused('the description was not passed on once, unchanged')).toEqual([describing])
+    expect(result, refused('the hook did not return what the description became')).toEqual({ description: 'described: recall' })
+  })
+
+  test("a Dazzer call that rejects keeps the person's text, adds the fixed line, and passes the message on once", WATCHED, async ($, on) => {
+    const b = beneath(on, () => ({ refuse: 'connection reset' }))
+    const result = await $.prompt.submit(TYPED as never)
+    expect(b.errors, refused('the hook failed and Claude Code reported a hook error')).toEqual([])
+    expect(b.passed, refused('the message was not passed on once, with its text and the fixed line')).toEqual([{ ...TYPED, context: [RECALL_LINE] }])
+    expect(result, refused('the hook did not return what the message became')).toEqual({ text: `taken: ${TYPED.text}`, context: [RECALL_LINE] })
+  })
 })

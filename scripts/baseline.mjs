@@ -52,6 +52,7 @@ const GATES = [
   { id: "shell-contract", name: "shipped shell obeys the defect-class rules", ...CHECK("check-shell-contract") },
   { id: "rules-not-restated", name: "everything shipped is a trigger, never a rule", ...CHECK("check-rules-not-restated") },
   { id: "rulebook-copy", name: "the rulebook's skills are Dazzer's bytes", ...CHECK("check-rulebook-copy") },
+  { id: "module-shape", name: "Anthropic's directory can read the hooks module", ...CHECK("check-module-shape") },
 
   // What people are told, against what ships.
   { id: "docs-truth", name: "settings and removal steps match the code", ...CHECK("check-docs-truth") },
