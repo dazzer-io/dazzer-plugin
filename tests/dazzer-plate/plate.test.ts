@@ -632,14 +632,12 @@ describe('the reminders module', () => {
 
   test("a desktop chat's first message stops waiting once every connector that may be Dazzer is connected", { options: {} }, async ($, on) => {
     const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, ['recall']), () => said('never'))
-    let entered = false
-    const first = send($, 'Hello').then(() => (entered = true))
-    await new Promise<void>(resolve => setTimeout(resolve, 5))
-    const early = entered
+    const first = send($, 'Hello')
     await runFor(r, DEFAULT_HOLD_MS)
     await first
 
-    expect(early, 'a ready desktop connector held the first message for the whole startup hold').toBe(true)
+    // One look and no other: it did not look again every quarter second through the hold.
+    expect(r.listed(), 'a ready desktop connector held the first message for the whole startup hold').toBe(1)
     expect(r.sent[0]!.context).toEqual([RECALL_LINE])
   })
 
