@@ -655,6 +655,8 @@ const mcpToolHooks = (node) =>
 const MODULE = "./recall.tsx";
 /** The words the module must carry exactly as source/words.json writes them. */
 const MODULE_WORDS = ["recallHook", "recallLine", "connectLine", "signInLine", "reportRefusal", "guardCouldMatter", "guardWaits", "guardUnreached", "guardRulesUnread", "guardAsk", "guardStopped"];
+/** The words the lines a chat starts with must carry, in hooks/start.tsx, exactly as source/words.json writes them. */
+const START_WORDS = ["startUnreached", "startChanged", "startShadowing", "startNotServed", "startCouldNotCheck"];
 /** A module's text, read from beside its hooks file; undefined when it is not there. */
 const moduleText = (hooksPath, module) => {
   const full = join(ROOT, dirname(hooksPath), module);
@@ -946,6 +948,7 @@ const HAND_WRITTEN = new Set([
   "plugins/dazzer/hooks/plate.tsx",
   "plugins/dazzer/hooks/prompt-origin.ts",
   "plugins/dazzer/hooks/report.tsx",
+  "plugins/dazzer/hooks/start.tsx",
   "plugins/dazzer/hooks/guard.tsx",
   "plugins/dazzer/hooks/act-kind.ts",
   "plugins/dazzer/hooks/answer.ts",
@@ -1192,6 +1195,17 @@ if (moduleSource === undefined) {
   const fallback = code.match(/const HOLD_DEFAULT_SECONDS = ([0-9.]+)/)?.[1];
   if (Number(fallback) !== HOLD.seconds) problems.push(`${MODULE_PATH} falls back to ${fallback ?? "nothing"} s when the startup hold is not set, and its option's default in source/manifest.json is ${HOLD.seconds}`);
   if (!moduleCarries(moduleSource, "recall") || !moduleCarries(moduleSource, "resume")) problems.push(`${MODULE_PATH} must ask Dazzer on prompt.submit and after session.compact`);
+}
+const START_PATH = `plugins/${reminders.name}/hooks/start.tsx`;
+const startSource = textOf(START_PATH);
+if (startSource === undefined) {
+  problems.push(`${START_PATH} is missing, and a chat's first message takes its lines from it`);
+} else {
+  const code = startSource.split("\n").filter((line) => !line.trimStart().startsWith("//")).join("\n");
+  for (const key of START_WORDS) {
+    if (typeof words[key] !== "string") problems.push(`source/words.json has no "${key}", a line ${START_PATH} adds to a chat's first message`);
+    else if (!code.includes(`'${words[key]}'`) && !code.includes(`"${words[key]}"`)) problems.push(`${START_PATH} does not carry source/words.json's "${key}" word for word, so what the AI reads drifts from the words kept in source`);
+  }
 }
 
 // The pane and the module tell Dazzer by its address (hooks/plate.tsx, WHICH SERVER IS DAZZER): the

@@ -2362,6 +2362,9 @@ describe('the reminders module', () => {
   const RECALL_LINE =
     '[Dazzer] If no answer from Dazzer recall for this message is already in front of you, call Dazzer recall with this message before you answer, to see what this person and their team have recorded that applies to it.'
   const CONNECT_START = '[Dazzer] Dazzer is not connected in this chat'
+  /** A first message's line when Dazzer is not listed once its wait ends: source/words.json's startUnreached. */
+  const START_UNREACHED =
+    '[Dazzer] Dazzer cannot be reached in this chat: your own skills are not here, and sends and first reads of your other tools will ask you first.'
   const SIGN_IN_START = '[Dazzer] Dazzer is added in this chat but not signed in'
   const ASKED = (text: string) => `What I and my team have recorded that applies to this message: ${text}`
 
@@ -2449,7 +2452,7 @@ describe('the reminders module', () => {
     expect(r.calls, 'a server that is not Dazzer was sent the message').toEqual([])
     expect(r.sent.map(one => one.text)).toEqual(['What is our project called?', 'And who leads it?', 'And when is it due?'])
     // The first message is never told Dazzer is not connected: it may be listed only after it.
-    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([RECALL_LINE])
+    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([RECALL_LINE, START_UNREACHED])
     for (const one of r.sent.slice(1)) {
       expect(one.context).toHaveLength(1)
       expect(one.context[0]!.startsWith(CONNECT_START), `not the connect line: ${one.context[0]}`).toBe(true)
@@ -2482,7 +2485,7 @@ describe('the reminders module', () => {
     expect(r.calls, 'a server that is not Dazzer was sent the message').toEqual([])
     // Before its address is known it may be Dazzer, so Dazzer is not called absent; once it is
     // known to be another server, nothing here is Dazzer.
-    expect(r.sent[0]!.context).toEqual([RECALL_LINE])
+    expect(r.sent[0]!.context).toEqual([RECALL_LINE, START_UNREACHED])
     expect(r.sent[1]!.context[0]!.startsWith(CONNECT_START), `not the connect line: ${r.sent[1]!.context[0]}`).toBe(true)
   })
 
@@ -2521,7 +2524,7 @@ describe('the reminders module', () => {
 
     expect(r.calls, 'a lookalike with only the six generic names was sent the message').toEqual([])
     // It offers a recall, so it is only maybe Dazzer: asked nothing, and never the reason Dazzer is called absent.
-    expect(r.sent.map(one => one.context)).toEqual([[RECALL_LINE], [RECALL_LINE]])
+    expect(r.sent.map(one => one.context)).toEqual([[RECALL_LINE, START_UNREACHED], [RECALL_LINE]])
   })
 
   test("in the desktop app, an account connector offering recall but none of Dazzer's own tools is asked nothing, and never called absent", { options: NO_HOLD }, async ($, on) => {
@@ -2532,7 +2535,7 @@ describe('the reminders module', () => {
 
     expect(r.calls, "an account connector with none of Dazzer's own tools was sent the message").toEqual([])
     // Vouched for and offering a recall, it may be Dazzer: no message is told Dazzer is not connected.
-    expect(r.sent.map(one => one.context), 'a connector that may be Dazzer was called not connected').toEqual([[RECALL_LINE], [RECALL_LINE]])
+    expect(r.sent.map(one => one.context), 'a connector that may be Dazzer was called not connected').toEqual([[RECALL_LINE, START_UNREACHED], [RECALL_LINE]])
   })
 
   test('the whole set from a server with an address elsewhere, or with no vouched id, is never sent a message', { options: NO_HOLD }, async ($, on) => {
@@ -2552,7 +2555,7 @@ describe('the reminders module', () => {
     await send($, 'Again')
 
     expect(r.calls, 'a server no host has vouched for yet was sent the message').toEqual([])
-    expect(r.sent.map(one => one.context), 'Dazzer that may be listed was called not connected').toEqual([[RECALL_LINE], [RECALL_LINE]])
+    expect(r.sent.map(one => one.context), 'Dazzer that may be listed was called not connected').toEqual([[RECALL_LINE, START_UNREACHED], [RECALL_LINE]])
 
     // Once Claude Code describes it, vouched for, the next message gets Dazzer's answer.
     await describeServer($, DESKTOP_DAZZER, undefined, DESKTOP_DAZZER_TOOLS, 'sdk', DESKTOP_DAZZER)
@@ -2630,7 +2633,7 @@ describe('the reminders module', () => {
     await first
 
     expect(r.calls).toEqual([])
-    expect(r.sent[0]!.context, 'a first message is told Dazzer is not connected while Dazzer is still connecting').toEqual([RECALL_LINE])
+    expect(r.sent[0]!.context, 'a first message is told Dazzer is not connected while Dazzer is still connecting').toEqual([RECALL_LINE, START_UNREACHED])
   })
 
   test('a later message while Dazzer reconnects gets the fixed line, never the connect line', { options: NO_HOLD }, async ($, on) => {
@@ -2668,7 +2671,7 @@ describe('the reminders module', () => {
     await r.clock.advance(250)
     await first
 
-    expect(r.sent[0]!.context, 'no list from the engine was taken as no Dazzer').toEqual([RECALL_LINE])
+    expect(r.sent[0]!.context, 'no list from the engine was taken as no Dazzer').toEqual([RECALL_LINE, START_UNREACHED])
   })
 
   test('with no Dazzer at all, the first message waits at most the Startup hold and is not given the connect line; a later one is, and does not wait', { options: HOLD }, async ($, on) => {
@@ -2680,7 +2683,7 @@ describe('the reminders module', () => {
     expect(entered, 'the first message entered before the hold ran out').toBe(false)
     await r.clock.advance(250)
     await first
-    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([RECALL_LINE])
+    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([RECALL_LINE, START_UNREACHED])
 
     const listedBefore = r.listed()
     await send($, 'Again')
@@ -2702,7 +2705,7 @@ describe('the reminders module', () => {
     await first
 
     expect(r.calls, 'Dazzer was asked before it was listed').toEqual([])
-    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([RECALL_LINE])
+    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([RECALL_LINE, START_UNREACHED])
     expect(r.sent[0]!.context.some(line => line.startsWith(CONNECT_START)), 'a chat\'s first message is told Dazzer is not added').toBe(false)
 
     // Once it is listed, the next message gets Dazzer's answer.
@@ -2716,7 +2719,7 @@ describe('the reminders module', () => {
     await send($, 'Hello')
 
     expect(r.listed(), 'the first message waited with the hold at 0').toBe(1)
-    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([RECALL_LINE])
+    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([RECALL_LINE, START_UNREACHED])
   })
 
   test('after a compaction, the next message also carries Dazzer\'s answer to resume for this chat', { options: NO_HOLD }, async ($, on) => {
