@@ -60,6 +60,7 @@ const GATES = [
   { id: "install-parity", name: "printed and rendered install steps agree", ...CHECK("check-install-parity") },
   { id: "readme-discloses", name: "the README says what the module sends, to where and when", ...CHECK("check-readme-discloses") },
   { id: "connection-coverage", name: "every tool has a way to reach the Brain", ...CHECK("check-connection-coverage") },
+  { id: "front-page", name: "the plugin page opens like the org page", ...CHECK("check-front-page") },
 
   // What a stranger can read: Gates runs the shared leak check, pinned, on every change.
   { id: "leak-gate", name: "Gates runs the pinned leak check", ...CHECK("check-leak-gate") },
