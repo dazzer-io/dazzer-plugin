@@ -1,7 +1,21 @@
-# Dazzer
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+  <img src="assets/logo-light.svg" alt="Dazzer" height="48">
+</picture>
 
-Your AI checks your Dazzer Brain before it answers, and saves what you decide so the next chat
-starts from it.
+**Your team's decisions, in the AI tools you already use.**
+
+</div>
+
+Your team settles something in one AI chat, and the next chat never hears about it. Dazzer keeps what you decide, with who said it and when, and your AI checks it before it answers.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/team-memory-dark.svg">
+  <img src="assets/team-memory-light.svg" alt="On Monday in Claude, Maya says every new vendor gets a check before approval, and it is saved to the team's Dazzer. On Thursday in Cursor, Sam asks whether to approve Acme Supplies and hears: not yet, on Monday Maya said every new vendor gets a check before approval.">
+</picture>
+
+**Install:** [Claude](docs/install.md#claude-code) · [Codex](docs/install.md#codex) · [GitHub Copilot](docs/install.md#github-copilot) · [Cursor](docs/install.md#cursor) · [Antigravity](docs/install.md#antigravity) · [Devin](docs/install.md#devin)
 
 A Dazzer Brain is a shared record of what you and your team know and decide: decisions, facts,
 preferences and corrections, kept by Dazzer so the AI tools you work with can read it. You need a
@@ -12,16 +26,6 @@ nothing and says so; it fills as you work.
 
 For people who work in Claude (chat, Cowork and Claude Code), Codex, GitHub Copilot, Cursor,
 Antigravity or Devin.
-
-```mermaid
-flowchart LR
-    Q["You ask"] --> AI["Your AI"]
-    AI -->|"1 checks first"| B[("Your Dazzer Brain")]
-    B -->|"what is recorded"| AI
-    AI --> A["An answer from what you decided"]
-    A -->|"2 you decide something"| S["Your AI saves it"]
-    S --> B
-```
 
 ## What you install
 
@@ -177,3 +181,5 @@ The code is released under the [MIT licence](LICENSE).
 
 The Dazzer name and logo are trademarks of Dazzer. You are welcome to use the name to refer to
 this project, but not in a way that suggests Dazzer endorses you, your product or your service.
+
+<p align="center"><sub>Made by <a href="https://dazzer.io">Dazzer</a> · <a href="https://github.com/dazzer-io">github.com/dazzer-io</a></sub></p>
