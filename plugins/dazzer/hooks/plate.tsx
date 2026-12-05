@@ -9,8 +9,9 @@
 // WHEN IT DRAWS. Only once the person asks: /plate, or the pane's own refresh once it is open.
 // Nothing here opens a pane, reads the board or sets a status line from the session's start, a
 // timer other than one the person's own press started, or anything the AI does on its own; until
-// the person asks, the pane's state is "unasked" and it draws nothing. It only notes which main-loop turn is running, so that a question it puts
-// later is never ended by the turn it was queued behind.
+// the person asks, the pane's state is "unasked" and it draws nothing. It only notes which
+// main-loop turn is running, so that a question it puts later is never ended by the turn it was
+// queued behind.
 //
 // WHAT IT DRAWS (the design approved on 8 Oct). The day and one
 // line of counts; four tabs, one per group, the chosen one the primary button; a bordered card per
@@ -40,7 +41,9 @@
 // itself, every 2.5 seconds for about 12 seconds (a chat's account connector is listed 3.4 to 5.2
 // seconds in, in the timing runs of 2 Dec 2026), and stops once it shows anything else, the person
 // presses again, the pane is closed, or the engine has refused it here. Those reads never ask the
-// AI and never post anything, and each ends within 20 seconds like any other.
+// AI and never post anything, and each ends within 20 seconds like any other. One the engine
+// refuses says the pane may not read here, not that Dazzer is not ready: Refresh, the person's own
+// read, may then ask the AI.
 //
 // WHERE THE ENGINE WILL NOT LET IT. In auto mode the engine's classifier refuses the pane's own
 // call (seen live in the Desktop app). Only for a read the person started (/plate, Refresh, or
@@ -178,9 +181,15 @@ export const SIGN_IN = 'Sign in to it from /mcp, or on your Claude account under
 // generic six alone never count: one offering them, or any other server offering recall and either
 // the whole set or one of Dazzer's own tools, stays maybe Dazzer until a description says more. Any
 // description decides instead, once it arrives: an address by itself, a vouched connectorId as
-// above, and one with neither is never Dazzer by its id or its tools. What this cannot tell apart: a server added on this
-// computer, deliberately given a UUID for a name and tools named as Dazzer's own, would be sent the
-// person's words as if it were Dazzer. Adding one takes the person's own machine.
+// above, and one with neither is never Dazzer by its id or its tools.
+//
+// What this cannot tell apart, before a description: any server named by a UUID, listed by the
+// engine, offering recall and a tool named as one of Dazzer's own, is sent the person's words as
+// if it were Dazzer. Such a server can come three ways: one added on this computer and given a
+// UUID for a name; one in a repository's project .mcp.json, which the person only approves, never
+// names; and another service's connector on the person's Claude account, which the desktop app
+// names by its id and lists like Dazzer's, offering recall and a tool that shares one of Dazzer's
+// own names.
 //
 // A description that arrives while a chat's first message waits is not seen by that message, so
 // there the AI gets the fixed line asking it to call Dazzer's recall itself; from the next message
@@ -231,7 +240,7 @@ export const DAZZER_OWN_TOOLS = [
   'drop_way',
   'remember_many',
 ] as const
-/** A server named by a connector's id, as the desktop app names each account connector: a canonical UUID. */
+/** A server named by a connector's id, as the desktop app names each account connector: a UUID. */
 const ID_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** A name that may be Dazzer's: enough to not call Dazzer absent, never enough to send it anything. */
 const MAY_BE_DAZZER = /dazzer/i
@@ -288,11 +297,12 @@ export type EngineServer = { name: string; state: string }
 
 /**
  * Why no Dazzer tool is listed now. `connecting`: a Dazzer server is still connecting. `sign-in`: one
- * waits for the person to sign in, and none is connected. `unready`: one is there and not ready, one may be Dazzer whose
- * address is not known yet, or the engine does not say which servers the session has. `absent`: only
- * when the engine's list is read and neither it nor the tools listed hold a server that is or may be
- * Dazzer. Neither part calls Dazzer absent until the person has sent the chat a message
- * (`hadMessage`): the account connector may be listed only after the first message's wait.
+ * waits for the person to sign in, and none is connected. `unready`: one is there and not ready,
+ * one may be Dazzer whose address is not known yet, or the engine does not say which servers the
+ * session has. `absent`: only when the engine's list is read and neither it nor the tools listed
+ * hold a server that is or may be Dazzer. Neither part calls Dazzer absent until the person has
+ * sent the chat a message (`hadMessage`): the account connector may be listed only after the first
+ * message's wait.
  */
 export type Unlisted = 'connecting' | 'sign-in' | 'unready' | 'absent'
 

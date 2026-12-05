@@ -32,9 +32,10 @@
 // recall is not listed, the module reads the engine's own list of the session's servers. A Dazzer
 // server still connecting, or one whose address is not known yet, or no list from the engine at all,
 // gets the fixed line asking the AI to ask Dazzer itself; one waiting for a sign-in, with no other
-// Dazzer connected, gets a line telling the AI to ask the person to sign in. Only on a message after the chat's first, when the
-// engine's list is read and neither it nor the chat's tools hold a server that is or may be Dazzer,
-// does it add the line saying Dazzer is not connected and how the person connects it.
+// Dazzer connected, gets a line telling the AI to ask the person to sign in. Only on a message
+// after the chat's first, when the engine's list is read and neither it nor the chat's tools hold
+// a server that is or may be Dazzer, does it add the line saying Dazzer is not connected and how
+// the person connects it.
 //
 // THE FIRST MESSAGE. Claude Code lists the account connector only seconds after a chat starts: in
 // the timing runs of 2 Dec 2026 it connected 2.4 to 3.6 s in and was listed 1.0 to 1.6 s after that,
@@ -600,12 +601,13 @@ function limit($: EngineInterface): { late: Promise<'late'>; cancel: () => void 
  *
  * A read the person started tries the board every time. One a track started does not run while a
  * person's read is on its way, nor at all once the engine has refused the pane in this session, so
- * refusals never pile up. When the engine refuses, only a read the person started acts on it: the
- * classifier's refusal asks the AI, any other says the pane may not read here. Any other read
- * keeps what the pane shows.
+ * refusals never pile up. When the engine refuses a read the person started, the classifier's
+ * refusal asks the AI, and any other says the pane may not read here. A read a track started keeps
+ * what the pane shows.
  *
  * A read the person started that finds Dazzer not ready looks again by itself (`again` times left),
- * as a read of its own ('again'), which never asks the AI.
+ * as a read of its own ('again'), which never asks the AI: refused, it says the pane may not read
+ * here.
  */
 async function readPlate($: EngineInterface, by: 'person' | 'ai' | 'again', again = by === 'person' ? AGAIN_TIMES : 0): Promise<void> {
   if (by === 'ai' && (personReads > 0 || (await read($, refusedHere)))) return
@@ -634,10 +636,12 @@ async function readPlate($: EngineInterface, by: 'person' | 'ai' | 'again', agai
     await update($, view, (current): PlateView => ({ kind: 'failed', last: lastOf(current) }))
   } else if (found.kind === 'plate') {
     await show($, found.plate, found.server, found.named)
-  } else if (found.kind === 'refused') {
-    if (by === 'person') await askTheAI($, theQuestion())
-  } else if (found.kind === 'blocked') {
-    if (by === 'person') await update($, view, (current): PlateView => ({ kind: 'blocked', last: lastOf(current) }))
+  } else if (found.kind === 'refused' && by === 'person') {
+    await askTheAI($, theQuestion())
+  } else if (found.kind === 'refused' || found.kind === 'blocked') {
+    // A re-read of the pane's own that is refused says the pane may not read here, rather than
+    // leave it saying not ready; it asks no one. Refresh, the person's own read, may.
+    if (by !== 'ai') await update($, view, (current): PlateView => ({ kind: 'blocked', last: lastOf(current) }))
   } else if (found.kind === 'unready') {
     const signIn = found.signIn
     await update($, view, (): PlateView => ({ kind: 'unready', signIn }))
