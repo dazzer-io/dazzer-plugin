@@ -130,10 +130,10 @@ tail ~/.claude/plugins/data/dazzer-dazzer/capture/receipts.jsonl
 **Not yet confirmed:** that the plugin's module asks the connector on your Claude account in the
 desktop app (only the test kit has run it, on Claude Code 2.1.326); how long the first message's
 wait takes in the desktop app (timed only in terminal chats:
-[the timing runs](how-it-works.md#the-first-message-of-a-chat)); that Claude Code asks for no second sign-in; whether Claude Code asks you
-to approve the plugin before it runs; whether adding the plugin asks you to confirm its options; and
-that the retired plugins are removed on their own. The checks under
-[Check it worked](#check-it-worked) show what reached your AI.
+[the timing runs](how-it-works.md#the-first-message-of-a-chat)); that Claude Code asks for no
+second sign-in; whether Claude Code asks you to approve the plugin before it runs; whether adding
+the plugin asks you to confirm its options; and that the retired plugins are removed on their own.
+The checks under [Check it worked](#check-it-worked) show what reached your AI.
 
 ## Claude chat apps
 

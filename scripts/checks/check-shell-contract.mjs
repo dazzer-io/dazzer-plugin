@@ -46,7 +46,7 @@ const RULES = [
     check(all, findings, file) {
       const body = all.map((l) => l.text).join("\n");
       // Functions whose whole job is to return a value of the right shape or a fallback.
-      const VALIDATORS = /\b(whole_number|setting|require_int|validated)\b/;
+      const VALIDATORS = /\b(whole_number|require_int|validated)\b/;
       // Only comparisons matter here: that is where a malformed value stops being inert
       // and starts producing the opposite of the intended behaviour.
       const NUMERIC_TEST = /-(lt|gt|le|ge|eq|ne)\b/;

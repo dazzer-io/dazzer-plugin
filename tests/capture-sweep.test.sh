@@ -88,9 +88,11 @@ is_valid_tap() {
 # script should have written, for cases where firing is not the thing in question. Set
 # EXPECT_ENVELOPE / FORBID_ENVELOPE to pin which words a fired prompt carries, for the
 # cases whose whole point is which envelope a tool receives. Set EXPECT_EXACT to pin every
-# byte a fired prompt prints, for the cases that hold each host's words.
+# byte a fired prompt prints, for the cases that hold each host's words. Set EXPECT_RECEIPT to
+# name words the run log must carry, for a quiet case whose only trace is that line.
 GROUP=""
 EXPECT_STATE=""
+EXPECT_RECEIPT=""
 EXPECT_ENVELOPE=""
 FORBID_ENVELOPE=""
 EXPECT_EXACT=""
@@ -149,6 +151,11 @@ case_run() {
   if [ -n "$EXPECT_STATE" ] && [ ! -f "$sandbox/data/capture/$EXPECT_STATE" ]; then
     wrote="$(find "$sandbox/data" -type f 2>/dev/null | head -1)"
     problems="$problems; expected to record against $EXPECT_STATE, recorded ${wrote##*/}"
+  fi
+
+  # 6. said why in the run log, where that is the point
+  if [ -n "$EXPECT_RECEIPT" ] && ! grep -qF "$EXPECT_RECEIPT" "$sandbox/data/capture/receipts.jsonl" 2>/dev/null; then
+    problems="$problems; the run log has no line carrying $EXPECT_RECEIPT"
   fi
 
   if [ -z "$problems" ]; then
@@ -381,6 +388,17 @@ case_run "pretty-printed-message" fire \
 
 mkdir -p "$ROOT/case-cannot-record/data/capture/b1.last"
 case_run "cannot-record" silent "$(payload b1 "$BIG")"
+
+# --- a plugin folder missing its shared reader: quiet, and the run log says why ------------
+# Without scripts/hook-input.sh the message cannot be read, so nothing is tapped; the run log
+# still gets its line, or an install that never fires could not say so.
+NO_READER="$ROOT/plugin-without-reader"
+cp -R "$PLUGIN" "$NO_READER" && rm -f "$NO_READER/scripts/hook-input.sh"
+mkdir -p "$ROOT/case-no-shared-reader/data/capture"
+WITH_READER="$PLUGIN"
+PLUGIN="$NO_READER" EXPECT_RECEIPT='"status":"quiet","reason":"no-shared-reader"'
+case_run "no-shared-reader" silent "$(payload n1 "$BIG")"
+PLUGIN="$WITH_READER" EXPECT_RECEIPT=""
 
 # --- each host's own command, with only that host's own root -------------------
 # Every case above hands the script its folder. A host does not always: Cursor sets only its own

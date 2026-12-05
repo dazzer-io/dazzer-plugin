@@ -33,21 +33,6 @@ RECEIPTS="$STATE_DIR/receipts.jsonl"
 TOOL="${DAZZER_TOOL:-claude-code}"
 VERSION="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json" 2>/dev/null | head -1)"
 
-INPUT="$(cat 2>/dev/null | head -c "$MAX_INPUT_BYTES")"
-[ -z "$INPUT" ] && exit 0
-
-[ -r "${CLAUDE_PLUGIN_ROOT}/scripts/hook-input.sh" ] || exit 0
-# shellcheck source=/dev/null
-. "${CLAUDE_PLUGIN_ROOT}/scripts/hook-input.sh"
-
-# A transcript we are willing to read: an existing regular file, named absolutely.
-fence_path() {
-  case "$1" in
-    /*) [ -f "$1" ] && printf '%s' "$1" ;;
-    *) : ;;
-  esac
-}
-
 # The run log: timing, outcome and version only, never conversation, so an install that never fires
 # can say so.
 receipt() { # status, reason
@@ -60,6 +45,25 @@ receipt() { # status, reason
   printf '{"at":"%s","mechanism":"capture","tool":"%s","version":"%s","status":"%s","reason":"%s"}\n' \
     "$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)" "$TOOL" "$VERSION" "$1" "$2" >> "$RECEIPTS" 2>/dev/null
   return 0
+}
+
+INPUT="$(cat 2>/dev/null | head -c "$MAX_INPUT_BYTES")"
+[ -z "$INPUT" ] && exit 0
+
+# Without the shared reader the message cannot be read: stay quiet, but say why in the run log.
+if [ ! -r "${CLAUDE_PLUGIN_ROOT}/scripts/hook-input.sh" ]; then
+  receipt quiet "no-shared-reader"
+  exit 0
+fi
+# shellcheck source=/dev/null
+. "${CLAUDE_PLUGIN_ROOT}/scripts/hook-input.sh"
+
+# A transcript we are willing to read: an existing regular file, named absolutely.
+fence_path() {
+  case "$1" in
+    /*) [ -f "$1" ] && printf '%s' "$1" ;;
+    *) : ;;
+  esac
 }
 
 # Which moment this is. With the person's next message the words ride along with what they typed and
