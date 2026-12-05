@@ -19,9 +19,8 @@
  * AND NOW IT ALSO READS WORDS. The package ships the rulebook itself, as skills copied byte for
  * byte from Dazzer's export (source/rulebook/, held by check-rulebook-copy.mjs). Those copies are
  * the rules; every other file under plugins/ is a trigger, and none may repeat seven words in a row
- * of a rulebook skill: the server's own measure (packages/graph/src/mcp/__tests__/no-rule-said-
- * outside-the-rulebook.test.ts in the product): case, punctuation, markdown and backticks taken
- * away, a run is seven words both carry.
+ * of a rulebook skill: the server's own measure (its no-rule-said-outside-the-rulebook test in the
+ * product): case, punctuation, markdown and backticks taken away, a run is seven words both carry.
  *
  * WHAT IT CANNOT REACH, said here rather than discovered later. It sees structure and borrowed
  * phrases. A rule restated in other words, as one flowing paragraph with no heading and no list,

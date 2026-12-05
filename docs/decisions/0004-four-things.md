@@ -14,15 +14,15 @@ compaction, the save reminder, Dazzer's seven rulebook skills, and the plate pan
 its timers and its drawing, about 2,000 of the 2,230 lines of hook code, with eight hook events,
 six of the README's sends, an option, a help section and most of the module's tests.
 
-Ben's ruling (D130, 5 Dec 2026): the panel was a product nobody used, and the plugin should be
+Dazzer's decision (5 Dec 2026): the panel was a product nobody used, and the plugin should be
 simple and efficient, doing only what Dazzer needs.
 
 A second fault sat in the check itself. The Claude desktop app names each account connector by its
 id and never describes a deferred tool, so its Dazzer is often listed with only `recall` loaded, or
 none of its tools. The module judged such a connector "other", found no Dazzer, and told the AI on
-every message after the first that Dazzer was not connected, in a chat where it worked. D129 had
-tried to cure the desktop app by sending the person's words to any id-named server the engine listed
-that offered `recall` and a tool named as one of Dazzer's own, before any description; that cure
+every message after the first that Dazzer was not connected, in a chat where it worked. An earlier
+fix had tried to cure the desktop app by sending the person's words to any id-named server the
+engine listed that offered `recall` and a tool named as one of Dazzer's own, before any description; that cure
 needed a disclosed risk, a lookalike under such a name being sent what Dazzer is sent, and it still
 missed the connector with only `recall` loaded.
 
@@ -44,9 +44,9 @@ Plugin 1.2 keeps four things, and cuts the rest:
   (unless its description vouches it as Dazzer): the message gets the fixed line asking the AI to
   call Dazzer recall itself, never the line saying Dazzer is not connected. A chat's first message
   stops waiting once every such connector the engine lists, and no other Dazzer, is connected.
-- **The plugin calls only a Dazzer it positively knows** (D131): by its address, the account
+- **The plugin calls only a Dazzer it positively knows**: by its address, the account
   connector's name, or a description in which the host vouches for its id and which offers Dazzer's
-  own tools. D129's direct ask of an undescribed id-named server is dropped, and the lookalike text
+  own tools. The earlier fix's direct ask of an undescribed id-named server is dropped, and the lookalike text
   with it: no connection is ever sent the person's words because of its name's shape.
 - **The pick-up waits for Dazzer.** A compaction is remembered until a message finds Dazzer,
   rather than being consumed by a message sent while Dazzer was not listed. That message asks

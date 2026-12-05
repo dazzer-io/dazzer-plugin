@@ -5,14 +5,12 @@ Written by `node scripts/generate.mjs` from `source/directory.json`. Change that
 Submit from the developer portal, https://claude.ai/directory/manage. Each answer below is either filled in, with where it came from, or marked **Yours to give** with the question it needs.
 There are two submissions, the connector first, then the plugin. Each section below is one step of the portal, with the portal's own words first.
 
-## What you still give (24)
+## What you still give (22)
 
-- **Claude account the listings sit on**: Are you signed in to the portal on the company Claude account D96 names, not a personal one? The address is not written here because this repository is public.
+- **Claude account the listings sit on**: Are you signed in to the portal on the company Claude account the listings belong to, not a personal one? The address is not written here because this repository is public.
 - **One-liner**: What one sentence, up to 200 characters, says what Dazzer does for someone who adds it?
 - **Description**: What description, up to 2,000 characters, goes on the detail card? Anthropic can't edit it once written.
 - **Categories**: Which one to five of the portal's categories does Dazzer belong in? The portal shows the list.
-- **What the privacy page says about the connection**: https://dazzer.io/privacy does not yet mention AI apps or the connection. What should it say about what an AI app sends to Dazzer, what Dazzer keeps, for how long, and who it is shared with?
-- **Support contact**: Which email address or page do people use to get help with Dazzer?
 - **Icon**: Will you upload plugins/dazzer/.claude-plugin/icon.png, Dazzer's app icon as a 1024 px square PNG, as the icon here? The connector listing (https://claude.ai/directory/manage) takes it by upload, and the plugin listing takes the same file from the plugin's plugin.json, which names it; the plugin's first save or submission in the portal fixes its icon, and changing the file later does not change it.
 - **URL slug**: What is the listing page's slug? It is permanent once published.
 - **Primary use cases**: Which uses lead the listing (for example asking what is known before answering, saving what settles, tracking work)?
@@ -58,7 +56,7 @@ The publish page: "For your own product, make two submissions: the server as an 
 
 > Your server's tools, prompts, and resources sync automatically from the connected server, grouped by whether their annotations declare them read-only or write. If any tools are flagged for missing titles or annotations, fix them on your server before submitting.
 
-These are the 40 tools a customer's AI sees, read from the server's `packages/graph/src/mcp/tool-wording.ts`. Each needs a title and a read-only or destructive mark on the server, or the portal flags it.
+These are the 40 tools a customer's AI sees, read from the server's own wording file. Each needs a title and a read-only or destructive mark on the server, or the portal flags it.
 
 | Tool | Title |
 | --- | --- |
@@ -116,8 +114,10 @@ These are the 40 tools a customer's AI sees, read from the server's `packages/gr
   _From: the live connect page_
 - **Privacy policy URL**: https://dazzer.io/privacy  
   _From: the live privacy page_
-- **What the privacy page says about the connection**: **Yours to give.** https://dazzer.io/privacy does not yet mention AI apps or the connection. What should it say about what an AI app sends to Dazzer, what Dazzer keeps, for how long, and who it is shared with?
-- **Support contact**: **Yours to give.** Which email address or page do people use to get help with Dazzer?
+- **What the privacy page says about the connection**: You choose which AI apps, assistants or agents to connect to Dazzer. A connected tool sends Dazzer what it asks Dazzer to find or save, and receives our answer. If you use the Dazzer plugin in Claude Code, the plugin also sends Dazzer each message you write, before your AI answers it, to ask what Dazzer knows that applies, and, after Claude Code shortens a long chat, that chat’s id, so your AI can pick up where it stood. It sends these only through your own Dazzer connection, signed in as you, and nothing to any other connection. Each such message is handled as a search, so the search-learning rule below applies to it. Beyond these messages, Dazzer does not read the tool’s chat history, its own memory or your other files. What the tool and its model provider do with your conversation is governed by their own terms, not by this policy. Disconnecting a tool stops it from reaching Dazzer. What it already saved stays in Dazzer until you delete it.  
+  _From: the live privacy page, https://dazzer.io/privacy, its section "AI apps and tools you connect", quoted as read on 5 Dec 2026_
+- **Support contact**: support@dazzer.io  
+  _From: the contact address the live privacy page, https://dazzer.io/privacy, gives_
 - **Icon**: **Yours to give.** Will you upload plugins/dazzer/.claude-plugin/icon.png, Dazzer's app icon as a 1024 px square PNG, as the icon here? The connector listing (https://claude.ai/directory/manage) takes it by upload, and the plugin listing takes the same file from the plugin's plugin.json, which names it; the plugin's first save or submission in the portal fixes its icon, and changing the file later does not change it.
 - **URL slug**: **Yours to give.** What is the listing page's slug? It is permanent once published.
 
@@ -228,3 +228,4 @@ The publish page: "then the plugin bundle whose skills teach Claude how to use i
 - https://claude.com/docs/plugins/pre-submission-checklist (read 2026-12-01)
 - https://claude.com/docs/directory/publish.md (read 2026-12-01)
 - https://claude.com/docs/plugins/submit.md (read 2026-12-01)
+- https://dazzer.io/privacy (read 2026-12-05)

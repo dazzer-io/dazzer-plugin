@@ -22,7 +22,7 @@ permissions: {}
 
 jobs:
   engineer-review:
-    uses: dazzer-io/.github/.github/workflows/engineer-review.yml@e3a419d50cd4dc87adfd75ba6ee823232f4aa8f3 # dazzer-io/.github main, 19 Nov 2026
+    uses: dazzer-io/.github/.github/workflows/engineer-review.yml@4fb7be104b0792ae457587e21cd293014590efac # dazzer-io/.github main, 5 Dec 2026
     permissions:
       contents: read
       statuses: write

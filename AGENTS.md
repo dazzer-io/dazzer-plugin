@@ -58,10 +58,11 @@ message. Everything under `plugins/` ships to every user, and this repository is
 ## How a change ships
 
 1. Open a pull request. CI runs the three lines above, shell lint, a workflow audit, the shared
-   workflow lint and the shared leak check.
-2. The pull request also carries a required check named **Engineer review**. It stays pending
-   until someone allowed to merge has reviewed that exact commit, by commenting `reviewed` or
-   approving; a new push starts it pending again.
+   workflow lint and the shared leak check, all in the one job named **Gates**, the one required
+   check on `main`.
+2. **Engineer review** is a status set on every pull request, and `main` does not require it. It
+   stays pending until someone allowed to merge has reviewed that exact commit, by commenting
+   `reviewed` or approving; a new push starts it pending again.
 3. Changes meant to reach people bump the version in `source/manifest.json`, then run the
    generator. An installed copy changes only when the version does, so without a bump a fix
    reaches nobody who already installed it.

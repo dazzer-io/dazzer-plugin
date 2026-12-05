@@ -12,8 +12,7 @@
  * It also writes docs/submission/anthropic.md, the page the directory submission is made from, from
  * source/directory.json, and refuses an answer there that is empty and not marked as the owner's to
  * give, one over the portal's length, or a tool list that differs from the server's own wording file
- * (found through DAZZER_TOOL_WORDING or a server checkout beside this repository; absent, the result
- * says the list was not compared).
+ * (found through DAZZER_TOOL_WORDING; unset, the result says the list was not compared).
  *
  * Either way it also fails on a file under plugins/ that nobody writes, and on generated files that
  * break what a host needs: the reminders tools.manifest.json promises each tool, the keys each host
@@ -248,7 +247,7 @@ const PLANTS = [
   ["a listing path that is not there", "source/manifest.json", swap('"./hooks/cursor.json"', '"./hooks/cursr.json"'), "points at ./hooks/cursr.json"],
   ["a plugin name that leaves plugins/", "source/manifest.json", swap('"name": "dazzer-antigravity"', '"name": "../antigravity"'), 'plugin name "../antigravity"'],
   ["a directory answer that is empty", "source/directory.json", directoryField("documentation", (field) => (field.value = "")), "a directory answer is empty and not marked as the owner's to give: documentation"],
-  ["a directory answer with neither an answer nor the owner's question", "source/directory.json", directoryField("support", (field) => delete field.owner), "a directory answer is empty and not marked as the owner's to give: support"],
+  ["a directory answer with neither an answer nor the owner's question", "source/directory.json", directoryField("slug", (field) => delete field.owner), "a directory answer is empty and not marked as the owner's to give: slug"],
   ["a directory answer marked as the owner's with no question", "source/directory.json", directoryField("icon", (field) => (field.owner = " ")), "icon is marked as the owner's to give with no question"],
   ["a server name over its length", "source/directory.json", directoryField("name", (field) => (field.value = "D".repeat(101))), "name is 101 characters, over the portal's 100"],
   ["a one-liner over its length", "source/directory.json", directoryField("oneLiner", (field) => { delete field.owner; field.value = "D".repeat(201); field.source = "invented"; }), "oneLiner is 201 characters, over the portal's 200"],
@@ -1080,7 +1079,7 @@ for (const tool of tools.tools) {
   }
 }
 
-// Every tool adds Dazzer by its address in the tool itself (D114), so every step that adds it gives
+// Every tool adds Dazzer by its address in the tool itself (docs/decisions/0003), so every step that adds it gives
 // connection.url: a command holds the address, and a step chosen in a tool's own screens names it.
 const ADDRESS_NAMED = "the address in connection.url";
 for (const [id, step] of Object.entries(tools.installConnection?.byTool ?? {})) {
@@ -1121,8 +1120,8 @@ if (settingsText !== undefined && !settingsText.replace(/\s+/g, " ").includes(ho
 // (2.D), must not direct Claude to pull behavioral instructions from an outside source (2.F), and must
 // not hold hidden instructions (2.G). A fixed list, the same phrasings Dazzer's own rulebook check
 // refuses in every skill (dazzer: scripts/checks/check-harness-content.mjs, FORBIDDEN_PHRASINGS), so
-// a refusal is never arguable and a rewording that keeps the meaning without the phrasing passes
-// (D112, D121). It reads every reminder string, the save reminder's envelopes in capture-sweep.sh,
+// a refusal is never arguable and a rewording that keeps the meaning without the phrasing passes.
+// It reads every reminder string, the save reminder's envelopes in capture-sweep.sh,
 // and every skill the plugins ship, by its description and body.
 const FORBIDDEN_PHRASINGS = [
   { why: "names a rulebook record by key, a place to fetch rules from (2.F)", pattern: /(?<![\w.])(?:brain|figure)\.[a-z][\w-]*\.[a-z][\w.-]*/i },
@@ -1219,12 +1218,11 @@ const SUBMISSION_PAGE = "docs/submission/anthropic.md";
 const LISTING_LIMITS = { name: 100, oneLiner: 200, description: 2000 };
 const CATEGORIES = { min: 1, max: 5 };
 /**
- * Where the server's own wording file is read from, first found wins: DAZZER_TOOL_WORDING, then a
- * checkout of the server repository beside this one (../dazzer, or ../_integration-dazzer, where
- * the machine that builds a release keeps its copy). Absent, the tool list is not compared, and the
- * result says so rather than passing quietly.
+ * The server's own wording file is read from DAZZER_TOOL_WORDING alone: where it sits in the server's
+ * repository is that repository's business, and this public one does not name it. Unset or missing,
+ * the tool list is not compared, and the result says so rather than passing quietly.
  */
-const wordingCandidates = (path) => [process.env.DAZZER_TOOL_WORDING, join(ROOT, "..", "dazzer", path), join(ROOT, "..", "_integration-dazzer", path)].filter(Boolean);
+const WORDING_FILE = process.env.DAZZER_TOOL_WORDING;
 let wordingNote = "";
 const directory = existsSync(join(ROOT, DIRECTORY)) ? parse(DIRECTORY, readFileSync(join(ROOT, DIRECTORY), "utf8")) : (problems.push(`${DIRECTORY} is missing`), {});
 const filled = (value) => (Array.isArray(value) ? value.length > 0 && value.every(filled) : typeof value === "string" && value.trim() !== "");
@@ -1252,11 +1250,11 @@ for (const id of [...Object.keys(LISTING_LIMITS), "categories"]) if (!ids.has(id
 // ones that are Dazzer's own, each with its title.
 const wording = directory.tools?.wording ?? {};
 const listedTools = Array.isArray(directory.tools?.customer) ? directory.tools.customer : (problems.push(`${DIRECTORY}: tools.customer must list the customer tools`), []);
-const wordingFile = typeof wording.path === "string" ? wordingCandidates(wording.path).find((path) => existsSync(path)) : undefined;
-if (typeof wording.path !== "string" || typeof wording.customerToolsEndAt !== "string") {
-  problems.push(`${DIRECTORY}: tools.wording must name the server's wording file and the line its customer tools end at`);
+const wordingFile = WORDING_FILE && existsSync(WORDING_FILE) ? WORDING_FILE : undefined;
+if (typeof wording.customerToolsEndAt !== "string") {
+  problems.push(`${DIRECTORY}: tools.wording must name the line the server's wording file ends its customer tools at`);
 } else if (wordingFile === undefined) {
-  wordingNote = `; tool list NOT compared: ${wording.path} is not beside this repository (set DAZZER_TOOL_WORDING)`;
+  wordingNote = `; tool list NOT compared: set DAZZER_TOOL_WORDING to the server's wording file`;
 } else {
   const text = readFileSync(wordingFile, "utf8");
   const start = text.indexOf("export const TOOL_WORDING = {");
@@ -1277,7 +1275,7 @@ if (typeof wording.path !== "string" || typeof wording.customerToolsEndAt !== "s
           `missing: ${[...want].filter((t) => !have.has(t)).join(", ") || "none"}; not on the server: ${[...have].filter((t) => !want.has(t)).join(", ") || "none"}` +
           `${[...want].every((t) => have.has(t)) && [...have].every((t) => want.has(t)) ? "; the order differs" : ""}`,
       );
-    } else wordingNote = `; ${named.length} customer tools match ${wording.path}`;
+    } else wordingNote = `; ${named.length} customer tools match the server's wording file`;
   }
 }
 
@@ -1310,7 +1308,7 @@ const submissionPage = (doc) => {
       lines.push("", `### ${n + 1}.${i + 1} ${step.step}`, "", `> ${step.says}`, "");
       for (const field of step.fields ?? []) lines.push(answer(field));
       if (step.tools) {
-        lines.push(`These are the ${listedTools.length} tools a customer's AI sees, read from the server's \`${wording.path}\`. Each needs a title and a read-only or destructive mark on the server, or the portal flags it.`, "");
+        lines.push(`These are the ${listedTools.length} tools a customer's AI sees, read from the server's own wording file. Each needs a title and a read-only or destructive mark on the server, or the portal flags it.`, "");
         lines.push("| Tool | Title |", "| --- | --- |", ...listedTools.map((tool) => `| \`${tool.name}\` | ${tool.title} |`));
       }
       if ((step.fields ?? []).length === 0 && !step.tools) lines.push("Nothing to type: check what the earlier steps hold, then submit.");

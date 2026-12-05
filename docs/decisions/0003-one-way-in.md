@@ -49,8 +49,8 @@ How does every person reach Dazzer one way, in every tool, with no error shown t
 
 ## Decision Outcome
 
-Chosen option: 3. Dazzer decided on 2 Dec 2026 to retire every second way into Dazzer at once
-(recorded internally as D113), and to remove Dazzer Connect for every tool (D114).
+Chosen option: 3. Dazzer decided on 2 Dec 2026 to retire every second way into Dazzer at once,
+and to remove Dazzer Connect for every tool.
 
 - **The store offers one Dazzer plugin**, `dazzer`, and Antigravity's format piece,
   `dazzer-antigravity`. `dazzer-connect` and `dazzer-plate` leave it. `source/manifest.json` keeps

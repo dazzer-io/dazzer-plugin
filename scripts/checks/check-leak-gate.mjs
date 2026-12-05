@@ -26,7 +26,7 @@ const SHARED = "dazzer-io/.github";
 const ACTION = `${SHARED}/leak-check`;
 const REVIEW_CALL = `${SHARED}/.github/workflows/engineer-review.yml`;
 /** The shared .github's commit every pin here names. */
-const PIN = "e3a419d50cd4dc87adfd75ba6ee823232f4aa8f3";
+const PIN = "4fb7be104b0792ae457587e21cd293014590efac";
 const MISSING = "no pinned leak check in Gates";
 const NO_LINT = "no pinned workflow lint in Gates";
 const NO_REVIEW = "no pinned engineer review";

@@ -177,7 +177,8 @@ privately.
 
 The code is released under the [MIT licence](LICENSE).
 
-The Dazzer name and logo are trademarks of Dazzer. You are welcome to use the name to refer to
-this project, but not in a way that suggests Dazzer endorses you, your product or your service.
+The Dazzer name, the logo and `plugins/dazzer/.claude-plugin/icon.png` are trademarks of Dazzer
+Ltd. and are not licensed under MIT. You are welcome to use the name to refer to this project, but
+not in a way that suggests Dazzer endorses you, your product or your service.
 
 <p align="center"><sub>Made by <a href="https://dazzer.io">Dazzer</a> · <a href="https://github.com/dazzer-io">github.com/dazzer-io</a></sub></p>
