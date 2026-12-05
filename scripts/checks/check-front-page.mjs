@@ -24,14 +24,18 @@ const HEADLINE = "**Your team's decisions, in the AI tools you already use.**";
 const TOP_END = "## What you install";
 const FOOTER =
   '<p align="center"><sub>Made by <a href="https://dazzer.io">Dazzer</a> · <a href="https://github.com/dazzer-io">github.com/dazzer-io</a></sub></p>';
-/** What a picture served from this repository may not hold: anything that runs, links or fetches. */
+/**
+ * What a picture served from this repository may not hold: anything that runs, links or fetches.
+ * Read across the whole text, since an attribute may open a line of its own.
+ */
 const UNSAFE_SVG = [
-  [/<script/i, "<script"],
-  [/\son[a-z]+\s*=/i, "an on*= attribute"],
-  [/href/i, "href"],
-  [/url\(/i, "url("],
-  [/@import/i, "@import"],
-  [/data:/i, "data:"],
+  [/chatgpt/gi, "the name ChatGPT (the plugin does not work there)"],
+  [/<script/gi, "<script"],
+  [/(^|\s)on[a-z]+\s*=/gim, "an on*= attribute"],
+  [/href/gi, "href"],
+  [/url\(/gi, "url("],
+  [/@import/gi, "@import"],
+  [/data:/gi, "data:"],
 ];
 
 /** A <picture> whose dark source and light image are the two named files. */
@@ -69,7 +73,7 @@ runGate({
       say(README, "the team-memory picture is not shown in both themes (assets/team-memory-dark.svg, assets/team-memory-light.svg)");
 
     for (const { n, text: line } of lines(text)) {
-      for (const m of line.matchAll(/assets\/[\w./-]+/g)) {
+      for (const m of line.matchAll(/(?<![\w./-])assets\/[\w./-]*\w/g)) {
         if (!exists(join(REPO_ROOT, m[0]))) say(README, `names ${m[0]}, which does not exist`, n);
       }
     }
@@ -97,10 +101,11 @@ runGate({
     const svgs = exists(ASSETS) ? readdirSync(ASSETS).filter((f) => f.endsWith(".svg")) : [];
     for (const name of svgs) {
       const file = join(ASSETS, name);
-      for (const { n, text: line } of lines(read(file))) {
-        if (/chatgpt/i.test(line)) say(file, "the picture names ChatGPT, where the plugin does not work", n);
-        for (const [pattern, what] of UNSAFE_SVG) {
-          if (pattern.test(line)) say(file, `the picture holds ${what}, which a picture served from this repository may not`, n);
+      const svg = read(file);
+      for (const [pattern, what] of UNSAFE_SVG) {
+        for (const m of svg.matchAll(pattern)) {
+          const at = m.index + (m[1]?.length ?? 0);
+          say(file, `the picture holds ${what}, which a picture served from this repository may not`, svg.slice(0, at).split("\n").length);
         }
       }
     }
