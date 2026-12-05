@@ -195,7 +195,7 @@ describe('how a skill was opened', () => {
 })
 
 describe('what a chat loaded', () => {
-  test('the first message reports the load and the opens waiting, each with its chat, once it has gone on', { options: NO_PLATE }, async ($, on) => {
+  test('the first message reports the load before it goes on, and the opens waiting once it has, each with its chat', { options: NO_PLATE }, async ($, on) => {
     const w = world(on)
     await $.session.start(STARTED)
     const started = new Date(w.clock.now()).toISOString()
@@ -203,13 +203,13 @@ describe('what a chat loaded', () => {
     // The report goes late: the chat started a minute before its first message.
     await w.clock.advance(60_000)
     await send($, 'Hello')
-    expect(reported(w), `${WRONG}: a report went before the message had gone on`).toEqual([])
+    expect(reported(w).map(one => one.kind), `${WRONG}: a report other than the load went before the message had gone on`).toEqual(['chat_loaded'])
     await settle(w)
     const sent = reported(w)
-    expect(sent.map(one => one.kind), NOT_QUEUED).toEqual(['skill_opened', 'chat_loaded'])
+    expect(sent.map(one => one.kind), NOT_QUEUED).toEqual(['chat_loaded', 'skill_opened'])
     for (const one of sent) expect(one.session_hash, `${WRONG}: an event without its chat`).toBe(HASH['chat-7f3a'])
     expect(new Set(sent.map(one => one.event_key)).size, `${WRONG}: two events share a key`).toBe(2)
-    const load = sent[1]!
+    const load = sent[0]!
     expect(load, WRONG).toEqual({
       kind: 'chat_loaded',
       event_key: load.event_key,
@@ -294,7 +294,7 @@ describe('sending the reports', () => {
     await settle(w)
     expect(w.calls, WRONG).toEqual([])
     w.tools = DAZZER
-    expect((await waiting($, w)).map(one => one.kind), `${WRONG}: the reports were let go`).toEqual(['chat_loaded'])
+    expect((await waiting($, w)).map(one => one.kind), `${WRONG}: the reports were let go`).toEqual(['chat_loaded', 'notice_shown'])
   })
 
   test('a Dazzer without computer_report gets nothing, and what waited is let go', { options: NO_PLATE }, async ($, on) => {

@@ -138,6 +138,16 @@ in a chat a Dazzer not listed yet cannot be told from none, a chat without any D
 waits the whole hold on its first message. The hold only waits; it sends nothing. To change it, see
 [Settings](#settings).
 
+That first message also says, in one line, that Dazzer cannot be reached in this chat: your own
+skills are not here, and sends and first reads of your other tools will ask you first. The plugin
+notes that the line was shown and tells Dazzer once it answers, once a chat. When Dazzer is listed,
+the report of what the chat loaded goes with the first message, beside the question to recall and
+waiting no longer than it, and Dazzer's answer adds at most three lines: the skills changed since
+your last chat, or, in place of that line, that your rules could not be read; where your own version
+of one of Dazzer's skills stands in for Dazzer's; and that your own skills are not served in this
+chat. A chat already open never gets a change, so a change is named in your next chat. No line asks
+your AI to read a rule or a skill from Dazzer: Dazzer's core skills ride in the plugin.
+
 ### The prompt to save
 
 The prompt is a backstop for when your AI has not saved on its own. Each time it could run, the
@@ -225,15 +235,21 @@ goes to disk, and nothing is shared with another session or account.
 - **After compaction, in Claude Code, it sends the chat's id to Dazzer** to ask for that chat's
   saved progress.
 - **In Claude Code, it reports to Dazzer what each chat loaded and each of its skills opened**,
-  through the same connection, only when Dazzer lists its `computer_report`, and from a timer once
-  a message has gone on, so a report never holds the chat. A chat's report says the plugin's
-  version, whether it was installed or loaded from a folder (`unknown` when Claude Code's own record
+  through the same connection, only when Dazzer lists its `computer_report`. What a chat loaded
+  goes with its first message, beside the question to recall and waiting no longer than it, so the
+  lines from Dazzer's answer reach your AI with that message; every other report goes from a timer
+  once a message has gone on, so it never holds the chat. A chat's report says the plugin's
+  version, the version of Dazzer's core it carries, whether it was installed or loaded from a folder (`unknown` when Claude Code's own record
   of installed plugins does not name the folder it runs from), how it reached that version (the
   first chat here, the same version, Claude Code's own refresh, after `/plugin` or
   `/reload-plugins`, or not known), Claude Code's version, when the chat started, and the names of
-  the skills the plugin carries: carried, never said to be loaded, since a skill loads only when it
-  is opened. Each open says which of the plugin's skills it was and how it was opened: typed by you,
-  through the Skill tool, before the chat's first message, or not known. A chat is named only by a
+  the skills the plugin carries, each of Dazzer's core skills with its version and a digest of its
+  files: carried, never said to be loaded, since a skill loads only when it is opened. Each open
+  says which of the plugin's skills it was, with a core skill's version and digest, and how it was
+  opened: typed by you, through the Skill tool, before the chat's first message, or not known. An
+  open of one of your own skills Dazzer served in the chat says its name and Dazzer's key for it,
+  with no version: Dazzer reads the version from what it served on that chat's connection. When the
+  first message said Dazzer cannot be reached, that the line was shown is reported too. A chat is named only by a
   hash of its id, and your computer only by a hash of a random key the plugin made there. No words
   of a chat cross. Reports wait in the chat, at most 200, the oldest let go past that; Dazzer keeps
   each once, one it could not keep goes again with the next message, and a Dazzer without

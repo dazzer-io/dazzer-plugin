@@ -4,8 +4,9 @@
 // in hooks/recall.tsx, the one module; nothing here takes $ or on.
 //
 // WHAT IS REPORTED. Each kind in exactly the shape Dazzer's computer_report keeps (a field it does
-// not name refuses the whole call): chat_loaded, once a chat's first message has waited its bounded
-// wait; skill_opened, for each of this plugin's own skills the engine expands; and the guard's
+// not name refuses the whole call): chat_loaded, with a chat's first message once it has waited its
+// bounded wait; skill_opened, for each of this plugin's own skills the engine expands, and each of
+// the person's own skills Dazzer served; and the guard's
 // (hooks/guard.tsx): verdict, each act it held or noted, with the act's class and whether it ran;
 // check_could_not_run; notice_shown; and program_ran, the launcher's. Every event names its chat
 // only by a hash of the session id, and a computer only by a hash of a random key the plugin made
@@ -45,15 +46,19 @@ export type ChatLoaded = Keyed & {
   started_at?: string
   install_hash?: string
   parts: { name: string; version: string }[]
-  skills_carried: { name: string }[]
+  /** Each skill the plugin carries; a core skill with its version and manifest digest. */
+  skills_carried: { name: string; version?: string; manifest_digest?: string }[]
 }
 
-export type SkillOpened = Keyed & {
-  kind: 'skill_opened'
-  skill: string
-  plugin: 'dazzer'
-  route: Route
-}
+/**
+ * One of this plugin's own skills opened, a core skill with its version and manifest digest; or one
+ * of the person's own skills Dazzer served, with no version: Dazzer reads it from what it served on
+ * this chat's connection.
+ */
+export type SkillOpened = Keyed & { kind: 'skill_opened'; skill: string; route: Route } & (
+    | { plugin: 'dazzer'; version?: string; manifest_digest?: string }
+    | { source: 'own'; way_key: string }
+  )
 
 /** One act the guard held or noted. guardrail is null while no rule could be read. */
 export type Verdict = Keyed & {
