@@ -15,13 +15,16 @@
 //
 // BEFORE EACH MESSAGE. On a message the person sent (never a slash command, a prompt nobody sees as
 // typed, or one a plugin submitted, such as the plate pane's questions), it looks among the chat's
-// tools for Dazzer's recall. Dazzer is a server whose tools Claude Code describes as coming from
-// Dazzer's address, https://graph.dazzer.io, or, where Claude Code states no address, the Claude
-// account's connector named Dazzer, the account connector's first, or, in the desktop app, an account
-// connector the host vouches for (a connectorId, no address) offering recall and a tool only Dazzer
-// has, or, before any description, one named by a connector's id that the engine lists, offering the
-// same (WHICH SERVER IS DAZZER in hooks/plate.tsx); a name that merely holds "dazzer", or a connector
-// offering recall but none of Dazzer's own tools, is never sent anything. Found, it asks Dazzer
+// tools for Dazzer's recall. Dazzer is (WHICH SERVER IS DAZZER in hooks/plate.tsx): a server whose
+// tools Claude Code describes as coming from Dazzer's address, https://graph.dazzer.io, judged by
+// that address alone; where Claude Code states no address, the Claude account's connector named
+// Dazzer (claude_ai_Dazzer), asked first, by its name both before any description and once one
+// calls it the account's connector (claudeai-proxy); in the desktop app, an account connector the
+// host vouches for (a connectorId, no address) offering recall and a tool only Dazzer has; and,
+// before any description, a server named by a connector's id (any 8-4-4-4-12 hex name) that the
+// engine lists, offering the same, which a lookalike with such a name and such tools also passes. A
+// name that merely holds "dazzer", or a connector offering recall but none of Dazzer's own tools,
+// is never sent anything. Found, it asks Dazzer
 // what the person and their team have recorded that applies to the message, as plain text, and adds
 // the answer beside the message, for the AI only. A call that fails or has not answered in 30 seconds
 // adds the fixed line asking the AI to ask Dazzer itself. Nothing here ever stops a message: whatever
@@ -32,7 +35,8 @@
 // recall is not listed, the module reads the engine's own list of the session's servers. A Dazzer
 // server still connecting, or one whose address is not known yet, or no list from the engine at all,
 // gets the fixed line asking the AI to ask Dazzer itself; one waiting for a sign-in, with no other
-// Dazzer connected, gets a line telling the AI to ask the person to sign in. Only on a message
+// Dazzer connecting or connected (both win over a sign-in, connecting first), gets a line telling
+// the AI to ask the person to sign in. Only on a message
 // after the chat's first, when the engine's list is read and neither it nor the chat's tools hold
 // a server that is or may be Dazzer, does it add the line saying Dazzer is not connected and how
 // the person connects it.

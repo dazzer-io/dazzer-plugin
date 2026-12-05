@@ -159,9 +159,11 @@ export const SIGN_IN = 'Sign in to it from /mcp, or on your Claude account under
 // WHICH SERVER IS DAZZER (second review of PR 53, findings 1 and 2), for the pane and for the
 // reminders in hooks/recall.tsx alike. Dazzer is a server whose tools Claude Code describes as coming
 // from Dazzer's own address, https://graph.dazzer.io; where Claude Code states no address, the Claude
-// account's connector named Dazzer (claude.ai Dazzer, spelled claude_ai_Dazzer in a tool's name). A
-// name that merely holds "dazzer" is never Dazzer: nothing is sent to it. It only keeps either part
-// from saying Dazzer is absent, since it may be Dazzer whose address is not known yet.
+// account's connector named Dazzer (claude.ai Dazzer, spelled claude_ai_Dazzer in a tool's name),
+// by that name both before any description and once one calls it the account's connector
+// (claudeai-proxy) with no address. A name that merely holds "dazzer" is never Dazzer: nothing is
+// sent to it. It only keeps either part from saying Dazzer is absent, since it may be Dazzer whose
+// address is not known yet.
 //
 // THE DESKTOP APP (D122). The Claude desktop app hands each of the person's account connectors to
 // Claude Code as an `sdk` server named by the connector's own id, with that id as its connectorId
@@ -175,18 +177,19 @@ export const SIGN_IN = 'Sign in to it from /mcp, or on your Claude account under
 //
 // BEFORE ANY DESCRIPTION (D129). The desktop app never describes a deferred tool, so its Dazzer may
 // go a whole chat with no description, and the engine gives a plugin no other word for which server
-// is which. So a server with no description known, named by a connector's id (a canonical UUID, as
-// the desktop app names each account connector), that the engine's own list of the session's servers
-// holds by that name, and that offers recall and at least one of Dazzer's own tools, is Dazzer. The
-// generic six alone never count: one offering them, or any other server offering recall and either
-// the whole set or one of Dazzer's own tools, stays maybe Dazzer until a description says more. Any
-// description decides instead, once it arrives: an address by itself, a vouched connectorId as
-// above, and one with neither is never Dazzer by its id or its tools.
+// is which. So a server with no description known, named by a connector's id (ID_NAME: any
+// 8-4-4-4-12 hex name, the shape the desktop app gives each account connector, not only a canonical
+// UUID), that the engine's own list of the session's servers holds by that name, and that offers
+// recall and at least one of Dazzer's own tools, is Dazzer. The generic six alone never count: one
+// offering them, or any other server offering recall and either the whole set or one of Dazzer's
+// own tools, stays maybe Dazzer until a description says more. Any description decides instead,
+// once it arrives: an address by itself, the account connector's name as above, a vouched
+// connectorId as above, and one with none of these is never Dazzer by its id or its tools.
 //
-// What this cannot tell apart, before a description: any server named by a UUID, listed by the
+// What this cannot tell apart, before a description: any server with an ID_NAME, listed by the
 // engine, offering recall and a tool named as one of Dazzer's own, is sent the person's words as
-// if it were Dazzer. Such a server can come three ways: one added on this computer and given a
-// UUID for a name; one in a repository's project .mcp.json, which the person only approves, never
+// if it were Dazzer. Such a server can come three ways: one added on this computer and given such
+// a name; one in a repository's project .mcp.json, which the person only approves, never
 // names; and another service's connector on the person's Claude account, which the desktop app
 // names by its id and lists like Dazzer's, offering recall and a tool that shares one of Dazzer's
 // own names.
@@ -240,7 +243,7 @@ export const DAZZER_OWN_TOOLS = [
   'drop_way',
   'remember_many',
 ] as const
-/** A server named by a connector's id, as the desktop app names each account connector: a UUID. */
+/** A server named by a connector's id, as the desktop app names each one: any 8-4-4-4-12 hex name. */
 const ID_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** A name that may be Dazzer's: enough to not call Dazzer absent, never enough to send it anything. */
 const MAY_BE_DAZZER = /dazzer/i
@@ -297,7 +300,8 @@ export type EngineServer = { name: string; state: string }
 
 /**
  * Why no Dazzer tool is listed now. `connecting`: a Dazzer server is still connecting. `sign-in`: one
- * waits for the person to sign in, and none is connected. `unready`: one is there and not ready,
+ * waits for the person to sign in, and none is connecting or connected (connecting, then connected,
+ * win over a sign-in). `unready`: one is there and not ready,
  * one may be Dazzer whose address is not known yet, or the engine does not say which servers the
  * session has. `absent`: only when the engine's list is read and neither it nor the tools listed
  * hold a server that is or may be Dazzer. Neither part calls Dazzer absent until the person has
