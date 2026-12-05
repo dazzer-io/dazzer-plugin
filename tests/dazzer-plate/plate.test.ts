@@ -586,6 +586,63 @@ describe('the reminders module', () => {
     expect(r.sent[2]!.context, `${FOUR}: the pick-up after a compaction was lost while Dazzer was not listed`).toEqual([PLACE, 'Recorded: nothing new.'])
   })
 
+  // THE REVIEW OF 1.2 (PR 60). A desktop connector once described keeps being maybe Dazzer whatever
+  // of its tools are loaded; the pick-up after a compaction is asked once Dazzer is found, whatever
+  // resume answers, and a compaction landing while a message is handled is kept for the next.
+  const ENDLESS = 'a described desktop Dazzer is still told not connected, or the pick-up is asked again without end'
+
+  test("the desktop app's Dazzer, described with a vouched id, listed and connected with recall not loaded, is never called not connected", { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, ['remember', 'list_types']), () => said('never'))
+    await describeServer($, DESKTOP_DAZZER, undefined, DESKTOP_DAZZER_TOOLS, 'sdk', DESKTOP_DAZZER)
+    await send($, 'Hello')
+    await send($, 'Again')
+    await send($, 'And again')
+
+    expect(r.sent.map(one => one.context), `${ENDLESS}: ${JSON.stringify(r.sent.map(one => one.context))}`).toEqual([[RECALL_LINE], [RECALL_LINE], [RECALL_LINE]])
+    expect(r.calls, `${ENDLESS}: the plugin sent words to a server whose recall is not listed`).toEqual([])
+  })
+
+  test('a resume that answers an error is asked once only, and later messages ask only recall', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => ACCOUNT_TOOLS, t => (t === 'resume' ? { content: [{ type: 'text', text: 'no place saved' }], isError: true } : said('Recorded: nothing new.')))
+    await send($, 'Before')
+    await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
+    await send($, 'After')
+    await send($, 'Later')
+    await send($, 'Again')
+
+    expect(r.calls.map(call => call.tool), ENDLESS).toEqual(['recall', 'resume', 'recall', 'recall', 'recall'])
+    expect(r.sent.map(one => one.context)).toEqual([['Recorded: nothing new.'], ['Recorded: nothing new.'], ['Recorded: nothing new.'], ['Recorded: nothing new.']])
+  })
+
+  test('a compaction that lands while a message is handled is not lost: the next message asks resume for it', { options: HOLD }, async ($, on) => {
+    const PLACE = 'Your place: drafting the Lumen launch note.'
+    const r = reminders(on, now => (now >= 600 ? ACCOUNT_TOOLS : OTHER_TOOLS), t => said(t === 'resume' ? PLACE : 'Recorded: nothing new.'))
+    await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
+    const first = send($, 'First')
+    await r.clock.advance(250)
+    // A second compaction while the first message still waits for Dazzer.
+    await $.session.compact({ trigger: 'auto', messages: [SUMMARY] } as never)
+    await runFor(r, 1000)
+    await first
+    await send($, 'Next')
+    await send($, 'Later')
+
+    expect(r.calls.map(call => call.tool), `${ENDLESS}: a compaction during a message was cleared with it`).toEqual(['resume', 'recall', 'resume', 'recall', 'recall'])
+  })
+
+  test("a desktop chat's first message stops waiting once every connector that may be Dazzer is connected", { options: {} }, async ($, on) => {
+    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, ['recall']), () => said('never'))
+    let entered = false
+    const first = send($, 'Hello').then(() => (entered = true))
+    await new Promise<void>(resolve => setTimeout(resolve, 5))
+    const early = entered
+    await runFor(r, DEFAULT_HOLD_MS)
+    await first
+
+    expect(early, 'a ready desktop connector held the first message for the whole startup hold').toBe(true)
+    expect(r.sent[0]!.context).toEqual([RECALL_LINE])
+  })
+
   // RECOVERY. Each hook registers as on('event', hook) alone, the form Anthropic's plugin directory
   // reads, so its recovery lives inside it: a failure in its own work passes the event on once,
   // unchanged, with no hook error. Claude Code passes the event on by itself when a hook throws and
