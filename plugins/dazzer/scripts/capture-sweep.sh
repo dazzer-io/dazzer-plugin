@@ -52,6 +52,8 @@ INPUT="$(cat 2>/dev/null | head -c "$MAX_INPUT_BYTES")"
 
 # Without the shared reader the message cannot be read: stay quiet, but say why in the run log.
 if [ ! -r "${CLAUDE_PLUGIN_ROOT}/scripts/hook-input.sh" ]; then
+  # A first run has no state folder yet, and receipt() writes nothing without one.
+  mkdir -p "$STATE_DIR" >/dev/null 2>&1
   receipt quiet "no-shared-reader"
   exit 0
 fi

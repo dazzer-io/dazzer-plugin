@@ -391,10 +391,10 @@ case_run "cannot-record" silent "$(payload b1 "$BIG")"
 
 # --- a plugin folder missing its shared reader: quiet, and the run log says why ------------
 # Without scripts/hook-input.sh the message cannot be read, so nothing is tapped; the run log
-# still gets its line, or an install that never fires could not say so.
+# still gets its line, or an install that never fires could not say so. The state folder is not
+# made here: a first run has none, and the script must make it itself.
 NO_READER="$ROOT/plugin-without-reader"
 cp -R "$PLUGIN" "$NO_READER" && rm -f "$NO_READER/scripts/hook-input.sh"
-mkdir -p "$ROOT/case-no-shared-reader/data/capture"
 WITH_READER="$PLUGIN"
 PLUGIN="$NO_READER" EXPECT_RECEIPT='"status":"quiet","reason":"no-shared-reader"'
 case_run "no-shared-reader" silent "$(payload n1 "$BIG")"
