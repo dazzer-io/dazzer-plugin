@@ -1,7 +1,7 @@
 <div align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
-  <img src="assets/logo-light.svg" alt="Dazzer" height="48">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dazzer-io/.github/main/brand/logo-dark.svg">
+  <img src="https://raw.githubusercontent.com/dazzer-io/.github/main/brand/logo-light.svg" alt="Dazzer" height="48">
 </picture>
 
 **Your team's decisions, in the AI tools you already use.**
@@ -11,8 +11,8 @@
 Your team settles something in one AI chat, and the next chat never hears about it. Dazzer keeps what you decide, with who said it and when, and your AI checks it before it answers.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/team-memory-dark.svg">
-  <img src="assets/team-memory-light.svg" alt="On Monday in Claude, Maya says every new vendor gets a check before approval, and it is saved to the team's Dazzer. On Thursday in Cursor, Sam asks whether to approve Acme Supplies and hears: not yet, on Monday Maya said every new vendor gets a check before approval.">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dazzer-io/.github/main/brand/team-memory-dark.svg">
+  <img src="https://raw.githubusercontent.com/dazzer-io/.github/main/brand/team-memory-light.svg" alt="On Monday in Claude, Maya says every new vendor gets a check before approval, and it is saved to the team's Dazzer. On Thursday in Cursor, Sam asks whether to approve Acme Supplies and hears: not yet, on Monday Maya said every new vendor gets a check before approval.">
 </picture>
 
 **Install:** [Claude](docs/install.md#claude-code) · [Codex](docs/install.md#codex) · [GitHub Copilot](docs/install.md#github-copilot) · [Cursor](docs/install.md#cursor) · [Antigravity](docs/install.md#antigravity) · [Devin](docs/install.md#devin)
