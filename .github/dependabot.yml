@@ -15,7 +15,7 @@ updates:
     ignore:
       - dependency-name: "dazzer-io/.github"
 
-  # The Claude Code that runs the plate pane's tests. Nothing in it installs with a plugin.
+  # The Claude Code that runs the hooks module's tests. Nothing in it installs with a plugin.
   - package-ecosystem: npm
     directory: /
     schedule:

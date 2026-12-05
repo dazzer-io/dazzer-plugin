@@ -7,8 +7,9 @@
  * its prompt.submit and tool.describe hooks do (N2, N3). The README renders source/words.json's
  * "sends" and "hooks" lists (scripts/generate.mjs); this reads the module's own source and compares
  * both ways: every Dazzer call, with each argument's fixed value or the named source of its value,
- * every sentence submitted as the person, the hook or button press that triggers each, and every
- * event the module registers. tests/dazzer-plate holds the same list to the module as it runs.
+ * every sentence submitted as the person (since 1.2 there are none, and one added must be listed),
+ * the hook that triggers each, and every event the module registers. tests/dazzer-plate holds the
+ * same list to the module as it runs.
  *
  * It reads the code as this repository formats it: a top-level function ends at the first line that
  * is "}" alone, and comments and strings are blanked, offsets kept, to find the code's structure,
@@ -21,7 +22,6 @@ import { OPEN, blank, closing } from "./lib/module-code.mjs";
 
 const PLUGIN = join(REPO_ROOT, "plugins", "dazzer");
 const MODULE = join(PLUGIN, "hooks", "recall.tsx");
-const HELPERS = join(PLUGIN, "hooks", "plate.tsx");
 const README = join(PLUGIN, "README.md");
 const WORDS = join(REPO_ROOT, "source", "words.json");
 
@@ -32,15 +32,11 @@ const FAILS =
 const SOURCES = {
   "e.text": "message",
   "await $.session.id()": "session",
-  zone: "timeZone",
-  "partOfKey(key)": "group",
-  "keyOf(group)": "group",
-  "row.id": "item",
 };
 
 /** Anthropic's findings each kind of thing answers (its check of 4 Dec 2026). */
 const FINDINGS = { dazzer: "R1, R3, R4, R5", ai: "R2" };
-const HOOK_FINDINGS = { "prompt.submit": "N2", "tool.describe": "N3", "tool.call": "R1" };
+const HOOK_FINDINGS = { "prompt.submit": "N2", "tool.describe": "N3" };
 
 // --- reading code ---------------------------------------------------------------------------
 
@@ -106,24 +102,18 @@ const squash = (expr) => expr.replace(/\s+/g, " ").trim();
 // --- what the module does -------------------------------------------------------------------
 
 /**
- * Reads the module: every event it registers, every button press in the pane, the call graph of its
- * top-level functions, and each Dazzer call and submitted sentence, traced back through the functions
+ * Reads the module: every event it registers, the call graph of its top-level functions, and each Dazzer call and submitted sentence, traced back through the functions
  * that pass its words along to the call that names them, with the triggers that reach that call.
  */
 function moduleSends(findings) {
   const mod = fileOf(MODULE);
-  const helpers = exists(HELPERS) ? fileOf(HELPERS) : undefined;
   const fns = functionsOf(mod);
-  const helperFns = helpers ? functionsOf(helpers) : new Map();
   const say = (at, message) => findings.push({ file: rel(MODULE), line: mod.src.slice(0, at).split("\n").length, message });
 
-  /** A constant's text: written at the top of the module, or exported by the helpers it imports. */
+  /** A constant's text, written at the top of the module. */
   const constant = (name) => {
-    for (const file of [mod, helpers].filter(Boolean)) {
-      const m = file.src.match(new RegExp(`^(?:export\\s+)?const\\s+${name.replaceAll("$", "\\$")}\\s*=\\s*(.+)$`, "m"));
-      if (m && isText(m[1].trim())) return textOf(m[1].trim());
-    }
-    return undefined;
+    const m = mod.src.match(new RegExp(`^(?:export\\s+)?const\\s+${name.replaceAll("$", "\\$")}\\s*=\\s*(.+)$`, "m"));
+    return m && isText(m[1].trim()) ? textOf(m[1].trim()) : undefined;
   };
 
   /** The function whose span holds `at`. */
@@ -190,7 +180,7 @@ function moduleSends(findings) {
     return out;
   }
 
-  /** The sentences an expression submits: a string, a template, or every string a helper such as theQuestion() returns. */
+  /** The sentences an expression submits: a string, a template, or every string a function of the module returns. */
   function sentencesOf(fn, expr) {
     const e = expr.trim();
     const named = (template) =>
@@ -201,7 +191,7 @@ function moduleSends(findings) {
     if (isText(e)) return [textOf(e)];
     if (e.startsWith("`") && e.endsWith("`")) return [named(e.slice(1, -1))];
     const call = e.match(/^([\w$]+)\(/);
-    const helper = call && (helperFns.get(call[1]) ?? fns.get(call[1]));
+    const helper = call && fns.get(call[1]);
     if (!helper) return [`\${?${e}}`];
     const { src, code } = helper.file;
     const out = [];
@@ -215,23 +205,13 @@ function moduleSends(findings) {
     return out;
   }
 
-  // The triggers: each registration, its own label ("command.run plate" for a command's), and each
-  // button press inside one, which is its own trigger and not the registration's.
+  // The triggers: each registration, by its event.
   const triggers = [];
   for (const m of mod.code.matchAll(/(?<![\w$.])on\(\s*(['"])/g)) {
     const open = m.index + 2;
     const quote = m.index + m[0].length - 1;
     const event = mod.src.slice(quote + 1, mod.src.indexOf(m[1], quote + 1));
-    const filter = mod.src.slice(quote, closing(mod.code, open)).match(/^['"][^'"]*['"]\s*,\s*\{\s*command:\s*'([^']+)'/);
-    triggers.push({ label: filter ? `${event} ${filter[1]}` : event, start: m.index, end: closing(mod.code, open), presses: [] });
-  }
-  for (const m of mod.code.matchAll(/\bonPress=\{/g)) {
-    const owner = triggers.find((t) => t.start < m.index && m.index < t.end);
-    const button = mod.src.lastIndexOf("<Button", m.index);
-    const key = mod.src.slice(button, m.index).match(/key=(?:"([^"]+)"|\{`([^`:$]+))/);
-    const press = { label: `press ${key?.[1] ?? key?.[2] ?? "?"}`, start: m.index, end: closing(mod.code, m.index + m[0].length - 1) + 1, presses: [] };
-    owner?.presses.push(press);
-    triggers.push(press);
+    triggers.push({ label: event, start: m.index, end: closing(mod.code, open) });
   }
 
   // What each trigger reaches: the functions it calls, and theirs, with any text argument bound to
@@ -242,9 +222,8 @@ function moduleSends(findings) {
   };
   const bind = (call) => Object.fromEntries(call.callee.params.flatMap((param, i) => (isText(call.args[i] ?? "") ? [[param, textOf(call.args[i])]] : [])));
   for (const trigger of triggers) {
-    const skip = (at) => trigger.presses.some((press) => press.start <= at && at < press.end);
     const visits = new Map();
-    const queue = callsIn(mod, fns, trigger.start, trigger.end).filter((call) => !skip(call.at)).map((call) => ({ fn: call.callee, bound: bind(call) }));
+    const queue = callsIn(mod, fns, trigger.start, trigger.end).map((call) => ({ fn: call.callee, bound: bind(call) }));
     while (queue.length > 0) {
       const { fn, bound } = queue.shift();
       const key = JSON.stringify(bound);
@@ -254,7 +233,7 @@ function moduleSends(findings) {
       for (const call of callsIn(mod, fns, fn.start, fn.end)) if (!isDead(call.at, bound)) queue.push({ fn: call.callee, bound: bind(call) });
     }
     trigger.reaches = (fn, at) =>
-      (trigger.start <= at && at < trigger.end && !skip(at)) || [...(visits.get(fn)?.values() ?? [])].some((bound) => !isDead(at, bound));
+      (trigger.start <= at && at < trigger.end) || [...(visits.get(fn)?.values() ?? [])].some((bound) => !isDead(at, bound));
   }
   const triggersOf = (fn, at) => [...new Set(triggers.filter((t) => t.reaches(fn, at)).map((t) => t.label))];
 
@@ -291,7 +270,7 @@ function moduleSends(findings) {
     for (const [key, value] of unknown) say(send.line, `the call to ${send.tool} sends \`${key}\` from ${value.unknown}, a value the list cannot name (fixed, or one of ${[...new Set(Object.values(SOURCES))].join(", ")})`);
     for (const sentence of send.sentences ?? []) if (sentence.includes("${?")) say(send.line, `submits "${sentence}", whose words this check cannot name`);
   }
-  return { sends, events: triggers.filter((t) => !t.label.startsWith("press ")).map((t) => t.label) };
+  return { sends, events: triggers.map((t) => t.label) };
 }
 
 // --- the comparison -------------------------------------------------------------------------
