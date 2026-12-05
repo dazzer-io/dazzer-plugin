@@ -9,6 +9,7 @@
 - [Cursor](#cursor)
 - [Antigravity](#antigravity)
 - [Devin](#devin)
+- [The store copy](#the-store-copy)
 - [Check it worked](#check-it-worked)
 - [Remove](#remove)
 
@@ -326,6 +327,15 @@ devin mcp login dazzer
 
 **Not yet confirmed:** the connection step and the sign-in (written from Devin's own page, not yet
 run), an update step, and how to remove the plugin.
+
+## The store copy
+
+`store/dazzer/` in this repository is a copy of the Dazzer plugin for the stores that review plugins
+by hand: OpenAI's plugin directory, VS Code's default list and Kiro's registry. It carries the same
+rulebook skills, adds Dazzer by its address, `https://graph.dazzer.io/mcp`, and runs no hooks or
+scripts, so none of the notes above arrive through it. It is never in the Claude store list, so
+nothing above installs it: in Claude Code its own connection would outrank the connector on your
+Claude account and ask you to sign in again. Once a store lists it, take it from that store.
 
 ## Check it worked
 

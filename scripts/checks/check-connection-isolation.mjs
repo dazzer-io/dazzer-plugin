@@ -26,6 +26,10 @@
  * finding 1). Dazzer Connect left the store (docs/decisions/0003), and Dazzer is asked from the
  * plugin's module, which looks first. So no plugin here declares a connection, no hook calls a server,
  * and none sets onFailure.
+ *
+ * The store copy (store/<name>/, D136) is not a plugin under plugins/ and is not read here: it declares
+ * Dazzer's one server for the stores that review by hand, and check-store-copy.mjs keeps it out of the
+ * Claude store, where that server would outrank the account's Dazzer connector.
  */
 
 import { basename, join } from "node:path";
