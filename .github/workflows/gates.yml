@@ -3,8 +3,8 @@
 #
 # The checks are plain Node scripts and shell suites. The one dependency is the Claude Code
 # that runs the hooks module's tests, pinned with its hash in package-lock.json and installed
-# with its install scripts off. Everything runs in the one job named Gates, because that is
-# the only check the main branch's rules require.
+# with its install scripts off. Everything runs in the one job named Gates, the status check
+# the main branch's rules require beside the organisation's security scan workflow and CodeQL.
 
 name: Gates
 

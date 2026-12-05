@@ -7,9 +7,13 @@
  *
  * Refused in every tracked text file but package-lock.json (whose hashes are not prose), naming file
  * and line: an internal decision number (D and one to three digits, standing alone), a person named
- * (or their ruling cited), and a path inside the private server. A public decision record is cited by
- * its four-digit number (decision 0003) and stays allowed. Also refused: an AGENTS.md sentence
- * calling anything but Gates a required check, and a LICENSE without the company's copyright line.
+ * (or their ruling cited), and a path inside the private server (under its packages, apps or infra folders, or any path
+ * attributed to the server by "dazzer:" or "the dazzer repository"; this repository's own paths stay
+ * allowed). A public decision record is cited by its four-digit number (decision 0003) and stays
+ * allowed. Also refused: an AGENTS.md sentence on required checks that does not name all three main
+ * requires (the status check Gates, the security scan workflow and CodeQL code scanning) or that calls
+ * Engineer review required; a LICENSE without the company's copyright line; and a LICENSE or AGENTS.md
+ * that is not a tracked file present in the working copy.
  *
  * Each rule is first seen refusing a planted fault, on every run, so a rule gone blind fails rather
  * than passing by finding nothing. The plants are built from parts so this file holds none itself.
@@ -24,14 +28,21 @@ const COPYRIGHT = "Copyright (c) 2026 Dazzer Ltd.";
 const LINE_RULES = [
   { pattern: /\bD\d{1,3}\b/, message: "cites an internal decision number; say what was decided, or cite a public record by its four-digit number" },
   { pattern: /\bBen\b/, message: "names a person; say what was decided, not who ruled it" },
-  { pattern: /\bpackages\//, message: "names a path inside the private server, which nobody reading here can open" },
+  { pattern: /(?<![\w./-])(?:packages|apps|infra)\//, message: "names a path inside the private server, which nobody reading here can open" },
+  // This repository's own scripts/, tests/ and docs/ paths stay allowed until they are said to be the server's.
+  { pattern: /(?:\bdazzer:|\bthe dazzer repository(?:'s)?,?)\s*`?[\w.-]+\/[\w./-]*/i, message: "names a path inside the private server, which nobody reading here can open" },
 ];
+// Each must be a tracked file present in the working copy: a rule reading a missing file finds nothing.
+const MUST_EXIST = ["LICENSE", "AGENTS.md"];
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 
 /** Every finding for a set of files, given as path and text. */
 function findingsOf(files) {
   const findings = [];
+  for (const name of MUST_EXIST) {
+    if (!files.some(([file]) => file === name)) findings.push({ file: name, message: `${name} is missing: it must be a tracked file present in the working copy` });
+  }
   for (const [file, text] of files) {
     text.split("\n").forEach((line, i) => {
       for (const { pattern, message } of LINE_RULES) {
@@ -40,11 +51,15 @@ function findingsOf(files) {
       }
     });
     if (file === "AGENTS.md") {
-      // Sentence by sentence, so a required check named across a line break is still read.
-      for (const sentence of text.matchAll(/[^.!?]+[.!?]?/g)) {
+      // Sentence by sentence, so a required check named across a line break is still read. A sentence
+      // ends at a stop followed by a space, so a path such as .github/workflows/x.yml stays whole.
+      for (const sentence of text.matchAll(/(?:[^.!?]|[.!?](?=\S))+[.!?]?/g)) {
         const words = sentence[0].replace(/\s+/g, " ");
-        if (/required check/i.test(words) && (!/\bGates\b/.test(words) || /engineer review/i.test(words))) {
-          findings.push({ file, line: lineOf(text, sentence.index + sentence[0].search(/\S/)), message: "calls something other than Gates a required check; Gates is the one check main requires" });
+        const line = lineOf(text, sentence.index + sentence[0].search(/\S/));
+        if (/\brequired\b/i.test(words) && /engineer review/i.test(words)) {
+          findings.push({ file, line, message: "names Engineer review as required; it is a status set on every pull request, and main does not require it" });
+        } else if (/\brequired\b/i.test(words) && /\bcheck/i.test(words) && !(/\bGates\b/.test(words) && /security.scan/i.test(words) && /\bCodeQL\b/.test(words))) {
+          findings.push({ file, line, message: "names what main requires without all three: the status check Gates, the security scan workflow and CodeQL code scanning" });
         }
       }
     }
@@ -60,18 +75,25 @@ const PLANTS = [
   ["an internal decision number", [["docs/x.md", `Decided as ${"D"}${"42"}.`]], "internal decision number"],
   ["a person's ruling", [["docs/x.md", `${"B"}${"en"}'s ruling, 1 Dec.`]], "names a person"],
   ["a private server path", [["scripts/x.mjs", `// read from ${"pack"}${"ages"}/graph/src/x.ts`]], "private server"],
-  ["another required check", [["AGENTS.md", `The pull request also carries a required\ncheck named **Engineer review**.`]], "required check"],
-  ["a licence naming no company", [["LICENSE", "MIT License\n\nCopyright (c) 2026 Dazzer\n"]], COPYRIGHT],
+  ["another required check", [["AGENTS.md", `The pull request also carries a required\ncheck named **Engineer review**.`]], "Engineer review as required"],
+  ["a path named as the server's", [["scripts/x.mjs", `// as the server refuses (${"dazz"}${"er"}: scripts/checks/x.mjs)`]], "private server"],
+  ["a path in the server's repository", [["docs/x.md", `See ${"the dazz"}${"er repository"}'s scripts/checks/x.mjs.`]], "private server"],
+  ["a server app path", [["docs/x.md", `Built in ${"ap"}${"ps"}/web/src/x.ts.`]], "private server"],
+  ["a server infrastructure path", [["docs/x.md", `Set in ${"inf"}${"ra"}/cloud/x.tf.`]], "private server"],
+  ["a required check sentence naming Gates alone", [["AGENTS.md", "All of it runs in the job named **Gates**, the one required\ncheck on `main`."]], "the security scan workflow and CodeQL"],
+  ["Engineer review called required", [["AGENTS.md", "**Engineer review** is required on every pull request."]], "Engineer review as required"],
+  ["a missing LICENSE", [["AGENTS.md", "Nothing here."]], "LICENSE is missing"],
+  ["a missing AGENTS.md", [["LICENSE", `MIT License\n\n${COPYRIGHT}\n`]], "AGENTS.md is missing"],
 ];
 const CLEAN = [
-  ["docs/x.md", "As decision 0003 says, Gates is the one required check. 2D shapes and abc1234 stay."],
-  ["AGENTS.md", "Gates is the one required check on main."],
+  ["docs/x.md", "As decision 0003 says, read scripts/checks/x.mjs, tests/x.test.sh, docs/x.md, source/x.json and plugins/dazzer/x. 2D shapes, abc1234 and https://github.com/apps/x stay. Dazzer: see the guide."],
+  ["AGENTS.md", "It all runs in the one job named **Gates**. GitHub's rules on `main` require the status check **Gates**, the required workflow `.github/workflows/security-scan.yml` (the organisation's security scan) and code scanning by **CodeQL**. **Engineer review** is a status set on every pull request, and `main` does not require it."],
   ["LICENSE", `MIT License\n\n${COPYRIGHT}\n`],
 ];
 
 runGate({
   id: "public-text",
-  rule: "public text carries an internal reference (a decision number, a person or a private server path), AGENTS.md names a required check other than Gates, or LICENSE names no Dazzer Ltd.",
+  rule: "public text carries an internal reference (a decision number, a person or a private server path), AGENTS.md misstates the checks main requires, or LICENSE names no Dazzer Ltd., or either is missing",
   assert(findings) {
     for (const [name, files, expect] of PLANTS) {
       const said = findingsOf(files).map((f) => f.message).join("\n");

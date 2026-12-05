@@ -1119,7 +1119,7 @@ if (settingsText !== undefined && !settingsText.replace(/\s+/g, " ").includes(ho
 // Software must not call or coerce Claude into calling tools unless requested and intended by a user
 // (2.D), must not direct Claude to pull behavioral instructions from an outside source (2.F), and must
 // not hold hidden instructions (2.G). A fixed list, the same phrasings Dazzer's own rulebook check
-// refuses in every skill (dazzer: scripts/checks/check-harness-content.mjs, FORBIDDEN_PHRASINGS), so
+// refuses in every skill (the server's own harness-content check, its forbidden phrasings), so
 // a refusal is never arguable and a rewording that keeps the meaning without the phrasing passes.
 // It reads every reminder string, the save reminder's envelopes in capture-sweep.sh,
 // and every skill the plugins ship, by its description and body.
