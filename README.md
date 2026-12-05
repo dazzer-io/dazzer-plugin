@@ -102,7 +102,8 @@ More checks, every other tool, updates and removal: [docs/install.md](docs/insta
   applies to it, and the chat's id after compaction, both through your Dazzer connection and only
   when one is in the chat that it knows is Dazzer
   ([which connection counts](docs/how-it-works.md#before-each-message-in-claude-code)); any other
-  connection is sent nothing. Elsewhere the plugins send none of your conversation. Your tool reaches your Brain at `https://graph.dazzer.io/mcp`, signed in as you.
+  connection is sent nothing. Elsewhere the plugins send none of your conversation. Your tool
+  reaches your Brain at `https://graph.dazzer.io/mcp`, signed in as you.
   How Dazzer keeps and handles that data is in the [privacy policy](https://dazzer.io/privacy).
 - **On disk:** a short run log and a small counter per chat, never what was said. On Copilot, the
   instruction file you copy in. [How it works](docs/how-it-works.md#what-is-stored-on-your-machine)

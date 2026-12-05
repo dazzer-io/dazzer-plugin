@@ -246,7 +246,8 @@ managed settings, under `pluginConfigs`, `dazzer@dazzer`, `options`. A value tha
 waits not at all, and one over the most waits the most. Changing it needs no new plugin version.
 
 The prompt to save reads the settings below. Set any of these in your environment to override the
-default. A value that is not a whole number never takes effect and never causes an error: the default is used instead.
+default. A value that is not a whole number never takes effect and never causes an error: the
+default is used instead.
 
 | Variable | Default | Effect |
 | --- | --- | --- |
