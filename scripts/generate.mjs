@@ -40,7 +40,7 @@
  * signInLine while it waits for a sign-in, and connectLine only when the chat has no Dazzer at all,
  * never on a chat's first message, where Dazzer may be listed only after the wait.
  * Any mcp_tool hook in a file here is refused, and so is a module that does not carry the words
- * source/words.json gives it, or a plate pane that holds another address for Dazzer. Anthropic's directory policy 2.F says "Instructional Software
+ * source/words.json gives it, or that holds another address for Dazzer. Anthropic's directory policy 2.F says "Instructional Software
  * must not direct Claude to dynamically pull behavioral instructions from external sources for Claude
  * to execute", so what the module asks Dazzer, and what its lines tell the AI, ask for what the person
  * and their team have recorded that applies to the message, and a word asking for rules or
@@ -118,7 +118,6 @@ const swap = (from, to) => (text) => (text?.split(from).length === 2 ? text.repl
 const OWN_PLACE = '\n              { type: "command", command: script("own-place.sh") },';
 const MODULE_LINE = "\n      modules: [MODULE],";
 const RECALL = "plugins/dazzer/hooks/recall.tsx";
-const PLATE = "plugins/dazzer/hooks/plate.tsx";
 const HOOKS = "plugins/dazzer/hooks/hooks.json";
 const MARKET = ".claude-plugin/marketplace.json";
 /** Replaces the first place `from` occurs; null when it does not occur. */
@@ -216,7 +215,7 @@ const PLANTS = [
   ["a module without the connect line", RECALL, swap("\n  '[Dazzer] Dazzer is not connected", "\n  '[Dazzer] Dazzer is now connected"), `does not carry source/words.json's "connectLine"`],
   ["a module without the sign-in line", RECALL, swap("\n  '[Dazzer] Dazzer is added in this chat", "\n  '[Dazzer] Dazzer is in this chat"), `does not carry source/words.json's "signInLine"`],
   ["no sign-in line in source", "source/words.json", (text) => text.replace(/\n {2}"signInLine": "[^"]*",/, ""), '"signInLine" must be a sentence'],
-  ["a pane that knows Dazzer by another address", PLATE, swap("export const DAZZER_ORIGIN = 'https://graph.dazzer.io'", "export const DAZZER_ORIGIN = 'https://graph.dazzer.example'"), "holds Dazzer's address as https://graph.dazzer.example"],
+  ["a module that knows Dazzer by another address", RECALL, swap("export const DAZZER_ORIGIN = 'https://graph.dazzer.io'", "export const DAZZER_ORIGIN = 'https://graph.dazzer.example'"), "holds Dazzer's address as https://graph.dazzer.example"],
   ["a module with another default for the startup hold", RECALL, swap("const HOLD_DEFAULT_SECONDS = 4\n", "const HOLD_DEFAULT_SECONDS = 1.5\n"), "falls back to 1.5 s when the startup hold is not set"],
   ["a module asking Dazzer other words", RECALL, swap("'What I and my team have recorded", "'What we have recorded"), `does not carry source/words.json's "recallHook"`],
   ["no name for the account connector's server", "source/manifest.json", swap('"connectorName": ', '"connectorLabel": '), "connection.connectorName must be the name"],
@@ -412,7 +411,7 @@ for (const key of ["recallHook", "recallLine", "connectLine", "signInLine"]) {
 if (askedForInstructions) refusals.push(`FAIL ${POLICY_FAILURE_LINE} (the lines above)`);
 // The name Claude Code shows for the account's Dazzer connector, and the name a person gives it: the
 // setup steps are written from it, and the module takes it for Dazzer where Claude Code states no
-// address for it (hooks/plate.tsx, WHICH SERVER IS DAZZER).
+// address for it (hooks/recall.tsx, WHICH SERVER IS DAZZER).
 const CONNECTOR = manifest.connection?.connectorName;
 if (typeof CONNECTOR !== "string" || !/dazzer/i.test(CONNECTOR) || /[\u0000-\u001f\u007f]/.test(CONNECTOR)) {
   refusals.push(`source/manifest.json: connection.connectorName must be the name Claude Code shows for the account's Dazzer connector, such as "claude.ai Dazzer"`);
@@ -500,11 +499,8 @@ function sendLine(send) {
   return `- ${when} It calls Dazzer's \`${send.tool}\` with ${inWords(Object.entries(send.args).map(([key, value]) => argWords(key, value)))}.`;
 }
 
-/** A hook's event as the README names it: `command.run`, for `/plate`. */
-function hookName(event) {
-  const [name, command] = event.split(" ");
-  return command === undefined ? `\`${name}\`` : `\`${name}\`, for \`/${command}\`,`;
-}
+/** A hook's event as the README names it. */
+const hookName = (event) => `\`${event}\``;
 
 // --- layout -------------------------------------------------------------------------------------
 
@@ -562,8 +558,8 @@ const rooted = (name, root) => `CLAUDE_PLUGIN_ROOT="${root}" ${script(name, root
 const mcpToolHooks = (node) =>
   node === null || typeof node !== "object" ? [] : [...(node.type === "mcp_tool" ? [node] : []), ...Object.values(node).flatMap(mcpToolHooks)];
 /**
- * The one plugin's hooks module: the reminder before each message, the pick-up after a compaction,
- * the startup hold and the plate pane. Written by hand, beside the hooks file that lists it.
+ * The one plugin's hooks module: the reminder before each message, the pick-up after a compaction
+ * and the startup hold. Written by hand, beside the hooks file that lists it.
  */
 const MODULE = "./recall.tsx";
 /** The words the module must carry exactly as source/words.json writes them. */
@@ -769,7 +765,7 @@ for (const plugin of manifest.plugins) {
     // them would otherwise share seven words in a row with this file (check-rules-not-restated.mjs).
     const skillList = rulebook.skills.map((skill) => `- \`${skill.name}\`: ${words.skillGlosses[skill.name]}`).join("\n");
     // What the module sends, to where and when, and what each of its hooks sees and changes, are
-    // words.json's sends and hooks, which scripts/checks/check-readme-discloses.mjs and the plate
+    // words.json's sends and hooks, which scripts/checks/check-readme-discloses.mjs and the module's
     // suite hold to the module itself (Anthropic's directory check of 4 Dec 2026, R1 to R5, N2, N3).
     const sendList = (words.sends ?? []).map(sendLine).join("\n");
     const hookList = (words.hooks ?? []).map(({ event, says }) => `- ${hookName(event)} ${says}`).join("\n");
@@ -841,7 +837,6 @@ const HAND_WRITTEN = new Set([
   "plugins/dazzer/scripts/own-place.sh",
   "plugins/dazzer/config/capture.defaults",
   "plugins/dazzer/hooks/recall.tsx",
-  "plugins/dazzer/hooks/plate.tsx",
   "plugins/dazzer/types/index.d.ts",
 ]);
 /**
@@ -975,7 +970,7 @@ if (storeText !== undefined) {
 const NEXT_MESSAGE = ["UserPromptSubmit"];
 const unmatched = (groups) => (Array.isArray(groups) ? groups.filter((group) => group?.matcher === undefined) : []);
 
-// Every JSON file the generator writes, and the plate's, holds only what its host accepts.
+// Every JSON file the generator writes holds only what its host accepts.
 for (const [path, text] of files) if (path.endsWith(".json") && path !== toolsPath && !shapes.has(path)) problems.push(`${path} has no list of the keys its host accepts`);
 for (const [path, shape] of shapes) {
   const text = textOf(path);
@@ -1058,10 +1053,8 @@ if (moduleSource === undefined) {
   if (!moduleCarries(moduleSource, "recall") || !moduleCarries(moduleSource, "resume")) problems.push(`${MODULE_PATH} must ask Dazzer on prompt.submit and after session.compact`);
 }
 
-// The pane and the module tell Dazzer by its address (hooks/plate.tsx, WHICH SERVER IS DAZZER): the
-// one they hold is the connection's own, so a moved address never leaves them sending elsewhere.
-const PLATE_PATH = `plugins/${reminders.name}/hooks/plate.tsx`;
-const plateSource = textOf(PLATE_PATH);
+// The module tells Dazzer by its address (WHICH SERVER IS DAZZER, in the module): the one it holds is
+// the connection's own, so a moved address never leaves it sending elsewhere.
 const origin = (() => {
   try {
     return new URL(manifest.connection.url).origin;
@@ -1069,8 +1062,8 @@ const origin = (() => {
     return undefined;
   }
 })();
-const heldOrigin = plateSource?.match(/export const DAZZER_ORIGIN = '([^']*)'/)?.[1];
-if (heldOrigin !== origin) problems.push(`${PLATE_PATH} holds Dazzer's address as ${heldOrigin ?? "nothing"}, and connection.url's in source/manifest.json is ${origin ?? "unreadable"}`);
+const heldOrigin = moduleSource?.match(/export const DAZZER_ORIGIN = '([^']*)'/)?.[1];
+if (heldOrigin !== origin) problems.push(`${MODULE_PATH} holds Dazzer's address as ${heldOrigin ?? "nothing"}, and connection.url's in source/manifest.json is ${origin ?? "unreadable"}`);
 
 // Each tool's file carries exactly the reminders tools.manifest.json says arrive there.
 /** The module a reminders file lists, read from beside it; none when the file is not JSON or lists none. */

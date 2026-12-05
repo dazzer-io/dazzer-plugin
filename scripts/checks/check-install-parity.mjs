@@ -86,10 +86,8 @@ function commandsDeclared(manifest, findings) {
     collect(step.steps ?? [step], `keepCurrent.${id}`);
   }
 
-  // Any install line the plate pane has is on the page as well (none since it folded into the
-  // Dazzer plugin), and so is each tool's run-log command: every tool keeps its run log in its own
+  // Each tool's run-log command is on the page as well: every tool keeps its run log in its own
   // folder, so one command for all of them reads the wrong one for most.
-  collect(manifest.panel?.steps, "panel");
   for (const tool of manifest.tools ?? []) collect(tool?.runLog ? [tool.runLog] : [], `tools.${tool?.id ?? "?"}.runLog`);
 
   return out;

@@ -32,9 +32,7 @@ On a Claude account, two adds and one sign-in, and no terminal:
 - **`dazzer`, the Dazzer plugin**, added on the same account. It carries Dazzer's rules as skills,
   and hooks: small commands your AI tool runs at set points in a chat. In Claude Code they ask
   Dazzer what applies before each message, prompt your AI to save what settles, and put it back on
-  track after compaction. It adds no connection of its own: it uses the connector. In Claude Code
-  it also has the plate pane: your plate is your open items in your Brain, what needs you, what
-  waits on others, what is coming up and what can wait, listed beside the chat.
+  track after compaction. It adds no connection of its own: it uses the connector.
 
 Every other tool uses `dazzer` and adds Dazzer by its address, `https://graph.dazzer.io/mcp`, in the
 tool itself, in place of the connector: one way in per tool. Antigravity needs one more piece,
@@ -99,10 +97,12 @@ More checks, every other tool, updates and removal: [docs/install.md](docs/insta
 - **Over the network:** what your AI looks up in or saves to your Brain goes to Dazzer's servers.
   In Claude Code the plugin itself sends your message to Dazzer before each message, asking what
   applies to it, and the chat's id after compaction, both through your Dazzer connection and only
-  when one is in the chat; elsewhere the plugins send none of your conversation. Your tool reaches
-  your Brain at `https://graph.dazzer.io/mcp`, signed in as you. The plate pane asks the same
-  connection for your open items, with your computer's time zone. How Dazzer keeps and handles that data is in
-  the [privacy policy](https://dazzer.io/privacy).
+  when one is in the chat that it knows is Dazzer: by Dazzer's address, the account connector named
+  Dazzer, or, in the desktop app, a connector Claude Code has described with Dazzer's own tools. A
+  connection it cannot tell, such as the desktop app's connectors before Claude Code describes them,
+  is sent nothing; your AI is asked to call Dazzer itself. Elsewhere the plugins send none of your
+  conversation. Your tool reaches your Brain at `https://graph.dazzer.io/mcp`, signed in as you.
+  How Dazzer keeps and handles that data is in the [privacy policy](https://dazzer.io/privacy).
 - **On disk:** a short run log and a small counter per chat, never what was said. On Copilot, the
   instruction file you copy in. [How it works](docs/how-it-works.md#what-is-stored-on-your-machine)
   has the full list.
@@ -118,8 +118,6 @@ More checks, every other tool, updates and removal: [docs/install.md](docs/insta
   decided, it says nothing.
 - **Restores progress after compaction.** Your AI saves where the work stands as it goes. After
   compaction it is told to restore that before carrying on, so you do not have to repeat yourself.
-- **Shows your open items, if you want.** In Claude Code, type `/plate` to open the plate pane:
-  what needs you, what waits on others, what is coming up, and what can wait.
 
 ## What it never does
 
@@ -130,9 +128,8 @@ More checks, every other tool, updates and removal: [docs/install.md](docs/insta
   saving, through its own connection.
 - **It never stores your chat.** To know when to prompt a save it counts the lines of your tool's
   own record of the chat, and keeps only that count.
-- **It never posts as you, with two exceptions.** The plate pane's buttons send your AI one
-  sentence as your message, only when you press them. In Cursor, the save prompt appears in your
-  chat as a message, because Cursor offers no other way.
+- **It never posts as you, with one exception.** In Cursor, the save prompt appears in your chat as
+  a message, because Cursor offers no other way.
 - **It never words Dazzer's rules its own way.** The skills are Dazzer's rulebook, copied byte for
   byte from what Dazzer serves, and a check refuses a copy that differs; nothing else in the plugin
   repeats them.
@@ -161,7 +158,7 @@ saying what was kept.
 - [Install, sign in and update](docs/install.md): every tool, step by step, how to check it works,
   and how to remove it.
 - [How it works](docs/how-it-works.md): each note your AI gets and when, what is sent and stored,
-  the plate pane, and the settings you can change.
+  and the settings you can change.
 - [Decisions](docs/decisions/): why it is built the way it is.
 
 ## Support
