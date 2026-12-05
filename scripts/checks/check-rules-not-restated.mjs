@@ -23,6 +23,12 @@
  * outside-the-rulebook.test.ts in the product): case, punctuation, markdown and backticks taken
  * away, a run is seven words both carry.
  *
+ * THE CORE'S SKILLS ARE READ TOO. The plugin also carries Dazzer's core skills, generated from
+ * source/core/ (docs/decisions/0004). They are methods, not the rulebook, so they are no copies: every
+ * file of theirs under plugins/ is read like any other shipped file, and so is the hooks module, and
+ * a core skill that repeats seven words of a rulebook skill fails here, before a release. This is the
+ * plugin's one home of the measure; no second copy of it is written for the core.
+ *
  * WHAT IT CANNOT REACH, said here rather than discovered later. It sees structure and borrowed
  * phrases. A rule restated in other words, as one flowing paragraph with no heading and no list,
  * walks past it. That is a real floor and the reason this gate is not the only thing holding the

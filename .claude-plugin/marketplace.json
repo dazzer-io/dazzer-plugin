@@ -8,7 +8,7 @@
     {
       "name": "dazzer",
       "source": "./plugins/dazzer",
-      "description": "Dazzer's rules as skills and, in Claude Code, reminders that ask Dazzer what applies before each message (sending your message to Dazzer), prompt a save, restore the AI's place after a reset, and a plate pane on /plate. Uses the Dazzer connector on your Claude account; adds no connection of its own."
+      "description": "Dazzer's rules as skills and, in Claude Code, reminders that ask Dazzer what applies before each message (sending your message to Dazzer), prompt a save, restore the AI's place after a reset, and a plate pane on /plate. Also carries Dazzer's core skills, kept in Dazzer and updated with the plugin. Uses the Dazzer connector on your Claude account; adds no connection of its own."
     },
     {
       "name": "dazzer-antigravity",
