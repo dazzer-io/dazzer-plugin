@@ -3,7 +3,8 @@
 # page's Releases box names what shipped without anyone writing it. Before this, "roll back"
 # meant hunting for a commit id, and 29 tags had no notes (5 Dec 2026).
 #
-# The notes are GitHub's own list of the pull requests merged since the previous tag. People
+# The notes are GitHub's own list of the pull requests merged since the previous tag, named
+# outright, since with no release to measure from GitHub would otherwise list the whole history. People
 # install from the default branch, so a bad release is undone by putting the branch back to the
 # previous tag.
 
@@ -28,8 +29,9 @@ jobs:
     permissions:
       contents: write # only to push the tag and publish its release notes
     steps:
-      # The checkout keeps its credential because the last step pushes the tag with it. Nothing
-      # in this job runs code from the repository, so nothing else can reach that credential.
+      # The checkout keeps its credential because a later step pushes the tag with it, and the
+      # last step hands the same token to gh as GH_TOKEN to publish the notes. Nothing in this job
+      # runs code from the repository, so nothing else can reach that credential.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
         with:
           fetch-depth: 0
@@ -77,5 +79,6 @@ jobs:
             echo "v$VERSION already has release notes - nothing to do."
             exit 0
           fi
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --title "v$VERSION" --generate-notes --latest
+          previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "v$VERSION^" 2>/dev/null || true)
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --title "v$VERSION" --generate-notes ${previous:+--notes-start-tag "$previous"} --latest
           echo "published release notes for v$VERSION"

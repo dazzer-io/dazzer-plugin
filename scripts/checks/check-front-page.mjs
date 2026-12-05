@@ -92,9 +92,10 @@ runGate({
     const tail = text.slice(text.lastIndexOf("## Licence") < 0 ? text.length : text.lastIndexOf("## Licence"));
     if (!tail.trimEnd().endsWith(FOOTER)) say(README, 'the "Made by Dazzer" footer is not the last line after "## Licence"');
 
-    const release = exists(RELEASE) ? read(RELEASE) : "";
-    if (!/gh release create "v\$VERSION"[^\n]*--generate-notes/.test(release))
-      say(RELEASE, 'no step runs gh release create "v$VERSION" --generate-notes, so a version can ship with no notes');
+    // Comment lines dropped first, so a step that survives only as a comment does not count.
+    const release = (exists(RELEASE) ? read(RELEASE) : "").split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+    if (!/gh release create "v\$VERSION"[^\n]*--verify-tag[^\n]*--generate-notes/.test(release))
+      say(RELEASE, 'no step runs gh release create "v$VERSION" --verify-tag --generate-notes, so a version can ship with no notes');
 
     if (exists(ASSETS)) {
       for (const name of readdirSync(ASSETS).filter((f) => f.endsWith(".svg") || f.endsWith(".png"))) {
