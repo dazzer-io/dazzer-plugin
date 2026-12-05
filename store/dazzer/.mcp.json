@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "dazzer": {
+      "type": "http",
+      "url": "https://graph.dazzer.io/mcp"
+    }
+  }
+}

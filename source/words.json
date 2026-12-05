@@ -52,6 +52,26 @@
     "",
     "That is all: one sign-in, and no terminal. The plugin then reaches Claude Code from your account and updates itself. You need a Dazzer account; access is by request at [dazzer.io](https://dazzer.io). The full guide, including other tools and how to switch on updates for a plugin added from a terminal, is in [docs/install.md](https://github.com/dazzer-io/dazzer-plugin/blob/main/docs/install.md)."
   ],
+  "storeReadme": [
+    "# Dazzer",
+    "",
+    "Dazzer is a memory for your AI: what you and your team know and decide, kept in your Dazzer Brain. This copy of the Dazzer plugin is for the stores that review plugins by hand. It connects your AI to Dazzer and carries Dazzer's rules for using it as skills, and it runs no hooks or scripts on your computer.",
+    "",
+    "## What it carries",
+    "",
+    "- **One connection**, to Dazzer at `${server}`. Your AI app opens Dazzer's sign-in page the first time, and you sign in with your Dazzer account. What your AI asks Dazzer and saves to it goes there, and nowhere else.",
+    "- **Dazzer's rules, as skills**, copied word for word from Dazzer's own rulebook:",
+    "",
+    "${skills}",
+    "",
+    "You need a Dazzer account; access is by request at [dazzer.io](https://dazzer.io).",
+    "",
+    "## Privacy and support",
+    "",
+    "- Privacy: ${privacy}",
+    "- Support: ${support}",
+    "- Terms: ${terms}"
+  ],
   "skillGlosses": {
     "capturing-what-settles": "when your AI keeps what was decided or learned",
     "checking-before-answering": "how your AI answers from what you have recorded",

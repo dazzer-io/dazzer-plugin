@@ -6,12 +6,13 @@
  * Dazzer's export (packages/graph/scripts/rulebook-skills-export.ts in the product) writes one
  * `<name>/SKILL.md` per rulebook skill and `digest.json` beside them: the pin, each skill's name, its
  * record and the SHA-256 of its bytes, and a SHA-256 over the pin and that list. That folder is
- * source/rulebook/; the generator copies each file to plugins/dazzer/skills/<name>/SKILL.md.
+ * source/rulebook/; the generator copies each file to every destination below: the one plugin's
+ * skills/ and the store copy's (store/<name>/skills/, D136).
  *
  * Refused here: a source or shipped skill whose bytes differ from the digest, a digest whose own
  * SHA-256 does not match what it lists, a skill folder in source/rulebook/ the digest does not name,
- * and a skill under plugins/ the digest does not name. The last is what keeps a skill written by
- * hand from shipping as though it were Dazzer's.
+ * and a skill under plugins/ or store/ the digest does not name, or outside a destination. The last
+ * is what keeps a skill written by hand from shipping as though it were Dazzer's.
  */
 
 import { createHash } from "node:crypto";
@@ -21,15 +22,16 @@ import { REPO_ROOT, readJson, rel, runGate, walk } from "./lib/gate.mjs";
 
 const SOURCE = join(REPO_ROOT, "source", "rulebook");
 const DIGEST = join(SOURCE, "digest.json");
-/** The plugin the generator copies the skills into. */
-const SHIPPED = join(REPO_ROOT, "plugins", "dazzer", "skills");
+/** Every folder the generator copies the skills into: the one plugin's, and the store copy's. */
+const STORE = readJson(join(REPO_ROOT, "source", "manifest.json"))?.store?.plugin;
+const DESTINATIONS = [join(REPO_ROOT, "plugins", "dazzer", "skills"), ...(STORE ? [join(REPO_ROOT, "store", STORE, "skills")] : [])];
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 runGate({
   id: "rulebook-copy",
   purpose: "The rulebook's skills shipped here are byte for byte what Dazzer's export wrote.",
-  rule: "every rulebook skill in source/rulebook/ and plugins/ matches source/rulebook/digest.json, and every skill shipped is one it names",
+  rule: "every rulebook skill in source/rulebook/, plugins/ and store/ matches source/rulebook/digest.json, and every skill shipped is one it names",
   assert(findings) {
     const digest = readJson(DIGEST, findings);
     if (digest === undefined) return;
@@ -47,7 +49,7 @@ runGate({
 
     const named = new Set(skills.map((skill) => skill.name));
     for (const skill of skills) {
-      for (const where of [join(SOURCE, skill.name, "SKILL.md"), join(SHIPPED, skill.name, "SKILL.md")]) {
+      for (const where of [join(SOURCE, skill.name, "SKILL.md"), ...DESTINATIONS.map((dir) => join(dir, skill.name, "SKILL.md"))]) {
         if (!existsSync(where)) {
           findings.push({ file: rel(where), message: `is missing, and source/rulebook/digest.json names ${skill.name}` });
           continue;
@@ -70,11 +72,12 @@ runGate({
       }
     }
 
-    // A skill is a SKILL.md anywhere under plugins/: each must be a rulebook skill the digest names.
-    for (const file of walk(join(REPO_ROOT, "plugins"))) {
+    // A skill is a SKILL.md anywhere under plugins/ or store/: each must be a rulebook skill the
+    // digest names, in a destination.
+    for (const file of [...walk(join(REPO_ROOT, "plugins")), ...walk(join(REPO_ROOT, "store"))]) {
       if (!file.endsWith("/SKILL.md")) continue;
       const name = file.split("/").at(-2);
-      if (!file.startsWith(`${SHIPPED}/`) || !named.has(name)) {
+      if (!DESTINATIONS.some((dir) => file === join(dir, name, "SKILL.md")) || !named.has(name)) {
         findings.push({ file: rel(file), message: "is a skill that is not in source/rulebook/digest.json, so it ships rules Dazzer does not serve" });
       }
     }
