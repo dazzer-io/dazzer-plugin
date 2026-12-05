@@ -212,6 +212,21 @@ goes to disk, and nothing is shared with another session or account.
   the chat.
 - **After compaction, in Claude Code, it sends the chat's id to Dazzer** to ask for that chat's
   saved progress.
+- **In Claude Code, it reports to Dazzer what each chat loaded and each of its skills opened**,
+  through the same connection, only when Dazzer lists its `computer_report`, and from a timer once
+  a message has gone on, so a report never holds the chat. A chat's report says the plugin's
+  version, whether it was installed or loaded from a folder (`unknown` when Claude Code's own record
+  of installed plugins does not name the folder it runs from), how it reached that version (the
+  first chat here, the same version, Claude Code's own refresh, after `/plugin` or
+  `/reload-plugins`, or not known), Claude Code's version, when the chat started, and the names of
+  the skills the plugin carries: carried, never said to be loaded, since a skill loads only when it
+  is opened. Each open says which of the plugin's skills it was and how it was opened: typed by you,
+  through the Skill tool, before the chat's first message, or not known. A chat is named only by a
+  hash of its id, and your computer only by a hash of a random key the plugin made there. No words
+  of a chat cross. Reports wait in the chat, at most 200, the oldest let go past that; Dazzer keeps
+  each once, one it could not keep goes again with the next message, and a Dazzer without
+  `computer_report`, or keeping nothing for your memory, gets nothing. Your AI cannot report in the
+  plugin's place: its own call to `computer_report` is answered on your computer and sent nowhere.
 - **Everywhere else, the reminders and the prompt to save send nothing over the network.** They
   run on your machine and only add notes to the chat.
 - **The connection** is how your tool talks to your Brain at `https://graph.dazzer.io/mcp`, signed
@@ -249,6 +264,11 @@ In it:
 Elsewhere:
 
 - **The plugins themselves**, in your tool's own plugin folder, like any plugin.
+- **In Claude Code, the plugin's own store** (Claude Code keeps it in your Claude Code folder):
+  a random key made once on your computer, sent only as its hash, and, for installed and
+  folder-loaded copies apart, the version and the hashed chat id of the last chat, with whether
+  `/plugin` or `/reload-plugins` ran since. The reports waiting in a chat are kept in that chat's
+  own state, never on disk.
 - **In Copilot**, the instruction file you copy in, at
   `~/.copilot/instructions/dazzer.instructions.md`. It stays after you remove the plugins, until you
   delete it.

@@ -58,7 +58,7 @@ The publish page: "For your own product, make two submissions: the server as an 
 
 > Your server's tools, prompts, and resources sync automatically from the connected server, grouped by whether their annotations declare them read-only or write. If any tools are flagged for missing titles or annotations, fix them on your server before submitting.
 
-These are the 40 tools a customer's AI sees, read from the server's `packages/graph/src/mcp/tool-wording.ts`. Each needs a title and a read-only or destructive mark on the server, or the portal flags it.
+These are the 41 tools a customer's AI sees, read from the server's `packages/graph/src/mcp/tool-wording.ts`. Each needs a title and a read-only or destructive mark on the server, or the portal flags it.
 
 | Tool | Title |
 | --- | --- |
@@ -96,6 +96,7 @@ These are the 40 tools a customer's AI sees, read from the server's `packages/gr
 | `read_way` | Open a way |
 | `read_way_file` | Open a way's file |
 | `how_a_run_went` | Report how a run went |
+| `computer_report` | Report what the computer saw |
 | `ability_numbers` | Read your numbers |
 | `take_way` | Take a way |
 | `drop_way` | Drop a way |

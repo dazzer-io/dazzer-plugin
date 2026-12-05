@@ -567,7 +567,7 @@ const mcpToolHooks = (node) =>
  */
 const MODULE = "./recall.tsx";
 /** The words the module must carry exactly as source/words.json writes them. */
-const MODULE_WORDS = ["recallHook", "recallLine", "connectLine", "signInLine"];
+const MODULE_WORDS = ["recallHook", "recallLine", "connectLine", "signInLine", "reportRefusal"];
 /** A module's text, read from beside its hooks file; undefined when it is not there. */
 const moduleText = (hooksPath, module) => {
   const full = join(ROOT, dirname(hooksPath), module);
@@ -769,9 +769,10 @@ for (const plugin of manifest.plugins) {
     // them would otherwise share seven words in a row with this file (check-rules-not-restated.mjs).
     const skillList = rulebook.skills.map((skill) => `- \`${skill.name}\`: ${words.skillGlosses[skill.name]}`).join("\n");
     // What the module sends, to where and when, and what each of its hooks sees and changes, are
-    // words.json's sends and hooks, which scripts/checks/check-readme-discloses.mjs and the plate
-    // suite hold to the module itself (Anthropic's directory check of 4 Dec 2026, R1 to R5, N2, N3).
-    const sendList = (words.sends ?? []).map(sendLine).join("\n");
+    // words.json's sends, reports and hooks, which scripts/checks/check-readme-discloses.mjs holds to
+    // the module itself, and the plate and report suites to the module as it runs (Anthropic's
+    // directory check of 4 Dec 2026, R1 to R5, N2, N3).
+    const sendList = [...(words.sends ?? []), ...(words.reports ?? [])].map(sendLine).join("\n");
     const hookList = (words.hooks ?? []).map(({ event, says }) => `- ${hookName(event)} ${says}`).join("\n");
     // The hold's seconds are its option's default, typed once in source/manifest.json.
     const readme = words.readme
@@ -842,6 +843,8 @@ const HAND_WRITTEN = new Set([
   "plugins/dazzer/config/capture.defaults",
   "plugins/dazzer/hooks/recall.tsx",
   "plugins/dazzer/hooks/plate.tsx",
+  "plugins/dazzer/hooks/prompt-origin.ts",
+  "plugins/dazzer/hooks/report.tsx",
   "plugins/dazzer/types/index.d.ts",
 ]);
 /**
@@ -1047,7 +1050,7 @@ if (moduleSource === undefined) {
 } else {
   const code = moduleSource.split("\n").filter((line) => !line.trimStart().startsWith("//")).join("\n");
   for (const key of MODULE_WORDS) {
-    if (typeof words[key] === "string" && !code.includes(`'${words[key]}'`)) problems.push(`${MODULE_PATH} does not carry source/words.json's "${key}" word for word, so what the AI reads drifts from the words kept in source`);
+    if (typeof words[key] === "string" && !code.includes(`'${words[key]}'`) && !code.includes(`"${words[key]}"`)) problems.push(`${MODULE_PATH} does not carry source/words.json's "${key}" word for word, so what the AI reads drifts from the words kept in source`);
   }
   if (!code.includes(`options.${HOLD.key}`)) problems.push(`${MODULE_PATH}: the startup hold does not read its option, options.${HOLD.key}, so nobody can change it or set it to 0 without a release`);
   const most = code.match(/const HOLD_MOST_SECONDS = ([0-9.]+)/)?.[1];

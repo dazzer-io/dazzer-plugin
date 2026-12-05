@@ -54,6 +54,14 @@
 // organization manages Claude Code, Claude Code passes a user's hooks on a compaction over, so there
 // it does not arrive.
 //
+// WHAT IT REPORTS (hooks/report.tsx). Through the same Dazzer connection, never another: what a
+// chat loaded, once its first message has waited, and each of this plugin's own skills the engine
+// opens, with how it was opened, read from what the module saw just before. They queue in the
+// chat's own state and go to Dazzer's computer_report from a timer after a message has gone on, so
+// a report never holds the chat; a Dazzer that does not list computer_report, or keeps nothing for
+// this memory, clears the queue. The AI's own call to computer_report is answered here and sent
+// nowhere: only the plugin reports what the computer saw.
+//
 // PER SESSION. Whether a session has had its first message, and whether it was compacted since the
 // last, are kept in the session's own state, never in this module's memory, which one process may
 // share between sessions.
@@ -63,7 +71,7 @@
 
 
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, McpToolResult, On, PluginOptions, Register, ToolInfo, ToolMcpServer } from 'claude-code'
+import type { EngineInterface, McpToolResult, On, PluginOptions, Register, ToolCallResult, ToolInfo, ToolMcpServer } from 'claude-code'
 
 import {
   ACTIVE,
@@ -107,6 +115,10 @@ import {
   WORDS,
 } from './plate'
 import type { Answer, EngineServer } from './plate'
+import { bareName, originOf, recallSkips, typedOpenOf } from './prompt-origin'
+import type { Origin } from './prompt-origin'
+import { answerOf, BATCH_MOST, installedIdOf, provenanceOf, REPORT_TOOL, routeOf, sha256Hex, updatePathOf, withQueued } from './report'
+import type { ChatLoaded, LastChat, Provenance, Queue, ReportEvent, SkillOpened, UpdatePath } from './report'
 import type { PlateAsk, PlateGroupView, PlateLaterGroup, PlateLaterRow, PlateQuestion, PlateReply, PlateRow, PlateTab, PlateView, ServerFacts } from '../types'
 
 /** What Dazzer is asked with each message: source/words.json's recallHook, the message in place of ${prompt}. */
@@ -120,6 +132,9 @@ const CONNECT_LINE =
 /** When Dazzer waits for the person to sign in: source/words.json's signInLine. */
 const SIGN_IN_LINE =
   '[Dazzer] Dazzer is added in this chat but not signed in, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat to sign in to it: from /mcp, or on their Claude account under Customize > Connectors, Dazzer, Connect.'
+
+/** The answer to the AI's own call to Dazzer's computer_report: source/words.json's reportRefusal. */
+const REPORT_REFUSAL = "Only Dazzer's plugin reports this."
 
 /** The plate's one pane, by id and title. */
 const PANE = 'plate'
@@ -273,10 +288,13 @@ async function lineWithout($: EngineInterface, tools: readonly ToolInfo[], isFir
   return why === 'absent' && !isFirst ? CONNECT_LINE : why === 'sign-in' ? SIGN_IN_LINE : RECALL_LINE
 }
 
-/** What the AI reads beside the person's message: Dazzer's answers, or the line saying why there are none. */
-export async function beside($: EngineInterface, text: string, seconds: number, isFirst: boolean, wasCompacted: boolean): Promise<string[]> {
+/**
+ * What the AI reads beside the person's message: Dazzer's answers, or the line saying why there are
+ * none; and the chat's tools as it found them, which the reports then go by.
+ */
+export async function beside($: EngineInterface, text: string, seconds: number, isFirst: boolean, wasCompacted: boolean): Promise<{ added: string[]; tools: readonly ToolInfo[] }> {
   const { server, tools } = isFirst ? await waitForDazzer($, seconds) : await lookNow($)
-  if (server === undefined) return [await lineWithout($, tools, isFirst)]
+  if (server === undefined) return { added: [await lineWithout($, tools, isFirst)], tools }
   const added: string[] = []
   if (wasCompacted && dazzerServers(await toolsNow($), 'resume', await knownServers($)).includes(server)) {
     const place = await askDazzer($, server, 'resume', { thread: await $.session.id(), reply_as: 'text' })
@@ -285,7 +303,175 @@ export async function beside($: EngineInterface, text: string, seconds: number, 
   const query = RECALL_HOOK.replace('${prompt}', () => text)
   const answer = await askDazzer($, server, 'recall', { query, view: 'answer', limit: 10, reply_as: 'text' })
   added.push(answer ?? RECALL_LINE)
-  return added
+  return { added, tools }
+}
+
+// ---------------------------------------------------------------------------------------------
+// WHAT IT REPORTS. The shapes and the pure helpers are in hooks/report.tsx; everything that reads
+// or writes the session, the store or Dazzer is here.
+
+const reports = atom({ plugin: 'dazzer', key: 'reports' } as const, { events: [], made: 0 } as Queue)
+/** How the person's latest prompt in this chat was stamped; null before the chat's first. */
+const lastOrigin = atom({ plugin: 'dazzer', key: 'lastOrigin' } as const, null as Origin | null)
+/** The plugin skills a Skill tool call names while that call is in flight. */
+const skillCalls = atom({ plugin: 'dazzer', key: 'skillCalls' } as const, [] as string[])
+/** When the module started in this chat, by the computer's clock. */
+const startedAt = atom({ plugin: 'dazzer', key: 'startedAt' } as const, null as string | null)
+
+/** The store's record of the last chat on this computer, kept apart per provenance. */
+const LAST_CHAT = 'last_chat'
+/** The store's random key for this computer, made once and only ever sent as its hash. */
+const INSTALL_KEY = 'install_key'
+
+/** Adds one event to the chat's queue, keyed by the session, its kind and a count. */
+async function queueReport($: EngineInterface, event: Omit<ChatLoaded, 'event_key' | 'session_hash'> | Omit<SkillOpened, 'event_key' | 'session_hash'>): Promise<void> {
+  const id = await $.session.id()
+  let made = 0
+  await update($, reports, (queue): Queue => {
+    made = queue.made + 1
+    return { ...queue, made }
+  })
+  const keyed = { ...event, event_key: await sha256Hex(`${id}\n${event.kind}\n${made}`), session_hash: await sha256Hex(id) } as ReportEvent
+  await update($, reports, (queue): Queue => withQueued(queue, keyed))
+}
+
+/** The plugin's version, from the listing the generator writes; undefined when it cannot be read. */
+async function pluginVersion($: EngineInterface): Promise<string | undefined> {
+  try {
+    const version = JSON.parse(await $.fs.read(`${$.plugin.root}/.claude-plugin/plugin.json`)).version
+    return typeof version === 'string' ? version : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Where the plugin came from: the engine's id for it in its own record of installed plugins. */
+async function pluginProvenance($: EngineInterface): Promise<Provenance> {
+  try {
+    const { configRoot } = await $.session.info()
+    if (configRoot === undefined) return 'unknown'
+    const record = JSON.parse(await $.fs.read(`${configRoot}/plugins/installed_plugins.json`))
+    return provenanceOf(installedIdOf(record, $.plugin.name, $.plugin.root))
+  } catch {
+    return 'unknown'
+  }
+}
+
+/** The skills the plugin carries, by folder name: carried, never said to be loaded. */
+async function skillsCarried($: EngineInterface): Promise<{ name: string }[]> {
+  try {
+    return (await $.fs.list(`${$.plugin.root}/skills`)).filter(entry => entry.kind === 'dir').map(entry => ({ name: entry.name }))
+  } catch {
+    return []
+  }
+}
+
+/**
+ * This computer's hashed key and how the plugin reached `version` since the last chat of the same
+ * provenance here, which this chat then becomes; a store that cannot be read says unknown.
+ */
+async function installFacts($: EngineInterface, provenance: Provenance, version: string | undefined, sessionHash: string): Promise<{ install_hash?: string; update_path: UpdatePath }> {
+  try {
+    let key = await $.store.get(INSTALL_KEY)
+    if (typeof key !== 'string') {
+      key = crypto.randomUUID()
+      await $.store.set(INSTALL_KEY, key)
+    }
+    const kept = await $.store.get(LAST_CHAT)
+    const lasts = (kept !== null && typeof kept === 'object' ? kept : {}) as Record<string, LastChat>
+    const updatePath = updatePathOf(Object.hasOwn(lasts, provenance) ? lasts[provenance] : undefined, version)
+    if (version !== undefined) await $.store.set(LAST_CHAT, { ...lasts, [provenance]: { plugin_version: version, session_hash: sessionHash } })
+    return { install_hash: await sha256Hex(String(key)), update_path: updatePath }
+  } catch {
+    return { update_path: 'unknown' }
+  }
+}
+
+/** Queues what this chat loaded: the plugin, where it came from, how it got here, what it carries. */
+async function queueLoad($: EngineInterface): Promise<void> {
+  const version = await pluginVersion($)
+  const provenance = await pluginProvenance($)
+  const facts = await installFacts($, provenance, version, await sha256Hex(await $.session.id()))
+  let appVersion: string | undefined
+  try {
+    appVersion = (await $.session.version()).version
+  } catch {
+    appVersion = undefined
+  }
+  const started = await read($, startedAt)
+  await queueReport($, {
+    kind: 'chat_loaded',
+    ...(appVersion === undefined ? {} : { app_version: appVersion }),
+    plugin_provenance: provenance,
+    ...facts,
+    ...(started === null ? {} : { started_at: started }),
+    parts: version === undefined ? [] : [{ name: `plugin:${$.plugin.name}`, version }],
+    skills_carried: await skillsCarried($),
+  })
+}
+
+/** Queues one of the plugin's own skills opened, with how it was opened. */
+async function queueOpen($: EngineInterface, opened: string): Promise<void> {
+  const skill = bareName(opened)
+  const origin = await read($, lastOrigin)
+  const typed = origin !== null && typedOpenOf(origin, skill)
+  // One typed command opens its skill once: a later open in the same turn is not typed again.
+  if (typed) await update($, lastOrigin, current => (current === null ? null : { ...current, command: null }))
+  await queueReport($, { kind: 'skill_opened', skill, plugin: 'dazzer', route: routeOf(skill, await read($, skillCalls), typed, origin !== null) })
+}
+
+/** Notes a /plugin or /reload-plugins in every last chat kept, so the next chat says by_command. */
+async function notePluginCommand($: EngineInterface): Promise<void> {
+  const kept = await $.store.get(LAST_CHAT)
+  if (kept === null || typeof kept !== 'object') return
+  const marked = Object.fromEntries(Object.entries(kept).map(([from, last]) => [from, { ...(last as LastChat), plugin_command_since_last_chat: true }]))
+  await $.store.set(LAST_CHAT, marked)
+}
+
+/**
+ * Sends the queue to Dazzer's computer_report, a batch at a time, while Dazzer keeps answering for
+ * some of it. Dazzer not listed: the reports wait. Dazzer listed without computer_report, or
+ * keeping nothing for this memory: the queue is cleared. A key answered not_kept stays and goes again.
+ */
+async function sendReports($: EngineInterface, tools: readonly ToolInfo[]): Promise<void> {
+  const known = await knownServers($)
+  const reporter = dazzerServers(tools, REPORT_TOOL, known)[0]
+  if (reporter === undefined) {
+    if (dazzerServers(tools, 'recall', known).length > 0) await update($, reports, (queue): Queue => ({ ...queue, events: [] }))
+    return
+  }
+  for (;;) {
+    const batch = (await read($, reports)).events.slice(0, BATCH_MOST)
+    if (batch.length === 0) return
+    const result = await $.mcp.call(reporter, 'computer_report', { events: batch })
+    const answer = result.isError ? undefined : answerOf(blocksOf(result))
+    if (answer === undefined) return
+    if (answer.notRecorded) {
+      await update($, reports, (queue): Queue => ({ ...queue, events: [] }))
+      return
+    }
+    await update($, reports, (queue): Queue => ({ ...queue, events: queue.events.filter(one => !answer.done.has(one.event_key)) }))
+    if (answer.done.size === 0) return
+  }
+}
+
+/**
+ * After a message has gone on: what the chat loaded, on its first, then whatever waits, by the
+ * tools the message found listed, so reporting looks for Dazzer no more often than the message did.
+ */
+async function reportAfterMessage($: EngineInterface, isFirst: boolean, tools: readonly ToolInfo[] | undefined): Promise<void> {
+  try {
+    if (isFirst) await queueLoad($)
+  } catch {
+    // The load could not be queued; what already waits still goes.
+  }
+  await sendReports($, tools ?? (await toolsNow($)))
+}
+
+/** Whether a tool is Dazzer's computer_report, which only this module may call. */
+async function isDazzerReport($: EngineInterface, tool: string): Promise<boolean> {
+  const parts = serverOf(tool)
+  return parts?.tool === REPORT_TOOL && kinOf(parts.server, await knownServers($), await toolsNow($)) === 'dazzer'
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -804,55 +990,54 @@ async function followTheAI(
   if (out.state !== 'none' && out.group === key) await endQuestion($, 'answered', out.id)
 }
 
-/** The plate pane's hooks, registered from `register` below. */
+/** Adds /plate as the session starts; without it the session still starts. */
+async function addPlateCommand($: EngineInterface): Promise<void> {
+  try {
+    await $.command.register({
+      name: 'plate',
+      description: 'Open your plate in a pane: what needs you now, what waits on someone else, what is coming up',
+    })
+  } catch {
+    // Without /plate the session still starts: the event passes on once, unchanged.
+  }
+}
+
+/**
+ * What the pane does about the AI's own call to a board, a subagent's included. The call answers
+ * first, untouched; this runs afterwards, from a timer, and never asks the AI anything.
+ */
+async function paneAfterCall($: EngineInterface, name: string, part: unknown, ran: ToolCallResult): Promise<void> {
+  try {
+    const known = await read($, boards)
+    const server = known.find(one => name === `mcp__${one}__track` || name === `mcp__${one}__recall`)
+    if (server === undefined) return
+    if (name === `mcp__${server}__track`) {
+      $.clock.after(0, () => {
+        void followTheAI($, undefined, server, undefined).catch(() => undefined)
+      })
+    } else {
+      const answer = answerInCall(ran)
+      if (answer !== undefined) {
+        const askedFor = answer.kind === 'group' ? keyOfAsked(part) : undefined
+        $.clock.after(0, () => {
+          void followTheAI($, answer, server, askedFor).catch(() => undefined)
+        })
+      }
+    }
+  } catch {
+    // The AI's call stands whatever happens here; the pane is only ever behind.
+  }
+}
+
+/** The plate pane's hooks, registered from `register` below; its session start and tool calls are register's own. */
 function registerPlate(on: On, options: PluginOptions): void {
   if (options.plate === 'off') return
-
-  on('session.start', async ($, e, next) => {
-    try {
-      await $.command.register({
-        name: 'plate',
-        description: 'Open your plate in a pane: what needs you now, what waits on someone else, what is coming up',
-      })
-    } catch {
-      // Without /plate the session still starts: the event passes on once, unchanged.
-    }
-    return next(e)
-  })
 
   on('command.run', { command: 'plate' }, async $ => {
     await update($, view, (current): PlateView => (current.kind === 'unasked' ? { kind: 'loading' } : current))
     const opened = await $.ui.open({ id: PANE, title: TITLE })
     await readPlate($, 'person')
     return { text: opened.isPlaced ? 'Your plate is open.' : 'Your plate opens as soon as there is room for it.' }
-  })
-
-  // The AI's own calls to a board, a subagent's included. Its call answers first, untouched; what
-  // the pane does about it runs afterwards, from a timer, and never asks the AI anything.
-  on('tool.call', async ($, e, next) => {
-    const ran = await next(e)
-    try {
-      const known = await read($, boards)
-      const name = String(e.tool)
-      const server = known.find(one => name === `mcp__${one}__track` || name === `mcp__${one}__recall`)
-      if (server === undefined) return ran
-      if (name === `mcp__${server}__track`) {
-        $.clock.after(0, () => {
-          void followTheAI($, undefined, server, undefined).catch(() => undefined)
-        })
-      } else {
-        const answer = answerInCall(ran)
-        if (answer !== undefined) {
-          const askedFor = answer.kind === 'group' ? keyOfAsked((e as { part?: unknown }).part) : undefined
-          $.clock.after(0, () => {
-            void followTheAI($, answer, server, askedFor).catch(() => undefined)
-          })
-        }
-      }
-    } catch {
-      // The AI's call stands whatever happens here; the pane is only ever behind.
-    }
-    return ran
   })
 
   // The main loop's turns: which one runs now (noted from the start, and nothing else before the
@@ -1433,10 +1618,17 @@ function registerPlate(on: On, options: PluginOptions): void {
 export const register: Register = (on, options) => {
   // Before each message the person sends.
   on('prompt.submit', async ($, e, next) => {
-    if (e.command !== undefined || e.isMeta === true || e.origin?.kind === 'plugin') return next(e)
-    let passed = e
+    const origin = originOf(e)
     try {
-      let isFirst = false
+      await update($, lastOrigin, () => origin)
+    } catch {
+      // A skill this prompt opens is then reported as opened in a way not known.
+    }
+    if (recallSkips(origin)) return next(e)
+    let passed = e
+    let isFirst = false
+    let listed: readonly ToolInfo[] | undefined
+    try {
       if (!(await read($, hadMessage))) {
         await update($, hadMessage, was => {
           isFirst = !was
@@ -1450,12 +1642,88 @@ export const register: Register = (on, options) => {
           return false
         })
       }
-      const added = await beside($, e.text, holdSeconds(options.startup_hold_seconds), isFirst, wasCompacted)
-      passed = { ...e, context: [...(e.context ?? []), ...added] }
+      const found = await beside($, e.text, holdSeconds(options.startup_hold_seconds), isFirst, wasCompacted)
+      listed = found.tools
+      passed = { ...e, context: [...(e.context ?? []), ...found.added] }
     } catch {
       // The message goes on untouched whatever happens here.
     }
-    return next(passed)
+    const entered = await next(passed)
+    try {
+      const first = isFirst
+      const tools = listed
+      $.clock.after(0, () => {
+        void reportAfterMessage($, first, tools).catch(() => undefined)
+      })
+    } catch {
+      // The reports wait for the next message.
+    }
+    return entered
+  })
+
+  // The session's start: when the module started in this chat, so its load is placed by when the
+  // chat began, and /plate, unless the pane is off. The engine takes one such hook per module.
+  on('session.start', async ($, e, next) => {
+    try {
+      const at = new Date(await $.clock.now()).toISOString()
+      await update($, startedAt, current => current ?? at)
+    } catch {
+      // The load then says no start.
+    }
+    if (options.plate !== 'off') await addPlateCommand($)
+    return next(e)
+  })
+
+  // Each of this plugin's own skills the engine opens. The skill's text passes unchanged.
+  on('skill.prompt', async ($, e, next) => {
+    const expanded = await next(e)
+    try {
+      if (e.pluginName === $.plugin.name) await queueOpen($, e.skill)
+    } catch {
+      // The open goes unreported; the skill stands.
+    }
+    return expanded
+  })
+
+  // A /plugin or /reload-plugins, so the next chat can say its version came by a plugin command.
+  on('command.run', async ($, e, next) => {
+    try {
+      if (e.command === 'plugin' || e.command === 'reload-plugins') await notePluginCommand($)
+    } catch {
+      // The next chat then reads a newer version as Claude Code's own refresh.
+    }
+    return next(e)
+  })
+
+  // The AI's own calls: its call to Dazzer's computer_report is answered here and sent nowhere, a
+  // Skill call is noted while it is in flight, so the skill it opens says how it was opened, and the
+  // pane follows a call to a board. The engine takes one such hook per module.
+  on('tool.call', async ($, e, next) => {
+    let opening: string | undefined
+    try {
+      if (await isDazzerReport($, String(e.tool))) return { deny: REPORT_REFUSAL }
+      const named = (e as { skill?: unknown }).skill
+      if (String(e.tool) === 'Skill' && typeof named === 'string') {
+        const skill = bareName(named)
+        await update($, skillCalls, (current): string[] => [...current, skill])
+        opening = skill
+      }
+    } catch {
+      // The call goes on whatever happens here.
+    }
+    try {
+      const ran = await next(e)
+      if (options.plate !== 'off') await paneAfterCall($, String(e.tool), (e as { part?: unknown }).part, ran)
+      return ran
+    } finally {
+      const done = opening
+      if (done !== undefined) {
+        void update($, skillCalls, (current): string[] => {
+          const at = current.indexOf(done)
+          return at < 0 ? current : [...current.slice(0, at), ...current.slice(at + 1)]
+        }).catch(() => undefined)
+      }
+    }
   })
 
   // A compaction of the main conversation: the next message carries Dazzer's answer to resume.
