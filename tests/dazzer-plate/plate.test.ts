@@ -2963,6 +2963,57 @@ describe('the reminders module', () => {
     ])
   })
 
+  // FOUR THINGS (D130, D131). The desktop app names each account connector by its id and never
+  // describes a deferred tool, so its Dazzer may be listed with only recall loaded, or none of its
+  // tools at all: such a connector may be Dazzer, so no message is told Dazzer is not connected, and
+  // the plugin sends it nothing itself. The plate panel is gone, and a pick-up waits for Dazzer.
+  const FOUR = 'the plugin still carries the panel or calls a working Dazzer not connected'
+
+  test("the desktop app's Dazzer with only recall loaded gets the fixed line, never the connect line, and is sent nothing", { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => [tool('Read', false), tool(`mcp__${DESKTOP_DAZZER}__recall`)], () => said('never'))
+    await send($, 'Hello')
+    await send($, 'Again')
+    await send($, 'And again')
+
+    expect(r.sent.map(one => one.context), `${FOUR}: ${JSON.stringify(r.sent.map(one => one.context))}`).toEqual([[RECALL_LINE], [RECALL_LINE], [RECALL_LINE]])
+    expect(r.calls, `${FOUR}: the plugin sent words to a server it does not know is Dazzer`).toEqual([])
+  })
+
+  test("the desktop app's Dazzer listed by the engine with none of its tools loaded is never called not connected", { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => [tool('Read', false)], () => said('never'), () => [{ name: DESKTOP_DAZZER, scope: 'dynamic', state: 'connected' }])
+    await send($, 'Hello')
+    await send($, 'Again')
+
+    expect(r.sent.map(one => one.context), `${FOUR}: ${JSON.stringify(r.sent.map(one => one.context))}`).toEqual([[RECALL_LINE], [RECALL_LINE]])
+    expect(r.calls, `${FOUR}: the plugin sent words to a server it does not know is Dazzer`).toEqual([])
+  })
+
+  test('no plate command is added when a session starts', { options: NO_HOLD }, async ($, on) => {
+    const registered: string[] = []
+    on('session.start', ($, e) => ({ cwd: e.cwd }))
+    on('command.register', ($, e) => {
+      registered.push(e.name)
+      return { value: { command: e.name } }
+    })
+    await $.session.start(STARTED)
+
+    expect(registered, `${FOUR}: it added ${registered.join(', ')}`).toEqual([])
+  })
+
+  test('a compaction while Dazzer is not listed still brings the pick-up on a later message, once Dazzer is listed', { options: NO_HOLD }, async ($, on) => {
+    const PLACE = 'Your place: drafting the Lumen launch note.'
+    const r = reminders(on, now => (now >= 1000 ? ACCOUNT_TOOLS : OTHER_TOOLS), t => said(t === 'resume' ? PLACE : 'Recorded: nothing new.'))
+    await send($, 'Before')
+    await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
+    await send($, 'While Dazzer is away')
+    await r.clock.advance(1000)
+    await send($, 'Once it is back')
+    await send($, 'Later')
+
+    expect(r.calls.map(call => call.tool), `${FOUR}: the pick-up after a compaction was lost while Dazzer was not listed`).toEqual(['resume', 'recall', 'recall'])
+    expect(r.sent[2]!.context, `${FOUR}: the pick-up after a compaction was lost while Dazzer was not listed`).toEqual([PLACE, 'Recorded: nothing new.'])
+  })
+
   // RECOVERY. Each hook registers as on('event', hook) alone, the form Anthropic's plugin directory
   // reads, so its recovery lives inside it: a failure in its own work passes the event on once,
   // unchanged, with no hook error. Claude Code passes the event on by itself when a hook throws and
