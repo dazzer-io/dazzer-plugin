@@ -55,13 +55,13 @@ decision records explain why:
 | --- | --- |
 | Check before answering | In Claude Code: what Dazzer finds applies to your message, asked before each message when Dazzer is listed in the chat. If that ask fails, Dazzer is still connecting, or a connection that may be Dazzer cannot be told yet, one fixed line: call Dazzer recall with the message before answering. If Dazzer waits for you to sign in and no other Dazzer is connecting or connected, one line asking your AI to tell you to; a Dazzer connecting, then one connected, wins over the sign-in and gets the fixed line. If the chat has no Dazzer connection at all, from its second message on, one line saying Dazzer is not connected here and how you connect it, which your AI passes on once. Elsewhere: look in your Brain before answering anything it may already know, and say so plainly if the Brain cannot be reached. |
 | Prompt to save | Save what was decided; say nothing if nothing was. |
-| After compaction | In Claude Code: this chat's saved progress, asked of Dazzer, with your next message that finds Dazzer. Elsewhere: restore your saved progress before carrying on, and before asking you to repeat anything. |
+| After compaction | In Claude Code: this chat's saved progress, asked of Dazzer once, with your first message that finds Dazzer. Elsewhere: restore your saved progress before carrying on, and before asking you to repeat anything. |
 
 When each note arrives, by tool:
 
 | Tool | Check before answering | Prompt to save | After compaction |
 | --- | --- | --- | --- |
-| Claude Code | Before each message, from Dazzer | With your next message | Yes, from Dazzer, with your next message |
+| Claude Code | Before each message, from Dazzer | With your next message | Yes, from Dazzer, once, with your next message that finds Dazzer |
 | Codex | Does not arrive | Not promised: not watched | Does not arrive |
 | Claude chat and Cowork | Dazzer's rules arrive as skills | No | No |
 | Copilot | Start of each conversation, from the instruction file | Does not arrive | Does not arrive |
@@ -119,7 +119,7 @@ asking your AI to call Dazzer recall itself.
 Not listed is not the same as not there. When Dazzer's `recall` is not listed, the module reads
 Claude Code's own list of the chat's connections and how each stands. A Dazzer connection still
 connecting, one that may be Dazzer (its address not known yet, or a desktop connector named by its
-id, whatever of its tools are loaded), or no list at all, gets the same fixed line; one
+id, described or not, whatever of its tools are loaded), or no list at all, gets the same fixed line; one
 waiting for you to sign in gets one line asking your AI to tell you to sign in, unless another
 Dazzer connection is still connecting or is connected, which needs no sign-in: then the fixed line
 again. Connecting wins first, then connected, then the sign-in. Only on a message after the chat's
@@ -139,7 +139,10 @@ in and was listed 1.0 to 1.6 seconds after that, 3.35 to 5.22 seconds in, so a f
 straight away found no Dazzer. So on a chat's first message only, when Dazzer is not listed yet, the
 module holds the message and looks again every quarter second, for at most the **Startup hold**
 (4 seconds unless you change it), and lets it go the moment Dazzer is listed, or as soon as Claude
-Code says every Dazzer connection it lists waits for a sign-in, failed or is switched off. In those
+Code says every Dazzer connection it lists waits for a sign-in, failed or is switched off. In the
+desktop app it also lets it go as soon as every connection Claude Code lists that is or may be
+Dazzer is a connector named by its id and connected: no wait makes such a connector known as Dazzer
+before Claude Code describes it, so a ready desktop chat does not sit out the hold. In those
 8 chats a first message waited 0.28 to 3.36 seconds, and Dazzer answered it every time; a 1.5
 second wait had missed the connector in 6 of 8 earlier runs.
 
@@ -147,8 +150,8 @@ If Dazzer is still not listed when the wait ends, for any reason (it is slower t
 hold is 0, or there is no Dazzer connection at all), the first message gets the fixed line asking
 your AI to call Dazzer recall itself. A first message is never told that Dazzer is not connected:
 that line comes only on a later message, once Claude Code's list still holds no Dazzer. Since early
-in a chat a Dazzer not listed yet cannot be told from none, a chat without any Dazzer connection
-waits the whole hold on its first message. The hold only waits; it sends nothing. To change it, see
+in a chat a Dazzer not listed yet cannot be told from none, a chat with no connection that is or
+may be Dazzer waits the whole hold on its first message. The hold only waits; it sends nothing. To change it, see
 [Settings](#settings).
 
 ### The prompt to save
@@ -171,8 +174,10 @@ a plugin nothing about how long the chat has grown, so there the prompt never ru
 
 Your AI saves its progress in a chat as it goes. After compaction it is put back on track. In Claude
 Code the module asks Dazzer for the chat's saved progress itself, by the chat's id, when Dazzer lists
-`resume`, and adds the answer to the next message you send that finds Dazzer listed; until one does,
-it keeps the compaction in mind rather than dropping it. Where an organization manages Claude
+`resume`, once, with the next message you send that finds Dazzer listed, and adds the answer to it;
+until one does, it keeps the compaction in mind rather than dropping it. Once Dazzer is found it
+asks only that once, whatever Dazzer answers; a compaction that lands while that message is handled
+is kept for the next. Where an organization manages Claude
 Code, Claude Code passes a user's hooks on a compaction over, so there it does not arrive. The note
 at the start of the chat and the prompt to save use a label for the chat made from the same id, so
 your AI saves under it and restores from it, never another chat's work.

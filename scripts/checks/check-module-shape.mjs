@@ -125,7 +125,7 @@ function hookOf(code, open) {
 /** Whether the arrow opening at `open` is the module's own `register`. */
 const isRegister = (code, open) => /\bregister\s*(?::\s*Register\s*)?=\s*(?:async\s*)?$/.test(code.slice(Math.max(0, open - 80), open));
 
-/** The names a file imports, by where from: `read` from 'claude-code', `helper` from './helpers'. */
+/** The names a file imports, by where from: `read` from 'claude-code'. */
 function importsOf(src) {
   const from = new Map();
   for (const m of src.matchAll(/^import\s+(?!type\b)\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/gm)) {
@@ -215,8 +215,6 @@ function shapeOf(file, isModule) {
         say(at, `passes ${name} to something other than a function declared at the top of this file`);
       } else if (imported.get(callee.word) === "claude-code") {
         // The engine's own state helpers take $ as a whole argument.
-      } else if (imported.has(callee.word)) {
-        say(at, `passes ${name} to ${callee.word}, imported from ${imported.get(callee.word)}: the directory reads $ or on passed only to a function declared at the top of the same file`);
       } else if (!topLevel.has(callee.word)) {
         say(at, `passes ${name} to ${callee.word}, which is not a function declared at the top of this file`);
       } else if (!isModule) {

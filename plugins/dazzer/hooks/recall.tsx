@@ -47,7 +47,8 @@
 // Startup hold option (startup_hold_seconds; when the option is not set, its default in the plugin's
 // manifest; 0 for none), and goes on the moment Dazzer is listed,
 // or once the engine says every Dazzer server it lists waits for a sign-in, failed or is switched
-// off. It does not stop early because the engine lists no Dazzer server yet: the account's
+// off, or, in the desktop app, once every server it lists that is or may be Dazzer is a connector
+// named by its id and connected, since no wait makes one known as Dazzer. It does not stop early because the engine lists no Dazzer server yet: the account's
 // connectors join that list only once they arrive, so an early "none" is the same race. For the
 // same reason a first message never gets the line saying Dazzer is not connected: a Dazzer not
 // listed when the wait ends, for any reason (a short or no hold, or a connector listed after it),
@@ -55,9 +56,10 @@
 // so (third review of PR 53).
 //
 // AFTER A COMPACTION. When the main conversation is compacted, the next message the person sends
-// with Dazzer listed also carries Dazzer's answer to resume, for this chat, when Dazzer lists resume.
-// The compaction is remembered until then: a message sent while Dazzer is not listed, or whose call
-// to resume fails, leaves it for the next. Where an organization manages Claude Code, Claude Code
+// with Dazzer listed also asks Dazzer's resume, once, for this chat, when Dazzer lists resume, and
+// carries its answer when it gives one. The compaction is remembered until then: a message sent
+// while Dazzer is not listed leaves it for the next; once Dazzer is found it is forgotten whatever
+// resume answers, unless another compaction landed while that message was handled. Where an organization manages Claude Code, Claude Code
 // passes a user's hooks on a compaction over, so there it does not arrive.
 //
 // PER SESSION. Whether a session has had its first message, and whether it was compacted since the
@@ -108,10 +110,11 @@ const SIGN_IN_LINE =
 //
 // BEFORE ANY DESCRIPTION (D131). The desktop app never describes a deferred tool, so its Dazzer may
 // go a whole chat with no description, its tools deferred (often only recall loaded, or none), and
-// the engine gives a plugin no other word for which server is which. So a server with no description
-// known, named by a connector's id (ID_NAME: any 8-4-4-4-12 hex name, the shape the desktop app gives
-// each account connector), that the engine's own list of the session's servers holds, is maybe
-// Dazzer, whatever tools it offers: the plugin sends it nothing, and the AI gets the fixed line
+// the engine gives a plugin no other word for which server is which. So a server with no address
+// known, described or not (unless a description vouches it as Dazzer, above), named by a
+// connector's id (ID_NAME: any 8-4-4-4-12 hex name, the shape the desktop app gives each account
+// connector), that the engine's own list of the session's servers holds, is maybe Dazzer, whatever
+// of its tools are loaded: the plugin sends it nothing, and the AI gets the fixed line
 // asking it to call Dazzer itself, never the line saying Dazzer is not connected. So is any other
 // server with no description offering recall and either the whole set or one of Dazzer's own tools.
 // Only a description makes such a server Dazzer: an address by itself, the account connector's name
@@ -191,9 +194,10 @@ export function dazzerOffer(server: string, tools: readonly ToolInfo[]): { recal
  * Which a server is: by the address its descriptions gave; with none, by the account connector's
  * name; else, for a server described as an account connector the host vouches for (a connectorId and
  * no address), by its listed tools: recall and a tool only Dazzer has is Dazzer, recall without one is
- * maybe. With no description, a server is at most maybe: by its tools, or, named by a connector's id,
- * by the engine listing it (`servers`). With no tools given, no server is judged by its tools; with
- * no servers given, none by its id.
+ * maybe. Short of that, a server named by a connector's id that the engine lists (`servers`) is maybe,
+ * described or not, whatever of its tools are loaded; with no description, so is one offering recall
+ * and the whole set or one of Dazzer's own tools. With no tools given, no server is judged by its
+ * tools; with no servers given, none by its id.
  */
 export function kinOf(
   server: string,
@@ -205,11 +209,12 @@ export function kinOf(
   if (facts?.origin !== undefined) return facts.origin === DAZZER_ORIGIN ? 'dazzer' : 'other'
   if (ACCOUNT_DAZZER.test(server) && (facts === undefined || facts.type === 'claudeai-proxy')) return 'dazzer'
   const offer = dazzerOffer(server, tools)
-  if (offer.recall && facts?.connectorId !== undefined) return offer.own ? 'dazzer' : 'maybe'
-  if (facts === undefined) {
-    if (offer.recall && (offer.wholeSet || offer.own)) return 'maybe'
-    if (ID_NAME.test(server) && servers.some(one => spelled(one.name) === server)) return 'maybe'
-  }
+  if (offer.recall && offer.own && facts?.connectorId !== undefined) return 'dazzer'
+  // Described or not, and whatever of its tools are loaded: the desktop app's Dazzer is such a server
+  // whenever its recall is not listed (review of PR 60, finding 1).
+  if (ID_NAME.test(server) && servers.some(one => spelled(one.name) === server)) return 'maybe'
+  if (offer.recall && facts?.connectorId !== undefined) return 'maybe'
+  if (facts === undefined && offer.recall && (offer.wholeSet || offer.own)) return 'maybe'
   return MAY_BE_DAZZER.test(server) ? 'maybe' : 'other'
 }
 
@@ -274,7 +279,12 @@ const ACCOUNT = /^claude_ai_/i
  * it has, the reminders never say Dazzer is not connected.
  */
 const hadMessage = atom({ plugin: 'dazzer', key: 'hadMessage' } as const, false)
-const compacted = atom({ plugin: 'dazzer', key: 'compacted' } as const, false)
+/**
+ * How many compactions this session has had since its last pick-up; 0 for none. A count, not a flag,
+ * so a pick-up clears only the compactions it read, never one that landed while its message was
+ * handled (review of PR 60, finding 6).
+ */
+const compacted = atom({ plugin: 'dazzer', key: 'compacted' } as const, 0)
 
 // What each tool's description said of its server, kept for the session (WHICH SERVER IS DAZZER, above).
 const described = atom({ plugin: 'dazzer', key: 'described' } as const, {} as Record<string, ServerFacts>)
@@ -365,13 +375,31 @@ async function lookNow($: EngineInterface): Promise<{ server: string | undefined
 }
 
 /**
+ * Whether the engine lists a server named by a connector's id that may be Dazzer, and every server it
+ * lists that is or may be Dazzer is such a server, connected: the desktop app's connectors are ready,
+ * and waiting longer cannot make one of them known as Dazzer before a description arrives.
+ */
+export function desktopReady(
+  servers: readonly EngineServer[] | undefined,
+  known: Readonly<Record<string, ServerFacts>>,
+  tools: readonly ToolInfo[],
+): boolean {
+  const engine = servers ?? []
+  const mayBe = engine.filter(one => kinOf(spelled(one.name), known, tools, engine) !== 'other')
+  return mayBe.length > 0 && mayBe.every(one => ID_NAME.test(spelled(one.name)) && one.state === 'connected')
+}
+
+/**
  * Waits for Dazzer's recall to be listed, looking again every step, for at most `seconds`, or until
- * the engine says every Dazzer server it lists has stopped short of ready.
+ * the engine says every Dazzer server it lists has stopped short of ready, or the desktop app's
+ * connectors that may be Dazzer are all connected.
  */
 async function waitForDazzer($: EngineInterface, seconds: number): Promise<{ server: string | undefined; tools: readonly ToolInfo[] }> {
   let now = await lookNow($)
   for (let waited = 0; now.server === undefined && waited < seconds * 1000; waited += HOLD_STEP_MS) {
-    if (settledUnready(await engineServers($), await knownServers($))) break
+    const servers = await engineServers($)
+    const known = await knownServers($)
+    if (settledUnready(servers, known) || desktopReady(servers, known, now.tools)) break
     await $.clock.sleep(HOLD_STEP_MS)
     now = await lookNow($)
   }
@@ -411,8 +439,9 @@ async function lineWithout($: EngineInterface, tools: readonly ToolInfo[], isFir
 
 /**
  * What the AI reads beside the person's message: Dazzer's answers, or the line saying why there are
- * none; and, after a compaction, whether the pick-up is done: Dazzer answered resume, or is listed
- * and offers no resume to ask. Not done, the compaction is kept for the next message.
+ * none; and whether Dazzer was found, which is when a compaction's pick-up has had its one try:
+ * resume asked once, whatever it answers, or not at all when Dazzer offers none. Not found, the
+ * compaction is kept for the next message.
  */
 export async function beside(
   $: EngineInterface,
@@ -424,16 +453,14 @@ export async function beside(
   const { server, tools } = isFirst ? await waitForDazzer($, seconds) : await lookNow($)
   if (server === undefined) return { added: [await lineWithout($, tools, isFirst)], pickedUp: false }
   const added: string[] = []
-  let pickedUp = wasCompacted
   if (wasCompacted && dazzerServers(await toolsNow($), 'resume', await knownServers($), (await engineServers($)) ?? []).includes(server)) {
     const place = await askDazzer($, server, 'resume', { thread: await $.session.id(), reply_as: 'text' })
     if (place !== undefined) added.push(place)
-    pickedUp = place !== undefined
   }
   const query = RECALL_HOOK.replace('${prompt}', () => text)
   const answer = await askDazzer($, server, 'recall', { query, view: 'answer', limit: 10, reply_as: 'text' })
   added.push(answer ?? RECALL_LINE)
-  return { added, pickedUp }
+  return { added, pickedUp: true }
 }
 
 // Each hook is registered as on('event', hook) alone, the form Anthropic's plugin directory reads, so
@@ -451,11 +478,12 @@ export const register: Register = (on, options) => {
           return true
         })
       }
-      // Read, not taken: the compaction is forgotten only once its pick-up is done.
-      const wasCompacted = await read($, compacted)
-      const { added, pickedUp } = await beside($, e.text, holdSeconds(options.startup_hold_seconds), isFirst, wasCompacted)
+      // Read, not taken: the compaction is forgotten only once Dazzer is found and resume has had its
+      // one try, and only if no other compaction landed meanwhile.
+      const seen = await read($, compacted)
+      const { added, pickedUp } = await beside($, e.text, holdSeconds(options.startup_hold_seconds), isFirst, Boolean(seen))
       passed = { ...e, context: [...(e.context ?? []), ...added] }
-      if (pickedUp) await update($, compacted, () => false)
+      if (pickedUp && seen) await update($, compacted, now => (now === seen ? 0 : now))
     } catch {
       // The message goes on untouched whatever happens here.
     }
@@ -466,7 +494,7 @@ export const register: Register = (on, options) => {
   on('session.compact', async ($, e, next) => {
     const done = await next(e)
     try {
-      if (e.agentId === undefined && !('skip' in done)) await update($, compacted, () => true)
+      if (e.agentId === undefined && !('skip' in done)) await update($, compacted, was => was + 1)
     } catch {
       // The compaction stands whatever happens here.
     }

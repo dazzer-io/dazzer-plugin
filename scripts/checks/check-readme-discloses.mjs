@@ -205,14 +205,13 @@ function moduleSends(findings) {
     return out;
   }
 
-  // The triggers: each registration, by its event, with a command's name after it ("command.run <name>").
+  // The triggers: each registration, by its event.
   const triggers = [];
   for (const m of mod.code.matchAll(/(?<![\w$.])on\(\s*(['"])/g)) {
     const open = m.index + 2;
     const quote = m.index + m[0].length - 1;
     const event = mod.src.slice(quote + 1, mod.src.indexOf(m[1], quote + 1));
-    const filter = mod.src.slice(quote, closing(mod.code, open)).match(/^['"][^'"]*['"]\s*,\s*\{\s*command:\s*'([^']+)'/);
-    triggers.push({ label: filter ? `${event} ${filter[1]}` : event, start: m.index, end: closing(mod.code, open) });
+    triggers.push({ label: event, start: m.index, end: closing(mod.code, open) });
   }
 
   // What each trigger reaches: the functions it calls, and theirs, with any text argument bound to

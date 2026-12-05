@@ -38,28 +38,32 @@ Plugin 1.2 keeps four things, and cuts the rest:
   `source/manifest.json`; the panel block in `tools.manifest.json`; the pane's pages; and the
   generator's and checks' handling of the pane file. The retired `dazzer-plate` entry stays, so
   Claude Code keeps removing that old plugin. The helpers the check needs (which server is Dazzer)
-  moved into `hooks/recall.tsx`, now the only hook code: 486 lines.
+  moved into `hooks/recall.tsx`, now the only hook code: 514 lines.
 - **A desktop Dazzer is never called not connected.** A server named by a connector's id that the
-  engine lists, with no description yet, is maybe Dazzer, whatever of its tools are loaded: the
-  message gets the fixed line asking the AI to call Dazzer recall itself, never the line saying
-  Dazzer is not connected.
+  engine lists, with no address, is maybe Dazzer, described or not, whatever of its tools are loaded
+  (unless its description vouches it as Dazzer): the message gets the fixed line asking the AI to
+  call Dazzer recall itself, never the line saying Dazzer is not connected. A chat's first message
+  stops waiting once every such connector the engine lists, and no other Dazzer, is connected.
 - **The plugin calls only a Dazzer it positively knows** (D131): by its address, the account
   connector's name, or a description in which the host vouches for its id and which offers Dazzer's
   own tools. D129's direct ask of an undescribed id-named server is dropped, and the lookalike text
   with it: no connection is ever sent the person's words because of its name's shape.
-- **The pick-up waits for Dazzer.** A compaction is remembered until a message finds Dazzer and
-  gets its answer to `resume` (or Dazzer offers no `resume`), rather than being consumed by a
-  message sent while Dazzer was not listed.
+- **The pick-up waits for Dazzer.** A compaction is remembered until a message finds Dazzer,
+  rather than being consumed by a message sent while Dazzer was not listed. That message asks
+  `resume` once (or not at all when Dazzer offers none), and the compaction is then forgotten
+  whatever `resume` answers, unless another compaction landed while the message was handled.
 
 ## Consequences
 
-- Good: the hook code falls from 2,230 lines to 486, and the hook events from nine to three;
+- Good: the hook code falls from 2,230 lines to 514, and the hook events from nine to three;
   nothing posts in the person's name any more.
 - Good: a desktop user with a working Dazzer is never told it is not connected, and the privacy
   rule needs no exception: words go only to a connection known to be Dazzer.
 - Bad: before the desktop app describes its Dazzer, the module does not put Dazzer's answer beside
   the message itself; the AI calls Dazzer through its own connection. A person whose desktop chat
   holds an id-named connector and no Dazzer is not told how to connect Dazzer.
+- Bad: a `resume` that fails, answers an error or nothing, or times out is not asked again after
+  that compaction, so the AI is not handed its saved place for it.
 - People who used `/plate` lose it; the version is 1.2.0, a minor release, since the remaining
   behaviour only narrows.
 
@@ -68,5 +72,7 @@ Plugin 1.2 keeps four things, and cuts the rest:
 `tests/dazzer-plate/plate.test.ts` holds the module to it: an id-named server with only `recall`
 loaded, and one listed with none of its tools, get the fixed line and are sent nothing; no `plate`
 command is added at a session's start; a compaction while Dazzer is not listed still brings the
-pick-up once it is. `scripts/checks/check-readme-discloses.mjs` holds the README's sends to the
+pick-up once it is; a described desktop connector without `recall` listed is never told Dazzer is
+not connected; a failing `resume` is asked once only; a compaction during a message is kept for the
+next; a ready desktop chat's first message does not wait the whole hold. `scripts/checks/check-readme-discloses.mjs` holds the README's sends to the
 module, which now makes only `recall` and `resume`.

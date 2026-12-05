@@ -783,7 +783,7 @@ describe('what it sends, as the README says', () => {
   type Given = Record<string, string | number>
 
   /** Every trigger driven below, so a trigger the list names that nothing here drives fails. */
-  const DRIVEN = ['prompt.submit', 'session.compact', 'prompt.submit after session.compact', 'tool.describe', 'session.start']
+  const DRIVEN = ['prompt.submit', 'session.compact', 'prompt.submit after session.compact', 'tool.describe']
   const SUMMARY = { role: 'user', text: 'Summary of the chat so far.', toolUses: [] } as const
 
   const filled = (template: string, given: Given) => template.replace(/\$\{(\w+)\}/g, (_, source: string) => String(given[source]))
@@ -818,8 +818,6 @@ describe('what it sends, as the README says', () => {
     })
     on('session.id', () => ({ value: 'chat-5e21' }))
     on('session.compact', () => ({ messages: [SUMMARY] }))
-    on('session.start', ($, e) => ({ cwd: e.cwd }))
-    on('command.register', ($, e) => ({ value: { command: e.name } }))
     on('prompt.submit', ($, e) => {
       if ((e.origin as { kind?: string } | undefined)?.kind === 'plugin') out.said.push(e.text)
       return { text: e.text, context: e.context }
@@ -844,12 +842,11 @@ describe('what it sends, as the README says', () => {
     for (const one of LISTED) for (const trigger of one.when) expect(DRIVEN, `${FAILS}: nothing here drives ${trigger}`).toContain(trigger)
   })
 
-  test('a session start, a typed message, a compaction, the next message and a tool described send what the list says, and nothing more', { options: { startup_hold_seconds: 0 } }, async ($, on) => {
+  test('a typed message, a compaction, the next message and a tool described send what the list says, and nothing more', { options: { startup_hold_seconds: 0 } }, async ($, on) => {
     const out = world(on)
     const given = { message: 'What did we decide about Lumen?', session: 'chat-5e21' }
     const typed = () => $.prompt.submit({ text: given.message, origin: { kind: 'composer' }, wait: false } as never)
 
-    await holds(out, 'session.start', given, () => $.session.start(STARTED))
     await holds(out, 'prompt.submit', given, typed)
     await holds(out, 'session.compact', given, () => $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never))
     await holds(out, 'prompt.submit after session.compact', given, typed)
