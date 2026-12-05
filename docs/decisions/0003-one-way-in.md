@@ -1,7 +1,13 @@
 ---
-status: accepted
+status: accepted, superseded in part by decision 0004
 date: 2026-12-02
 ---
+
+> **Superseded in part, 5 Dec 2026, by [decision 0004](0004-four-things.md).** One way in, no
+> plugin carrying a connection, and the module that looks first stand. What changed: plugin 1.2 cut
+> the plate pane, so where this record says the pane is part of `dazzer` (`hooks/plate.tsx`, its
+> option and types), reads "not listed" its own way, or is refused for holding another address, it
+> no longer holds: read 0004. The record below is kept as it was decided.
 
 # One way in: no plugin is a connection, and the reminders are a module that looks first
 

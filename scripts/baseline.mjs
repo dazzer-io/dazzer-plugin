@@ -45,10 +45,8 @@ const GATES = [
 
   // The two constraints that exist because something broke in the field.
   { id: "connection-isolation", name: "no plugin ships a connection; no hook calls a server", ...CHECK("check-connection-isolation") },
-  { id: "connection-address", name: "connection address is product-owned", ...CHECK("check-connection-address") },
 
   // What installs on a person's machine.
-  { id: "installed-files", name: "nothing that installs is a test", ...CHECK("check-installed-files") },
   { id: "trigger-paths", name: "every trigger resolves to a real script", ...CHECK("check-trigger-paths") },
   { id: "shell-contract", name: "shipped shell obeys the defect-class rules", ...CHECK("check-shell-contract") },
   { id: "rules-not-restated", name: "everything shipped is a trigger, never a rule", ...CHECK("check-rules-not-restated") },

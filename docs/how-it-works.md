@@ -40,10 +40,8 @@ through the connection your tool holds: your AI reads from your Brain and saves 
 
 No plugin carries a connection, on purpose. In Claude Code a plugin's own connection outranks the
 connector on your Claude account and asks you to sign in a second time, so there is one way in per
-tool and you sign in once. Two plugins left the store on 2 Dec 2026: `dazzer-connect`, which was a
-second connection, and `dazzer-plate`, the plate pane, which folded into `dazzer` and was cut from
-it in 1.2. Claude Code removes both from your computer once your copy of the store updates. The
-decision records explain why:
+tool and you sign in once. The plugins that left the store, and how they are removed, are in the
+[install guide](install.md#claude-code). The decision records explain why:
 [the first](decisions/0001-reminders-apart-from-the-connection.md),
 [the account connector](decisions/0002-one-plugin-uses-the-account-connector.md),
 [one way in](decisions/0003-one-way-in.md) and
@@ -57,17 +55,7 @@ decision records explain why:
 | Prompt to save | Save what was decided; say nothing if nothing was. |
 | After compaction | In Claude Code: this chat's saved progress, asked of Dazzer once, with your first message that finds Dazzer. Elsewhere: restore your saved progress before carrying on, and before asking you to repeat anything. |
 
-When each note arrives, by tool:
-
-| Tool | Check before answering | Prompt to save | After compaction |
-| --- | --- | --- | --- |
-| Claude Code | Before each message, from Dazzer | With your next message | Yes, from Dazzer, once, with your next message that finds Dazzer |
-| Codex | Does not arrive | Not promised: not watched | Does not arrive |
-| Claude chat and Cowork | Dazzer's rules arrive as skills | No | No |
-| Copilot | Start of each conversation, from the instruction file | Does not arrive | Does not arrive |
-| Cursor | Start of each chat | End of a reply, as a message in your chat | None |
-| Antigravity | Every message | End of a reply | None |
-| Devin | Every message | Does not run | Yes, without a label |
+When each note arrives in each tool is the [Supported tools](../README.md#supported-tools) table.
 
 Every fixed note the plugin adds starts with `[Dazzer]` or `Dazzer checkpoint`, so it cannot be
 mistaken for your own words. In Copilot the same sentence sits in the instruction file. In Claude
@@ -258,7 +246,7 @@ managed settings, under `pluginConfigs`, `dazzer@dazzer`, `options`. A value tha
 waits not at all, and one over the most waits the most. Changing it needs no new plugin version.
 
 The prompt to save reads the settings below. Set any of these in your environment to override the
-shipped value. A value that is not a whole number never takes effect and never causes an error: the shipped default is used instead.
+default. A value that is not a whole number never takes effect and never causes an error: the default is used instead.
 
 | Variable | Default | Effect |
 | --- | --- | --- |
@@ -266,5 +254,5 @@ shipped value. A value that is not a whole number never takes effect and never c
 | `DAZZER_CAPTURE_STATE_TTL_DAYS` | `30` | How many days an untouched counter file is kept before it is deleted. |
 | `DAZZER_CAPTURE_RECEIPTS_MAX_BYTES` | `262144` | How large the run log may grow, in bytes, before it is renamed and a new one started. |
 | `DAZZER_CAPTURE_MAX_INPUT_BYTES` | `100000` | The most the plugin reads of what your tool hands it at once. A guard, not a tuning dial. |
-| `DAZZER_TOOL` | `claude-code` | Which tool this is running inside. Only your environment sets it: the empty value in the shipped file is never read. Cursor's and Antigravity's own hook commands set it to their names. Besides the label in the run log, it decides the prompt to save at the end of a reply, where a tool runs it there: `claude-code` and `codex` skip it, since they get it with your next message; `cursor` and `antigravity` get it in their own reply shape; any other value gets it in Claude Code's. |
+| `DAZZER_TOOL` | `claude-code` | Which tool this is running inside. Cursor's and Antigravity's own hook commands set it to their names. Besides the label in the run log, it decides the prompt to save at the end of a reply, where a tool runs it there: `claude-code` and `codex` skip it, since they get it with your next message; `cursor` and `antigravity` get it in their own reply shape; any other value gets it in Claude Code's. |
 | `DAZZER_MOMENT` | set by the hook | Whether the prompt to save is running with your next message or at the end of a reply. The plugin's own hook sets it; leave it unset. |

@@ -172,11 +172,11 @@ stop_payload() { printf '{"session_id":"%s","transcript_path":"%s","hook_event_n
 # been moved off it.
 UNMOVED="a-tool-we-have-not-met"
 
-# SIZES ARE TAKEN FROM THE SHIPPED DEFAULT, never written out here. Written out, they silently
+# SIZES ARE TAKEN FROM THE SCRIPT'S OWN DEFAULT, never written out here. Written out, they silently
 # stop testing what they were chosen to test the moment somebody retunes the default - which
 # is exactly what happened: three cases sized against the old value went quiet, and the suite
 # would have called that a pass had two others not failed loudly beside them.
-DEFAULT_THRESHOLD="$(sed -n 's/^DAZZER_CAPTURE_THRESHOLD=//p' "$HERE/../plugins/dazzer/config/capture.defaults" | head -1)"
+DEFAULT_THRESHOLD="$(sed -n 's/^THRESHOLD=.*DAZZER_CAPTURE_THRESHOLD:-}" \([0-9]*\).*/\1/p' "$SUBJECT" | head -1)"
 case "$DEFAULT_THRESHOLD" in '' | *[!0-9]*) printf 'cannot read the shipped threshold\n' >&2; exit 1 ;; esac
 
 BIG="$(transcript $((DEFAULT_THRESHOLD * 4)))"

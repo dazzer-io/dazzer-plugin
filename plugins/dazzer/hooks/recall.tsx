@@ -1,73 +1,21 @@
 // The Dazzer plugin's hooks module: the check before each message and the pick-up after a
-// compaction. The save reminder is the plugin's shell scripts, and its seven skills are files; this
-// module is the rest. Plugin 1.2 cut the plate panel that also lived here (docs/decisions/0004).
+// compaction. How it behaves, and why, is in docs/how-it-works.md and docs/decisions/0003 and 0004.
 //
-// ONE MODULE, IN THE SHAPE THE DIRECTORY READS. A plugin lists one module in hooks/hooks.json, and
-// Anthropic's plugin directory reads $ and on only where they are passed whole to a function declared
-// at the top of the same file (its check of 4 Dec 2026). So every function given $ or on is in this
-// file, and each hook is registered as on('event', hook) on a line of its own, recovering inside
-// itself (scripts/checks/check-module-shape.mjs holds this file to that).
+// Written the way Anthropic's plugin directory reads a module: every function given $ or on is
+// declared at the top of this file, and each hook is registered as on('event', hook) on a line of its
+// own and recovers inside itself (scripts/checks/check-module-shape.mjs holds it to that).
 //
-// WHY A MODULE (docs/decisions/0003). The reminders were settings hooks of type mcp_tool, each
-// naming the account connector's server. A server that is not connected is a hook failure, shown as
-// a hook error notice, so everyone without that exact connector saw an error on every message. A
-// settings hook cannot look before it calls. A module can: it reads the tools the chat has, and
-// asks Dazzer only when Dazzer is among them.
+// Before each message the person sends, it asks Dazzer's recall only on a server it positively knows
+// is Dazzer (WHICH SERVER IS DAZZER, below) and adds the answer beside the message for the AI. Not
+// listed is not absent: the AI gets a line asking it to call Dazzer itself, or to ask the person to
+// sign in, and is told Dazzer is not connected only on a later message whose engine list holds no
+// server that is or may be Dazzer. A chat's first message waits for Dazzer for at most the Startup
+// hold option.
+// After a compaction, the next message that finds Dazzer also asks its resume, once. Nothing here
+// ever stops a message. What a session has seen is kept in its own state, never in this module.
 //
-// BEFORE EACH MESSAGE. On a message the person sent (never a slash command, a prompt nobody sees as
-// typed, or one a plugin submitted), it looks among the chat's tools for Dazzer's recall. It calls
-// only a server it positively knows is Dazzer (WHICH SERVER IS DAZZER, below): one whose tools Claude
-// Code describes as coming from Dazzer's address, https://graph.dazzer.io, judged by that address
-// alone; where Claude Code states no address, the Claude account's connector named Dazzer
-// (claude_ai_Dazzer), asked first, by its name both before any description and once one calls it the
-// account's connector (claudeai-proxy); and in the desktop app, an account connector Claude Code has
-// described with an id the host vouches for (a connectorId, no address), offering recall and a tool
-// only Dazzer has. Any other server, whatever its name or its tools, is never sent anything. Found,
-// it asks Dazzer what the person and their team have recorded that applies to the message, as plain
-// text, and adds the answer beside the message, for the AI only. A call that fails or has not
-// answered in 30 seconds adds the fixed line asking the AI to ask Dazzer itself. Nothing here ever
-// stops a message: whatever goes wrong, the message goes on.
-//
-// NOT LISTED IS NOT ABSENT (second review of PR 53, finding 1). Dazzer not listed yet is not Dazzer
-// not connected: the account connector is listed only seconds after a chat starts, and the desktop
-// app may never describe its Dazzer at all. So when no known Dazzer's recall is listed, the module
-// reads the engine's own list of the session's servers. A Dazzer server still connecting, a server
-// that may be Dazzer (one whose address is not known yet, or a desktop connector named by its id,
-// whatever of its tools are loaded), or no list from the engine at all, gets the fixed line asking
-// the AI to call Dazzer itself; one waiting for a sign-in, with no other Dazzer connecting or
-// connected (both win over a sign-in, connecting first), gets a line telling the AI to ask the
-// person to sign in. Only on a message after the chat's first, when the engine's list is read and
-// neither it nor the chat's tools hold a server that is or may be Dazzer, does it add the line saying
-// Dazzer is not connected and how the person connects it.
-//
-// THE FIRST MESSAGE. Claude Code lists the account connector only seconds after a chat starts: in
-// the timing runs of 2 Dec 2026 it connected 2.4 to 3.6 s in and was listed 1.0 to 1.6 s after that,
-// so a first message sent at once would find no Dazzer. On a chat's first message only, when Dazzer
-// is not listed yet, it waits for it, looking again every quarter second, for at most the plugin's
-// Startup hold option (startup_hold_seconds; when the option is not set, its default in the plugin's
-// manifest; 0 for none), and goes on the moment Dazzer is listed,
-// or once the engine says every Dazzer server it lists waits for a sign-in, failed or is switched
-// off, or, in the desktop app, once every server it lists that is or may be Dazzer is a connector
-// named by its id and connected, since no wait makes one known as Dazzer. It does not stop early because the engine lists no Dazzer server yet: the account's
-// connectors join that list only once they arrive, so an early "none" is the same race. For the
-// same reason a first message never gets the line saying Dazzer is not connected: a Dazzer not
-// listed when the wait ends, for any reason (a short or no hold, or a connector listed after it),
-// gets the fixed line asking the AI to ask Dazzer itself, or the sign-in line when the engine says
-// so (third review of PR 53).
-//
-// AFTER A COMPACTION. When the main conversation is compacted, the next message the person sends
-// with Dazzer listed also asks Dazzer's resume, once, for this chat, when Dazzer lists resume, and
-// carries its answer when it gives one. The compaction is remembered until then: a message sent
-// while Dazzer is not listed leaves it for the next; once Dazzer is found it is forgotten whatever
-// resume answers, unless another compaction landed while that message was handled. Where an organization manages Claude Code, Claude Code
-// passes a user's hooks on a compaction over, so there it does not arrive.
-//
-// PER SESSION. Whether a session has had its first message, and whether it was compacted since the
-// pick-up, are kept in the session's own state, never in this module's memory, which one process may
-// share between sessions.
-//
-// Every sentence here is written in source/words.json too; scripts/generate.mjs refuses this file
-// when one differs.
+// The four sentences below are source/words.json's; scripts/generate.mjs refuses this file when one
+// differs.
 
 
 import { atom, read, update } from 'claude-code'
@@ -89,60 +37,21 @@ const SIGN_IN_LINE =
 
 
 // ---------------------------------------------------------------------------------------------
-// WHICH SERVER IS DAZZER (second review of PR 53, findings 1 and 2). Dazzer is a server whose tools
-// Claude Code describes as coming from Dazzer's own address, https://graph.dazzer.io; where Claude
-// Code states no address, the Claude account's connector named Dazzer (claude.ai Dazzer, spelled
-// claude_ai_Dazzer in a tool's name), by that name both before any description and once one calls it
-// the account's connector (claudeai-proxy) with no address. A name that merely holds "dazzer" is
-// never Dazzer: nothing is sent to it. It only keeps the reminders from saying Dazzer is absent, since
-// it may be Dazzer whose address is not known yet.
-//
-// THE DESKTOP APP (D122). The Claude desktop app hands each of the person's account connectors to
-// Claude Code as an `sdk` server named by the connector's own id, with that id as its connectorId
-// (which Claude Code reports only where the host vouches for it) and no address: Drive, a notes
-// service and Dazzer all look alike that way. So a server described with a vouched connectorId and
-// no address counts as Dazzer when the list of tools shows it offering recall and at least one tool
-// only Dazzer has (DAZZER_OWN_TOOLS), whichever of the generic six (DAZZER_TOOL_SET) the person
-// switched off or a rename took away. One offering recall but none of Dazzer's own tools, a
-// lookalike offering only the six generic names among them, is only maybe Dazzer, like a name
-// holding "dazzer": never sent the person's words, and never the reason Dazzer is called absent
-// (round 2, review of PR 54).
-//
-// BEFORE ANY DESCRIPTION (D131). The desktop app never describes a deferred tool, so its Dazzer may
-// go a whole chat with no description, its tools deferred (often only recall loaded, or none), and
-// the engine gives a plugin no other word for which server is which. So a server with no address
-// known, described or not (unless a description vouches it as Dazzer, above), named by a
-// connector's id (ID_NAME: any 8-4-4-4-12 hex name, the shape the desktop app gives each account
-// connector), that the engine's own list of the session's servers holds, is maybe Dazzer, whatever
-// of its tools are loaded: the plugin sends it nothing, and the AI gets the fixed line
-// asking it to call Dazzer itself, never the line saying Dazzer is not connected. So is any other
-// server with no description offering recall and either the whole set or one of Dazzer's own tools.
-// Only a description makes such a server Dazzer: an address by itself, the account connector's name
-// as above, or a vouched connectorId as above.
-//
-// Claude Code gives a server's address only with a tool's description (`tool.describe`, its
-// `mcpServer`), never in the list of tools, and describes a tool when it first puts it in front of the
-// model, so a server added in a terminal is known by its address from a chat's first answer on. A
-// description that arrives while a chat's first message waits is not seen by that message. What
-// each description said is kept for the session (`described`), by the server's name.
+// WHICH SERVER IS DAZZER. A server whose tools Claude Code describes at Dazzer's own address; with no
+// address stated, the Claude account's connector named Dazzer; in the desktop app, an account
+// connector described with a connectorId the host vouches for, offering recall and a tool only Dazzer
+// has. Anything else that may be Dazzer (a name holding "dazzer", a connector named by its id) is sent
+// nothing, and only keeps the reminders from calling Dazzer absent. Claude Code gives a server's
+// address only in a tool's description (`tool.describe`), kept for the session in `described`.
 
 /** Dazzer's address, as Claude Code states a server's: connection.url's origin in source/manifest.json. */
 export const DAZZER_ORIGIN = 'https://graph.dazzer.io'
 /** The Claude account's connector named Dazzer, as a tool's name spells it. */
 const ACCOUNT_DAZZER = /^claude_ai_Dazzer$/i
-/**
- * Dazzer's six main tools, as its server lists them (source/directory.json's customer tools). Their
- * names are generic, so offering them tells nothing on its own: another service may name its tools
- * the same. Before a server's description arrives, offering all six with recall still makes it maybe
- * Dazzer.
- */
-export const DAZZER_TOOL_SET = ['recall', 'remember', 'track', 'checkpoint', 'resume', 'hand_over'] as const
-/**
- * Tools only Dazzer has: the customer tools in source/directory.json whose names no other service is
- * likely to give its own (its plain words, such as fetch, query, history or connect, are left out).
- * A host-vouched account connector with no address offering recall and any one of these is Dazzer.
- */
-export const DAZZER_OWN_TOOLS = [
+/** Dazzer's six main tools (source/directory.json): generic names, so alone they make a server only maybe Dazzer. */
+const DAZZER_TOOL_SET = ['recall', 'remember', 'track', 'checkpoint', 'resume', 'hand_over'] as const
+/** Tools only Dazzer has: source/directory.json's customer tools whose names no other service is likely to use. */
+const DAZZER_OWN_TOOLS = [
   'report_gap',
   'resolve_mentions',
   'fix_contact',
@@ -172,34 +81,30 @@ const MAY_BE_DAZZER = /dazzer/i
 const MCP_TOOL = /^mcp__(.+)__([A-Za-z0-9_-]+)$/
 
 /** Dazzer, maybe Dazzer (sent nothing, never called absent), or another server. */
-export type Kin = 'dazzer' | 'maybe' | 'other'
+type Kin = 'dazzer' | 'maybe' | 'other'
 
 /** A server's name as a tool's name spells it: the /mcp name "claude.ai Dazzer" is claude_ai_Dazzer. */
-export const spelled = (name: string): string => name.replace(/[^A-Za-z0-9_-]/g, '_')
+const spelled = (name: string): string => name.replace(/[^A-Za-z0-9_-]/g, '_')
 
 /** The server and the tool a session's tool name holds; none for a tool that is not a server's. */
-export function serverOf(name: string): { server: string; tool: string } | undefined {
+function serverOf(name: string): { server: string; tool: string } | undefined {
   const parts = MCP_TOOL.exec(name)
   return parts === null ? undefined : { server: parts[1]!, tool: parts[2]! }
 }
 
 /** What the listed tools show one server offering of Dazzer's: its recall, its whole set, and any tool only Dazzer has. */
-export function dazzerOffer(server: string, tools: readonly ToolInfo[]): { recall: boolean; wholeSet: boolean; own: boolean } {
+function dazzerOffer(server: string, tools: readonly ToolInfo[]): { recall: boolean; wholeSet: boolean; own: boolean } {
   const offered = new Set(tools.flatMap(one => (one.mcp ? [one.name] : [])))
   const has = (name: string) => offered.has(`mcp__${server}__${name}`)
   return { recall: has('recall'), wholeSet: DAZZER_TOOL_SET.every(has), own: DAZZER_OWN_TOOLS.some(has) }
 }
 
 /**
- * Which a server is: by the address its descriptions gave; with none, by the account connector's
- * name; else, for a server described as an account connector the host vouches for (a connectorId and
- * no address), by its listed tools: recall and a tool only Dazzer has is Dazzer, recall without one is
- * maybe. Short of that, a server named by a connector's id that the engine lists (`servers`) is maybe,
- * described or not, whatever of its tools are loaded; with no description, so is one offering recall
- * and the whole set or one of Dazzer's own tools. With no tools given, no server is judged by its
- * tools; with no servers given, none by its id.
+ * Which a server is (WHICH SERVER IS DAZZER, above). Only an address, the account connector's name or a
+ * vouched connectorId with Dazzer's tools makes it Dazzer; `servers`, the engine's list, only ever makes
+ * one named by a connector's id maybe. With no tools given, none is judged by its tools.
  */
-export function kinOf(
+function kinOf(
   server: string,
   known: Readonly<Record<string, ServerFacts>>,
   tools: readonly ToolInfo[] = [],
@@ -210,8 +115,7 @@ export function kinOf(
   if (ACCOUNT_DAZZER.test(server) && (facts === undefined || facts.type === 'claudeai-proxy')) return 'dazzer'
   const offer = dazzerOffer(server, tools)
   if (offer.recall && offer.own && facts?.connectorId !== undefined) return 'dazzer'
-  // Described or not, and whatever of its tools are loaded: the desktop app's Dazzer is such a server
-  // whenever its recall is not listed (review of PR 60, finding 1).
+  // The desktop app's Dazzer whenever its recall is not listed, described or not.
   if (ID_NAME.test(server) && servers.some(one => spelled(one.name) === server)) return 'maybe'
   if (offer.recall && facts?.connectorId !== undefined) return 'maybe'
   if (facts === undefined && offer.recall && (offer.wholeSet || offer.own)) return 'maybe'
@@ -219,21 +123,16 @@ export function kinOf(
 }
 
 /** The session's MCP servers as the engine lists them; undefined when it does not say. */
-export type EngineServer = { name: string; state: string }
+type EngineServer = { name: string; state: string }
 
 /**
- * Why no Dazzer tool is listed now. `connecting`: a Dazzer server is still connecting. `sign-in`: one
- * waits for the person to sign in, and none is connecting or connected (connecting, then connected,
- * win over a sign-in). `unready`: one is there and not ready,
- * one may be Dazzer (its address not known yet, or a desktop connector named by its id), or the
- * engine does not say which servers the session has. `absent`: only when the engine's list is read
- * and neither it nor the tools listed hold a server that is or may be Dazzer. The reminders do not
- * call Dazzer absent until the person has sent the chat a message (`hadMessage`): the account
- * connector may be listed only after the first message's wait.
+ * Why no Dazzer recall is listed now. `sign-in` only when no Dazzer is connecting or connected;
+ * `absent` only when the engine's list is read and neither it nor the tools hold a server that is or
+ * may be Dazzer; otherwise `connecting` or `unready`.
  */
-export type Unlisted = 'connecting' | 'sign-in' | 'unready' | 'absent'
+type Unlisted = 'connecting' | 'sign-in' | 'unready' | 'absent'
 
-export function whyUnlisted(
+function whyUnlisted(
   tools: readonly ToolInfo[],
   servers: readonly EngineServer[] | undefined,
   known: Readonly<Record<string, ServerFacts>>,
@@ -256,7 +155,7 @@ export function whyUnlisted(
  * failed or switched off), so waiting longer cannot bring it: false while none is listed, or one is
  * connecting or connected.
  */
-export function settledUnready(servers: readonly EngineServer[] | undefined, known: Readonly<Record<string, ServerFacts>>): boolean {
+function settledUnready(servers: readonly EngineServer[] | undefined, known: Readonly<Record<string, ServerFacts>>): boolean {
   const dazzer = (servers ?? []).filter(one => kinOf(spelled(one.name), known) === 'dazzer')
   return dazzer.length > 0 && dazzer.every(one => one.state === 'needs-auth' || one.state === 'failed' || one.state === 'disabled')
 }
@@ -274,15 +173,11 @@ const HOLD_STEP_MS = 250
 const ACCOUNT = /^claude_ai_/i
 
 
-/**
- * Whether this session has had a message from the person: only its first waits for Dazzer, and until
- * it has, the reminders never say Dazzer is not connected.
- */
+/** Whether this session has had a message from the person: only its first waits for Dazzer. */
 const hadMessage = atom({ plugin: 'dazzer', key: 'hadMessage' } as const, false)
 /**
- * How many compactions this session has had since its last pick-up; 0 for none. A count, not a flag,
- * so a pick-up clears only the compactions it read, never one that landed while its message was
- * handled (review of PR 60, finding 6).
+ * How many compactions this session has had since its last pick-up: a count, so a pick-up clears only
+ * those it read, never one that landed while its message was handled.
  */
 const compacted = atom({ plugin: 'dazzer', key: 'compacted' } as const, 0)
 
@@ -323,21 +218,15 @@ async function engineServers($: EngineInterface): Promise<readonly EngineServer[
 
 /**
  * The Dazzer servers offering `tool`, the account connector's first, each once, in the order the
- * session lists them; `servers` is the engine's list, by which one named by a connector's id is
- * known. Never a server only because its name holds "dazzer".
+ * session lists them. The engine's list is not read: it only ever makes a server maybe Dazzer.
  */
-export function dazzerServers(
-  tools: readonly ToolInfo[],
-  tool: string,
-  known: Readonly<Record<string, ServerFacts>> = {},
-  servers: readonly EngineServer[] = [],
-): string[] {
+function dazzerServers(tools: readonly ToolInfo[], tool: string, known: Readonly<Record<string, ServerFacts>> = {}): string[] {
   const found: string[] = []
   for (const listed of tools) {
     if (!listed.mcp) continue
     const parts = serverOf(listed.name)
     if (parts === undefined || parts.tool !== tool) continue
-    if (kinOf(parts.server, known, tools, servers) === 'dazzer' && !found.includes(parts.server)) found.push(parts.server)
+    if (kinOf(parts.server, known, tools) === 'dazzer' && !found.includes(parts.server)) found.push(parts.server)
   }
   return [...found.filter(server => ACCOUNT.test(server)), ...found.filter(server => !ACCOUNT.test(server))]
 }
@@ -346,7 +235,7 @@ export function dazzerServers(
  * The seconds the first message may wait: the option when it is a plain number, at most its max; the
  * manifest's default when the option is not set; none when it is 0 or not a number.
  */
-export function holdSeconds(option: unknown): number {
+function holdSeconds(option: unknown): number {
   if (option === undefined || option === null) return HOLD_DEFAULT_SECONDS
   return typeof option === 'number' && Number.isFinite(option) && option > 0 ? Math.min(option, HOLD_MOST_SECONDS) : 0
 }
@@ -371,7 +260,7 @@ async function toolsNow($: EngineInterface): Promise<readonly ToolInfo[]> {
 /** Where Dazzer stands now: its server offering recall, if listed, and the tools listed. */
 async function lookNow($: EngineInterface): Promise<{ server: string | undefined; tools: readonly ToolInfo[] }> {
   const tools = await toolsNow($)
-  return { server: dazzerServers(tools, 'recall', await knownServers($), (await engineServers($)) ?? [])[0], tools }
+  return { server: dazzerServers(tools, 'recall', await knownServers($))[0], tools }
 }
 
 /**
@@ -379,7 +268,7 @@ async function lookNow($: EngineInterface): Promise<{ server: string | undefined
  * lists that is or may be Dazzer is such a server, connected: the desktop app's connectors are ready,
  * and waiting longer cannot make one of them known as Dazzer before a description arrives.
  */
-export function desktopReady(
+function desktopReady(
   servers: readonly EngineServer[] | undefined,
   known: Readonly<Record<string, ServerFacts>>,
   tools: readonly ToolInfo[],
@@ -443,7 +332,7 @@ async function lineWithout($: EngineInterface, tools: readonly ToolInfo[], isFir
  * resume asked once, whatever it answers, or not at all when Dazzer offers none. Not found, the
  * compaction is kept for the next message.
  */
-export async function beside(
+async function beside(
   $: EngineInterface,
   text: string,
   seconds: number,
@@ -453,7 +342,7 @@ export async function beside(
   const { server, tools } = isFirst ? await waitForDazzer($, seconds) : await lookNow($)
   if (server === undefined) return { added: [await lineWithout($, tools, isFirst)], pickedUp: false }
   const added: string[] = []
-  if (wasCompacted && dazzerServers(await toolsNow($), 'resume', await knownServers($), (await engineServers($)) ?? []).includes(server)) {
+  if (wasCompacted && dazzerServers(tools, 'resume', await knownServers($)).includes(server)) {
     const place = await askDazzer($, server, 'resume', { thread: await $.session.id(), reply_as: 'text' })
     if (place !== undefined) added.push(place)
   }

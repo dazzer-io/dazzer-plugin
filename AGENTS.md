@@ -12,9 +12,9 @@ This repository is public. Every file, commit message and branch name is public.
 
 | Path | What it is |
 | --- | --- |
-| `source/` | The one place the per-tool files come from: `manifest.json` (the version, the plugins, what each tool's listing adds) and `words.json` (every sentence the plugins say). |
+| `source/` | The one place the generated files come from: `manifest.json` (the version, the plugins, what each tool's listing adds), `words.json` (every sentence the plugins say), `rulebook/` (Dazzer's rulebook as skills, written by Dazzer's own export with `digest.json` naming each file's SHA-256) and `directory.json` (the answers for Anthropic's directory submission, which `docs/submission/anthropic.md` is written from). |
 | `scripts/generate.mjs` | The generator. Writes every per-tool file from `source/`, and lists them. |
-| `plugins/` | What installs on people's machines: `dazzer` and `dazzer-antigravity`. The listings, hook files, Copilot instruction file and save prompt are generated. The shell scripts, the skill, the settings defaults, and Claude Code's module (`hooks/recall.tsx`: the check before each message and the pick-up after a compaction) are written by hand; the generator names them, refuses any other file there, and refuses a module whose sentences differ from `source/words.json`. |
+| `plugins/` | What installs on people's machines: `dazzer` and `dazzer-antigravity`. The listings, hook files, README, Copilot instruction file, save prompt and the seven rulebook skills are generated. The shell scripts (`scripts/`, with the hook-input reader both load), Claude Code's module (`hooks/recall.tsx`: the check before each message and the pick-up after a compaction) and its types (`types/`) are written by hand; the logos (`assets/`, `.claude-plugin/icon.png`) are Dazzer's design system files, pinned by SHA-256. The generator names them all, refuses any other file there, and refuses a module whose sentences differ from `source/words.json`. |
 | `.claude-plugin/` | The marketplace listing tools install from. Generated. A plugin retired from it stays in `source/manifest.json`'s `retired` list, which writes it into `renames` as removed with `forceRemoveDeletedPlugins`, so Claude Code takes it off people's machines; the generator refuses a retired plugin still offered or still in `plugins/`. |
 | `tools.manifest.json` | The install facts in a form a screen can render. The generator rewrites four things in it: the connection's address and name, the text of each reminder sentence, and how often the check-before-answering note arrives in each tool. Everything else is written by hand, including the tool list, what reaches each tool, and the install, sign-in, update and run-log commands, which must match `docs/install.md`. |
 | `scripts/baseline.mjs`, `scripts/checks/` | The check runner and the checks it runs. Plain Node, no dependencies. |
@@ -57,7 +57,8 @@ message. Everything under `plugins/` ships to every user, and this repository is
 
 ## How a change ships
 
-1. Open a pull request. CI runs the three lines above, shell lint and a workflow audit.
+1. Open a pull request. CI runs the three lines above, shell lint, a workflow audit, the shared
+   workflow lint and the shared leak check.
 2. The pull request also carries a required check named **Engineer review**. It stays pending
    until someone allowed to merge has reviewed that exact commit, by commenting `reviewed` or
    approving; a new push starts it pending again.
@@ -76,10 +77,12 @@ message. Everything under `plugins/` ships to every user, and this repository is
 2. **No hook calls a server.** A settings hook that names a server shows a hook error whenever that
    server is not connected. What asks Dazzer is Claude Code's module, which looks first.
 3. **Every connection step gives an address Dazzer owns** (`graph.dazzer.io`), never a hostname a
-   hosting provider generated, so moving providers never breaks a person's setup.
-4. **Shipped files say when, never what.** A file in `plugins/` may say when to reach for the Brain
-   and where Dazzer's instructions are served, never what they say. A copy here would survive a
-   deploy and drift.
+   hosting provider generated, so moving providers never breaks a person's setup. The generator
+   refuses a step, or a module, that gives another address than `connection.url`.
+4. **Shipped files say when, never what.** Dazzer's rules ship only as the rulebook's skills,
+   copied byte for byte from Dazzer's export. Any other file in `plugins/` may say when to reach for
+   the Brain and which skill to read, never what the rules say: a copy in other words would survive a
+   deploy and drift. `scripts/checks/check-rules-not-restated.mjs` holds the files to it.
 5. **The save-prompt script fails open.** Doing nothing is the default; only a comparison that
    succeeded turns it on.
 6. **Everything a tool hands a script is untrusted input.** Read named fields, check their shape,

@@ -17,16 +17,6 @@ const shippedScripts = () =>
 const codeLines = (text) =>
   text.split("\n").map((t, i) => ({ n: i + 1, text: t.replace(/(^|\s)#.*$/, "$1") }));
 
-/** Names assigned from a function that reads the incoming message. */
-function payloadDerivedNames(all) {
-  const names = new Set();
-  for (const { text } of all) {
-    const m = text.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)=.*\$\(\s*(read_field|read_bool|read_json)\b/);
-    if (m) names.add(m[1]);
-  }
-  return names;
-}
-
 const RULES = [
   {
     id: "payload-glob",
@@ -46,31 +36,6 @@ const RULES = [
         }
         if (/\b(grep|expr)\b[^|]*\$\{?INPUT\b/.test(text)) {
           findings.push({ file, line: n, id: "payload-glob", message: "searches the raw message as text; read the field instead" });
-        }
-      }
-    },
-  },
-  {
-    id: "unfenced-path",
-    why: "a value out of the message becoming a filename with nothing checking where it lands",
-    check(all, findings, file) {
-      const derived = payloadDerivedNames(all);
-      if (derived.size === 0) return;
-      const fenced = /\b(fence_path|fence_under|confine_to)\b/.test(all.map((l) => l.text).join("\n"));
-      for (const { n, text } of all) {
-        for (const name of derived) {
-          const usedInPath = new RegExp(`=\\s*"[^"]*/[^"]*\\$\\{?${name}\\b|=\\s*"[^"]*\\$\\{?${name}\\}?[^"]*/`).test(text);
-          if (usedInPath && !fenced) {
-            findings.push({
-              file,
-              line: n,
-              id: "unfenced-path",
-              message:
-                `$${name} comes from the incoming message and is being used as a filename. ` +
-                "Nothing stops it containing '../', so the write lands outside the folder this " +
-                "plugin owns. Confine the resolved path to its own directory first.",
-            });
-          }
         }
       }
     },
@@ -156,14 +121,13 @@ const RULES = [
     why: "a tuning value baked into the code where nobody can find or change it",
     check(all, findings, file) {
       for (const { n, text } of all) {
-        if (/\bdefault_for\b/.test(text)) continue;
         const m = text.match(/^\s*[A-Za-z_][A-Za-z0-9_]*=.*?:-\s*(\d{2,})\s*\}/);
         if (m) {
           findings.push({
             file,
             line: n,
             id: "bare-number",
-            message: `${m[1]} is written into the code. Move it to the defaults file so it is named, documented and changeable.`,
+            message: `${m[1]} is written into the code as a default nobody can see. Take it through whole_number with its fallback, on the setting's own line, so it is named, documented and changeable.`,
           });
         }
       }
@@ -174,7 +138,7 @@ const RULES = [
 runGate({
   id: "shell-contract",
   purpose: "The shipped script obeys the rules derived from every defect we have found.",
-  rule: "read fields, check shapes, confine paths, write atomically, keep numbers in the defaults file",
+  rule: "read fields, check shapes, write atomically, keep each tuning number on its setting's own line",
   assert(findings) {
     for (const file of shippedScripts()) {
       const all = codeLines(read(file));

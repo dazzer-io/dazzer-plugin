@@ -66,23 +66,12 @@ Owner says which are permitted.
 
 The plugin then reaches Claude Code from your account on its own, and updates itself.
 
-**Before each message.** The plugin asks Dazzer what applies to your message only when a connection
-it knows is Dazzer is listed in the chat. When one may be Dazzer but it cannot tell yet, as with the
-desktop app's connectors before Claude Code describes them, it sends that connection nothing and asks
-your AI to call Dazzer itself. When the chat has no connection that is or may be Dazzer, from a
-chat's second message on, it asks nothing and tells your AI that Dazzer is not connected and how you
-connect it, and your AI passes that on.
-Claude Code lists the connector only after a new chat starts, so on a chat's first message the
-plugin waits for it, for at most a moment, and goes on as soon as it is there. To change the most it
-waits, or set 0 for none, open `/config` and set **Startup hold**; an admin can set it for everyone
-([how](how-it-works.md#settings)). A connector slower than that still misses the first message,
-which then gets a line asking your AI to call Dazzer recall itself, never one saying Dazzer is not
-connected.
-
-Until 2 Dec 2026 these reminders were hooks that called Dazzer by one fixed name, and everyone whose
-connection had another name saw a hook error on every message.
-[How it works](how-it-works.md#before-each-message-in-claude-code) says what changed. Where your
-organization manages Claude Code, the pick-up after compaction does not run.
+**Before each message** the plugin asks Dazzer what applies to your message, only through a
+connection it knows is Dazzer, and on a chat's first message it waits a moment for the connector:
+[how it works](how-it-works.md#before-each-message-in-claude-code). To change the most it waits, or
+set 0 for none, open `/config` and set **Startup hold**; an admin can set it for everyone
+([how](how-it-works.md#settings)). Where your organization manages Claude Code, the pick-up after
+compaction does not run.
 
 **Using only the terminal, or Claude Code without a Claude account?** Type these into Claude
 Code's own prompt, not into your shell:
@@ -140,8 +129,8 @@ tail ~/.claude/plugins/data/dazzer-dazzer/capture/receipts.jsonl
 
 **Not yet confirmed:** that the plugin's module asks the connector on your Claude account in the
 desktop app (only the test kit has run it, on Claude Code 2.1.326); how long the first message's
-wait takes in the desktop app (timed only in 8 terminal chats on one test account, 0.28 to 3.36
-seconds); that Claude Code asks for no second sign-in; whether Claude Code asks you
+wait takes in the desktop app (timed only in terminal chats:
+[the timing runs](how-it-works.md#the-first-message-of-a-chat)); that Claude Code asks for no second sign-in; whether Claude Code asks you
 to approve the plugin before it runs; whether adding the plugin asks you to confirm its options; and
 that the retired plugins are removed on their own. The checks under
 [Check it worked](#check-it-worked) show what reached your AI.
