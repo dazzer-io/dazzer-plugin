@@ -111,7 +111,7 @@
         },
         "conversation": "plate-pane"
       },
-      "says": "the plate pane asks Dazzer for your plate, in your computer's time zone when it reports one."
+      "says": "the plate pane asks Dazzer for your plate, in your computer's time zone when it reports one. When Dazzer is not ready yet after you open the pane or press Refresh, it asks again by itself a few times over about 12 seconds."
     },
     {
       "to": "dazzer",

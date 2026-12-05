@@ -1399,7 +1399,7 @@ test('a pane opened before Dazzer is listed reads again by itself, stops once th
     await ui.unmount()
   }
   const listed = w.listed
-  await passes(w, 60000)
+  await passes(w, 30000)
   expect(w.calls.length, `${MISSES}: it kept reading once the plate drew`).toBe(1)
   expect(w.listed, `${MISSES}: it kept reading once the plate drew`).toBe(listed)
   expect(w.said, `${MISSES}: a read of its own put something to the AI`).toEqual([])
@@ -1410,9 +1410,9 @@ test('a pane whose Dazzer never comes reads again a bounded number of times, the
   const w = world(on, tools, {})
   await $.session.start(STARTED)
   await $.command.run(ASK)
-  await passes(w, 60000)
+  await passes(w, 30000)
   const listed = w.listed
-  await passes(w, 60000)
+  await passes(w, 30000)
 
   expect(listed, `${MISSES}: the pane never read again by itself`).toBeGreaterThan(1)
   expect(w.listed, `${MISSES}: the pane kept reading without end`).toBe(listed)

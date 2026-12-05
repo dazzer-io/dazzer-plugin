@@ -19,7 +19,8 @@
 // Dazzer's address, https://graph.dazzer.io, or, where Claude Code states no address, the Claude
 // account's connector named Dazzer, the account connector's first, or, in the desktop app, an account
 // connector the host vouches for (a connectorId, no address) offering recall and a tool only Dazzer
-// has (WHICH SERVER IS DAZZER in hooks/plate.tsx); a name that merely holds "dazzer", or a connector
+// has, or, before any description, one named by a connector's id that the engine lists, offering the
+// same (WHICH SERVER IS DAZZER in hooks/plate.tsx); a name that merely holds "dazzer", or a connector
 // offering recall but none of Dazzer's own tools, is never sent anything. Found, it asks Dazzer
 // what the person and their team have recorded that applies to the message, as plain text, and adds
 // the answer beside the message, for the AI only. A call that fails or has not answered in 30 seconds
@@ -30,8 +31,8 @@
 // not connected: the account connector is listed only seconds after a chat starts. So when Dazzer's
 // recall is not listed, the module reads the engine's own list of the session's servers. A Dazzer
 // server still connecting, or one whose address is not known yet, or no list from the engine at all,
-// gets the fixed line asking the AI to ask Dazzer itself; one waiting for a sign-in gets a line
-// telling the AI to ask the person to sign in. Only on a message after the chat's first, when the
+// gets the fixed line asking the AI to ask Dazzer itself; one waiting for a sign-in, with no other
+// Dazzer connected, gets a line telling the AI to ask the person to sign in. Only on a message after the chat's first, when the
 // engine's list is read and neither it nor the chat's tools hold a server that is or may be Dazzer,
 // does it add the line saying Dazzer is not connected and how the person connects it.
 //
@@ -183,15 +184,21 @@ async function engineServers($: EngineInterface): Promise<readonly EngineServer[
 
 /**
  * The Dazzer servers offering `tool`, the account connector's first, each once, in the order the
- * session lists them. Never a server only because its name holds "dazzer".
+ * session lists them; `servers` is the engine's list, by which one named by a connector's id is
+ * known. Never a server only because its name holds "dazzer".
  */
-export function dazzerServers(tools: readonly ToolInfo[], tool: string, known: Readonly<Record<string, ServerFacts>> = {}): string[] {
+export function dazzerServers(
+  tools: readonly ToolInfo[],
+  tool: string,
+  known: Readonly<Record<string, ServerFacts>> = {},
+  servers: readonly EngineServer[] = [],
+): string[] {
   const found: string[] = []
   for (const listed of tools) {
     if (!listed.mcp) continue
     const parts = serverOf(listed.name)
     if (parts === undefined || parts.tool !== tool) continue
-    if (kinOf(parts.server, known, tools) === 'dazzer' && !found.includes(parts.server)) found.push(parts.server)
+    if (kinOf(parts.server, known, tools, servers) === 'dazzer' && !found.includes(parts.server)) found.push(parts.server)
   }
   return [...found.filter(server => ACCOUNT.test(server)), ...found.filter(server => !ACCOUNT.test(server))]
 }
@@ -225,7 +232,7 @@ async function toolsNow($: EngineInterface): Promise<readonly ToolInfo[]> {
 /** Where Dazzer stands now: its server offering recall, if listed, and the tools listed. */
 async function lookNow($: EngineInterface): Promise<{ server: string | undefined; tools: readonly ToolInfo[] }> {
   const tools = await toolsNow($)
-  return { server: dazzerServers(tools, 'recall', await knownServers($))[0], tools }
+  return { server: dazzerServers(tools, 'recall', await knownServers($), (await engineServers($)) ?? [])[0], tools }
 }
 
 /**
@@ -278,7 +285,7 @@ export async function beside($: EngineInterface, text: string, seconds: number, 
   const { server, tools } = isFirst ? await waitForDazzer($, seconds) : await lookNow($)
   if (server === undefined) return [await lineWithout($, tools, isFirst)]
   const added: string[] = []
-  if (wasCompacted && dazzerServers(await toolsNow($), 'resume', await knownServers($)).includes(server)) {
+  if (wasCompacted && dazzerServers(await toolsNow($), 'resume', await knownServers($), (await engineServers($)) ?? []).includes(server)) {
     const place = await askDazzer($, server, 'resume', { thread: await $.session.id(), reply_as: 'text' })
     if (place !== undefined) added.push(place)
   }
@@ -372,14 +379,15 @@ async function findThePlate($: EngineInterface): Promise<Found> {
   let servers: string[]
   let tools: readonly ToolInfo[]
   const known = await knownServers($)
+  const listed = await engineServers($)
   try {
     tools = await $.tool.list()
-    servers = boardsAmong(tools, known)
+    servers = boardsAmong(tools, known, listed ?? [])
   } catch {
     return { kind: 'failed' }
   }
   if (servers.length === 0) {
-    const why = whyUnlisted(tools, await engineServers($), known)
+    const why = whyUnlisted(tools, listed, known)
     // Until the person has sent the chat a message, no Dazzer may only mean not listed yet, as the
     // reminders read it on a first message (third review of PR 53).
     return why === 'absent' && (await read($, hadMessage))
@@ -567,6 +575,14 @@ async function putTheQuestion($: EngineInterface, id: number, text: string, grou
   }
 }
 
+/**
+ * How long after a read the person started finds Dazzer not ready the pane looks again by itself, and
+ * how many times: about 12 seconds in all, past the account connector's connecting (2.4 to 3.6 s
+ * into a chat) and being listed (1.0 to 1.6 s after that) in the timing runs of 2 Dec 2026.
+ */
+const AGAIN_MS = 2_500
+const AGAIN_TIMES = 5
+
 /** A promise that answers 'late' once READ_LIMIT_MS has passed, and the timer to cancel. */
 function limit($: EngineInterface): { late: Promise<'late'>; cancel: () => void } {
   let giveUp: () => void = () => {}
@@ -587,8 +603,11 @@ function limit($: EngineInterface): { late: Promise<'late'>; cancel: () => void 
  * refusals never pile up. When the engine refuses, only a read the person started acts on it: the
  * classifier's refusal asks the AI, any other says the pane may not read here. Any other read
  * keeps what the pane shows.
+ *
+ * A read the person started that finds Dazzer not ready looks again by itself (`again` times left),
+ * as a read of its own ('again'), which never asks the AI.
  */
-async function readPlate($: EngineInterface, by: 'person' | 'ai'): Promise<void> {
+async function readPlate($: EngineInterface, by: 'person' | 'ai' | 'again', again = by === 'person' ? AGAIN_TIMES : 0): Promise<void> {
   if (by === 'ai' && (personReads > 0 || (await read($, refusedHere)))) return
   newestRead += 1
   const mine = newestRead
@@ -622,10 +641,26 @@ async function readPlate($: EngineInterface, by: 'person' | 'ai'): Promise<void>
   } else if (found.kind === 'unready') {
     const signIn = found.signIn
     await update($, view, (): PlateView => ({ kind: 'unready', signIn }))
+    if (again > 0) {
+      $.clock.after(AGAIN_MS, () => {
+        void lookAgain($, mine, again - 1).catch(() => undefined)
+      })
+    }
   } else {
     const kind = found.kind
     await update($, view, (): PlateView => ({ kind }))
   }
+}
+
+/**
+ * Reads the plate again by itself, for a read the person started that found Dazzer not ready: only
+ * while no read has started since that one (`after`), the pane still says not ready, the engine has
+ * not refused it here, and the pane is open.
+ */
+async function lookAgain($: EngineInterface, after: number, left: number): Promise<void> {
+  if (newestRead !== after || (await read($, view)).kind !== 'unready' || (await read($, refusedHere))) return
+  if (!(await $.ui.panes()).some(pane => pane.id === PANE)) return
+  await readPlate($, 'again', left)
 }
 
 /** What one later group's read found. */

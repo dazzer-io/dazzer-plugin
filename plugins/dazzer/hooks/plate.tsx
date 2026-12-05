@@ -8,8 +8,8 @@
 //
 // WHEN IT DRAWS. Only once the person asks: /plate, or the pane's own refresh once it is open.
 // Nothing here opens a pane, reads the board or sets a status line from the session's start, a
-// timer or anything the AI does on its own; until the person asks, the pane's state is "unasked"
-// and it draws nothing. It only notes which main-loop turn is running, so that a question it puts
+// timer other than one the person's own press started, or anything the AI does on its own; until
+// the person asks, the pane's state is "unasked" and it draws nothing. It only notes which main-loop turn is running, so that a question it puts
 // later is never ended by the turn it was queued behind.
 //
 // WHAT IT DRAWS (the design approved on 8 Oct). The day and one
@@ -35,7 +35,12 @@
 // the reminders, no Dazzer may only mean not listed yet. A Dazzer server still connecting, waiting for
 // a sign-in, or one whose address is not known yet, shows that Dazzer is not ready here yet, with
 // Refresh; and when the engine does not say which servers the session has, the pane does not take
-// that as none.
+// that as none. A Dazzer that is connected beats another waiting for a sign-in: the pane then says
+// not ready yet, never to sign in. Not ready after the person's /plate or Refresh, it looks again by
+// itself, every 2.5 seconds for about 12 seconds (a chat's account connector is listed 3.4 to 5.2
+// seconds in, in the timing runs of 2 Dec 2026), and stops once it shows anything else, the person
+// presses again, the pane is closed, or the engine has refused it here. Those reads never ask the
+// AI and never post anything, and each ends within 20 seconds like any other.
 //
 // WHERE THE ENGINE WILL NOT LET IT. In auto mode the engine's classifier refuses the pane's own
 // call (seen live in the Desktop app). Only for a read the person started (/plate, Refresh, or
@@ -164,8 +169,19 @@ export const SIGN_IN = 'Sign in to it from /mcp, or on your Claude account under
 // a rename took away. One offering recall but none of Dazzer's own tools, a lookalike offering only
 // the six generic names among them, is only maybe Dazzer, like a name holding "dazzer": never sent
 // the person's words, and never the reason Dazzer is called absent (round 2, review of PR 54).
-// Before its description arrives, a server offering recall and either the whole set or one of
-// Dazzer's own tools is maybe Dazzer the same way.
+//
+// BEFORE ANY DESCRIPTION (D129). The desktop app never describes a deferred tool, so its Dazzer may
+// go a whole chat with no description, and the engine gives a plugin no other word for which server
+// is which. So a server with no description known, named by a connector's id (a canonical UUID, as
+// the desktop app names each account connector), that the engine's own list of the session's servers
+// holds by that name, and that offers recall and at least one of Dazzer's own tools, is Dazzer. The
+// generic six alone never count: one offering them, or any other server offering recall and either
+// the whole set or one of Dazzer's own tools, stays maybe Dazzer until a description says more. Any
+// description decides instead, once it arrives: an address by itself, a vouched connectorId as
+// above, and one with neither is never Dazzer by its id or its tools. What this cannot tell apart: a server added on this
+// computer, deliberately given a UUID for a name and tools named as Dazzer's own, would be sent the
+// person's words as if it were Dazzer. Adding one takes the person's own machine.
+//
 // A description that arrives while a chat's first message waits is not seen by that message, so
 // there the AI gets the fixed line asking it to call Dazzer's recall itself; from the next message
 // on Dazzer is asked directly. A server with an address is judged by its address alone, whatever it
@@ -190,7 +206,8 @@ export const DAZZER_TOOL_SET = ['recall', 'remember', 'track', 'checkpoint', 're
 /**
  * Tools only Dazzer has: the customer tools in source/directory.json whose names no other service is
  * likely to give its own (its plain words, such as fetch, query, history or connect, are left out).
- * A host-vouched account connector with no address offering recall and any one of these is Dazzer.
+ * A host-vouched account connector with no address offering recall and any one of these is Dazzer,
+ * and so is a server named by a connector's id that the engine lists, before any description.
  */
 export const DAZZER_OWN_TOOLS = [
   'report_gap',
@@ -214,6 +231,8 @@ export const DAZZER_OWN_TOOLS = [
   'drop_way',
   'remember_many',
 ] as const
+/** A server named by a connector's id, as the desktop app names each account connector: a canonical UUID. */
+const ID_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** A name that may be Dazzer's: enough to not call Dazzer absent, never enough to send it anything. */
 const MAY_BE_DAZZER = /dazzer/i
 /** An MCP server's tool, as the session names it: mcp__<server>__<tool>. */
@@ -242,14 +261,22 @@ export function dazzerOffer(server: string, tools: readonly ToolInfo[]): { recal
  * Which a server is: by the address its descriptions gave; with none, by the account connector's
  * name; else, for a server the host vouches for as an account connector (a connectorId and no
  * address), by its listed tools: recall and a tool only Dazzer has is Dazzer, recall without one is
- * maybe. With no tools given, no server is judged by its tools.
+ * maybe. With no description, a server named by a connector's id that the engine lists (`servers`)
+ * is Dazzer by the same tools. With no tools given, no server is judged by its tools; with no
+ * servers given, none by its id.
  */
-export function kinOf(server: string, known: Readonly<Record<string, ServerFacts>>, tools: readonly ToolInfo[] = []): Kin {
+export function kinOf(
+  server: string,
+  known: Readonly<Record<string, ServerFacts>>,
+  tools: readonly ToolInfo[] = [],
+  servers: readonly EngineServer[] = [],
+): Kin {
   const facts = Object.prototype.hasOwnProperty.call(known, server) ? known[server] : undefined
   if (facts?.origin !== undefined) return facts.origin === DAZZER_ORIGIN ? 'dazzer' : 'other'
   if (ACCOUNT_DAZZER.test(server) && (facts === undefined || facts.type === 'claudeai-proxy')) return 'dazzer'
   const offer = dazzerOffer(server, tools)
   if (offer.recall) {
+    if (facts === undefined && offer.own && ID_NAME.test(server) && servers.some(one => one.name === server)) return 'dazzer'
     if (facts === undefined && (offer.wholeSet || offer.own)) return 'maybe'
     if (facts?.connectorId !== undefined) return offer.own ? 'dazzer' : 'maybe'
   }
@@ -261,7 +288,7 @@ export type EngineServer = { name: string; state: string }
 
 /**
  * Why no Dazzer tool is listed now. `connecting`: a Dazzer server is still connecting. `sign-in`: one
- * waits for the person to sign in. `unready`: one is there and not ready, one may be Dazzer whose
+ * waits for the person to sign in, and none is connected. `unready`: one is there and not ready, one may be Dazzer whose
  * address is not known yet, or the engine does not say which servers the session has. `absent`: only
  * when the engine's list is read and neither it nor the tools listed hold a server that is or may be
  * Dazzer. Neither part calls Dazzer absent until the person has sent the chat a message
@@ -274,13 +301,16 @@ export function whyUnlisted(
   servers: readonly EngineServer[] | undefined,
   known: Readonly<Record<string, ServerFacts>>,
 ): Unlisted {
-  const dazzer = (servers ?? []).filter(one => kinOf(spelled(one.name), known, tools) === 'dazzer')
+  const engine = servers ?? []
+  const dazzer = engine.filter(one => kinOf(spelled(one.name), known, tools, engine) === 'dazzer')
   if (dazzer.some(one => one.state === 'pending')) return 'connecting'
+  // A connected Dazzer needs no sign-in, whatever another one waits for.
+  if (dazzer.some(one => one.state === 'connected')) return 'unready'
   if (dazzer.some(one => one.state === 'needs-auth')) return 'sign-in'
   if (dazzer.length > 0) return 'unready'
   const listed = tools.flatMap(one => (one.mcp ? [serverOf(one.name)?.server] : [])).filter((one): one is string => one !== undefined)
-  if (listed.some(one => kinOf(one, known, tools) !== 'other')) return 'unready'
-  if ((servers ?? []).some(one => kinOf(spelled(one.name), known, tools) !== 'other')) return 'unready'
+  if (listed.some(one => kinOf(one, known, tools, engine) !== 'other')) return 'unready'
+  if (engine.some(one => kinOf(spelled(one.name), known, tools, engine) !== 'other')) return 'unready'
   return servers === undefined ? 'unready' : 'absent'
 }
 
@@ -330,14 +360,21 @@ export function theQuestion(): string {
   return zone === undefined ? 'What is on my plate?' : `What is on my plate? My time zone is ${zone}.`
 }
 
-/** The Dazzer servers offering both recall and track, each once, in the order the session lists them. */
-export function boardsAmong(tools: readonly ToolInfo[], known: Readonly<Record<string, ServerFacts>>): string[] {
+/**
+ * The Dazzer servers offering both recall and track, each once, in the order the session lists them;
+ * `servers` is the engine's list, by which a server named by a connector's id is known.
+ */
+export function boardsAmong(
+  tools: readonly ToolInfo[],
+  known: Readonly<Record<string, ServerFacts>>,
+  servers: readonly EngineServer[] = [],
+): string[] {
   const names = new Set(tools.filter(tool => tool.mcp).map(tool => tool.name))
   const found: string[] = []
   for (const name of names) {
     const server = RECALL.exec(name)?.[1]
     if (server === undefined || !names.has(`mcp__${server}__track`) || found.includes(server)) continue
-    if (kinOf(server, known, tools) === 'dazzer') found.push(server)
+    if (kinOf(server, known, tools, servers) === 'dazzer') found.push(server)
   }
   return found
 }

@@ -171,8 +171,8 @@ declare module 'claude-code' {
       question: PlateQuestion
       /**
        * Whether the engine has refused the pane its own read in this session. A read the person
-       * starts still tries the board every time; one a track starts does not, so refusals never
-       * pile up in a busy session.
+       * starts still tries the board every time; one a track starts, or one the pane makes again by
+       * itself while Dazzer is not ready, does not, so refusals never pile up in a busy session.
        */
       refusedHere: boolean
       /** The main loop's turn running now, if any. */
