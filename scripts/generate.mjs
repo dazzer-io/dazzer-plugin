@@ -190,6 +190,7 @@ const ISOLATION = "scripts/checks/check-connection-isolation.mjs";
 const RULEBOOK_COPY = "scripts/checks/check-rulebook-copy.mjs";
 const NOT_RESTATED = "scripts/checks/check-rules-not-restated.mjs";
 const TRIGGER_PATHS = "scripts/checks/check-trigger-paths.mjs";
+const MODULE_SHAPE = "scripts/checks/check-module-shape.mjs";
 const SWEEP_SCRIPT = "plugins/dazzer/scripts/capture-sweep.sh";
 const PLANTS = [
   // [the fault, the file it is planted in, the edit (or the whole new file), words the refusal must
@@ -298,6 +299,8 @@ const PLANTS = [
   ["a shipped skill the digest does not name", "plugins/dazzer/skills/quillpad/SKILL.md", "---\nname: quillpad\n---\n", "is not in source/rulebook/digest.json", RULEBOOK_COPY],
   ["a rulebook source file that differs from its digest", "source/rulebook/using-dazzer/SKILL.md", (text) => (text ? `${text}\nOne more line.\n` : null), "differs from what source/rulebook/digest.json names", RULEBOOK_COPY],
   ["a shipped sentence repeating the rulebook", "plugins/dazzer/instructions/copilot.md", (text, copy) => (text ? `${text}\n${rulebookLine(copy)}\n` : null), "repeats seven words of", NOT_RESTATED],
+  ["a shipped line teaching a verb in its own words", "plugins/dazzer/instructions/copilot.md", (text) => (text ? `${text}\n- **remember** - keep what the person settles, put another way.\n` : null), "a list that defines what a verb does", NOT_RESTATED],
+  ["a second code reader in the checks", "scripts/checks/check-quillpad.mjs", "function blank(src) {\n  return src;\n}\n", "declares its own blank(), the code reader written twice", MODULE_SHAPE],
   // What Anthropic's directory refused as R7 until both were gone: a root or a parent-folder step in
   // the script's comments, and a root read alone to tell the tool (probes of 4 Dec 2026).
   ["a comment in the save reminder's script naming the root", SWEEP_SCRIPT, first("# Which tool are we running inside?", "# Which tool are we running inside, from ${CLAUDE_PLUGIN_ROOT}?"), 'a comment holds "${"', TRIGGER_PATHS],
