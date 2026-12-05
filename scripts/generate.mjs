@@ -807,8 +807,10 @@ for (const plugin of manifest.plugins) {
 // The store copy (THE STORE COPY, above): the one plugin's name, version and skills, Dazzer's one
 // server, and no hooks or scripts, in the open Agent Plugins layout with OpenAI's listing and in
 // Anthropic's. Its listing links and prompts are OpenAI's fields (developers.openai.com/plugins/deploy/
-// submission, read 6 Dec 2026), which take the logo and composerIcon both; the server signs in by OAuth
-// with a client registered on the fly, which auth.dazzer.io offers (its registration_endpoint).
+// submission, read 6 Dec 2026), which take the logo and composerIcon both. The server entry holds only
+// its type and address: Agent Plugins' mcp.schema.json allows nothing else on it, and a client drops an
+// invalid entry, so OpenAI's sign-in extension stays out; the server announces its OAuth sign-in itself
+// when it refuses an unsigned request. Anthropic's layout names the privacy policy (privacyPolicyUrl).
 const STORE = { ...manifest.store, folder: `store/${manifest.store.plugin}` };
 const STORE_LOGO = "./assets/logo.png";
 const storePlugin = manifest.plugins.find((plugin) => plugin.name === STORE.plugin);
@@ -845,11 +847,15 @@ emit(
   `${STORE.folder}/mcp.json`,
   json({
     $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-    mcpServers: { [manifest.connection.name]: { type: "streamable-http", url: manifest.connection.url, extensions: { "com.openai": { auth: { type: "oauth", client: { mode: "dcr" } } } } } },
+    mcpServers: { [manifest.connection.name]: { type: "streamable-http", url: manifest.connection.url } },
   }),
   storeShape(["$schema", "mcpServers"]),
 );
-emit(`${STORE.folder}/.claude-plugin/plugin.json`, json({ ...base(storePlugin), description: STORE.description }, { inline: MANIFESTS.claude.inline }), storeShape(BASE_KEYS));
+emit(
+  `${STORE.folder}/.claude-plugin/plugin.json`,
+  json({ ...base(storePlugin), description: STORE.description, privacyPolicyUrl: STORE.openai.privacyPolicyURL }, { inline: MANIFESTS.claude.inline }),
+  storeShape([...BASE_KEYS, "privacyPolicyUrl"]),
+);
 emit(`${STORE.folder}/.mcp.json`, json({ mcpServers: { [manifest.connection.name]: { type: "http", url: manifest.connection.url } } }), storeShape(["mcpServers"]));
 files.set(`${STORE.folder}/LICENSE`, readFileSync(join(ROOT, "LICENSE"), "utf8"));
 files.set(`${STORE.folder}/assets/logo.png`, readFileSync(join(ROOT, CLAUDE_ICON_FILE)));
