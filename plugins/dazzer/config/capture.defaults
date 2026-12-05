@@ -27,9 +27,12 @@ DAZZER_CAPTURE_STATE_TTL_DAYS=30
 # How large the record of what this did may grow before the old one is rolled aside.
 DAZZER_CAPTURE_RECEIPTS_MAX_BYTES=262144
 
-# Which tool this is running inside, recorded in the run history so the two can be told
-# apart. Left empty on purpose: it works itself out, and is only set by hand somewhere the
-# guess is wrong.
+# Which tool this is running inside. Only the environment sets it: this empty value is never
+# read, and a run with none is taken for claude-code. Cursor and Antigravity name themselves in
+# their own commands. Besides the label in the run log, it decides the end of a reply, where a
+# tool runs the prompt to save there: claude-code and codex skip it, since they get it with the
+# next message; cursor and antigravity get it in their own reply shape; any other value gets it
+# in Claude Code's.
 DAZZER_TOOL=
 
 # Which moment this is running in, set by the trigger that runs it rather than by a person.
