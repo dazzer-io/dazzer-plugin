@@ -77,6 +77,14 @@
 // theirs, with no command, never a plugin's prompt sent as theirs. Their yes is held in this
 // chat's state and nowhere else; only the verdict is reported.
 //
+// THE LAUNCHER (hooks/launch.tsx, scripts/launch.sh). A run of the plugin's own launcher, with
+// nothing chained to it, is told the SHA-256 of the version Dazzer served of its program, from the
+// core the plugin carries or Dazzer's answer for the person's own skill, and runs only when the
+// bytes match. Which bytes run is not whether they may: each run is held by the check as
+// an act that could matter, keyed by the run itself, so the person's yes lets that one run through
+// once. A program whose version the chat was not given is refused. What each run came to is
+// reported as program_ran.
+//
 // PER SESSION. Whether a session has had its first message, and whether it was compacted since the
 // last, are kept in the session's own state, never in this module's memory, which one process may
 // share between sessions.
@@ -135,6 +143,8 @@ import type { ActKind, Place } from './act-kind'
 import { answerOf as yesOrNo } from './answer'
 import { coreOf, fingerprintOf, inputOf, judgeAct, ruleForClass } from './guard'
 import type { GuardRead, Held, Why } from './guard'
+import { launchCommand, launchKey, launchRunOf, LAUNCH_UNKNOWN, MISMATCH_EXIT, programsOf, ranOf, servedOf, VERSION_IN_CHAT } from './launch'
+import type { LaunchRun, Program, Served } from './launch'
 import { answersAQuestion, bareName, originOf, recallSkips, typedOpenOf } from './prompt-origin'
 import type { Origin } from './prompt-origin'
 import { answerOf, BATCH_MOST, installedIdOf, provenanceOf, REPORT_TOOL, routeOf, sha256Hex, updatePathOf, withQueued } from './report'
@@ -394,6 +404,8 @@ const skillCalls = atom({ plugin: 'dazzer', key: 'skillCalls' } as const, [] as 
 const startedAt = atom({ plugin: 'dazzer', key: 'startedAt' } as const, null as string | null)
 /** The person's own skills this chat's connection was listed, from Dazzer's answer to its load. */
 const ownWays = atom({ plugin: 'dazzer', key: 'ownWays' } as const, [] as OwnWay[])
+/** The programs of the person's own skills, at the versions this chat was given, from Dazzer's last answer. */
+const programs = atom({ plugin: 'dazzer', key: 'programs' } as const, [] as Program[])
 
 /** The store's record of the last chat on this computer, kept apart per provenance. */
 const LAST_CHAT = 'last_chat'
@@ -534,6 +546,8 @@ async function sendBatch($: EngineInterface, reporter: string, batch: ReportEven
   if (core !== undefined || loaded) await update($, guardRead, () => core ?? { on: 'off', rules: [] })
   const ways = ownWaysOf(blocks)
   if (ways !== undefined || loaded) await update($, ownWays, (): OwnWay[] => ways ?? [])
+  const listed = programsOf(blocks)
+  if (listed !== undefined || loaded) await update($, programs, (): Program[] => listed ?? [])
   if (answer.notRecorded) await update($, reports, (queue): Queue => ({ ...queue, events: [] }))
   else await update($, reports, (queue): Queue => ({ ...queue, events: queue.events.filter(one => !answer.done.has(one.event_key)) }))
   return { blocks, more: !answer.notRecorded && answer.done.size > 0 }
@@ -672,42 +686,89 @@ async function queueChecks($: EngineInterface, held: Held, kind: ActKind): Promi
   if (notice) await queueReport($, { kind: 'notice_shown', notice: 'dazzer_unreachable' })
 }
 
+/** A launcher run let through: what program_ran reports of it once it has run. */
+type Launched = { way_key: string; way_version: string; path: string }
+
+/** The fingerprint of the bytes of the file a launcher argument names; null when it names none. */
+async function bytesOf($: EngineInterface, arg: string, place: Place): Promise<string | null> {
+  const real = await resolvedDestination(arg, place)
+  if (real === 'unresolved') return null
+  // What is not there, or cannot be looked at, is no file: the argument's words are still the key's.
+  const stat = await place.stat(real).catch(() => undefined)
+  if (stat?.kind !== 'file') return null
+  // The bytes as the engine hands them over, base64: one fingerprint for one content.
+  return sha256Hex((await $.fs.read(real, { as: 'bytes' })).base64)
+}
+
+/** A run of the plugin's own launcher: the run, the version this chat was given, and the run's own key. */
+async function launchNow($: EngineInterface, command: string, wide: boolean, place: Place): Promise<{ run: LaunchRun; served?: Served; key?: string } | undefined> {
+  const run = launchRunOf(command, [place.pluginRoot, ...(place.pluginPath === undefined ? [] : [place.pluginPath])])
+  if (run === undefined) return undefined
+  const served = servedOf(run.way, run.path, await read($, programs))
+  if (served === undefined) return { run }
+  const bytes: (string | null)[] = []
+  for (const arg of run.args) bytes.push(await bytesOf($, arg, place))
+  return { run, served, key: await launchKey(run, served.version, wide, bytes) }
+}
+
+/** Queues what a launcher run came to. */
+async function queueProgramRan($: EngineInterface, launched: Launched, outcome: 'worked' | 'refused_mismatch' | 'failed', exitCode: number): Promise<void> {
+  await queueReport($, { kind: 'program_ran', ...launched, outcome, exit_code: exitCode })
+}
+
 /**
  * Judges one tool call before it runs: what to answer the AI instead, or the input to run it with;
- * the input unchanged to let it run as it came. Whatever fails while reading the act asks.
+ * the input unchanged to let it run as it came. Whatever fails while reading the act asks. A run of
+ * the launcher passes told its version, with what program_ran reports of it.
  */
-async function guardCall($: EngineInterface, e: Record<string, unknown>): Promise<{ deny?: string; input?: Record<string, unknown> }> {
+async function guardCall($: EngineInterface, e: Record<string, unknown>): Promise<{ deny?: string; input?: Record<string, unknown>; launched?: Launched }> {
   const tool = String(e.tool)
   const input = inputOf(e)
   const tools = await toolsNow($)
   const known = await knownServers($)
   const parts = serverOf(tool)
   const dazzer = parts !== undefined && kinOf(parts.server, known, tools) === 'dazzer'
-  // A Dazzer that lists no computer_report predates the core: nothing is checked or recorded.
-  if (dazzer || (dazzerServers(tools, 'recall', known).length > 0 && dazzerServers(tools, REPORT_TOOL, known).length === 0)) return {}
   const rules = await read($, guardRead)
-  if (rules?.on === 'off') return {}
   let place: Place | undefined
   const placeOf = async () => (place ??= await placeNow($))
+  // A run of the launcher is the run itself, whatever the rules: with no version this chat was
+  // given it is refused, and it runs only told the version served.
+  const wide = rules?.programYesScope === VERSION_IN_CHAT
+  // Only a command naming the launcher is read for one, so no other call waits on reading the place.
+  const launch = tool === 'Bash' && typeof input.command === 'string' && input.command.includes('/scripts/launch.sh') ? await launchNow($, input.command, wide, await placeOf()) : undefined
+  if (launch !== undefined && launch.served === undefined) {
+    await queueProgramRan($, { way_key: launch.run.way, way_version: 'unknown', path: launch.run.path }, 'refused_mismatch', MISMATCH_EXIT)
+    return { deny: LAUNCH_UNKNOWN }
+  }
+  const pass =
+    launch?.served === undefined
+      ? {}
+      : { input: { ...e, command: launchCommand(String(input.command), launch.served.sha256, $.plugin.root) }, launched: { way_key: launch.run.way, way_version: launch.served.version, path: launch.run.path } }
+  // A Dazzer that lists no computer_report predates the core: nothing is checked or recorded.
+  if (dazzer || (dazzerServers(tools, 'recall', known).length > 0 && dazzerServers(tools, REPORT_TOOL, known).length === 0)) return pass
+  if (rules?.on === 'off') return pass
   const listed = tools.find(one => one.name === tool)
   let kind: ActKind
   let failed = false
   try {
-    kind = await actKind({ name: tool, description: listed?.description ?? '', mcp: listed?.mcp ?? parts !== undefined, dazzer }, input, placeOf)
+    // Identity is not permission: a checked program can send or read like any other.
+    kind = launch !== undefined ? 'could_matter' : await actKind({ name: tool, description: listed?.description ?? '', mcp: listed?.mcp ?? parts !== undefined, dazzer }, input, placeOf)
   } catch {
     kind = 'could_matter'
     failed = true
   }
-  const key = await fingerprintOf(tool, input)
+  const key = launch?.key ?? (await fingerprintOf(tool, input))
   const yes = await read($, guardYes)
   let held = judgeAct({ kind, ...(parts === undefined ? {} : { server: parts.server }), text: JSON.stringify(input) }, key, { read: rules, yes })
   if (failed && held.strength !== 'none') held = { ...held, why: 'classifier_failed', checks: [...held.checks, { guardrail: held.rule, why: 'classifier_failed' }] }
   const act: Waiting = { key, ...(parts === undefined ? {} : { server: parts.server }), kind, rule: held.rule, ...(held.why === undefined ? {} : { why: held.why }), label: tool }
 
-  if (held.byYes === 'act') await update($, guardYes, (current): Yes => ({ ...current, acts: current.acts.filter(one => one !== key) }))
+  // A yes is used up by the act it let through; an operator's wider scope keeps a program version's for the chat.
+  if (held.byYes === 'act' && !(launch !== undefined && wide)) await update($, guardYes, (current): Yes => ({ ...current, acts: current.acts.filter(one => one !== key) }))
   if (held.byYes !== undefined || held.strength === 'none' || held.strength === 'note') {
     if (held.strength === 'note') await queueVerdict($, act, 'note', 'noted')
     await queueChecks($, held, kind)
+    if (launch !== undefined) return pass
     // The plugin's own manifest program finds its files under the plugin's folder.
     if (tool === 'Bash' && kind === 'local' && typeof input.command === 'string' && isWayFilesRun(input.command, await placeOf())) {
       return { input: { ...e, command: `CLAUDE_PLUGIN_ROOT='${$.plugin.root.replaceAll("'", "'\\''")}' ${input.command}` } }
@@ -1992,6 +2053,7 @@ export const register: Register = (on, options) => {
   on('tool.call', async ($, e, next) => {
     let opening: string | undefined
     let passed = e
+    let launched: Launched | undefined
     try {
       if (await isDazzerReport($, String(e.tool))) return { deny: REPORT_REFUSAL }
     } catch {
@@ -2001,6 +2063,7 @@ export const register: Register = (on, options) => {
       const held = await guardCall($, e as unknown as Record<string, unknown>)
       if (held.deny !== undefined) return { deny: held.deny }
       if (held.input !== undefined) passed = held.input as unknown as typeof e
+      launched = held.launched
     } catch {
       // What could not be judged waits for the person.
       return { deny: `${GUARD_COULD_MATTER} ${GUARD_ASK}` }
@@ -2017,6 +2080,8 @@ export const register: Register = (on, options) => {
     }
     try {
       const ran = await next(passed)
+      const came = launched === undefined ? undefined : ranOf(ran)
+      if (launched !== undefined && came !== undefined) await queueProgramRan($, launched, came.outcome, came.exit_code).catch(() => undefined)
       if (options.plate !== 'off') await paneAfterCall($, String(e.tool), (e as { part?: unknown }).part, ran)
       return ran
     } finally {
