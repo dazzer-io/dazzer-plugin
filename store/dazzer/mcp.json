@@ -3,17 +3,7 @@
   "mcpServers": {
     "dazzer": {
       "type": "streamable-http",
-      "url": "https://graph.dazzer.io/mcp",
-      "extensions": {
-        "com.openai": {
-          "auth": {
-            "type": "oauth",
-            "client": {
-              "mode": "dcr"
-            }
-          }
-        }
-      }
+      "url": "https://graph.dazzer.io/mcp"
     }
   }
 }
