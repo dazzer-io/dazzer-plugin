@@ -205,7 +205,7 @@ function shapeOf(file, isModule) {
       }
       continue;
     }
-    // A word after it is JSX text ("Waiting on your AI."); a colon, an object's key. Neither is the registrar.
+    // A word after it is prose; a colon, an object's key. Neither is the registrar.
     if (name === "on" && /^[\w'"’:]/.test(after.char)) continue;
     const prior = code.slice(0, at).trimEnd().at(-1);
     if ((prior === "(" || prior === ",") && (after.char === ")" || after.char === ",")) {

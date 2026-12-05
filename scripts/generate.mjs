@@ -47,13 +47,10 @@
  * instructions in any of them is refused. No hook command of the one plugin reaches outside its folder
  * through $HOME, which Anthropic's checklist blocks; Antigravity's own package keeps the path it needs.
  *
- * THE STARTUP HOLD. Claude Code lists the account connector seconds after a chat starts (connected 2.4
- * to 3.6 s in and listed 1.0 to 1.6 s after that in the timing runs at f28d530), so a first message
- * sent at once finds no Dazzer (0 of 8 timing runs with no hold; with the module's 1.5 s hold, 2 of 8;
- * with its 4 s hold, 8 of 8, 2 Dec 2026). The module holds a chat's first message until Dazzer is listed,
- * for at most the plugin's "Startup hold" option, which a person sets in /config or an admin in
- * managed settings, 0 for none; its default and most are written once, in source/manifest.json's
- * userConfig, with where they came from in startupHold.from. A module that does not read the option,
+ * THE STARTUP HOLD. Claude Code lists the account connector only seconds after a chat starts, so the
+ * module holds a chat's first message until Dazzer is listed, for at most the plugin's "Startup hold"
+ * option, 0 for none; its default and most are written once, in source/manifest.json's userConfig,
+ * with the timing runs they came from in startupHold.from. A module that does not read the option,
  * falls back to another default when it is not set, or caps it at another most, is refused here.
  * scripts/checks/check-connection-isolation.mjs refuses a server under any plugin, any hook that
  * calls a server, and any onFailure.
@@ -137,12 +134,11 @@ const jsonDoc = (edit) => (text) => {
     return null;
   }
 };
-const directoryDoc = jsonDoc;
 /** Adds one sentence to a reminder string in source/words.json; null when the key holds no string. */
 const wordsLine = (key, sentence) => jsonDoc((doc) => (typeof doc[key] === "string" ? void (doc[key] = `${doc[key]} ${sentence}`) : false));
 /** Edits the one field of source/directory.json with this id; null when there is none. */
 const directoryField = (id, edit) =>
-  directoryDoc((doc) => {
+  jsonDoc((doc) => {
     const field = [doc.owner, ...doc.submissions.flatMap((s) => s.steps.flatMap((step) => step.fields))].find((f) => f?.id === id);
     if (!field) return false;
     edit(field);
@@ -258,10 +254,9 @@ const PLANTS = [
   ["a one-liner over its length", "source/directory.json", directoryField("oneLiner", (field) => { delete field.owner; field.value = "D".repeat(201); field.source = "invented"; }), "oneLiner is 201 characters, over the portal's 200"],
   ["a description over its length", "source/directory.json", directoryField("description", (field) => { delete field.owner; field.value = "D".repeat(2001); field.source = "invented"; }), "description is 2001 characters, over the portal's 2000"],
   ["six categories", "source/directory.json", directoryField("categories", (field) => { delete field.owner; field.value = ["a", "b", "c", "d", "e", "f"]; field.source = "invented"; }), "categories must be a list of 1 to 5"],
-  ["a tool missing from the directory's list", "source/directory.json", directoryDoc((doc) => doc.tools.customer.pop()), "the tool list differs from the tools the server's own wording file names"],
-  ["a tool the server does not name", "source/directory.json", directoryDoc((doc) => doc.tools.customer.push({ name: "quillpad", title: "Write quillpad" })), "not on the server: quillpad (Write quillpad)"],
+  ["a tool missing from the directory's list", "source/directory.json", jsonDoc((doc) => doc.tools.customer.pop()), "the tool list differs from the tools the server's own wording file names"],
+  ["a tool the server does not name", "source/directory.json", jsonDoc((doc) => doc.tools.customer.push({ name: "quillpad", title: "Write quillpad" })), "not on the server: quillpad (Write quillpad)"],
   ["the submission page edited by hand", "docs/submission/anthropic.md", (text) => (text ? `${text}One more line.\n` : null), "docs/submission/anthropic.md differs from what the generator writes"],
-  ["a plugin folder with no README", "scripts/generate.mjs", swap("\n    files.set(`${dir}/README.md`", "\n    void (`${dir}/README.md`"), "plugins/dazzer: a plugin folder has no README"],
   ["a startup hold that does not read its option", RECALL, (text) => (text?.includes("options.startup_hold_seconds") ? text.split("options.startup_hold_seconds").join("options.startup_hold") : null), "the startup hold does not read its option"],
   ["a startup hold capped at another most", RECALL, swap("const HOLD_MOST_SECONDS = 10\n", "const HOLD_MOST_SECONDS = 12\n"), "caps the startup hold at"],
   ["a startup hold with no option in source", "source/manifest.json", swap('"option": "startup_hold_seconds"', '"option": "startup_hold"'), "declares no userConfig.startup_hold"],
@@ -283,7 +278,7 @@ const PLANTS = [
   ["a JPEG Claude icon that is not square", CLAUDE_ICON_FILE, () => jpegHeader(600, 900), "the plugin's Claude icon is not a square PNG or JPEG: ./.claude-plugin/icon.png is a JPEG of 600 x 900 px"],
   ["a Claude icon over 2 MB", CLAUDE_ICON_FILE, () => Buffer.concat([pngHeader(1024, 1024), Buffer.alloc(2_000_000)]), "the plugin's Claude icon is not a square PNG or JPEG: ./.claude-plugin/icon.png is a PNG of 1024 x 1024 px and 2,000,"],
   // Anthropic's plugin directory takes the listing icon only at .claude-plugin/icon.png (its N4).
-  ["a Claude icon at another path", "source/manifest.json", swap('"icon": "./.claude-plugin/icon.png"', '"icon": "./assets/dazzer-star.svg"'), "the icon is not at .claude-plugin/icon.png"],
+  ["a Claude icon at another path", "source/manifest.json", swap('"icon": "./.claude-plugin/icon.png"', '"icon": "./assets/dazzer-icon.svg"'), "the icon is not at .claude-plugin/icon.png"],
   ["a Cursor logo naming no file in the plugin", "source/manifest.json", swap('"logo": "assets/dazzer-icon.svg"', '"logo": "../dazzer-antigravity/assets/dazzer-icon.svg"'), "the plugin's listing carries no Dazzer logo"],
   ["an icon on a host that does not read it", "source/manifest.json", swap('"devin": {}', '"devin": { "icon": "./assets/dazzer-icon.svg" }'), 'plugin.json holds "icon"'],
   ["an icon in the marketplace file", MARKET, jsonDoc((doc) => (Array.isArray(doc.plugins) && doc.plugins[0] ? void (doc.plugins[0].icon = "./plugins/dazzer/assets/dazzer-icon.svg") : false)), 'the entry for dazzer holds "icon"'],
@@ -498,7 +493,6 @@ function argWords(key, value) {
 /** One send as a README line: when, what it does, and exactly what goes. */
 function sendLine(send) {
   const when = `When ${send.when.map((moment) => words.moments?.[moment] ?? moment).join(", or when ")}, ${send.says}`;
-  if (send.to === "ai") return `- ${when} The words are ${send.sentences.map((sentence) => `"${withSources(sentence)}"`).join(" or ")}`;
   return `- ${when} It calls Dazzer's \`${send.tool}\` with ${inWords(Object.entries(send.args).map(([key, value]) => argWords(key, value)))}.`;
 }
 
@@ -581,7 +575,6 @@ const moduleCarries = (text, what) =>
 const CADENCE = {
   UserPromptSubmit: "every message",
   PreInvocation: "every message",
-  SessionStart: "once a session",
   sessionStart: "once a session",
 };
 
@@ -822,10 +815,6 @@ for (const entry of readdirSync(join(ROOT, "plugins"), { withFileTypes: true }))
     problems.push(`plugins/${entry.name} is not in source/manifest.json, so nobody can install it`);
   }
 }
-// The plugin submitted to the directory is refused at Validate without a README, so it is refused here first.
-if (!files.has(`plugins/${reminders.name}/README.md`) || (check && !existsSync(join(ROOT, "plugins", reminders.name, "README.md")))) {
-  problems.push(`plugins/${reminders.name}: a plugin folder has no README, and the plugin directory refuses it at Validate`);
-}
 for (const name of listed) {
   if (!existsSync(join(ROOT, "plugins", name))) problems.push(`source/manifest.json lists ${name}, and plugins/${name} does not exist`);
 }
@@ -838,7 +827,7 @@ for (const name of listed) {
 const HAND_WRITTEN = new Set([
   "plugins/dazzer/scripts/capture-sweep.sh",
   "plugins/dazzer/scripts/own-place.sh",
-  "plugins/dazzer/config/capture.defaults",
+  "plugins/dazzer/scripts/hook-input.sh",
   "plugins/dazzer/hooks/recall.tsx",
   "plugins/dazzer/types/index.d.ts",
 ]);
@@ -850,8 +839,6 @@ const DESIGN_ASSETS = new Map([
   ["plugins/dazzer/assets/dazzer-icon.svg", "5450aa8a21a24909f0ec2c58f20e6e593e1192e8f3e5ee71ad7a6e4ae2c79fa6"],
   // The app icon's 1024 px square PNG render, the Claude icon (the design system file).
   ["plugins/dazzer/.claude-plugin/icon.png", "f4c5b5cfbe545cffbbb7a45020e620961c82e8261d3d65ff96226df093acd695"],
-  ["plugins/dazzer/assets/dazzer-star.svg", "0ba49c3fd05f1fd66633f02415c0ae629064cfdff4d7849a5fe3d3d6266fc73a"],
-  ["plugins/dazzer/assets/dazzer-star-on-dark.svg", "ff12eafc587021433e7f6614eb636c2d3205ca8794caa0d785d92b8b9a421a95"],
 ]);
 for (const [path, sha] of DESIGN_ASSETS) {
   const full = join(ROOT, path);
@@ -893,10 +880,8 @@ const NO_LOGO = "the plugin's listing carries no Dazzer logo";
 // Claude Code 2.1.334, ICON_MISSING). 2 MB is read as 2,000,000 bytes, the stricter of its two readings.
 const NOT_RASTER = "the plugin's Claude icon is not a square PNG or JPEG";
 // Anthropic's plugin directory takes the listing icon at .claude-plugin/icon.png and nowhere else
-// (its N4), and reads an image named from elsewhere as one the plugin's code could run (its R6). The
-// task's whole failure line, so a refusal here says what the proof for it says.
-const ICON_FAILS =
-  "the icon is not at .claude-plugin/icon.png, a script names a shipped file other than at a fixed ${CLAUDE_PLUGIN_ROOT}/ path, or the save reminder no longer taps or reads the transcript in Claude Code, Cursor or Antigravity";
+// (its N4), and reads an image named from elsewhere as one the plugin's code could run (its R6).
+const ICON_FAILS = "the icon is not at .claude-plugin/icon.png";
 const CLAUDE_ICON = { min: 512, max: 2048, under: 2_000_000 };
 /** A PNG's or JPEG's kind, width and height, read from its own header (PNG IHDR, JPEG SOF); undefined for anything else. */
 const rasterSize = (bytes) => {

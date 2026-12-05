@@ -31,8 +31,8 @@ declare module 'claude-code' {
        * until it has, the reminders never say Dazzer is not connected.
        */
       hadMessage: boolean
-      /** Whether the main conversation was compacted and its pick-up has not reached the AI yet. */
-      compacted: boolean
+      /** How many compactions of the main conversation its pick-up has not yet reached the AI for; 0 for none. */
+      compacted: number
     }
   }
 }

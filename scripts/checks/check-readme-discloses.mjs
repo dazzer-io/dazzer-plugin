@@ -7,9 +7,9 @@
  * its prompt.submit and tool.describe hooks do (N2, N3). The README renders source/words.json's
  * "sends" and "hooks" lists (scripts/generate.mjs); this reads the module's own source and compares
  * both ways: every Dazzer call, with each argument's fixed value or the named source of its value,
- * every sentence submitted as the person (since 1.2 there are none, and one added must be listed),
- * the hook that triggers each, and every event the module registers. tests/dazzer-plate holds the
- * same list to the module as it runs.
+ * the hook that triggers each, and every event the module registers. Since 1.2 the module submits
+ * nothing as the person, and a submission is refused outright. tests/dazzer-plate holds the same
+ * list to the module as it runs.
  *
  * It reads the code as this repository formats it: a top-level function ends at the first line that
  * is "}" alone, and comments and strings are blanked, offsets kept, to find the code's structure,
@@ -26,7 +26,7 @@ const README = join(PLUGIN, "README.md");
 const WORDS = join(REPO_ROOT, "source", "words.json");
 
 const FAILS =
-  "a call, argument value, value source, trigger or submitted sentence the module makes differs from what the README says, or the README names one the module does not make";
+  "a call, argument value, value source or trigger the module makes differs from what the README says, the README names one the module does not make, or the module submits a sentence as the person";
 
 /** The code that gives a value from outside the code, and that source's name in the list. */
 const SOURCES = {
@@ -34,8 +34,8 @@ const SOURCES = {
   "await $.session.id()": "session",
 };
 
-/** Anthropic's findings each kind of thing answers (its check of 4 Dec 2026). */
-const FINDINGS = { dazzer: "R1, R3, R4, R5", ai: "R2" };
+/** Anthropic's findings a Dazzer call answers (its check of 4 Dec 2026). */
+const FINDINGS = "R1, R3, R4, R5";
 const HOOK_FINDINGS = { "prompt.submit": "N2", "tool.describe": "N3" };
 
 // --- reading code ---------------------------------------------------------------------------
@@ -102,8 +102,9 @@ const squash = (expr) => expr.replace(/\s+/g, " ").trim();
 // --- what the module does -------------------------------------------------------------------
 
 /**
- * Reads the module: every event it registers, the call graph of its top-level functions, and each Dazzer call and submitted sentence, traced back through the functions
- * that pass its words along to the call that names them, with the triggers that reach that call.
+ * Reads the module: every event it registers, the call graph of its top-level functions, and each
+ * Dazzer call, traced back through the functions that pass its words along to the call that names
+ * them, with the triggers that reach that call.
  */
 function moduleSends(findings) {
   const mod = fileOf(MODULE);
@@ -165,7 +166,7 @@ function moduleSends(findings) {
     return { unknown: e };
   }
 
-  /** An object literal's entries, each key with what it sends; a spread such as ...(zone === undefined ? {} : { time_zone: zone }) gives its one key. */
+  /** An object literal's entries, each key with what it sends. */
   function entriesOf(fn, objectExpr) {
     const text = objectExpr.trim();
     if (!text.startsWith("{")) return undefined;
@@ -173,34 +174,8 @@ function moduleSends(findings) {
     const out = {};
     for (const [s, e] of partsIn(code, 0)) {
       const part = squash(text.slice(s, e));
-      const spread = part.match(/^\.\.\.\(\s*[\w$]+ === undefined \? \{\} : \{ ([\w$]+): (.+) \}\s*\)$/);
-      const pair = spread ? [spread[1], spread[2]] : part.includes(":") ? [part.slice(0, part.indexOf(":")).trim(), part.slice(part.indexOf(":") + 1)] : [part, part];
+      const pair = part.includes(":") ? [part.slice(0, part.indexOf(":")).trim(), part.slice(part.indexOf(":") + 1)] : [part, part];
       out[pair[0]] = valueOf(fn, pair[1]);
-    }
-    return out;
-  }
-
-  /** The sentences an expression submits: a string, a template, or every string a function of the module returns. */
-  function sentencesOf(fn, expr) {
-    const e = expr.trim();
-    const named = (template) =>
-      template.replace(/\$\{([^}]*)\}/g, (_, inner) => {
-        const source = SOURCES[squash(inner)];
-        return source === undefined ? `\${?${squash(inner)}}` : `\${${source}}`;
-      });
-    if (isText(e)) return [textOf(e)];
-    if (e.startsWith("`") && e.endsWith("`")) return [named(e.slice(1, -1))];
-    const call = e.match(/^([\w$]+)\(/);
-    const helper = call && fns.get(call[1]);
-    if (!helper) return [`\${?${e}}`];
-    const { src, code } = helper.file;
-    const out = [];
-    for (let i = helper.start; i < helper.end; i++) {
-      if (!["'", '"', "`"].includes(code[i])) continue;
-      const j = code.indexOf(code[i], i + 1);
-      const literal = src.slice(i + 1, j);
-      out.push(code[i] === "`" ? named(literal) : literal);
-      i = j;
     }
     return out;
   }
@@ -214,70 +189,53 @@ function moduleSends(findings) {
     triggers.push({ label: event, start: m.index, end: closing(mod.code, open) });
   }
 
-  // What each trigger reaches: the functions it calls, and theirs, with any text argument bound to
-  // its parameter, so a call written under `if (by === 'person')` is not reached by a caller passing 'ai'.
-  const isDead = (at, bound) => {
-    const guard = mod.lineAt(at).match(/\bif\s*\(\s*([\w$]+)\s*===\s*'([^']*)'\s*\)/);
-    return guard !== null && bound[guard[1]] !== undefined && bound[guard[1]] !== guard[2];
-  };
-  const bind = (call) => Object.fromEntries(call.callee.params.flatMap((param, i) => (isText(call.args[i] ?? "") ? [[param, textOf(call.args[i])]] : [])));
+  // What each trigger reaches: the functions it calls, and theirs.
   for (const trigger of triggers) {
-    const visits = new Map();
-    const queue = callsIn(mod, fns, trigger.start, trigger.end).map((call) => ({ fn: call.callee, bound: bind(call) }));
+    const visits = new Set();
+    const queue = callsIn(mod, fns, trigger.start, trigger.end).map((call) => call.callee);
     while (queue.length > 0) {
-      const { fn, bound } = queue.shift();
-      const key = JSON.stringify(bound);
-      if (!visits.has(fn)) visits.set(fn, new Map());
-      if (visits.get(fn).has(key)) continue;
-      visits.get(fn).set(key, bound);
-      for (const call of callsIn(mod, fns, fn.start, fn.end)) if (!isDead(call.at, bound)) queue.push({ fn: call.callee, bound: bind(call) });
+      const fn = queue.shift();
+      if (visits.has(fn)) continue;
+      visits.add(fn);
+      for (const call of callsIn(mod, fns, fn.start, fn.end)) queue.push(call.callee);
     }
-    trigger.reaches = (fn, at) =>
-      (trigger.start <= at && at < trigger.end) || [...(visits.get(fn)?.values() ?? [])].some((bound) => !isDead(at, bound));
+    trigger.reaches = (fn, at) => (trigger.start <= at && at < trigger.end) || visits.has(fn);
   }
   const triggersOf = (fn, at) => [...new Set(triggers.filter((t) => t.reaches(fn, at)).map((t) => t.label))];
 
-  // Each Dazzer call and each sentence submitted as the person, from the call that names it.
+  // Nothing is submitted as the person since 1.2: the README cannot list one (R2), so one is refused.
+  for (const m of mod.code.matchAll(/\$\.prompt\.submit\s*\(/g)) say(m.index, "R2: submits a sentence as the person, which the module never does and the README cannot list");
+
+  // Each Dazzer call, from the call that names it.
   const sends = [];
-  for (const m of mod.code.matchAll(/\$\.(mcp\.call|prompt\.submit)\s*\(/g)) {
+  for (const m of mod.code.matchAll(/\$\.mcp\.call\s*\(/g)) {
     const fn = fnAt(m.index);
     const args = partsIn(mod.code, m.index + m[0].length - 1).map(([s, e]) => mod.src.slice(s, e).trim());
-    if (m[1] === "mcp.call") {
-      for (const end of trace(fn, m.index, args[1] ?? "")) {
-        const tool = valueOf(end.fn, end.expr);
-        // The arguments travel with the tool through the same calls: read them at the call that names the tool.
-        const argsHere = end.fn === fn ? args[2] : callsIn(mod, fns, end.fn.start, end.fn.end).find((call) => call.at === end.at)?.args[fn.params.indexOf(args[2])];
-        const traced = trace(end.fn, end.at, argsHere ?? "");
-        if (typeof tool !== "string" || traced.length !== 1) {
-          say(m.index, `a Dazzer call whose tool or arguments this check cannot read back to where they are written (${JSON.stringify(tool)})`);
-          continue;
-        }
-        const entries = entriesOf(traced[0].fn, traced[0].expr);
-        if (entries === undefined) say(m.index, `a Dazzer call to ${tool} whose arguments are not written as one object (${squash(traced[0].expr)})`);
-        sends.push({ to: "dazzer", tool, args: entries ?? {}, when: triggersOf(end.fn, end.at), line: end.at });
+    for (const end of trace(fn, m.index, args[1] ?? "")) {
+      const tool = valueOf(end.fn, end.expr);
+      // The arguments travel with the tool through the same calls: read them at the call that names the tool.
+      const argsHere = end.fn === fn ? args[2] : callsIn(mod, fns, end.fn.start, end.fn.end).find((call) => call.at === end.at)?.args[fn.params.indexOf(args[2])];
+      const traced = trace(end.fn, end.at, argsHere ?? "");
+      if (typeof tool !== "string" || traced.length !== 1) {
+        say(m.index, `a Dazzer call whose tool or arguments this check cannot read back to where they are written (${JSON.stringify(tool)})`);
+        continue;
       }
-    } else {
-      const text = (args[0] ?? "").match(/\btext\b\s*(?::\s*([^,}]+))?/);
-      if (text === null) say(m.index, "a sentence submitted as the person whose text this check cannot read");
-      const expr = squash(text?.[1] ?? "text");
-      for (const end of trace(fn, m.index, expr)) {
-        sends.push({ to: "ai", sentences: sentencesOf(end.fn, end.expr), when: triggersOf(end.fn, end.at), line: end.at });
-      }
+      const entries = entriesOf(traced[0].fn, traced[0].expr);
+      if (entries === undefined) say(m.index, `a Dazzer call to ${tool} whose arguments are not written as one object (${squash(traced[0].expr)})`);
+      sends.push({ to: "dazzer", tool, args: entries ?? {}, when: triggersOf(end.fn, end.at), line: end.at });
     }
   }
   for (const send of sends) {
     const unknown = Object.entries(send.args ?? {}).filter(([, value]) => value?.unknown !== undefined);
     for (const [key, value] of unknown) say(send.line, `the call to ${send.tool} sends \`${key}\` from ${value.unknown}, a value the list cannot name (fixed, or one of ${[...new Set(Object.values(SOURCES))].join(", ")})`);
-    for (const sentence of send.sentences ?? []) if (sentence.includes("${?")) say(send.line, `submits "${sentence}", whose words this check cannot name`);
   }
   return { sends, events: triggers.map((t) => t.label) };
 }
 
 // --- the comparison -------------------------------------------------------------------------
 
-const keyOf = (send) => (send.to === "ai" ? `ai:${[...send.sentences].sort().join("|")}` : `dazzer:${send.tool}(${Object.keys(send.args ?? {}).sort().join(",")})`);
-const said = (send) =>
-  send.to === "ai" ? `the sentence submitted as the person ${send.sentences.map((s) => JSON.stringify(s)).join(" or ")}` : `the call to Dazzer's ${send.tool} with ${JSON.stringify(send.args)}`;
+const keyOf = (send) => `${send.to}:${send.tool}(${Object.keys(send.args ?? {}).sort().join(",")})`;
+const said = (send) => `the call to Dazzer's ${send.tool} with ${JSON.stringify(send.args)}`;
 const sameSet = (a, b) => a.length === b.length && a.every((one) => b.includes(one));
 
 runGate({
@@ -299,9 +257,8 @@ runGate({
     for (const entry of listed) {
       const whole =
         Array.isArray(entry?.when) && entry.when.length > 0 && typeof entry.says === "string" && entry.says.trim() !== "" &&
-        ((entry.to === "dazzer" && typeof entry.tool === "string" && entry.args !== null && typeof entry.args === "object") ||
-          (entry.to === "ai" && Array.isArray(entry.sentences) && entry.sentences.length > 0));
-      if (!whole) fail(rel(WORDS), `"sends" holds ${JSON.stringify(entry)}, which is not a whole entry: to (dazzer or ai), when, says, and a tool with args or the sentences`);
+        entry.to === "dazzer" && typeof entry.tool === "string" && entry.args !== null && typeof entry.args === "object";
+      if (!whole) fail(rel(WORDS), `"sends" holds ${JSON.stringify(entry)}, which is not a whole entry: to dazzer, when, says, and a tool with args`);
       else if (!readme.includes(entry.says)) fail(rel(README), `does not carry what "sends" says of ${said(entry)}; run node scripts/generate.mjs`);
       for (const moment of entry?.when ?? []) if (typeof words.moments?.[moment] !== "string") fail(rel(WORDS), `"moments" gives no plain words for the trigger "${moment}"`);
     }
@@ -318,19 +275,19 @@ runGate({
       made.add(key);
       const entry = byKey.get(key);
       if (entry === undefined) {
-        fail(rel(README), `${FINDINGS[send.to]}: does not say ${said(send)}, made on ${send.when.join(", ") || "no trigger found"}`);
+        fail(rel(README), `${FINDINGS}: does not say ${said(send)}, made on ${send.when.join(", ") || "no trigger found"}`);
         continue;
       }
       for (const [arg, value] of Object.entries(send.args ?? {})) {
         if (JSON.stringify(entry.args[arg]) !== JSON.stringify(value)) {
-          fail(rel(README), `${FINDINGS.dazzer}: says Dazzer's ${send.tool} gets \`${arg}\` ${JSON.stringify(entry.args[arg])}, and the module sends ${JSON.stringify(value)}`);
+          fail(rel(README), `${FINDINGS}: says Dazzer's ${send.tool} gets \`${arg}\` ${JSON.stringify(entry.args[arg])}, and the module sends ${JSON.stringify(value)}`);
         }
       }
       const when = [...new Set(entry.when.map((moment) => moment.replace(/ after .*$/, "")))];
-      if (!sameSet(when, send.when)) fail(rel(README), `${FINDINGS[send.to]}: says ${said(send)} is made on ${when.join(", ")}, and the module makes it on ${send.when.join(", ") || "nothing"}`);
+      if (!sameSet(when, send.when)) fail(rel(README), `${FINDINGS}: says ${said(send)} is made on ${when.join(", ")}, and the module makes it on ${send.when.join(", ") || "nothing"}`);
     }
     for (const entry of byKey.values()) {
-      if (!made.has(keyOf(entry))) fail(rel(README), `${FINDINGS[entry.to] ?? "R4"}: names ${said(entry)}, which the module does not make`);
+      if (!made.has(keyOf(entry))) fail(rel(README), `${FINDINGS}: names ${said(entry)}, which the module does not make`);
     }
 
     // Every event the module registers is said, and nothing it does not register.

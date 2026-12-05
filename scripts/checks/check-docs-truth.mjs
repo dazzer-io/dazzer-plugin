@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * @purpose Keeps what we tell people matching what the code does. The settings we
- * document, the defaults we ship and the settings the script actually reads are one
- * set with three renderings; when they drift, the instructions quietly become fiction.
+ * document and the settings the scripts actually read are one set with two renderings;
+ * when they drift, the instructions quietly become fiction.
  * The removal instructions are checked for the same reason - they were left naming
  * one installable piece after a release created a second.
  *
@@ -15,7 +15,6 @@ import { REPO_ROOT, read, rel, runGate, walk } from "./lib/gate.mjs";
 
 const SETTINGS_DOC = join(REPO_ROOT, "docs", "how-it-works.md");
 const INSTALL_DOC = join(REPO_ROOT, "docs", "install.md");
-const DEFAULTS = join(REPO_ROOT, "plugins", "dazzer", "config", "capture.defaults");
 
 const settingNames = (text) => new Set([...text.matchAll(/\bDAZZER_[A-Z0-9_]+\b/g)].map((m) => m[0]));
 
@@ -30,8 +29,8 @@ function section(text, heading) {
 
 runGate({
   id: "docs-truth",
-  purpose: "Documented settings, shipped defaults and the code agree; removal names every piece.",
-  rule: "the settings we document, ship defaults for, and read must be one set; removal must name every installable piece",
+  purpose: "Documented settings and the code agree; removal names every piece.",
+  rule: "the settings we document and the settings we read must be one set; removal must name every installable piece",
   assert(findings) {
     for (const doc of [SETTINGS_DOC, INSTALL_DOC]) {
       if (!existsSync(doc)) findings.push({ file: rel(doc), message: "missing" });
@@ -58,17 +57,6 @@ runGate({
     for (const name of documented) {
       if (!inCode.has(name)) {
         findings.push({ file: where, message: `${name} is documented but nothing reads it` });
-      }
-    }
-
-    // Once defaults are shipped, they join the same set.
-    if (existsSync(DEFAULTS)) {
-      const shipped = settingNames(read(DEFAULTS));
-      for (const name of inCode) {
-        if (!shipped.has(name)) findings.push({ file: rel(DEFAULTS), message: `${name} has no shipped default` });
-      }
-      for (const name of shipped) {
-        if (!inCode.has(name)) findings.push({ file: rel(DEFAULTS), message: `${name} has a default but nothing reads it` });
       }
     }
 
