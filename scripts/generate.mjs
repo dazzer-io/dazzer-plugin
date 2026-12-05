@@ -198,6 +198,7 @@ const PLANTS = [
   // [the fault, the file it is planted in, the edit (or the whole new file), words the refusal must
   // carry, and the check that must refuse it when it is not the generator's own --check]
   ["a hook file nobody writes", "plugins/dazzer/hooks/quillpad.json", "{}\n", "quillpad.json is not written by the generator"],
+  ["the launcher saying other words than source", "source/words.json", swap('"launchMismatch": "This program is not', '"launchMismatch": "This file is not'), `does not carry source/words.json's "launchMismatch"`],
   ["own-place.sh dropped", "scripts/generate.mjs", swap(OWN_PLACE, ""), "never runs own-place.sh"],
   ["own-place.sh dropped where the checkpoint is not told its moment", "scripts/generate.mjs", (text) => swap(OWN_PLACE, "")(swap('\n          { hooks: [{ type: "command", command: `DAZZER_MOMENT=with-next-message ', '\n          { hooks: [{ type: "command", command: `')(text)), "never runs own-place.sh"],
   ["a reminders file with no shape", "scripts/generate.mjs", swap("\n  shape: { may: [reminders.name]", "\n  unshaped: { may: [reminders.name]"), "dazzer-antigravity/hooks.json has no list of the keys its host accepts"],
@@ -657,6 +658,13 @@ const MODULE = "./recall.tsx";
 const MODULE_WORDS = ["recallHook", "recallLine", "connectLine", "signInLine", "reportRefusal", "guardCouldMatter", "guardWaits", "guardUnreached", "guardRulesUnread", "guardAsk", "guardStopped"];
 /** The words the lines a chat starts with must carry, in hooks/start.tsx, exactly as source/words.json writes them. */
 const START_WORDS = ["startUnreached", "startChanged", "startShadowing", "startNotServed", "startCouldNotCheck"];
+/** The words the launcher says, each with the file that says it, exactly as source/words.json writes them. */
+const LAUNCH_WORDS = [
+  ["plugins/dazzer/hooks/launch.tsx", "launchUnknown"],
+  ["plugins/dazzer/scripts/launch.sh", "launchMismatch"],
+  ["plugins/dazzer/scripts/launch.sh", "launchNotPython"],
+  ["plugins/dazzer/scripts/launch.sh", "launchNoPython"],
+];
 /** A module's text, read from beside its hooks file; undefined when it is not there. */
 const moduleText = (hooksPath, module) => {
   const full = join(ROOT, dirname(hooksPath), module);
@@ -949,6 +957,8 @@ const HAND_WRITTEN = new Set([
   "plugins/dazzer/hooks/prompt-origin.ts",
   "plugins/dazzer/hooks/report.tsx",
   "plugins/dazzer/hooks/start.tsx",
+  "plugins/dazzer/hooks/launch.tsx",
+  "plugins/dazzer/scripts/launch.sh",
   "plugins/dazzer/hooks/guard.tsx",
   "plugins/dazzer/hooks/act-kind.ts",
   "plugins/dazzer/hooks/answer.ts",
@@ -1206,6 +1216,13 @@ if (startSource === undefined) {
     if (typeof words[key] !== "string") problems.push(`source/words.json has no "${key}", a line ${START_PATH} adds to a chat's first message`);
     else if (!code.includes(`'${words[key]}'`) && !code.includes(`"${words[key]}"`)) problems.push(`${START_PATH} does not carry source/words.json's "${key}" word for word, so what the AI reads drifts from the words kept in source`);
   }
+}
+for (const [path, key] of LAUNCH_WORDS) {
+  const source = textOf(path);
+  const code = source?.split("\n").filter((line) => !/^\s*(\/\/|#)/.test(line)).join("\n");
+  if (code === undefined) problems.push(`${path} is missing, and the launcher runs from it`);
+  else if (typeof words[key] !== "string") problems.push(`source/words.json has no "${key}", a sentence ${path} says`);
+  else if (!code.includes(`"${words[key]}"`)) problems.push(`${path} does not carry source/words.json's "${key}" word for word, so what the AI reads drifts from the words kept in source`);
 }
 
 // The pane and the module tell Dazzer by its address (hooks/plate.tsx, WHICH SERVER IS DAZZER): the

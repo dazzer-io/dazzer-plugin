@@ -1,0 +1,134 @@
+#!/bin/sh
+# launch.test.sh - tests of the launcher, launch.sh, which runs a skill's program only when its
+# bytes are the version Dazzer served, with the Python the plugin's finder finds.
+#
+# It writes invented programs in a temp place and runs the launcher as the plugin's module would,
+# with the fingerprint worked out here from the bytes the test wrote. The shell comes from outside
+# (SHELL_UNDER_TEST), as in the other suites, and is named by its full path so a case can run it
+# with a PATH of the test's own choosing. Run on Linux, macOS and Windows with Git Bash (Gates).
+set -u
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+PLUGIN="$HERE/../plugins/dazzer"
+SUBJECT="$PLUGIN/scripts/launch.sh"
+SHELL_UNDER_TEST="$(command -v "${SHELL_UNDER_TEST:-sh}")"
+
+ROOT="$(mktemp -d)"
+ROOT="$(cd "$ROOT" && pwd -P)"
+trap 'rm -rf "$ROOT"' EXIT
+
+PASS=0
+FAIL=0
+
+MISMATCH="This program is not the version Dazzer served; it was not run."
+NO_PYTHON="Python is not installed; install it from python.org, then try again."
+NOT_PYTHON="Only Python programs run through the launcher in this release."
+
+sha() {
+  if command -v sha256sum > /dev/null 2>&1; then sha256sum < "$1"; else shasum -a 256 < "$1"; fi | cut -d' ' -f1
+}
+
+# launch <sha> <args...>: the launcher run with that fingerprint; its exit code, output and error output in STATUS, $ROOT/.out, $ROOT/.err
+launch() {
+  given="$1"
+  shift
+  SERVED_SHA256="$given" CLAUDE_PLUGIN_ROOT="$PLUGIN" "$SHELL_UNDER_TEST" "$SUBJECT" "$@" > "$ROOT/.out" 2> "$ROOT/.err"
+  STATUS=$?
+}
+
+# verdict <id> <problems>
+verdict() {
+  if [ -z "$2" ]; then
+    PASS=$((PASS + 1))
+    printf 'ok   %s\n' "$1"
+  else
+    FAIL=$((FAIL + 1))
+    printf 'FAIL %s%s\n' "$1" "$2"
+  fi
+}
+
+# refused <id> <exit code> <sentence>: that exit, the sentence alone on the error output, and
+# nothing printed, so the program, which prints whenever it runs, never ran
+refused() {
+  problems=""
+  [ "$STATUS" -eq "$2" ] || problems="$problems; exited $STATUS, expected $2"
+  [ ! -s "$ROOT/.out" ] || problems="$problems; the program ran and printed: $(tr '\n' ' ' < "$ROOT/.out" | cut -c1-120)"
+  [ "$(cat "$ROOT/.err")" = "$3" ] || problems="$problems; said $(tr '\n' ' ' < "$ROOT/.err" | cut -c1-160)"
+  verdict "$1" "$problems"
+}
+
+printf 'shell under test: %s\n' "$SHELL_UNDER_TEST"
+
+# The program: it prints each argument on a line, and exits with the code its first one names.
+mkdir -p "$ROOT/way/scripts"
+PROGRAM="$ROOT/way/scripts/count lanterns.py"
+printf 'import sys\n\nfor word in sys.argv[1:]:\n    print(word)\nsys.exit(int(sys.argv[1]))\n' > "$PROGRAM"
+SHA="$(sha "$PROGRAM")"
+
+# --- what runs --------------------------------------------------------------------------------
+
+launch "$SHA" lantern-check "scripts/count lanterns.py" "$PROGRAM" 0 "two words" "--flag"
+problems=""
+[ "$STATUS" -eq 0 ] || problems="$problems; exited $STATUS, expected 0: $(tr '\n' ' ' < "$ROOT/.err" | cut -c1-160)"
+[ "$(cat "$ROOT/.out")" = "$(printf '0\ntwo words\n--flag')" ] || problems="$problems; printed $(tr '\n' '|' < "$ROOT/.out" | cut -c1-200)"
+[ ! -s "$ROOT/.err" ] || problems="$problems; wrote on its error output: $(tr '\n' ' ' < "$ROOT/.err" | cut -c1-120)"
+verdict "the-version-served-runs-with-its-arguments-as-given" "$problems"
+
+launch "$SHA" lantern-check "scripts/count lanterns.py" "$PROGRAM" 7
+problems=""
+[ "$STATUS" -eq 7 ] || problems="$problems; exited $STATUS, expected the program's own 7"
+verdict "the-programs-own-exit-code-comes-back" "$problems"
+
+# --- what is refused --------------------------------------------------------------------------
+
+printf 'print("another version")\n' > "$ROOT/other.py"
+launch "$(sha "$ROOT/other.py")" lantern-check "scripts/count lanterns.py" "$PROGRAM" 0
+refused "another-versions-fingerprint-is-exit-3" 3 "$MISMATCH"
+
+cp "$PROGRAM" "$ROOT/changed.py"
+printf '# a line added on this computer\n' >> "$ROOT/changed.py"
+launch "$SHA" lantern-check "scripts/count lanterns.py" "$ROOT/changed.py" 0
+refused "a-program-changed-on-this-computer-is-exit-3" 3 "$MISMATCH"
+
+launch "" lantern-check "scripts/count lanterns.py" "$PROGRAM" 0
+refused "no-fingerprint-given-is-exit-3" 3 "$MISMATCH"
+
+launch "$SHA" lantern-check "scripts/count lanterns.py" "$ROOT/not-there.py" 0
+refused "a-missing-file-is-exit-3" 3 "$MISMATCH"
+
+printf 'echo ran\n' > "$ROOT/way/scripts/count.sh"
+launch "$(sha "$ROOT/way/scripts/count.sh")" lantern-check scripts/count.sh "$ROOT/way/scripts/count.sh"
+refused "a-program-that-is-not-python-is-exit-5" 5 "$NOT_PYTHON"
+
+# --- which Python ------------------------------------------------------------------------------
+
+# The Windows store's python3 stand-in answers nothing; the stand-in folder also holds the hashing
+# tool, called by its full path, and a python that is the real one, so only skipping the stand-in
+# runs the program.
+# shellcheck disable=SC1091 # the finder the launcher reads, linted on its own
+. "$PLUGIN/scripts/find-python.sh"
+REAL="$(command -v "$PYTHON")"
+HASHER="$(command -v sha256sum || command -v shasum)"
+mkdir -p "$ROOT/stand-in"
+printf '#!/bin/sh\nexit 0\n' > "$ROOT/stand-in/python3"
+printf '#!/bin/sh\nexec "%s" "$@"\n' "$HASHER" > "$ROOT/stand-in/${HASHER##*/}"
+printf '#!/bin/sh\nexec "%s" %s "$@"\n' "$REAL" "$PYTHON_ARG" > "$ROOT/stand-in/python"
+chmod +x "$ROOT/stand-in/python3" "$ROOT/stand-in/python" "$ROOT/stand-in/${HASHER##*/}"
+PATH="$ROOT/stand-in" SERVED_SHA256="$SHA" CLAUDE_PLUGIN_ROOT="$PLUGIN" "$SHELL_UNDER_TEST" "$SUBJECT" lantern-check "scripts/count lanterns.py" "$PROGRAM" 0 > "$ROOT/.out" 2> "$ROOT/.err"
+STATUS=$?
+problems=""
+[ "$STATUS" -eq 0 ] || problems="$problems; exited $STATUS, expected 0: $(tr '\n' ' ' < "$ROOT/.err" | cut -c1-160)"
+[ "$(cat "$ROOT/.out")" = "0" ] || problems="$problems; printed $(tr '\n' '|' < "$ROOT/.out" | cut -c1-120), so the stand-in that answers nothing was taken for Python"
+verdict "a-python3-that-answers-nothing-is-passed-over" "$problems"
+
+# No Python 3 at all: only the stand-in and the hashing tool.
+mkdir -p "$ROOT/no-python"
+cp "$ROOT/stand-in/python3" "$ROOT/no-python/python3"
+cp "$ROOT/stand-in/${HASHER##*/}" "$ROOT/no-python/${HASHER##*/}"
+chmod +x "$ROOT/no-python/python3" "$ROOT/no-python/${HASHER##*/}"
+PATH="$ROOT/no-python" SERVED_SHA256="$SHA" CLAUDE_PLUGIN_ROOT="$PLUGIN" "$SHELL_UNDER_TEST" "$SUBJECT" lantern-check "scripts/count lanterns.py" "$PROGRAM" 0 > "$ROOT/.out" 2> "$ROOT/.err"
+STATUS=$?
+refused "no-python-found-is-exit-4-and-says-how-to-install-it" 4 "$NO_PYTHON"
+
+printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
+[ "$FAIL" -eq 0 ]
