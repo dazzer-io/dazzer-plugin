@@ -567,7 +567,7 @@ const mcpToolHooks = (node) =>
  */
 const MODULE = "./recall.tsx";
 /** The words the module must carry exactly as source/words.json writes them. */
-const MODULE_WORDS = ["recallHook", "recallLine", "connectLine", "signInLine", "reportRefusal"];
+const MODULE_WORDS = ["recallHook", "recallLine", "connectLine", "signInLine", "reportRefusal", "guardCouldMatter", "guardWaits", "guardUnreached", "guardRulesUnread", "guardAsk", "guardStopped"];
 /** A module's text, read from beside its hooks file; undefined when it is not there. */
 const moduleText = (hooksPath, module) => {
   const full = join(ROOT, dirname(hooksPath), module);
@@ -845,6 +845,13 @@ const HAND_WRITTEN = new Set([
   "plugins/dazzer/hooks/plate.tsx",
   "plugins/dazzer/hooks/prompt-origin.ts",
   "plugins/dazzer/hooks/report.tsx",
+  "plugins/dazzer/hooks/guard.tsx",
+  "plugins/dazzer/hooks/act-kind.ts",
+  "plugins/dazzer/hooks/answer.ts",
+  "plugins/dazzer/hooks/rule-applies.ts",
+  "plugins/dazzer/scripts/way_files.py",
+  "plugins/dazzer/scripts/way-files.sh",
+  "plugins/dazzer/scripts/find-python.sh",
   "plugins/dazzer/types/index.d.ts",
 ]);
 /**

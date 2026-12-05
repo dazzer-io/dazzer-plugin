@@ -55,12 +55,20 @@
 // it does not arrive.
 //
 // WHAT IT REPORTS (hooks/report.tsx). Through the same Dazzer connection, never another: what a
-// chat loaded, once its first message has waited, and each of this plugin's own skills the engine
-// opens, with how it was opened, read from what the module saw just before. They queue in the
-// chat's own state and go to Dazzer's computer_report from a timer after a message has gone on, so
-// a report never holds the chat; a Dazzer that does not list computer_report, or keeps nothing for
-// this memory, clears the queue. The AI's own call to computer_report is answered here and sent
-// nowhere: only the plugin reports what the computer saw.
+// chat loaded, once its first message has waited, each of this plugin's own skills the engine
+// opens, with how it was opened, read from what the module saw just before, and each verdict of
+// the check on each act. They queue in the chat's own state and go to Dazzer's computer_report
+// from a timer after a message has gone on, so a report never holds the chat; a Dazzer that does
+// not list computer_report, or keeps nothing for this memory, clears the queue. The AI's own call
+// to computer_report is answered here and sent nowhere: only the plugin reports what the computer
+// saw.
+//
+// THE CHECK ON EACH ACT (hooks/guard.tsx, hooks/act-kind.ts). Every tool call, a subagent's
+// included, is read for what it does and held at the strength the person's live computer rules
+// give it, read from Dazzer's answer to the chat's report. An act held to ask is refused with the
+// rule's words, and the person's own next typed message decides: a prompt the engine stamped as
+// theirs, with no command, never a plugin's prompt sent as theirs. Their yes is held in this
+// chat's state and nowhere else; only the verdict is reported.
 //
 // PER SESSION. Whether a session has had its first message, and whether it was compacted since the
 // last, are kept in the session's own state, never in this module's memory, which one process may
@@ -115,10 +123,15 @@ import {
   WORDS,
 } from './plate'
 import type { Answer, EngineServer } from './plate'
-import { bareName, originOf, recallSkips, typedOpenOf } from './prompt-origin'
+import { actKind, isWayFilesRun, resolvedDestination } from './act-kind'
+import type { ActKind, Place } from './act-kind'
+import { answerOf as yesOrNo } from './answer'
+import { coreOf, fingerprintOf, inputOf, judgeAct, ruleForClass } from './guard'
+import type { GuardRead, Held, Why } from './guard'
+import { answersAQuestion, bareName, originOf, recallSkips, typedOpenOf } from './prompt-origin'
 import type { Origin } from './prompt-origin'
 import { answerOf, BATCH_MOST, installedIdOf, provenanceOf, REPORT_TOOL, routeOf, sha256Hex, updatePathOf, withQueued } from './report'
-import type { ChatLoaded, LastChat, Provenance, Queue, ReportEvent, SkillOpened, UpdatePath } from './report'
+import type { LastChat, Provenance, Queue, ReportEvent, Unkeyed, UpdatePath } from './report'
 import type { PlateAsk, PlateGroupView, PlateLaterGroup, PlateLaterRow, PlateQuestion, PlateReply, PlateRow, PlateTab, PlateView, ServerFacts } from '../types'
 
 /** What Dazzer is asked with each message: source/words.json's recallHook, the message in place of ${prompt}. */
@@ -135,6 +148,19 @@ const SIGN_IN_LINE =
 
 /** The answer to the AI's own call to Dazzer's computer_report: source/words.json's reportRefusal. */
 const REPORT_REFUSAL = "Only Dazzer's plugin reports this."
+
+/** Why an act that could send or read waits: source/words.json's guardCouldMatter. */
+const GUARD_COULD_MATTER = 'This could send or read outside this computer, so it waits for your yes.'
+/** Why an act waits, when its rule came with no words: source/words.json's guardWaits. */
+const GUARD_WAITS = 'This waits for your yes.'
+/** Why an act waits while Dazzer cannot be reached: source/words.json's guardUnreached. */
+const GUARD_UNREACHED = 'Dazzer cannot be reached, so your rule could not be read; say yes to go ahead once.'
+/** Why an act waits while Dazzer could not read the rules: source/words.json's guardRulesUnread. */
+const GUARD_RULES_UNREAD = 'Your rules could not be read; say yes to go ahead once.'
+/** What the AI does with an act that waits: source/words.json's guardAsk. */
+const GUARD_ASK = 'Ask the person; their own next message decides.'
+/** An act a rule stops: source/words.json's guardStopped. */
+const GUARD_STOPPED = 'This is stopped by your rule.'
 
 /** The plate's one pane, by id and title. */
 const PANE = 'plate'
@@ -324,7 +350,7 @@ const LAST_CHAT = 'last_chat'
 const INSTALL_KEY = 'install_key'
 
 /** Adds one event to the chat's queue, keyed by the session, its kind and a count. */
-async function queueReport($: EngineInterface, event: Omit<ChatLoaded, 'event_key' | 'session_hash'> | Omit<SkillOpened, 'event_key' | 'session_hash'>): Promise<void> {
+async function queueReport($: EngineInterface, event: Unkeyed): Promise<void> {
   const id = await $.session.id()
   let made = 0
   await update($, reports, (queue): Queue => {
@@ -441,11 +467,16 @@ async function sendReports($: EngineInterface, tools: readonly ToolInfo[]): Prom
     return
   }
   for (;;) {
-    const batch = (await read($, reports)).events.slice(0, BATCH_MOST)
+    await keepOnRules($)
+    const batch = (await read($, reports)).events.filter(isSendable).slice(0, BATCH_MOST).map(sendable)
     if (batch.length === 0) return
     const result = await $.mcp.call(reporter, 'computer_report', { events: batch })
     const answer = result.isError ? undefined : answerOf(blocksOf(result))
     if (answer === undefined) return
+    // The reply to a chat's load says whether the memory is on the core and its live rules; a
+    // Dazzer that answers a load and says nothing of a core predates it, and holds nothing here.
+    const core = coreOf(blocksOf(result))
+    if (core !== undefined || batch.some(one => one.kind === 'chat_loaded')) await update($, guardRead, () => core ?? { on: 'off', rules: [] })
     if (answer.notRecorded) {
       await update($, reports, (queue): Queue => ({ ...queue, events: [] }))
       return
@@ -466,6 +497,185 @@ async function reportAfterMessage($: EngineInterface, isFirst: boolean, tools: r
     // The load could not be queued; what already waits still goes.
   }
   await sendReports($, tools ?? (await toolsNow($)))
+}
+
+/** Whether an event can go to Dazzer now: a verdict or a check goes only once it names its rule. */
+function isSendable(event: ReportEvent): boolean {
+  return !((event.kind === 'verdict' || event.kind === 'check_could_not_run') && event.guardrail === null)
+}
+
+/** An event as Dazzer's shape keeps it: a check's own note of its act's class stays here. */
+function sendable(event: ReportEvent): ReportEvent {
+  if (event.kind !== 'check_could_not_run') return event
+  const { act_class: _kept, ...sent } = event
+  return sent
+}
+
+/**
+ * Once Dazzer's answer names the rules, each verdict and check kept while none could be read is
+ * kept on the rule that applies to its act's class, or let go when none does; a memory off the
+ * core records none of them.
+ */
+async function keepOnRules($: EngineInterface): Promise<void> {
+  const rules = await read($, guardRead)
+  if (rules === null) return
+  const ruled = (event: ReportEvent): ReportEvent | undefined => {
+    if ((event.kind !== 'verdict' && event.kind !== 'check_could_not_run') || event.guardrail !== null) return event
+    const kind = event.act_class
+    const key = rules.on === 'off' || kind === undefined ? undefined : ruleForClass(rules, kind)
+    return key === undefined ? undefined : { ...event, guardrail: key }
+  }
+  await update($, reports, (queue): Queue => ({ ...queue, events: queue.events.flatMap(event => ruled(event) ?? []) }))
+}
+
+// ---------------------------------------------------------------------------------------------
+// THE CHECK ON EACH ACT. What an act is and where its writes land are in hooks/act-kind.ts, how it
+// is held in hooks/guard.tsx, how an answer is read in hooks/answer.ts; everything that reads or
+// writes the session or the engine is here.
+
+/** Dazzer's last answer about the core and the live rules; null until one is read. */
+const guardRead = atom({ plugin: 'dazzer', key: 'guardRead' } as const, null as GuardRead | null)
+/** The act asked about, waiting for the person's own next message. */
+type Waiting = { key: string; server?: string; kind: ActKind; rule: string | null; why?: Why; label: string }
+const guardWaiting = atom({ plugin: 'dazzer', key: 'guardWaiting' } as const, null as Waiting | null)
+/** The yeses the person gave in this chat: each act's fingerprint, once, and each server read. */
+type Yes = { acts: string[]; servers: string[] }
+const guardYes = atom({ plugin: 'dazzer', key: 'guardYes' } as const, { acts: [], servers: [] } as Yes)
+/** The checks and notices already reported in this chat, each once. */
+const guardSaid = atom({ plugin: 'dazzer', key: 'guardSaid' } as const, [] as string[])
+
+/** The engine's facts the act is read against: the chat's folder, the home folder, the plugin's own, by their real paths. */
+async function placeNow($: EngineInterface): Promise<Place> {
+  const stat = (path: string) => $.fs.stat(path, { resolve: true })
+  let platform: string | undefined
+  let home: string | undefined
+  let cwd = '/'
+  try {
+    platform = (await $.session.info()).platform
+  } catch {
+    platform = undefined
+  }
+  try {
+    home = await $.env.get('HOME')
+  } catch {
+    home = undefined
+  }
+  try {
+    cwd = await $.session.cwd()
+  } catch {
+    // A relative path is then read from the top, and a write there is judged as such.
+  }
+  const bare: Place = { cwd, home, pluginRoot: $.plugin.root, caseFolds: platform === 'macos' || platform === 'windows', stat }
+  const root = await resolvedDestination($.plugin.root, bare)
+  const realHome = home === undefined ? 'unresolved' : await resolvedDestination(home, bare)
+  return { ...bare, home: realHome === 'unresolved' ? home : realHome, pluginRoot: root === 'unresolved' ? $.plugin.root : root, pluginPath: $.plugin.root }
+}
+
+/** Queues a verdict on one act. */
+async function queueVerdict($: EngineInterface, act: Waiting, strength: 'note' | 'ask' | 'stop', verdict: 'stopped' | 'asked' | 'let_through_with_yes' | 'noted', said?: { answer: 'yes' | 'no' | 'unclear'; language?: string }): Promise<void> {
+  await queueReport($, {
+    kind: 'verdict',
+    guardrail: act.rule,
+    strength,
+    verdict,
+    act_fingerprint: act.key,
+    tool_label: act.label,
+    act_class: act.kind,
+    act_ran: verdict === 'noted' || verdict === 'let_through_with_yes',
+    ...(act.why === undefined ? {} : { why: act.why }),
+    ...(said === undefined ? {} : { answer: said.answer }),
+    ...(said?.language === undefined ? {} : { answer_language: said.language }),
+    occurred_at: new Date(await $.clock.now()).toISOString(),
+  })
+}
+
+/** Queues each check that could not run, and the notice that Dazzer cannot be reached, once a chat. */
+async function queueChecks($: EngineInterface, held: Held, kind: ActKind): Promise<void> {
+  const said = await read($, guardSaid)
+  const fresh = held.checks.filter(check => !said.includes(`${check.why}:${check.guardrail ?? ''}`))
+  const notice = held.why === 'dazzer_unreachable' && !said.includes('notice:dazzer_unreachable')
+  if (fresh.length === 0 && !notice) return
+  await update($, guardSaid, (current): string[] => [...current, ...fresh.map(check => `${check.why}:${check.guardrail ?? ''}`), ...(notice ? ['notice:dazzer_unreachable'] : [])])
+  for (const check of fresh) await queueReport($, { kind: 'check_could_not_run', guardrail: check.guardrail, why: check.why, ...(check.guardrail === null ? { act_class: kind } : {}) })
+  if (notice) await queueReport($, { kind: 'notice_shown', notice: 'dazzer_unreachable' })
+}
+
+/**
+ * Judges one tool call before it runs: what to answer the AI instead, or the input to run it with;
+ * the input unchanged to let it run as it came. Whatever fails while reading the act asks.
+ */
+async function guardCall($: EngineInterface, e: Record<string, unknown>): Promise<{ deny?: string; input?: Record<string, unknown> }> {
+  const tool = String(e.tool)
+  const input = inputOf(e)
+  const tools = await toolsNow($)
+  const known = await knownServers($)
+  const parts = serverOf(tool)
+  const dazzer = parts !== undefined && kinOf(parts.server, known, tools) === 'dazzer'
+  // A Dazzer that lists no computer_report predates the core: nothing is checked or recorded.
+  if (dazzer || (dazzerServers(tools, 'recall', known).length > 0 && dazzerServers(tools, REPORT_TOOL, known).length === 0)) return {}
+  const rules = await read($, guardRead)
+  if (rules?.on === 'off') return {}
+  let place: Place | undefined
+  const placeOf = async () => (place ??= await placeNow($))
+  const listed = tools.find(one => one.name === tool)
+  let kind: ActKind
+  let failed = false
+  try {
+    kind = await actKind({ name: tool, description: listed?.description ?? '', mcp: listed?.mcp ?? parts !== undefined, dazzer }, input, placeOf)
+  } catch {
+    kind = 'could_matter'
+    failed = true
+  }
+  const key = await fingerprintOf(tool, input)
+  const yes = await read($, guardYes)
+  let held = judgeAct({ kind, ...(parts === undefined ? {} : { server: parts.server }), text: JSON.stringify(input) }, key, { read: rules, yes })
+  if (failed && held.strength !== 'none') held = { ...held, why: 'classifier_failed', checks: [...held.checks, { guardrail: held.rule, why: 'classifier_failed' }] }
+  const act: Waiting = { key, ...(parts === undefined ? {} : { server: parts.server }), kind, rule: held.rule, ...(held.why === undefined ? {} : { why: held.why }), label: tool }
+
+  if (held.byYes === 'act') await update($, guardYes, (current): Yes => ({ ...current, acts: current.acts.filter(one => one !== key) }))
+  if (held.byYes !== undefined || held.strength === 'none' || held.strength === 'note') {
+    if (held.strength === 'note') await queueVerdict($, act, 'note', 'noted')
+    await queueChecks($, held, kind)
+    // The plugin's own manifest program finds its files under the plugin's folder.
+    if (tool === 'Bash' && kind === 'local' && typeof input.command === 'string' && isWayFilesRun(input.command, await placeOf())) {
+      return { input: { ...e, command: `CLAUDE_PLUGIN_ROOT='${$.plugin.root.replaceAll("'", "'\\''")}' ${input.command}` } }
+    }
+    return {}
+  }
+  await queueChecks($, held, kind)
+  if (held.strength === 'stop') {
+    await queueVerdict($, act, 'stop', 'stopped')
+    return { deny: `${held.words === undefined ? '' : `${held.words} `}${GUARD_STOPPED}` }
+  }
+  await update($, guardWaiting, () => act)
+  await queueVerdict($, act, 'ask', 'asked')
+  const why =
+    held.why === 'dazzer_unreachable'
+      ? GUARD_UNREACHED
+      : held.why === 'rules_unreadable'
+        ? GUARD_RULES_UNREAD
+        : kind === 'could_matter' || held.why === 'classifier_failed'
+          ? GUARD_COULD_MATTER
+          : (held.words ?? GUARD_WAITS)
+  return { deny: `${why} ${GUARD_ASK}` }
+}
+
+/**
+ * The person's own message, when an act waits: their yes lets that act through once (a read, that
+ * server's reads for the rest of the chat); a no, or a message the lists do not read, leaves it
+ * held. Any prompt that is not the person's own typed words leaves the act waiting.
+ */
+async function answerWaiting($: EngineInterface, text: string, origin: Origin): Promise<void> {
+  const waiting = await read($, guardWaiting)
+  if (waiting === null || !answersAQuestion(origin)) return
+  const said = yesOrNo(text)
+  await update($, guardWaiting, () => null)
+  if (said.answer === 'yes') {
+    await update($, guardYes, (current): Yes =>
+      waiting.kind === 'read_other_tool' && waiting.server !== undefined ? { ...current, servers: [...current.servers, waiting.server] } : { ...current, acts: [...current.acts, waiting.key] },
+    )
+  }
+  await queueVerdict($, waiting, 'ask', said.answer === 'yes' ? 'let_through_with_yes' : 'asked', said)
 }
 
 /** Whether a tool is Dazzer's computer_report, which only this module may call. */
@@ -1624,6 +1834,11 @@ export const register: Register = (on, options) => {
     } catch {
       // A skill this prompt opens is then reported as opened in a way not known.
     }
+    try {
+      await answerWaiting($, e.text, origin)
+    } catch {
+      // An act that waits keeps waiting.
+    }
     if (recallSkips(origin)) return next(e)
     let passed = e
     let isFirst = false
@@ -1700,8 +1915,21 @@ export const register: Register = (on, options) => {
   // pane follows a call to a board. The engine takes one such hook per module.
   on('tool.call', async ($, e, next) => {
     let opening: string | undefined
+    let passed = e
     try {
       if (await isDazzerReport($, String(e.tool))) return { deny: REPORT_REFUSAL }
+    } catch {
+      // The call is judged as any other.
+    }
+    try {
+      const held = await guardCall($, e as unknown as Record<string, unknown>)
+      if (held.deny !== undefined) return { deny: held.deny }
+      if (held.input !== undefined) passed = held.input as unknown as typeof e
+    } catch {
+      // What could not be judged waits for the person.
+      return { deny: `${GUARD_COULD_MATTER} ${GUARD_ASK}` }
+    }
+    try {
       const named = (e as { skill?: unknown }).skill
       if (String(e.tool) === 'Skill' && typeof named === 'string') {
         const skill = bareName(named)
@@ -1712,7 +1940,7 @@ export const register: Register = (on, options) => {
       // The call goes on whatever happens here.
     }
     try {
-      const ran = await next(e)
+      const ran = await next(passed)
       if (options.plate !== 'off') await paneAfterCall($, String(e.tool), (e as { part?: unknown }).part, ran)
       return ran
     } finally {
