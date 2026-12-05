@@ -9,6 +9,9 @@ set -u
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SUBJECT="${DAZZER_OWN_PLACE_BIN:-$HERE/../plugins/dazzer/scripts/own-place.sh}"
+# The plugin folder the script ships in, which every host hands it: the input reader it shares with
+# the saving reminder is loaded from there.
+PLUGIN="$(cd "${SUBJECT%/*}/.." && pwd)"
 SHELL_UNDER_TEST="${SHELL_UNDER_TEST:-sh}"
 
 ROOT="$(mktemp -d)"
@@ -22,7 +25,7 @@ FAIL=0
 case_run() {
   id="$1"
   want="$2"
-  printf '%s' "$3" | "$SHELL_UNDER_TEST" "$SUBJECT" > "$ROOT/.out" 2> "$ROOT/.err"
+  printf '%s' "$3" | env CLAUDE_PLUGIN_ROOT="$PLUGIN" "$SHELL_UNDER_TEST" "$SUBJECT" > "$ROOT/.out" 2> "$ROOT/.err"
   status=$?
   out="$(cat "$ROOT/.out")"
   err="$(cat "$ROOT/.err")"
@@ -86,6 +89,10 @@ case_run "no-input" "-" ""
 case_run "not-json" "-" "hello, this is not json at all"
 case_run "no-id" "-" '{"source":"startup"}'
 case_run "empty-id" "-" '{"session_id":""}'
+
+# A host that hands no plugin folder: the shared reader cannot load, so no line, and no error.
+PLUGIN="$ROOT/no-such-plugin"
+case_run "no-plugin-folder" "-" "$(printf '{"session_id":"%s"}' "$ID")"
 
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

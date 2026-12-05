@@ -765,15 +765,16 @@ describe('the reminders module', () => {
 // sends, and where" (Anthropic's directory check of 4 Dec 2026, R1 to R5). Here the host drives each
 // trigger, every call to any server and every sentence submitted as the person is captured, and each
 // is compared with the list: the tool and where it went, each argument's value (a fixed one, or what
-// the host gave the source the list names), and the trigger it came on.
+// the host gave the source the list names), and the trigger it came on. The list names no submitted
+// sentence, since the module submits none, so one captured fails.
 // scripts/checks/check-readme-discloses.mjs holds the same list to the module's source.
 
 describe('what it sends, as the README says', () => {
   const FAILS =
-    'a call, argument value, value source, trigger or submitted sentence the module makes differs from what the README says, or the README names one the module does not make'
+    'a call, argument value, value source or trigger the module makes differs from what the README says, the README names one the module does not make, or the module submits a sentence as the person'
 
   type Value = string | number | boolean | { from: string; as?: string }
-  type Listed = { to: 'dazzer' | 'ai'; when: string[]; tool?: string; args?: Record<string, Value>; sentences?: string[] }
+  type Listed = { to: 'dazzer'; when: string[]; tool: string; args: Record<string, Value> }
   const LISTED = (words as unknown as { sends?: Listed[] }).sends ?? []
   /** What went out: a call to Dazzer, or to any other server by its name, or a sentence to the AI. */
   type Seen = { to: string; tool: string; args: Record<string, unknown> } | { to: 'ai'; text: string }
@@ -789,15 +790,14 @@ describe('what it sends, as the README says', () => {
   /** What the list says goes out on `trigger`, filled with what the host gave. */
   function listedOn(trigger: string, given: Given): Seen[] {
     return LISTED.filter(one => one.when.includes(trigger)).map((one): Seen => {
-      if (one.to === 'ai') return { to: 'ai', text: filled(one.sentences?.[0] ?? '', given) }
       const args = Object.fromEntries(
-        Object.entries(one.args ?? {}).flatMap(([key, value]) => {
+        Object.entries(one.args).flatMap(([key, value]) => {
           if (typeof value !== 'object') return [[key, value]]
           if (given[value.from] === undefined) return []
           return [[key, value.as === undefined ? given[value.from] : filled(value.as, given)]]
         }),
       )
-      return { to: 'dazzer', tool: one.tool ?? '', args }
+      return { to: 'dazzer', tool: one.tool, args }
     })
   }
 
