@@ -1,7 +1,7 @@
 # How it works
 
-The Dazzer plugin carries Dazzer's rules as skills, and hooks that act at set points in a chat: when
-it starts, when you send a message, at the end of a reply, or after the chat is compacted. In Claude
+The Dazzer plugin carries Dazzer's rules as skills, Dazzer's core skills, and hooks that act at set
+points in a chat: when it starts, when you send a message, at the end of a reply, or after the chat is compacted. In Claude
 Code the plugin's module asks Dazzer itself what applies before each message, and where the chat
 stood after compaction, but only when a Dazzer connection is listed in the chat; when none is, it
 adds one line telling your AI how you connect Dazzer, so no message shows you an error. In other
@@ -29,7 +29,7 @@ there.
 
 | Piece | What it is | Who needs it |
 | --- | --- | --- |
-| `dazzer` | Dazzer's rules as skills, the hooks, the prompt to save, and in Claude Code the module and the plate pane. Carries no connection. | Everyone |
+| `dazzer` | Dazzer's rules as skills, Dazzer's core skills, the hooks, the prompt to save, and in Claude Code the module and the plate pane. Carries no connection. | Everyone |
 | The Dazzer connector | The connection to your Brain, added on your Claude account. | Claude Code, Claude chat and Cowork |
 | Dazzer by its address | The connection to your Brain, `https://graph.dazzer.io/mcp`, added in the tool itself. | Every other tool, and Claude Code without a Claude account |
 | `dazzer-antigravity` | The same reminders in Antigravity's format. Carries no connection. | Antigravity only |
@@ -40,8 +40,9 @@ tool and you sign in once. Two plugins left the store on 2 Dec 2026: `dazzer-con
 second connection, and `dazzer-plate`, the plate pane, now part of `dazzer`. Claude Code removes
 both from your computer once your copy of the store updates. The decision records explain why:
 [the first](decisions/0001-reminders-apart-from-the-connection.md),
-[the account connector](decisions/0002-one-plugin-uses-the-account-connector.md) and
-[one way in](decisions/0003-one-way-in.md).
+[the account connector](decisions/0002-one-plugin-uses-the-account-connector.md),
+[one way in](decisions/0003-one-way-in.md) and
+[the core rides in the plugin](decisions/0004-the-core-rides-in-the-plugin.md).
 
 ## What reaches your AI
 
@@ -79,6 +80,17 @@ what is worth saving, keeping your place, handing over documents, and talking wi
 copied byte for byte from what Dazzer itself serves, and a check refuses a copy that differs, so
 the rules a skill says and the rules Dazzer serves never disagree. A new rulebook reaches you with
 the next plugin version; Dazzer also serves the current rules through the connection.
+
+The plugin also carries Dazzer's core skills: the skills every person gets, each with the programs
+it runs. They are kept in Dazzer. When the set changes there, the plugin is written again from it,
+every file byte for byte and in full, and a check refuses a file that differs or that Dazzer did
+not name. A change to the core reaches you with the next plugin version, so it reaches you by
+itself only when the plugin updates itself. Added from your Claude account, it does. Installed by
+typed lines, it does once you turn automatic updates on: type `/plugin`, go to **Marketplaces**,
+choose **dazzer**, and select **Enable auto-update**. An admin can turn them on for everyone with
+`"autoUpdate": true` on the `dazzer` entry of `extraKnownMarketplaces` in managed settings.
+[The install guide](install.md) has the steps. Returning the set in Dazzer to an earlier version
+brings the plugin back to that version's skills, for everyone.
 
 ### Before each message, in Claude Code
 
