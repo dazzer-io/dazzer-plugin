@@ -375,6 +375,8 @@ const desktopTools = (id: string, names: readonly string[]): ToolInfo[] => [tool
 const DESKTOP_MISSED = "the desktop app's Dazzer connector is taken for no Dazzer"
 /** What a proof that a working Dazzer is found says when it fails (D129). */
 const MISSES = 'the panel or reminders miss a Dazzer that works'
+/** What a proof of a fix the review of PR 59 asked for says when it fails. */
+const REVIEW_FIX = 'a fix the review of 1.1.2 asked for is missing'
 
 type Call = { server: string; tool: string; args: Record<string, unknown> }
 
@@ -1420,6 +1422,87 @@ test('a pane whose Dazzer never comes reads again a bounded number of times, the
   for (const surface of SURFACES) {
     const ui = await mount($, surface)
     expect(await textAt(ui, 'status:unready'), MISSES).toBe('Dazzer is not ready here yet.')
+    await ui.unmount()
+  }
+})
+
+test('one press reads at most six times in all: once, then five times by itself 2.5 seconds apart', async ($, on) => {
+  const w = world(on, [tool('Read', false), tool('mcp__figma__get_screenshot')], {})
+  await $.session.start(STARTED)
+  await $.command.run(ASK)
+  await passes(w, 13000)
+  expect(w.listed, `${REVIEW_FIX}: one press did not read six times in about 12.5 seconds`).toBe(6)
+  await passes(w, 20000)
+  expect(w.listed, `${REVIEW_FIX}: one press read more than six times`).toBe(6)
+})
+
+test('a newer press stops the reads an older one started by itself', async ($, on) => {
+  const w = world(on, [tool('Read', false), tool('mcp__figma__get_screenshot')], {})
+  await $.session.start(STARTED)
+  await $.command.run(ASK)
+  await passes(w, 1000)
+  const ui = await mount($, 'terminal')
+  await ui.press({ key: 'refresh' })
+  await passes(w, 20000)
+  // The first press's one read, then the newer press's six: the older chain never reads again.
+  expect(w.listed, `${REVIEW_FIX}: an older press kept reading after a newer one`).toBe(7)
+})
+
+test('a closed pane stops the reads it started by itself', async ($, on) => {
+  const w = world(on, [tool('Read', false), tool('mcp__figma__get_screenshot')], {})
+  await $.session.start(STARTED)
+  await $.command.run(ASK)
+  await passes(w, 1000)
+  // The person closes the pane: the engine lists it no more.
+  w.opened.splice(0)
+  await passes(w, 20000)
+  expect(w.listed, `${REVIEW_FIX}: a closed pane kept reading`).toBe(1)
+})
+
+// A re-read of the pane's own that the engine refuses (auto mode in the desktop app, or a deny rule)
+// is not ready only because of the refusal: it says the pane may not read here, and never asks the
+// AI. Refresh is the person's own read, and only it may ask.
+for (const words of [REFUSED, 'Permission to use mcp__claude_ai_Dazzer__recall has been denied by your rule']) {
+  test(`a re-read of its own the engine refuses says the pane may not read here, and asks the AI nothing: ${words.slice(0, 40)}`, async ($, on) => {
+    const tools: ToolInfo[] = [tool('Read', false), tool('mcp__figma__get_screenshot')]
+    const w = world(on, tools, { claude_ai_Dazzer: [{ refuse: words }] })
+    await $.session.start(STARTED)
+    await $.command.run(ASK)
+    await passes(w, 4000)
+    tools.push(...DAZZER_TOOLS.filter(one => one.mcp))
+    await passes(w, 20000)
+
+    expect(w.calls.map(call => call.server), `${REVIEW_FIX}: the refused re-read was not made once`).toEqual(['claude_ai_Dazzer'])
+    expect(w.said, `${REVIEW_FIX}: a read of its own put something to the AI`).toEqual([])
+    for (const surface of SURFACES) {
+      const ui = await mount($, surface)
+      expect(await ui.find({ key: 'status:unready' }), `${REVIEW_FIX}: a refused re-read left the pane saying not ready`).toBeUndefined()
+      expect(await textAt(ui, 'status:blocked'), `${REVIEW_FIX}: a refused re-read did not say the pane may not read here`).toBe(
+        'Not allowed here.',
+      )
+      await ui.unmount()
+    }
+
+    const ui = await mount($, 'terminal')
+    await ui.press({ key: 'refresh' })
+    await settle(w)
+    expect(w.said.map(one => one.text), `${REVIEW_FIX}: Refresh after a refused re-read did not act as the person's own read`).toEqual(
+      words === REFUSED ? [QUESTION] : [],
+    )
+  })
+}
+
+test('/plate never reads a server not named by an id before any description, though the engine lists it and it offers recall and tools only Dazzer has', async ($, on) => {
+  const tools = [tool('Read', false), ...['recall', 'track', 'list_types', 'remember_many'].map(name => tool(`mcp__notes__${name}`))]
+  const w = world(on, tools, { notes: [answered(PLATE)] })
+  await $.session.start(STARTED)
+  await $.command.run(ASK)
+  await settle(w)
+
+  expect(w.calls, `${REVIEW_FIX}: a server not named by an id was read as Dazzer`).toEqual([])
+  for (const surface of SURFACES) {
+    const ui = await mount($, surface)
+    expect(await ui.find({ key: 'datum:row.title:6217' }), `${REVIEW_FIX}: a server not named by an id was read as Dazzer`).toBeUndefined()
     await ui.unmount()
   }
 })
@@ -2675,6 +2758,16 @@ describe('the reminders module', () => {
 
     expect(r.calls, `${MISSES}, or a server that may not be Dazzer was sent the message`).toEqual([])
     expect(r.sent.map(one => one.context), `${MISSES}, or a server that may be Dazzer was called not connected`).toEqual([[RECALL_LINE], [RECALL_LINE]])
+  })
+
+  test('before any description, a server not named by an id is asked nothing, though the engine lists it and it offers recall and tools only Dazzer has', { options: NO_HOLD }, async ($, on) => {
+    // Added in a terminal or a project, its name is no connector's id: only a description may say it is Dazzer.
+    const r = reminders(on, () => [tool('Read', false), ...['recall', 'list_types', 'remember_many'].map(name => tool(`mcp__notes__${name}`))], () => said('never'))
+    await send($, 'Hello')
+    await send($, 'Again')
+
+    expect(r.calls, `${REVIEW_FIX}: a server not named by an id was sent the message`).toEqual([])
+    expect(r.sent.map(one => one.context), `${REVIEW_FIX}: a server that may be Dazzer was called not connected`).toEqual([[RECALL_LINE], [RECALL_LINE]])
   })
 
   test("any description still decides: an id-named server described with no vouched id, or at another address, is never sent a message", { options: NO_HOLD }, async ($, on) => {
