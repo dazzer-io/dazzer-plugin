@@ -636,11 +636,12 @@ async function readPlate($: EngineInterface, by: 'person' | 'ai' | 'again', agai
     await update($, view, (current): PlateView => ({ kind: 'failed', last: lastOf(current) }))
   } else if (found.kind === 'plate') {
     await show($, found.plate, found.server, found.named)
-  } else if (found.kind === 'refused' && by === 'person') {
-    await askTheAI($, theQuestion())
-  } else if (found.kind === 'refused' || found.kind === 'blocked') {
+  } else if (found.kind === 'refused') {
+    if (by === 'person') await askTheAI($, theQuestion())
     // A re-read of the pane's own that is refused says the pane may not read here, rather than
     // leave it saying not ready; it asks no one. Refresh, the person's own read, may.
+    else if (by === 'again') await update($, view, (current): PlateView => ({ kind: 'blocked', last: lastOf(current) }))
+  } else if (found.kind === 'blocked') {
     if (by !== 'ai') await update($, view, (current): PlateView => ({ kind: 'blocked', last: lastOf(current) }))
   } else if (found.kind === 'unready') {
     const signIn = found.signIn
