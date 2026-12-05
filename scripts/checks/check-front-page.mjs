@@ -29,10 +29,13 @@ const HEADLINE = "**Your team's decisions, in the AI tools you already use.**";
 const TOP_END = "## What you install";
 const FOOTER =
   '<p align="center"><sub>Made by <a href="https://dazzer.io">Dazzer</a> · <a href="https://github.com/dazzer-io">github.com/dazzer-io</a></sub></p>';
-/** A <picture> whose dark source and light image are the two named files. */
+/** A text matched as itself inside a pattern: every character that means something there escaped. */
+const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** A <picture> whose dark source and light image are exactly the two named addresses. */
 const pictureOf = (dark, light) =>
   new RegExp(
-    `<picture>\\s*<source[^>]*media="\\(prefers-color-scheme: dark\\)"[^>]*srcset="${dark}"[^>]*>\\s*<img[^>]*src="${light}"[^>]*>\\s*</picture>`,
+    `<picture>\\s*<source[^>]*media="\\(prefers-color-scheme: dark\\)"[^>]*srcset="${literal(dark)}"[^>]*>\\s*<img[^>]*src="${literal(light)}"[^>]*>\\s*</picture>`,
   );
 
 /** GitHub's anchor for a heading: lower case, punctuation dropped, spaces to hyphens. */
