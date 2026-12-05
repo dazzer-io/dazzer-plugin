@@ -5,7 +5,8 @@
  * directory refuses a plugin with hooks and takes one remote server, VS Code's default list and Kiro's
  * registry read plugin.json and mcp.json at the plugin's root, and Anthropic's layout of the same
  * plugin reads .claude-plugin/plugin.json and .mcp.json. So the copy carries no hook and no script,
- * both layouts are there and agree on name, version and Dazzer's one server, and it is never offered in
+ * both layouts are there and agree on name, version and Dazzer's one server, Anthropic's names its icon
+ * and carries the file, a licence and a README of at least 40 words, and it is never offered in
  * the Claude store, where a plugin's own server outranks the account's Dazzer connector and asks for a
  * second sign-in (docs/decisions/0003).
  *
@@ -25,6 +26,8 @@ const namesHooks = (value) => value !== null && typeof value === "object" && (Ob
 /** README words outside code blocks, as Anthropic's directory counts them. */
 const proseWords = (text) => text.replace(/```[\s\S]*?```/g, " ").split(/\s+/).filter((word) => /\w/.test(word)).length;
 const README_WORDS = 40;
+/** Anthropic's listing icon, as .claude-plugin/plugin.json names it. */
+const ICON = "./.claude-plugin/icon.png";
 
 runGate({
   id: "store-copy",
@@ -85,6 +88,13 @@ runGate({
     if (open.server && claude.server && open.server !== claude.server) {
       findings.push({ file: rel(at(claude.servers)), message: `the two layouts disagree on the server: ${claude.server} here, ${open.server} in ${open.servers}` });
     }
+
+    // Anthropic's layout names its listing icon at .claude-plugin/icon.png, the one place its directory
+    // takes it (code.claude.com/docs/en/plugins-reference), and the file is there.
+    if (claude.doc && claude.doc.icon !== ICON) {
+      findings.push({ file: rel(at(claude.manifest)), message: `Anthropic's layout names no icon at ${ICON} ("icon" is ${JSON.stringify(claude.doc.icon)}), so its directory lists the copy with no Dazzer logo` });
+    }
+    if (!exists(at(ICON))) findings.push({ file: rel(at(ICON)), message: "Anthropic's layout has no icon file, so its directory lists the copy with no Dazzer logo" });
 
     // Anthropic's layout needs a licence and a README of at least 40 words outside code blocks.
     if (!exists(at("LICENSE"))) findings.push({ file: rel(at("LICENSE")), message: "is missing, and Anthropic's directory lists no plugin without a licence" });

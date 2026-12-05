@@ -11,5 +11,6 @@
   "repository": "https://github.com/dazzer-io/dazzer-plugin",
   "license": "MIT",
   "keywords": ["memory", "knowledge", "brain", "mcp"],
+  "icon": "./.claude-plugin/icon.png",
   "privacyPolicyUrl": "https://dazzer.io/privacy"
 }
