@@ -65,8 +65,39 @@ const RULEBOOK = join(REPO_ROOT, "source", "rulebook");
 /** The plugin the rulebook's skills are copied into. */
 const SKILLS = join(REPO_ROOT, "plugins", "dazzer", "skills");
 
-/** Text as a sequence of words: case, punctuation, markdown, backticks and separators gone. */
-const wordsOf = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").filter(Boolean);
+/**
+ * Text as a sequence of words: lower-cased, split on whatever is not a letter or a number of any
+ * script, nothing dropped, so a run copied in Hebrew or Arabic is found. Dazzer's own reading
+ * (wordsOf, packages/graph/src/lib/tokenize-wording.ts) by the same rule; WORDS_OF holds both to
+ * one fixture, kept in both repositories.
+ */
+const wordsOf = (text) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const WORDS_OF = join(REPO_ROOT, "scripts", "checks", "words-of.json");
+
+/** Whether this reader gives the fixture's words for each of its texts; the first that differs is named. */
+function readsAsDazzer(findings) {
+  let cases;
+  try {
+    cases = JSON.parse(readFileSync(WORDS_OF, "utf8"));
+  } catch (error) {
+    findings.push({ file: rel(WORDS_OF), message: `cannot be read, so this reader cannot be held to Dazzer's: ${error.message}` });
+    return false;
+  }
+  if (!Array.isArray(cases) || cases.length === 0) {
+    findings.push({ file: rel(WORDS_OF), message: "holds no texts, so this reader is held to nothing" });
+    return false;
+  }
+  for (const { text, words } of cases) {
+    const read = typeof text === "string" ? wordsOf(text) : undefined;
+    if (JSON.stringify(read) === JSON.stringify(words)) continue;
+    findings.push({
+      file: rel(WORDS_OF),
+      message: `this reader's words differ from Dazzer's for ${JSON.stringify(text)}: ${JSON.stringify(read)}, where the fixture says ${JSON.stringify(words)}. Instead: one split rule on both sides`,
+    });
+    return false;
+  }
+  return true;
+}
 
 /** Every run of RUN_WORDS words a rulebook skill carries, to the skill carrying it; and the copies. */
 function rulebookRuns(findings) {
@@ -127,6 +158,8 @@ runGate({
   purpose: "Everything shipped here is a trigger. The rules are served live and never written down here.",
   rule: "a shipped file may say WHEN to reach for the memory and WHERE the rules are, and nothing about what they say",
   assert(findings) {
+    // The words are read as Dazzer reads them, or no run found here means anything.
+    if (!readsAsDazzer(findings)) return;
     // No shipped file but the rulebook's own copies repeats seven words of the rulebook.
     const { runs, copies } = rulebookRuns(findings);
     for (const file of walk(join(REPO_ROOT, "plugins"))) {

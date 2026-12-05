@@ -3,11 +3,18 @@
 // how it reached this version. Everything that reads or writes the session, the store or Dazzer is
 // in hooks/recall.tsx, the one module; nothing here takes $ or on.
 //
-// WHAT IS REPORTED. Two kinds, each in exactly the shape Dazzer's computer_report keeps (a field it
-// does not name refuses the whole call): chat_loaded, once a chat's first message has waited its
-// bounded wait, and skill_opened, for each of this plugin's own skills the engine expands. Every
-// event names its chat only by a hash of the session id, and a computer only by a hash of a random
-// key the plugin made there. No word of a chat crosses.
+// WHAT IS REPORTED. Each kind in exactly the shape Dazzer's computer_report keeps (a field it does
+// not name refuses the whole call): chat_loaded, once a chat's first message has waited its bounded
+// wait; skill_opened, for each of this plugin's own skills the engine expands; and the guard's
+// (hooks/guard.tsx): verdict, each act it held or noted, with the act's class and whether it ran;
+// check_could_not_run; notice_shown; and program_ran, the launcher's. Every event names its chat
+// only by a hash of the session id, and a computer only by a hash of a random key the plugin made
+// there. No word of a chat crosses: an act is named by its fingerprint and its tool, an answer by
+// yes, no or unclear and the code of the word list that judged it.
+//
+// A VERDICT KEPT BEFORE ANY RULE COULD BE READ waits with no rule (guardrail null) until Dazzer's
+// answer names the rules; it is then kept on the rule that applies to its act's class, or let go
+// when none does. It never goes to Dazzer without one.
 //
 // CARRIED IS NOT LOADED. The plugin's skills are reported as carried: the engine loads a skill only
 // when it is opened, and that is the open's own report. Claude Code's module engine reports no list
@@ -48,7 +55,34 @@ export type SkillOpened = Keyed & {
   route: Route
 }
 
-export type ReportEvent = ChatLoaded | SkillOpened
+/** One act the guard held or noted. guardrail is null while no rule could be read. */
+export type Verdict = Keyed & {
+  kind: 'verdict'
+  guardrail: string | null
+  strength: 'note' | 'ask' | 'stop'
+  verdict: 'stopped' | 'asked' | 'let_through_with_yes' | 'noted'
+  act_fingerprint: string
+  tool_label: string
+  act_class: string
+  act_ran: boolean
+  why?: string
+  answer?: 'yes' | 'no' | 'unclear'
+  answer_language?: string
+  occurred_at: string
+}
+
+/** A check that could not run as the rules say. act_class is the plugin's own, for a rule not read yet, and never sent. */
+export type CheckCouldNotRun = Keyed & { kind: 'check_could_not_run'; guardrail: string | null; why: string; act_class?: string }
+
+/** A notice the person was shown. */
+export type NoticeShown = Keyed & { kind: 'notice_shown'; notice: 'dazzer_unreachable' }
+
+/** A program the launcher ran, or refused. */
+export type ProgramRan = Keyed & { kind: 'program_ran'; way_key: string; way_version: string; path: string; outcome: 'worked' | 'refused_mismatch' | 'failed'; exit_code: number }
+
+export type ReportEvent = ChatLoaded | SkillOpened | Verdict | CheckCouldNotRun | NoticeShown | ProgramRan
+/** An event before it is keyed to its chat. */
+export type Unkeyed = ReportEvent extends infer E ? (E extends ReportEvent ? Omit<E, 'event_key' | 'session_hash'> : never) : never
 
 /** The chat's queue: the events waiting, and how many it has made, for each event's key. */
 export type Queue = { events: ReportEvent[]; made: number }
