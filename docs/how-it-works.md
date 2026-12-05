@@ -3,12 +3,14 @@
 The Dazzer plugin carries Dazzer's rules as skills, and hooks that act at set points in a chat: when
 it starts, when you send a message, at the end of a reply, or after the chat is compacted. In Claude
 Code the plugin's module asks Dazzer itself what applies before each message, and where the chat
-stood after compaction, but only when a Dazzer connection is listed in the chat: one at Dazzer's
-address; the connector on your Claude account named Dazzer; one the desktop app vouches for by its
-id; or, before Claude Code describes it, one named by its id. The last two count only when they
-offer `recall` and a tool only Dazzer has, and the last can also be a lookalike named the same way
-([which connection counts](#before-each-message-in-claude-code)). When none is, it adds one line
-telling your AI how you connect Dazzer, so no message shows you an error. In other tools the hooks
+stood after compaction, but only when a connection it knows is Dazzer is listed in the chat: one at
+Dazzer's address; the connector on your Claude account named Dazzer; or, in the desktop app, one
+Claude Code has described with an id the app vouches for, offering `recall` and a tool only Dazzer
+has ([which connection counts](#before-each-message-in-claude-code)). A connection it cannot tell
+yet, such as the desktop app's connectors before Claude Code describes them, is sent nothing: one
+line asks your AI to call Dazzer itself. Only when the chat has no connection that is or may be
+Dazzer does it add one line telling your AI how you connect Dazzer, so no message shows you an
+error. In other tools the hooks
 add short fixed notes, and Claude chat and Cowork run no hooks at all. Everything else happens
 through the connection your tool holds: your AI reads from your Brain and saves to it there.
 
@@ -19,12 +21,11 @@ through the connection your tool holds: your AI reads from your Brain and saves 
 | Dazzer Brain | Your shared record, kept by Dazzer, of what you and your team know and decide. |
 | Connection | How your tool reaches your Brain, signed in as you. On a Claude account it is the Dazzer connector; every other tool adds Dazzer by its address, `https://graph.dazzer.io/mcp`, in the tool itself. |
 | Hook | A small command your tool runs at a set point in a chat. The plugins' hooks add the notes. |
-| Module | Code a Claude Code plugin runs inside Claude Code, beside its hooks. The Dazzer plugin's module asks Dazzer before each message and draws the plate pane. |
+| Module | Code a Claude Code plugin runs inside Claude Code, beside its hooks. The Dazzer plugin's module asks Dazzer before each message and after compaction. |
 | Reminders | The notes the hooks add: check before answering, prompt to save, note after compaction. |
 | Prompt to save | The note asking your AI to save what was decided. It starts `Dazzer checkpoint`. |
 | Compaction | When your tool shortens a long chat to make room. Your AI can lose what it was told earlier. |
 | Saved progress | Where the work in a chat stands, which your AI saves to your Brain and restores after compaction. |
-| Plate | Your open items in your Brain: what needs you, what waits on others, what is coming up, what can wait. |
 | Skill | An instruction file your tool loads when a request matches its description. `dazzer` ships Dazzer's rulebook as seven of them. |
 | Marketplace | The list of plugins in this repository that your tool installs from. Its name in your tool is `dazzer`. |
 
@@ -32,7 +33,7 @@ through the connection your tool holds: your AI reads from your Brain and saves 
 
 | Piece | What it is | Who needs it |
 | --- | --- | --- |
-| `dazzer` | Dazzer's rules as skills, the hooks, the prompt to save, and in Claude Code the module and the plate pane. Carries no connection. | Everyone |
+| `dazzer` | Dazzer's rules as skills, the hooks, the prompt to save, and in Claude Code the module. Carries no connection. | Everyone |
 | The Dazzer connector | The connection to your Brain, added on your Claude account. | Claude Code, Claude chat and Cowork |
 | Dazzer by its address | The connection to your Brain, `https://graph.dazzer.io/mcp`, added in the tool itself. | Every other tool, and Claude Code without a Claude account |
 | `dazzer-antigravity` | The same reminders in Antigravity's format. Carries no connection. | Antigravity only |
@@ -40,19 +41,21 @@ through the connection your tool holds: your AI reads from your Brain and saves 
 No plugin carries a connection, on purpose. In Claude Code a plugin's own connection outranks the
 connector on your Claude account and asks you to sign in a second time, so there is one way in per
 tool and you sign in once. Two plugins left the store on 2 Dec 2026: `dazzer-connect`, which was a
-second connection, and `dazzer-plate`, the plate pane, now part of `dazzer`. Claude Code removes
-both from your computer once your copy of the store updates. The decision records explain why:
+second connection, and `dazzer-plate`, the plate pane, which folded into `dazzer` and was cut from
+it in 1.2. Claude Code removes both from your computer once your copy of the store updates. The
+decision records explain why:
 [the first](decisions/0001-reminders-apart-from-the-connection.md),
-[the account connector](decisions/0002-one-plugin-uses-the-account-connector.md) and
-[one way in](decisions/0003-one-way-in.md).
+[the account connector](decisions/0002-one-plugin-uses-the-account-connector.md),
+[one way in](decisions/0003-one-way-in.md) and
+[four things](decisions/0004-four-things.md).
 
 ## What reaches your AI
 
 | Note | What your AI is told |
 | --- | --- |
-| Check before answering | In Claude Code: what Dazzer finds applies to your message, asked before each message when Dazzer is listed in the chat. If that ask fails, or Dazzer is still connecting, one fixed line: call Dazzer recall with the message before answering. If Dazzer waits for you to sign in and no other Dazzer is connecting or connected, one line asking your AI to tell you to; a Dazzer connecting, then one connected, wins over the sign-in and gets the fixed line. If the chat has no Dazzer connection at all, from its second message on, one line saying Dazzer is not connected here and how you connect it, which your AI passes on once. Elsewhere: look in your Brain before answering anything it may already know, and say so plainly if the Brain cannot be reached. |
+| Check before answering | In Claude Code: what Dazzer finds applies to your message, asked before each message when Dazzer is listed in the chat. If that ask fails, Dazzer is still connecting, or a connection that may be Dazzer cannot be told yet, one fixed line: call Dazzer recall with the message before answering. If Dazzer waits for you to sign in and no other Dazzer is connecting or connected, one line asking your AI to tell you to; a Dazzer connecting, then one connected, wins over the sign-in and gets the fixed line. If the chat has no Dazzer connection at all, from its second message on, one line saying Dazzer is not connected here and how you connect it, which your AI passes on once. Elsewhere: look in your Brain before answering anything it may already know, and say so plainly if the Brain cannot be reached. |
 | Prompt to save | Save what was decided; say nothing if nothing was. |
-| After compaction | In Claude Code: this chat's saved progress, asked of Dazzer, with your next message. Elsewhere: restore your saved progress before carrying on, and before asking you to repeat anything. |
+| After compaction | In Claude Code: this chat's saved progress, asked of Dazzer, with your next message that finds Dazzer. Elsewhere: restore your saved progress before carrying on, and before asking you to repeat anything. |
 
 When each note arrives, by tool:
 
@@ -91,25 +94,19 @@ only a connection Claude Code lists in the chat that is one of these:
 - a connection Claude Code reports at Dazzer's address, `https://graph.dazzer.io`;
 - where Claude Code states no address, the connector on your Claude account named Dazzer
   (`claude.ai Dazzer`), which is asked first;
-- in the Claude desktop app, a connector on your Claude account that the app vouches for by its
-  id, with no address, offering `recall` and at least one tool only Dazzer has, such as
-  `list_types` or `remember_many`;
-- before Claude Code has described a connection at all, which in the desktop app may never happen,
-  a connection named by a connector's id (any 8-4-4-4-12 hex name, a UUID's shape, as the desktop
-  app names each connector), that Claude Code's own list of the chat's connections holds by that
-  name, offering `recall` and at least one tool only Dazzer has.
+- in the Claude desktop app, a connector on your Claude account that Claude Code has described
+  with an id the app vouches for and no address, offering `recall` and at least one tool only
+  Dazzer has, such as `list_types` or `remember_many`.
 
 Once Claude Code describes a connection, the description decides: its address, by itself; with no
 address, the connector named Dazzer still counts by its name when Claude Code describes it as your
 Claude account's connector (`claudeai-proxy`); or the desktop app's vouching with the tools above.
 Never any other name, or its tools alone. A connection is never taken for Dazzer because its name
-holds "dazzer", or because it offers only tool names other services also use, such as `recall` and
-`remember`: nothing is sent to it.
-
-The last rule cannot tell Dazzer from another connection named in that shape that offers `recall`
-and a tool named as one of Dazzer's own: one in a project's `.mcp.json` that you approved, one
-added on your computer under such a name, or another service's connector on your Claude account.
-Before Claude Code describes it, such a connection is sent what Dazzer is sent.
+holds "dazzer", because it offers tool names Dazzer uses, or because it is named by a connector's
+id (any 8-4-4-4-12 hex name, as the desktop app names each connector before Claude Code describes
+it, which in the desktop app may never happen): nothing is sent to it. Such a connection may be
+Dazzer, so while one is listed the module adds the fixed line asking your AI to call Dazzer recall
+itself, through its own connection, and never the line saying Dazzer is not connected.
 
 Claude Code states a connection's address only once it has shown that connection's tools to your
 AI, so one added in a terminal as `dazzer` is asked from a chat's second message on, and the first
@@ -121,7 +118,8 @@ asking your AI to call Dazzer recall itself.
 
 Not listed is not the same as not there. When Dazzer's `recall` is not listed, the module reads
 Claude Code's own list of the chat's connections and how each stands. A Dazzer connection still
-connecting, one whose address is not known yet, or no list at all, gets the same fixed line; one
+connecting, one that may be Dazzer (its address not known yet, or a desktop connector named by its
+id, whatever of its tools are loaded), or no list at all, gets the same fixed line; one
 waiting for you to sign in gets one line asking your AI to tell you to sign in, unless another
 Dazzer connection is still connecting or is connected, which needs no sign-in: then the fixed line
 again. Connecting wins first, then connected, then the sign-in. Only on a message after the chat's
@@ -173,7 +171,8 @@ a plugin nothing about how long the chat has grown, so there the prompt never ru
 
 Your AI saves its progress in a chat as it goes. After compaction it is put back on track. In Claude
 Code the module asks Dazzer for the chat's saved progress itself, by the chat's id, when Dazzer lists
-`resume`, and adds the answer to the next message you send. Where an organization manages Claude
+`resume`, and adds the answer to the next message you send that finds Dazzer listed; until one does,
+it keeps the compaction in mind rather than dropping it. Where an organization manages Claude
 Code, Claude Code passes a user's hooks on a compaction over, so there it does not arrive. The note
 at the start of the chat and the prompt to save use a label for the chat made from the same id, so
 your AI saves under it and restores from it, never another chat's work.
@@ -194,56 +193,12 @@ recognise. So each tool reads its own file, with the same words:
   answering goes in as an instruction file instead, which you copy in during the install.
 - **Claude chats outside Claude Code** cannot run hooks; the plugin's skills reach them.
 
-## The plate pane
-
-Part of the Dazzer plugin, in Claude Code only. Type `/plate` to open it; nothing opens or reads
-anything until you do. Until 2 Dec 2026 it was a plugin of its own, `dazzer-plate`. At the top: the
-day and one line of counts. Below: four tabs, **Needs you**, **Waiting**, **Coming up** and
-**Later**, each with its count.
-
-Each item is a card. Its tag says why it is there, for example `8 DAYS LATE` or `DUE SAT 10 OCT`,
-with `(A GUESS)` when Dazzer read it from the item's own words and is not sure. Then
-its title, what it is part of, who it is from, and when it last moved. **Later** groups what can
-wait by what it belongs to: the 30 largest groups, then how many more. **Refresh** reads your plate
-again.
-
-**What it sends to Dazzer.** Through the connection Claude Code already has, and only to a
-connection taken for Dazzer as [before each message](#before-each-message-in-claude-code) says,
-offering both of Dazzer's tools for reading your Brain (`recall`) and tracking work (`track`): the
-words `what is on my plate`, your computer's time zone, the label `plate-pane`, and a group's number
-when you open one in **Later**. Once open, it reads again when you press **Refresh** and after your
-AI changes an item. When Dazzer is not ready yet after `/plate` or **Refresh**, it reads again by
-itself, at most five more times, 2.5 seconds apart, and stops once it shows anything else, you
-press again, or you close the pane. A read with no answer after 20 seconds says it could not reach
-Dazzer.
-
-**What it sends to your AI, as you.** Only when you press a button. A card's **Open** shows two:
-
-- **Done** sends one sentence with the item's number, such as `Mark item 7240 done.` Your AI marks
-  it done, and the pane updates on the next plate it reads.
-- **Talk about it** sends `Tell me about item 7240.`, once per item until the pane reads your plate
-  again.
-
-An item's title never goes with either sentence: other people who share your Brain can write
-titles, and these sentences go as your own words.
-
-**In auto mode**, where Claude Code decides which actions to allow without asking you, it may
-refuse the pane's own read. Then `/plate`, **Refresh** and opening a group in **Later** each send
-your AI one question as your message instead: `What is on my plate? My time zone is <your time
-zone>.`, or `Show my later items in plate group <the group's number>.` The pane draws what your AI
-reads, one question at a time. A read the pane makes again by itself never asks your AI: refused,
-the pane says it may not read here, and **Refresh** asks your AI.
-
-**What it keeps.** The last plate it read, and each group it opened, for that session only. Nothing
-goes to disk, and nothing is shared with another session or account.
-
 ## What leaves your machine
 
 - **Before each message, in Claude Code, the plugin sends your message to Dazzer**, inside one
   question asking what applies to it, through your Dazzer connection, and only when one is listed in
-  the chat. Before Claude Code describes a connection, one named by its id that offers `recall` and
-  a tool named as one of Dazzer's own is taken for Dazzer, so a lookalike under such a name is sent
-  the same: see [which connection counts](#before-each-message-in-claude-code).
+  the chat that it knows is Dazzer: see [which connection counts](#before-each-message-in-claude-code).
+  A connection it cannot tell yet is sent nothing.
 - **After compaction, in Claude Code, it sends the chat's id to Dazzer** to ask for that chat's
   saved progress, through a connection taken for Dazzer by the same rules.
 - **Everywhere else, the reminders and the prompt to save send nothing over the network.** They
@@ -251,7 +206,6 @@ goes to disk, and nothing is shared with another session or account.
 - **The connection** is how your tool talks to your Brain at `https://graph.dazzer.io/mcp`, signed
   in as you: the Dazzer connector on your Claude account, or Dazzer added by its address in your
   tool. What your AI looks up and saves travels this way.
-- **The plate pane** sends what is listed above, through the same connection.
 - **The notes themselves** reach your AI model's provider as part of the chat, like everything else
   you send.
 
@@ -297,9 +251,6 @@ hold** in `/config`, the plugin's option `startup_hold_seconds`; when it is not 
 the default. An admin can set it for everyone in
 managed settings, under `pluginConfigs`, `dazzer@dazzer`, `options`. A value that is not a number
 waits not at all, and one over the most waits the most. Changing it needs no new plugin version.
-
-**The plate pane**, in Claude Code: `command` (the default) offers `/plate`; `off` removes it. Set
-it under **Plate pane** in `/config`, the plugin's option `plate`.
 
 The prompt to save reads the settings below. Set any of these in your environment to override the
 shipped value. A value that is not a whole number never takes effect and never causes an error: the shipped default is used instead.

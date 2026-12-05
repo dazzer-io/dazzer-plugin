@@ -1,7 +1,7 @@
 # Install, sign in and update
 
 - [Before you start](#before-you-start)
-- [Claude Code](#claude-code), with [the plate pane](#the-plate-pane)
+- [Claude Code](#claude-code)
 - [Claude chat apps](#claude-chat-apps)
 - [Codex](#codex)
 - [ChatGPT app](#chatgpt-app)
@@ -66,9 +66,12 @@ Owner says which are permitted.
 
 The plugin then reaches Claude Code from your account on its own, and updates itself.
 
-**Before each message.** The plugin asks Dazzer what applies to your message only when a Dazzer
-connection is listed in the chat. When none is, from a chat's second message on, it asks nothing and
-tells your AI that Dazzer is not connected and how you connect it, and your AI passes that on.
+**Before each message.** The plugin asks Dazzer what applies to your message only when a connection
+it knows is Dazzer is listed in the chat. When one may be Dazzer but it cannot tell yet, as with the
+desktop app's connectors before Claude Code describes them, it sends that connection nothing and asks
+your AI to call Dazzer itself. When the chat has no connection that is or may be Dazzer, from a
+chat's second message on, it asks nothing and tells your AI that Dazzer is not connected and how you
+connect it, and your AI passes that on.
 Claude Code lists the connector only after a new chat starts, so on a chat's first message the
 plugin waits for it, for at most a moment, and goes on as soon as it is there. To change the most it
 waits, or set 0 for none, open `/config` and set **Startup hold**; an admin can set it for everyone
@@ -121,7 +124,8 @@ The first line only refreshes the list of plugins. It prints a success message a
 you run. The second updates the plugin, and only a restart applies it.
 
 **`dazzer-connect` and `dazzer-plate` are gone.** Both left the store on 2 Dec 2026: the first was a
-second connection, and the second, the plate pane, is now part of the Dazzer plugin. Once your copy
+second connection, and the second, the plate pane, folded into the Dazzer plugin and was cut from it
+in 1.2 ([why](decisions/0004-four-things.md)). Once your copy
 of the store updates, Claude Code removes both. If you used `dazzer-connect` as your connection, add
 the connector or Dazzer by its address as above. To remove them by hand, see [Remove](#remove).
 
@@ -141,15 +145,6 @@ seconds); that Claude Code asks for no second sign-in; whether Claude Code asks 
 to approve the plugin before it runs; whether adding the plugin asks you to confirm its options; and
 that the retired plugins are removed on their own. The checks under
 [Check it worked](#check-it-worked) show what reached your AI.
-
-### The plate pane
-
-Your plate is your open items in your Brain. The plate pane lists them beside the chat, in four
-tabs: **Needs you**, **Waiting**, **Coming up** and **Later**. Claude Code only. It comes with the
-Dazzer plugin: type `/plate`. Nothing opens or reads anything until you do.
-
-To hide it, set the **Plate pane** option to **off** in `/config`: `/plate` disappears from the list
-of commands. [How it works](how-it-works.md#the-plate-pane) says what it reads and sends.
 
 ## Claude chat apps
 

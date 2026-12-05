@@ -15,8 +15,9 @@
  *                               by `claude plugin test` on a copy of plugins/<mod> with the tests in
  *                               its tests/ folder, because that command runs only tests inside the
  *                               mod's folder and nothing that installs may carry one. tests/dazzer-plate
- *                               runs on plugins/dazzer, which carries the plate pane and the reminders
- *                               module since dazzer-plate folded into it (docs/decisions/0003)
+ *                               runs on plugins/dazzer, whose hooks module it tests: the folder keeps
+ *                               the name of the plugin that folded into it (docs/decisions/0003), whose
+ *                               pane 1.2 cut (docs/decisions/0004)
  *
  * `claude plugin test` comes from the Claude Code version package-lock.json pins
  * (`npm ci --ignore-scripts`); only when that is not installed does it fall back to `claude` on
@@ -66,7 +67,7 @@ const GATES = [
 
 /**
  * A test folder named for a plugin that folded into another, and the plugin its tests now run on.
- * Kept by its old name so the pane's tests keep their history.
+ * Kept by its old name so the module's tests keep their history.
  */
 const RUNS_ON = { "dazzer-plate": "dazzer" };
 const pluginOf = (entry) => RUNS_ON[entry] ?? entry;
@@ -159,7 +160,7 @@ function runMod(suite) {
     cpSync(join(ROOT, "plugins", plugin), copy, { recursive: true });
     cpSync(join(TESTS, suite), join(copy, "tests"), { recursive: true });
     // The test runner loads only code and gives a test no file system, so the words the README is
-    // written from reach the tests as a module: the plate suite holds the module's sends to them.
+    // written from reach the tests as a module: the module's suite holds its sends to them.
     writeFileSync(join(copy, "tests", "words.ts"), `export default ${readFileSync(join(ROOT, "source", "words.json"), "utf8").trim()}\n`);
     const { cmd, args } = claudeCode();
     // The runner is a whole Claude Code: kept from updating itself or reporting home mid-test.

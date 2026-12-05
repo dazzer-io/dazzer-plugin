@@ -2,9 +2,10 @@
 /**
  * @purpose Keeps a plugin's hooks module in the shape Anthropic's plugin directory can read. On
  * 4 Dec 2026 its check refused plugins/dazzer as "not completely readable" (B7) over three lines:
- * a local named `on` in hooks/plate.tsx (B1, B2) and `$` passed to a helper imported from
- * ./plate (B3). Its rule: write each call on the capability object as $.noun.method(...), each
- * registration as on("event", hook) on a line of its own, and pass $ or the on function only as
+ * a local named `on` in a helper file the module imported (B1, B2) and `$` passed to a helper
+ * imported from it (B3); that file, the plate panel's, was cut in 1.2. Its rule: write each call
+ * on the capability object as $.noun.method(...), each registration as on("event", hook) on a
+ * line of its own, and pass $ or the on function only as
  * one whole argument to a function declared at the top of the same file; no other declaration may
  * take the names it keeps for $, on or a hook's third parameter (next). A plugin lists one module,
  * so every function given $ or on lives in that module file and nowhere else.
@@ -124,7 +125,7 @@ function hookOf(code, open) {
 /** Whether the arrow opening at `open` is the module's own `register`. */
 const isRegister = (code, open) => /\bregister\s*(?::\s*Register\s*)?=\s*(?:async\s*)?$/.test(code.slice(Math.max(0, open - 80), open));
 
-/** The names a file imports, by where from: `read` from 'claude-code', `knownServers` from './plate'. */
+/** The names a file imports, by where from: `read` from 'claude-code', `helper` from './helpers'. */
 function importsOf(src) {
   const from = new Map();
   for (const m of src.matchAll(/^import\s+(?!type\b)\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/gm)) {
