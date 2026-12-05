@@ -373,6 +373,8 @@ const ONE_OFF = [...WHOLE_SET.filter(name => name !== 'hand_over'), ...DAZZER_OW
 const desktopTools = (id: string, names: readonly string[]): ToolInfo[] => [tool('Read', false), ...names.map(name => tool(`mcp__${id}__${name}`))]
 /** What a proof of the desktop app's Dazzer says when it fails (D122). */
 const DESKTOP_MISSED = "the desktop app's Dazzer connector is taken for no Dazzer"
+/** What a proof that a working Dazzer is found says when it fails (D129). */
+const MISSES = 'the panel or reminders miss a Dazzer that works'
 
 type Call = { server: string; tool: string; args: Record<string, unknown> }
 
@@ -402,6 +404,8 @@ type World = {
   storeWrites: string[]
   /** The loop each of the session's own calls came from, as the plugin passed it on. */
   callers: (string | undefined)[]
+  /** How many times the plugin read the chat's tools. */
+  listed: number
   /** Holds the next recall until `release` is called. */
   hold: () => void
   release: () => void
@@ -419,6 +423,8 @@ type Setting = {
   aiPlate?: PlateReply
   /** The later group the AI's own recall with `part` reads. */
   aiGroup?: (part: unknown) => PlateReply
+  /** The engine's own list of the session's servers; those the tools come from, connected, when not given. */
+  engine?: () => EngineServer[] | undefined
 }
 
 /**
@@ -442,6 +448,7 @@ function world(on: On, tools: ToolInfo[], servers: Record<string, ServerAnswer[]
     submit: 'enter',
     storeWrites: [],
     callers: [],
+    listed: 0,
     hold: () => {
       gate = new Promise<void>(resolve => {
         open = resolve
@@ -481,9 +488,16 @@ function world(on: On, tools: ToolInfo[], servers: Record<string, ServerAnswer[]
     w.registered.push(e.name)
     return { value: { command: e.name } }
   })
-  on('tool.list', () => ({ value: tools }))
-  // The engine's own list of the session's servers: those the tools come from, connected.
-  on('state.get', { plugin: 'engine', key: 'servers' }, () => ({ value: { value: connectedFor(tools), version: 1 } }))
+  on('tool.list', () => {
+    w.listed += 1
+    return { value: tools }
+  })
+  // The engine's own list of the session's servers: those the tools come from, connected, unless
+  // the setting gives it.
+  on('state.get', { plugin: 'engine', key: 'servers' }, () => {
+    const value = setting.engine === undefined ? connectedFor(tools) : setting.engine()
+    return { value: value === undefined ? { value: undefined, version: 0 } : { value, version: 1 } }
+  })
   on('tool.describe', ($, e) => ({ description: e.description }))
   on('mcp.call', async ($, e) => {
     w.calls.push({ server: e.server, tool: e.tool, args: e.args })
@@ -539,6 +553,14 @@ function world(on: On, tools: ToolInfo[], servers: Record<string, ServerAnswer[]
 async function questionTurn($: Engine, turnId: string, text = QUESTION): Promise<void> {
   await $.turn.start({ text, turnId })
   await $.turn.complete({ answer: 'I could not read your plate.', durationMs: 900, isAborted: false, turnId, reason: 'answer' })
+}
+
+/** Moves the clock on a second at a time for `ms`, letting what each step started run. */
+async function passes(w: World, ms: number): Promise<void> {
+  for (let at = 0; at < ms; at += 1000) {
+    await w.clock.advance(1000)
+    for (let turn = 0; turn < 10; turn++) await new Promise<void>(resolve => setTimeout(resolve, 2))
+  }
 }
 
 /** Lets what the pane scheduled run: a timer due now, and the reads it started. */
@@ -1318,6 +1340,88 @@ test("/plate finds the desktop app's Dazzer with one of the six switched off, an
   await $.command.run(ASK)
 
   expect(w.calls.map(call => call.server), 'the lookalike was asked, or Dazzer with one tool off was not').toEqual([DESKTOP_DAZZER])
+})
+
+test("/plate in the desktop app reads Dazzer's connector named by its id before any description, and never a lookalike offering only the six", async ($, on) => {
+  // The desktop app never describes a deferred tool, so its Dazzer connector is known only by its
+  // id for a name, the engine listing it by that name, and the tools it offers.
+  const tools = [...desktopTools(DESKTOP_LOOKALIKE, WHOLE_SET), ...desktopTools(DESKTOP_DAZZER, ['recall', 'track', 'list_types'])]
+  const w = world(on, tools, { [DESKTOP_LOOKALIKE]: [answered(PLATE)], [DESKTOP_DAZZER]: [answered(PLATE)] })
+  await $.session.start(STARTED)
+  await $.command.run(ASK)
+
+  expect(w.calls.map(call => call.server), `${MISSES}, or a lookalike offering only the six was asked`).toEqual([DESKTOP_DAZZER])
+  for (const surface of SURFACES) {
+    const ui = await mount($, surface)
+    expect(await textAt(ui, 'datum:row.title:6217'), MISSES).toBe('Finish the partner proposal, this week')
+    await ui.unmount()
+  }
+})
+
+test('one Dazzer connected beside another waiting for a sign-in: the pane says not ready yet, never to sign in', async ($, on) => {
+  // Dazzer added in a terminal has connected and is not listed yet; the account connector waits for
+  // a sign-in the person does not need.
+  const tools = [tool('Read', false), tool('mcp__figma__get_screenshot')]
+  const engine = (): EngineServer[] => [
+    ...connectedFor(tools),
+    { name: 'claude.ai Dazzer', scope: 'claudeai', state: 'needs-auth' },
+    { name: 'dazzer', scope: 'user', state: 'connected' },
+  ]
+  world(on, tools, {}, { engine })
+  await describeServer($, 'dazzer', DAZZER_ORIGIN)
+  await $.session.start(STARTED)
+  await $.command.run(ASK)
+
+  for (const surface of SURFACES) {
+    const ui = await mount($, surface)
+    expect(await textAt(ui, 'status:unready'), MISSES).toBe('Dazzer is not ready here yet.')
+    expect(wordsOf(await ui.drawn()), MISSES).not.toContain('Sign in to it')
+    await ui.unmount()
+  }
+})
+
+test('a pane opened before Dazzer is listed reads again by itself, stops once the plate draws, and asks the AI nothing', async ($, on) => {
+  const tools: ToolInfo[] = [tool('Read', false), tool('mcp__figma__get_screenshot')]
+  const w = world(on, tools, { claude_ai_Dazzer: [answered(PLATE)] })
+  await $.session.start(STARTED)
+  await $.command.run(ASK)
+  expect(w.calls, MISSES).toEqual([])
+
+  // The account connector is listed about four seconds into a chat (the timing runs of 2 Dec 2026).
+  await passes(w, 4000)
+  tools.push(...DAZZER_TOOLS.filter(one => one.mcp))
+  await passes(w, 11000)
+
+  expect(w.calls.map(call => call.server), MISSES).toEqual(['claude_ai_Dazzer'])
+  for (const surface of SURFACES) {
+    const ui = await mount($, surface)
+    expect(await textAt(ui, 'datum:row.title:6217'), MISSES).toBe('Finish the partner proposal, this week')
+    await ui.unmount()
+  }
+  const listed = w.listed
+  await passes(w, 60000)
+  expect(w.calls.length, `${MISSES}: it kept reading once the plate drew`).toBe(1)
+  expect(w.listed, `${MISSES}: it kept reading once the plate drew`).toBe(listed)
+  expect(w.said, `${MISSES}: a read of its own put something to the AI`).toEqual([])
+})
+
+test('a pane whose Dazzer never comes reads again a bounded number of times, then waits for the person', async ($, on) => {
+  const tools: ToolInfo[] = [tool('Read', false), tool('mcp__figma__get_screenshot')]
+  const w = world(on, tools, {})
+  await $.session.start(STARTED)
+  await $.command.run(ASK)
+  await passes(w, 60000)
+  const listed = w.listed
+  await passes(w, 60000)
+
+  expect(listed, `${MISSES}: the pane never read again by itself`).toBeGreaterThan(1)
+  expect(w.listed, `${MISSES}: the pane kept reading without end`).toBe(listed)
+  expect(w.said, `${MISSES}: a read of its own put something to the AI`).toEqual([])
+  for (const surface of SURFACES) {
+    const ui = await mount($, surface)
+    expect(await textAt(ui, 'status:unready'), MISSES).toBe('Dazzer is not ready here yet.')
+    await ui.unmount()
+  }
 })
 
 test('a hostile title is drawn as plain text, never a link or a control', async ($, on) => {
@@ -2546,18 +2650,49 @@ describe('the reminders module', () => {
     expect(r.sent[1]!.context[0]!.startsWith(CONNECT_START), `not the connect line: ${r.sent[1]!.context[0]}`).toBe(true)
   })
 
-  test('an account connector offering the whole set before its description arrives is asked nothing, and never called absent', { options: NO_HOLD }, async ($, on) => {
+  // Reversed on purpose (D129): the desktop app never describes a deferred tool, so waiting for a
+  // description left its Dazzer unasked for the whole chat.
+  test("in the desktop app, Dazzer's connector named by its id is asked before its description arrives, as after it", { options: NO_HOLD }, async ($, on) => {
     const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), () => said('Recorded: nothing yet.'))
     await send($, 'Hello')
     await send($, 'Again')
 
-    expect(r.calls, 'a server no host has vouched for yet was sent the message').toEqual([])
-    expect(r.sent.map(one => one.context), 'Dazzer that may be listed was called not connected').toEqual([[RECALL_LINE], [RECALL_LINE]])
+    expect(r.calls.map(call => `${call.server} ${call.tool}`), MISSES).toEqual([`${DESKTOP_DAZZER} recall`, `${DESKTOP_DAZZER} recall`])
+    expect(r.sent.map(one => one.context), MISSES).toEqual([['Recorded: nothing yet.'], ['Recorded: nothing yet.']])
 
-    // Once Claude Code describes it, vouched for, the next message gets Dazzer's answer.
     await describeServer($, DESKTOP_DAZZER, undefined, DESKTOP_DAZZER_TOOLS, 'sdk', DESKTOP_DAZZER)
     await send($, 'And now?')
-    expect(r.sent[2]!.context).toEqual(['Recorded: nothing yet.'])
+    expect(r.sent[2]!.context, MISSES).toEqual(['Recorded: nothing yet.'])
+  })
+
+  test('before any description, an id-named server is asked only when the engine lists it and it offers a tool only Dazzer has', { options: NO_HOLD }, async ($, on) => {
+    // The lookalike offers only the six generic names; notes offers a tool only Dazzer has, and the
+    // engine does not list it.
+    const lookalike = desktopTools(DESKTOP_LOOKALIKE, WHOLE_SET)
+    const r = reminders(on, () => [...lookalike, ...desktopTools(DESKTOP_NOTES, ['recall', 'list_types'])], () => said('never'), () => connectedFor(lookalike))
+    await send($, 'Hello')
+    await send($, 'Again')
+
+    expect(r.calls, `${MISSES}, or a server that may not be Dazzer was sent the message`).toEqual([])
+    expect(r.sent.map(one => one.context), `${MISSES}, or a server that may be Dazzer was called not connected`).toEqual([[RECALL_LINE], [RECALL_LINE]])
+  })
+
+  test("any description still decides: an id-named server described with no vouched id, or at another address, is never sent a message", { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => [...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), ...desktopTools(DESKTOP_NOTES, DESKTOP_DAZZER_TOOLS)], () => said('never'))
+    await describeServer($, DESKTOP_DAZZER, undefined, DESKTOP_DAZZER_TOOLS, 'stdio')
+    await describeServer($, DESKTOP_NOTES, 'https://notes.example', DESKTOP_DAZZER_TOOLS, 'sdk', DESKTOP_NOTES)
+    await send($, 'Hello')
+
+    expect(r.calls, `${MISSES}, or a server a description says is not Dazzer was sent the message`).toEqual([])
+  })
+
+  test('one Dazzer connected beside another waiting for a sign-in: a message is never told to sign in', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => OTHER_TOOLS, () => said('never'), () => [...OTHERS_CONNECTED, ACCOUNT_SIGN_IN, { name: 'dazzer', scope: 'user', state: 'connected' }])
+    await describeServer($, 'dazzer', DAZZER_ORIGIN)
+    await send($, 'Hello')
+    await send($, 'Again')
+
+    expect(r.sent.map(one => one.context), MISSES).toEqual([[RECALL_LINE], [RECALL_LINE]])
   })
 
   test('a Dazzer call that is refused or answers an error gives the fixed line, and the message goes on', { options: NO_HOLD }, async ($, on) => {
