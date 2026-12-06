@@ -40,8 +40,12 @@ export type Ran = { outcome: 'worked' | 'refused_mismatch' | 'failed'; exit_code
 /** The launcher's refusal of bytes that are not the version served (scripts/launch.sh, exit 3). */
 export const MISMATCH_EXIT = 3
 
-/** One word: plain, or wholly in single quotes, or wholly in double quotes with nothing to expand. */
-const WORD = /[ \t]*(?:([A-Za-z0-9_@%+=:,./-]+)|'([^']*)'|"([^"$`\\]*)")(?=[ \t]|$)/y
+/**
+ * One word: plain, or wholly in single quotes, or wholly in double quotes with nothing to expand. In
+ * double quotes a backslash the shell keeps as itself is allowed, so a Windows path written with
+ * backslashes reads as written; one that escapes ($, `, ", another backslash, a line end) is not.
+ */
+const WORD = /[ \t]*(?:([A-Za-z0-9_@%+=:,./-]+)|'([^']*)'|"((?:[^"$`\\]|\\(?![$`"\\\n]))*)")(?=[ \t]|$)/y
 
 /** A command's words, when every one is a plain or wholly quoted word; undefined otherwise. */
 function wordsOf(command: string): string[] | undefined {
@@ -56,14 +60,18 @@ function wordsOf(command: string): string[] | undefined {
   return words
 }
 
+/** A path with every backslash a slash, and no slash at its end: one spelling for either separator. */
+const slashed = (path: string) => path.replaceAll('\\', '/').replace(/\/+$/, '')
+
 /**
  * The launcher run a Bash command is, with nothing chained before or after it:
- * `sh "<plugin root>/scripts/launch.sh" <skill key> <path in the skill> <file> [args...]`.
+ * `sh "<plugin root>/scripts/launch.sh" <skill key> <path in the skill> <file> [args...]`. The
+ * launcher's path may be written with backslashes, as on Windows, or with both separators.
  */
 export function launchRunOf(command: string, roots: readonly string[]): LaunchRun | undefined {
   const words = wordsOf(command)
   if (words === undefined || words.length < 5 || words[0] !== 'sh') return undefined
-  if (!roots.some(root => words[1] === `${root.replace(/\/+$/, '')}/scripts/launch.sh`)) return undefined
+  if (!roots.some(root => slashed(words[1]!) === `${slashed(root)}/scripts/launch.sh`)) return undefined
   return { way: words[2]!, path: words[3]!, args: words.slice(4) }
 }
 

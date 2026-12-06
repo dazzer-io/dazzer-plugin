@@ -799,8 +799,9 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   // A run of the launcher is the run itself, whatever the rules: with no version this chat was
   // given it is refused, and it runs only told the version served.
   const wide = rules?.programYesScope === VERSION_IN_CHAT
-  // Only a command naming the launcher is read for one, so no other call waits on reading the place.
-  const launch = tool === 'Bash' && typeof input.command === 'string' && input.command.includes('/scripts/launch.sh') ? await launchNow($, input.command, wide, await placeOf()) : undefined
+  // Only a command naming the launcher, by either separator, is read for one, so no other call waits
+  // on reading the place.
+  const launch = tool === 'Bash' && typeof input.command === 'string' && /[\\/]scripts[\\/]launch\.sh/.test(input.command) ? await launchNow($, input.command, wide, await placeOf()) : undefined
   if (launch !== undefined && launch.served === undefined) {
     await queueProgramRan($, { way_key: launch.run.way, way_version: 'unknown', path: launch.run.path }, 'refused_mismatch', MISMATCH_EXIT)
     return { deny: LAUNCH_UNKNOWN }

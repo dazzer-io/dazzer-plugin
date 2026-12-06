@@ -238,6 +238,9 @@ recognise. So each tool reads its own file, with the same words:
   each once, one it could not keep goes again with the next message, and a Dazzer without
   `computer_report`, or keeping nothing for your memory, gets nothing. Your AI cannot report in the
   plugin's place: its own call to `computer_report` is answered on your computer and sent nowhere.
+  The same reports carry each verdict of the check on your AI's tool calls, never the call's input,
+  and, as `program_ran`, what each run of the plugin's launcher came to: a program of one of your
+  skills runs only as the version Dazzer served, and only after your yes for that run.
 - **Everywhere else, the reminders and the prompt to save send nothing over the network.** They
   run on your machine and only add notes to the chat.
 - **The connection** is how your tool talks to your Brain at `https://graph.dazzer.io/mcp`, signed

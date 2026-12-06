@@ -189,12 +189,14 @@ const RULEBOOK_COPY = "scripts/checks/check-rulebook-copy.mjs";
 const NOT_RESTATED = "scripts/checks/check-rules-not-restated.mjs";
 const TRIGGER_PATHS = "scripts/checks/check-trigger-paths.mjs";
 const MODULE_SHAPE = "scripts/checks/check-module-shape.mjs";
+const README_DISCLOSES = "scripts/checks/check-readme-discloses.mjs";
 const SWEEP_SCRIPT = "plugins/dazzer/scripts/capture-sweep.sh";
 const PLANTS = [
   // [the fault, the file it is planted in, the edit (or the whole new file), words the refusal must
   // carry, and the check that must refuse it when it is not the generator's own --check]
   ["a hook file nobody writes", "plugins/dazzer/hooks/quillpad.json", "{}\n", "quillpad.json is not written by the generator"],
   ["the launcher saying other words than source", "source/words.json", swap('"launchMismatch": "This program is not', '"launchMismatch": "This file is not'), `does not carry source/words.json's "launchMismatch"`],
+  ["the README not saying the launcher waits for the person's yes", "source/words.json", swap("launch.sh, runs a skill's program only after your yes for that one run, and only as", "launch.sh, runs a skill's program only as"), "the module runs programs through the launcher", README_DISCLOSES],
   ["own-place.sh dropped", "scripts/generate.mjs", swap(OWN_PLACE, ""), "never runs own-place.sh"],
   ["own-place.sh dropped where the checkpoint is not told its moment", "scripts/generate.mjs", (text) => swap(OWN_PLACE, "")(swap('\n          { hooks: [{ type: "command", command: `DAZZER_MOMENT=with-next-message ', '\n          { hooks: [{ type: "command", command: `')(text)), "never runs own-place.sh"],
   ["a reminders file with no shape", "scripts/generate.mjs", swap("\n  shape: { may: [reminders.name]", "\n  unshaped: { may: [reminders.name]"), "dazzer-antigravity/hooks.json has no list of the keys its host accepts"],

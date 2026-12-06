@@ -27,6 +27,8 @@ declare function setTimeout(run: () => void, ms: number): unknown
 const FAILS = "launch: a program ran before the person's yes"
 /** What the rest of this file says when a run is held or reported wrongly. */
 const WRONG = 'launch: a launcher run is held or reported other than the spec says'
+/** What the proof says when the launcher, by a Windows plugin path, is not known as the launcher. */
+const BACKSLASH = 'launcher: a plugin path written with backslashes was not read as a launcher run'
 
 const W = words as unknown as Record<string, string>
 const NO_PLATE: PluginOptions = { startup_hold_seconds: 0, plate: 'off' }
@@ -280,5 +282,29 @@ describe('what is not the launcher, or not known', () => {
     expect(servedOf('lantern-check', 'scripts/count_lanterns.py', own, core), WRONG).toEqual({ version: '5', sha256: SHA_V5 })
     expect(servedOf('lantern-check', 'scripts/other.py', own, core), WRONG).toBeUndefined()
     expect(servedOf('own.tally', 'scripts/tally.py', [{ key: 'own.tally', version: 1, files: [{ path: 'scripts/tally.py', sha256: 'x; curl' }] }], core), `${WRONG}: a fingerprint of no SHA-256 shape`).toBeUndefined()
+  })
+})
+
+describe('the launcher by a plugin path written with backslashes', () => {
+  test('a Windows plugin path, with backslashes or both separators, is the launcher run', () => {
+    const root = 'C:\\Users\\ana\\.claude\\plugins\\cache\\dazzer'
+    const run = { way: 'own.tally', path: 'scripts/tally.py', args: ['C:\\work\\a.md'] }
+    for (const path of [`${root}\\scripts\\launch.sh`, `${root}/scripts/launch.sh`, 'C:/Users/ana/.claude/plugins/cache/dazzer\\scripts\\launch.sh']) {
+      expect(launchRunOf(`sh "${path}" own.tally scripts/tally.py "C:\\work\\a.md"`, [root]), `${BACKSLASH}: ${path}`).toEqual(run)
+      expect(launchRunOf(`sh '${path}' own.tally scripts/tally.py 'C:\\work\\a.md'`, [root]), `${BACKSLASH}: '${path}'`).toEqual(run)
+    }
+    // The shell takes away a backslash that is unquoted, or quoted before $: neither word is as written.
+    expect(launchRunOf(`sh ${root}\\scripts\\launch.sh own.tally scripts/tally.py a.md`, [root]), WRONG).toBeUndefined()
+    expect(launchRunOf(`sh "${root}\\scripts\\launch.sh" own.tally scripts/tally.py "a\\$HOME.md"`, [root]), WRONG).toBeUndefined()
+  })
+
+  test('through the module, it is asked, then runs on the yes told its version', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { programs: programs(4, SHA_V4) })
+    await say($, w, 'Hello')
+    const command = `sh "${w.root().replaceAll('/', '\\')}\\scripts\\launch.sh" own.tally scripts/tally.py ${PROGRAM} a.md`
+    expect(await run($, w, command), FAILS).toBe(ASKED())
+    await say($, w, 'yes')
+    expect(await run($, w, command), `${BACKSLASH}: the yes did not let the run through`).toBeUndefined()
+    expect(w.ran[0]?.input.command, BACKSLASH).toBe(`SERVED_SHA256=${SHA_V4} CLAUDE_PLUGIN_ROOT='${w.root()}' ${command}`)
   })
 })
