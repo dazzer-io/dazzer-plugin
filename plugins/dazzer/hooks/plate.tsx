@@ -20,8 +20,17 @@ function neutral(value: string): string {
 export const oneLine = (value: string) => neutral(value).replace(/\s+/g, ' ').trim()
 
 /**
+ * The zero-width characters, the soft hyphen and direction marks `plain` takes out, save a joiner
+ * (U+200C, U+200D) the words need: between two letters or marks, as in a Persian half-space or a
+ * Devanagari half-form, or inside an emoji sequence, as in a family or a flag. Without it such a word
+ * reads as another, and a correction can say the opposite of what the person wrote.
+ */
+const UNSEEN =
+  /(?<=[\p{L}\p{M}])([\u{200c}\u{200d}])(?=[\p{L}\p{M}])|(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}\u{fe00}-\u{fe0f}])([\u{200c}\u{200d}])(?=\p{Extended_Pictographic})|[\u{200b}-\u{200f}\u{2060}\u{feff}\u{ad}\u{61c}]/gu
+
+/**
  * Someone else's words kept on the line they are put on, their spaces as they are: neutralised, and
  * zero-width characters, the soft hyphen and direction marks taken out too, so nothing unseen rides
  * in words handed over as the person's. The board's own pass stays as it is.
  */
-export const plain = (value: string) => neutral(value).replace(/[\u{200b}-\u{200f}\u{2060}\u{feff}\u{ad}\u{61c}]/gu, '')
+export const plain = (value: string) => neutral(value).replace(UNSEEN, (_, word?: string, emoji?: string) => word ?? emoji ?? '')

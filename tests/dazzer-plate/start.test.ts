@@ -269,22 +269,31 @@ describe("the person's own corrections", () => {
     })
   }
 
-  test('an answer saying the core is off, after a load answer on, clears them: nothing prints after a compaction', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { core: { on: 'on' }, rules: [], corrections: HANDED })
-    on('session.compact', () => ({ messages: [SUMMARY] }))
-    await send($, 'Hello')
-    expect(carrying(w), `${MISSING}: ${JSON.stringify(w.contexts)}`).toEqual([0])
-    await settle(w)
-    // The core is turned off mid-chat: the answer to the next batch, a skill opened, says so.
-    w.reply = { core: { on: 'off' }, rules: [] }
-    await $.skill.prompt({ skill: 'using-dazzer', text: 'The skill.', pluginName: 'dazzer', source: 'plugin' })
-    await send($, 'And then?')
-    await settle(w)
-    expect(reported(w).map(one => one.kind), `${WRONG}: the later batch never went`).toEqual(['chat_loaded', 'skill_opened'])
-    await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
-    await send($, 'Where were we?')
-    expect(carrying(w), `plugin corrections close: corrections printed after the core turned off: ${JSON.stringify(w.contexts)}`).toEqual([0])
-  })
+  // Only an answer saying the core is not on clears them; one silent about the core, or on with no
+  // list, keeps them, so the message after a compaction (the third) carries them again.
+  for (const [later, reply, carried] of [
+    ['saying the core is off clears them: nothing prints', { core: { on: 'off' }, rules: [] }, [0]],
+    ['saying the core could not be checked clears them: nothing prints', { core: { on: 'could_not_check' }, rules: [] }, [0]],
+    ['saying the core is on, with no list, keeps them: they print again', { core: { on: 'on' }, rules: [] }, [0, 2]],
+    ['with no core keeps them: they print again', {}, [0, 2]],
+  ] as const) {
+    test(`a later answer ${later} after a compaction`, { options: NO_PLATE }, async ($, on) => {
+      const w = world(on, { core: { on: 'on' }, rules: [], corrections: HANDED })
+      on('session.compact', () => ({ messages: [SUMMARY] }))
+      await send($, 'Hello')
+      expect(carrying(w), `${MISSING}: ${JSON.stringify(w.contexts)}`).toEqual([0])
+      await settle(w)
+      // The answer to the next batch, a skill opened, says what the core is now, or nothing of it.
+      w.reply = reply
+      await $.skill.prompt({ skill: 'using-dazzer', text: 'The skill.', pluginName: 'dazzer', source: 'plugin' })
+      await send($, 'And then?')
+      await settle(w)
+      expect(reported(w).map(one => one.kind), `${WRONG}: the later batch never went`).toEqual(['chat_loaded', 'skill_opened'])
+      await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
+      await send($, 'Where were we?')
+      expect(carrying(w), `plugin corrections close: a later answer ${later}, but they did not: ${JSON.stringify(w.contexts)}`).toEqual([...carried])
+    })
+  }
 
   test('every correction line starts with the fixed marker, so a handed-over "[Dazzer]" never starts a line', () => {
     const lines = correctionLines([
@@ -301,6 +310,28 @@ describe("the person's own corrections", () => {
       { name: 'To\u200bne\u200c\u200d', summary: 'Say\u2060 `Lan\u00adtern`\ufeff\u200e\u200f\u061c.' },
     ])
     expect(lines, `${POSING}: ${JSON.stringify(lines)}`).toEqual([`${W.startCorrections}\n- Tone: Say 'Lantern'.`])
+  })
+
+  test('a joiner between two letters or marks, or inside an emoji sequence, stays; one anywhere else is taken out', () => {
+    const kept = (summary: string) => correctionLines([{ name: null, summary }])
+    const said = (summary: string) => [`${W.startCorrections}\n- ${summary}`]
+    // A Persian half-space: with its joiner taken out, the word reads as the joined spelling it is set against.
+    const persian = 'Write می\u200cشود, never میشود.'
+    expect(kept(persian), `plugin corrections joiners: a joiner inside a word was taken out of a correction: ${JSON.stringify(kept(persian))}`).toEqual(said(persian))
+    // A Devanagari half-form: the joiner follows the virama, a mark.
+    const devanagari = 'Spell it क्\u200dष.'
+    expect(kept(devanagari), `${POSING}: ${JSON.stringify(kept(devanagari))}`).toEqual(said(devanagari))
+    // A family and a rainbow flag, the flag's joiner after a variation selector.
+    const emoji = 'Sign off with \u{1f468}\u200d\u{1f469}\u200d\u{1f467} or \u{1f3f3}\ufe0f\u200d\u{1f308}.'
+    expect(kept(emoji), `${POSING}: ${JSON.stringify(kept(emoji))}`).toEqual(said(emoji))
+    for (const [lone, plain] of [
+      ['\u200cSay Lantern.', 'Say Lantern.'],
+      ['Say Lantern.\u200d', 'Say Lantern.'],
+      ['Say \u200c Lantern.', 'Say  Lantern.'],
+      ['Say Lantern.\u200d,\u200c!', 'Say Lantern.,!'],
+    ]) {
+      expect(kept(lone!), `${POSING}: ${JSON.stringify(kept(lone!))}`).toEqual(said(plain!))
+    }
   })
 
   test('each name and summary stays on its own line, its spaces kept, with no line break, hidden or direction character', () => {
