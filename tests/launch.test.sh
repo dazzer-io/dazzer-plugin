@@ -70,7 +70,7 @@ SHA="$(sha "$PROGRAM")"
 launch "$SHA" lantern-check "scripts/count lanterns.py" "$PROGRAM" 0 "two words" "--flag"
 problems=""
 [ "$STATUS" -eq 0 ] || problems="$problems; exited $STATUS, expected 0: $(tr '\n' ' ' < "$ROOT/.err" | cut -c1-160)"
-[ "$(cat "$ROOT/.out")" = "$(printf '0\ntwo words\n--flag')" ] || problems="$problems; printed $(tr '\n' '|' < "$ROOT/.out" | cut -c1-200)"
+[ "$(tr -d '\r' < "$ROOT/.out")" = "$(printf '0\ntwo words\n--flag')" ] || problems="$problems; printed $(tr '\n' '|' < "$ROOT/.out" | cut -c1-200)"
 [ ! -s "$ROOT/.err" ] || problems="$problems; wrote on its error output: $(tr '\n' ' ' < "$ROOT/.err" | cut -c1-120)"
 verdict "the-version-served-runs-with-its-arguments-as-given" "$problems"
 
@@ -118,7 +118,7 @@ PATH="$ROOT/stand-in" SERVED_SHA256="$SHA" CLAUDE_PLUGIN_ROOT="$PLUGIN" "$SHELL_
 STATUS=$?
 problems=""
 [ "$STATUS" -eq 0 ] || problems="$problems; exited $STATUS, expected 0: $(tr '\n' ' ' < "$ROOT/.err" | cut -c1-160)"
-[ "$(cat "$ROOT/.out")" = "0" ] || problems="$problems; printed $(tr '\n' '|' < "$ROOT/.out" | cut -c1-120), so the stand-in that answers nothing was taken for Python"
+[ "$(tr -d '\r' < "$ROOT/.out")" = "0" ] || problems="$problems; printed $(tr '\n' '|' < "$ROOT/.out" | cut -c1-120), so the stand-in that answers nothing was taken for Python"
 verdict "a-python3-that-answers-nothing-is-passed-over" "$problems"
 
 # No Python 3 at all: only the stand-in and the hashing tool.

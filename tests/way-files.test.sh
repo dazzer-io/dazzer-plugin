@@ -1,7 +1,7 @@
 #!/bin/sh
 # way-files.test.sh - tests of the skill folder's manifest program, way-files.sh, which runs
-# way_files.py with the Python the plugin's finder finds. The cases of brain-builder's
-# engine/tools/tests/test_way_files.py, one for one, and one more: no Python found.
+# way_files.py with the Python the plugin's finder finds. The cases of the original manifest program's
+# tests, one for one, and one more: no Python found.
 #
 # It builds invented folders in a temp place (its real path, so no folder above a test folder is
 # a link) and runs the program as a person's AI would. Every fingerprint and size is worked out
@@ -67,7 +67,7 @@ verdict() {
 printed() {
   problems=""
   [ "$STATUS" -eq 0 ] || problems="$problems; exited $STATUS, expected 0: $(tr '\n' ' ' < "$ROOT/.err" | cut -c1-160)"
-  [ "$(cat "$ROOT/.out")" = "$2" ] || problems="$problems; printed $(tr '\n' '|' < "$ROOT/.out" | cut -c1-300), expected $(printf '%s' "$2" | tr '\n' '|')"
+  [ "$(tr -d '\r' < "$ROOT/.out")" = "$2" ] || problems="$problems; printed $(tr '\n' '|' < "$ROOT/.out" | cut -c1-300), expected $(printf '%s' "$2" | tr '\n' '|')"
   [ ! -s "$ROOT/.err" ] || problems="$problems; wrote on its error output: $(tr '\n' ' ' < "$ROOT/.err" | cut -c1-120)"
   verdict "$1" "$problems"
 }
@@ -120,7 +120,7 @@ put "empty.md" ''
 run "$FOLDER"
 problems=""
 [ "$STATUS" -eq 0 ] || problems="$problems; exited $STATUS, expected 0"
-grep -qxF "$(line empty.md)" "$ROOT/.out" || problems="$problems; no line for the empty file: $(tr '\n' '|' < "$ROOT/.out")"
+tr -d '\r' < "$ROOT/.out" | grep -qxF "$(line empty.md)" || problems="$problems; no line for the empty file: $(tr '\n' '|' < "$ROOT/.out")"
 case "$(line empty.md)" in *'"bytes": 0}') : ;; *) problems="$problems; the empty file's line does not say its size is 0" ;; esac
 verdict "a-file-of-no-bytes-is-printed-with-size-0" "$problems"
 
