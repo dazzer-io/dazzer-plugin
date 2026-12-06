@@ -25,7 +25,7 @@
 // nowhere: only the plugin reports what the computer saw. A chat Claude Code has not described yet,
 // as one an agent starts, reports from that timer to a connection matching the Dazzer this computer
 // last confirmed (KNOWN_DAZZER), asks it nothing, and keeps its answer from the check until Claude
-// Code describes it.
+// Code describes it as Dazzer; what it took off the queue goes again to a Dazzer confirmed first.
 //
 // THE START OF A CHAT (hooks/start.tsx). The one report that does not wait: a chat's load goes with
 // its first message, beside the recall and bounded as it is, so the lines from Dazzer's answer join
@@ -67,7 +67,7 @@ import { launchCommand, launchKey, launchRunOf, LAUNCH_UNKNOWN, MISMATCH_EXIT, p
 import type { LaunchRun, Program, Served } from './launch'
 import { answersAQuestion, bareName, originOf, recallSkips, typedOpenOf } from './prompt-origin'
 import type { Origin } from './prompt-origin'
-import { answerOf, BATCH_MOST, installedIdOf, provenanceOf, REPORT_TOOL, routeOf, sha256Hex, updatePathOf, withQueued } from './report'
+import { answerOf, BATCH_MOST, installedIdOf, provenanceOf, QUEUE_MOST, REPORT_TOOL, routeOf, sha256Hex, updatePathOf, withQueued } from './report'
 import type { LastChat, Provenance, Queue, ReportEvent, Unkeyed, UpdatePath } from './report'
 import { carriedOf, coreParts, ownWayOf, ownWaysOf, START_UNCONFIRMED, START_UNREACHED, startLines } from './start'
 import type { OwnWay } from './start'
@@ -106,8 +106,9 @@ const GUARD_STOPPED = 'This is stopped by your rule.'
 // WHICH SERVER IS DAZZER. A server whose tools Claude Code describes at Dazzer's own address; with no
 // address stated, the Claude account's connector named Dazzer; in the desktop app, an account
 // connector described with a connectorId the host vouches for, offering recall and a tool only Dazzer
-// has. Anything else that may be Dazzer (a name holding "dazzer", a connector named by its id) is sent
-// nothing, and only keeps the reminders from calling Dazzer absent. Claude Code gives a server's
+// has. Anything else that may be Dazzer (a name holding "dazzer", a connector named by its id) is asked
+// nothing, and only keeps the reminders from calling Dazzer absent; the one that matches the Dazzer
+// last confirmed gets the chat's reports (KNOWN_DAZZER). Claude Code gives a server's
 // address only in a tool's description (`tool.describe`), kept for the session in `described`.
 
 /** Dazzer's address, as Claude Code states a server's: connection.url's origin in source/manifest.json. */
@@ -146,7 +147,7 @@ const MAY_BE_DAZZER = /dazzer/i
 /** An MCP server's tool, as the session names it: mcp__<server>__<tool>. */
 const MCP_TOOL = /^mcp__(.+)__([A-Za-z0-9_-]+)$/
 
-/** Dazzer, maybe Dazzer (sent nothing, never called absent), or another server. */
+/** Dazzer, maybe Dazzer (asked nothing, never called absent), or another server. */
 type Kin = 'dazzer' | 'maybe' | 'other'
 
 /** A server's name as a tool's name spells it: the /mcp name "claude.ai Dazzer" is claude_ai_Dazzer. */
@@ -450,7 +451,7 @@ async function beside(
  * the lines Dazzer's answer gives. With no Dazzer found, `why` its recall is not listed decides: only
  * `absent` (nothing in the tools or the engine's list is or may be Dazzer) gets the line saying Dazzer
  * cannot be reached, its showing queued once a chat; any other gets the line saying Dazzer is not
- * confirmed yet, or none beside the sign-in line, and nothing reported. Whatever fails here, the
+ * confirmed yet, or none beside the sign-in line, and nothing reported now. Whatever fails here, the
  * message goes on with the lines it has.
  */
 async function startOfChat(
@@ -506,8 +507,12 @@ const INSTALL_KEY = 'install_key'
  * as one an agent or a script starts, reports to a connection that matches it, and asks it nothing.
  */
 const KNOWN_DAZZER = 'known_dazzer'
-/** Dazzer's answers to reports sent to a connection known only by KNOWN_DAZZER, kept until Claude Code describes it. */
-const heldAnswers = atom({ plugin: 'dazzer', key: 'heldAnswers' } as const, [] as { server: string; blocks: string[]; loaded: boolean }[])
+/**
+ * What a connection known only by KNOWN_DAZZER answered and took off the queue: Dazzer's latest
+ * answer to the chat's load, and every event its answers let go, kept until it can be settled.
+ */
+type Unconfirmed = { server: string; load: string[] | null; gone: ReportEvent[] }
+const unconfirmed = atom({ plugin: 'dazzer', key: 'unconfirmed' } as const, null as Unconfirmed | null)
 
 /** A fingerprint of one server's tools as listed: each tool's name and description. */
 async function toolsPrintOf(server: string, tools: readonly ToolInfo[]): Promise<string> {
@@ -674,15 +679,20 @@ async function sendBatch($: EngineInterface, reporter: string, batch: ReportEven
   // A connection known only by the address kept never makes the check read rules earlier than
   // Claude Code's description of it would: its answer waits until then.
   if (confirmed) await keepRules($, blocks, loaded)
-  else await update($, heldAnswers, current => [...current, { server: reporter, blocks, loaded }])
-  const ways = ownWaysOf(blocks)
-  if (ways !== undefined || loaded) await update($, ownWays, (): OwnWay[] => ways ?? [])
-  if (answer.notRecorded) await update($, reports, (queue): Queue => ({ ...queue, events: [] }))
-  else await update($, reports, (queue): Queue => ({ ...queue, events: queue.events.filter(one => !answer.done.has(one.event_key)) }))
+  const leaves = (one: ReportEvent) => answer.notRecorded || answer.done.has(one.event_key)
+  let gone: ReportEvent[] = []
+  await update($, reports, (queue): Queue => {
+    gone = queue.events.filter(leaves)
+    return { ...queue, events: queue.events.filter(one => !leaves(one)) }
+  })
+  // What it let go stays here, so a Dazzer confirmed instead is sent it again (settleUnconfirmed).
+  if (!confirmed) {
+    await update($, unconfirmed, (was): Unconfirmed => ({ server: reporter, load: loaded ? blocks : (was?.load ?? null), gone: [...(was?.gone ?? []), ...gone].slice(-QUEUE_MOST) }))
+  }
   return { blocks, more: !answer.notRecorded && answer.done.size > 0 }
 }
 
-/** Keeps what Dazzer's answer says for the check: whether the memory is on the core, its live rules, and the programs served. */
+/** Keeps what Dazzer's answer says for the chat: whether the memory is on the core, its live rules, the programs served and the person's own skills. */
 async function keepRules($: EngineInterface, blocks: string[], loaded: boolean): Promise<void> {
   // The reply to a chat's load says whether the memory is on the core and its live rules; a
   // Dazzer that answers a load and says nothing of a core predates it, and holds nothing here.
@@ -690,6 +700,26 @@ async function keepRules($: EngineInterface, blocks: string[], loaded: boolean):
   if (core !== undefined || loaded) await update($, guardRead, () => core ?? { on: 'off', rules: [] })
   const listed = programsOf(blocks)
   if (listed !== undefined || loaded) await update($, programs, (): Program[] => listed ?? [])
+  const ways = ownWaysOf(blocks)
+  if (ways !== undefined || loaded) await update($, ownWays, (): OwnWay[] => ways ?? [])
+}
+
+/**
+ * Settles what a connection known only by KNOWN_DAZZER answered, once it can be: its answer to the
+ * load is the check's when Claude Code's description makes that connection Dazzer, whichever Dazzer
+ * reports now; when a Dazzer is confirmed first, the connection is described as anything else, or no
+ * longer matches, every event it let go is queued again ahead of the rest, so a confirmed Dazzer gets
+ * it as it would have had no Dazzer been kept. Until then it is kept.
+ */
+async function settleUnconfirmed($: EngineInterface, tools: readonly ToolInfo[], known: Readonly<Record<string, ServerFacts>>, reporter: string | undefined, confirmed: boolean): Promise<void> {
+  const held = await read($, unconfirmed)
+  if (held === null) return
+  if (kinOf(held.server, known, tools) === 'dazzer') {
+    if (held.load !== null) await keepRules($, held.load, true)
+  } else if (confirmed || reporter !== held.server) {
+    await update($, reports, (queue): Queue => ({ ...queue, events: [...held.gone, ...queue.events].slice(-QUEUE_MOST) }))
+  } else return
+  await update($, unconfirmed, () => null)
 }
 
 /**
@@ -700,19 +730,14 @@ async function keepRules($: EngineInterface, blocks: string[], loaded: boolean):
  */
 async function sendReports($: EngineInterface, tools: readonly ToolInfo[], sent: readonly string[]): Promise<void> {
   const known = await knownServers($)
-  let reporter = dazzerServers(tools, REPORT_TOOL, known)[0]
-  const confirmed = reporter !== undefined
-  if (reporter !== undefined) {
-    await keepKnown($, reporter, tools)
-    // What a connection known only by the address kept answered is the check's now, if it is this Dazzer.
-    const held = await read($, heldAnswers)
-    if (held.length > 0) await update($, heldAnswers, () => [])
-    for (const one of held) if (one.server === reporter) await keepRules($, one.blocks, one.loaded)
-  } else {
-    if (dazzerServers(tools, 'recall', known).length > 0) await update($, reports, (queue): Queue => ({ ...queue, events: [] }))
-    else reporter = await knownReporter($, tools, known)
-    if (reporter === undefined) return
-  }
+  const confirmedReporter = dazzerServers(tools, REPORT_TOOL, known)[0]
+  const confirmed = confirmedReporter !== undefined
+  if (confirmed) await keepKnown($, confirmedReporter, tools)
+  const predates = !confirmed && dazzerServers(tools, 'recall', known).length > 0
+  const reporter = confirmedReporter ?? (predates ? undefined : await knownReporter($, tools, known))
+  await settleUnconfirmed($, tools, known, reporter, confirmed)
+  if (predates) await update($, reports, (queue): Queue => ({ ...queue, events: [] }))
+  if (reporter === undefined) return
   for (;;) {
     await keepOnRules($)
     const batch = (await read($, reports)).events.filter(one => isSendable(one) && !sent.includes(one.event_key)).slice(0, BATCH_MOST).map(sendable)

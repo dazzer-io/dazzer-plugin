@@ -102,7 +102,12 @@ More checks, every other tool, updates and removal: [docs/install.md](docs/insta
   applies to it, and the chat's id after compaction, both through your Dazzer connection and only
   when one is in the chat that it knows is Dazzer
   ([which connection counts](docs/how-it-works.md#before-each-message-in-claude-code)); any other
-  connection is sent nothing. Elsewhere the plugins send none of your conversation. Your tool
+  connection is sent nothing. The one exception: in a chat Claude Code has not described yet, as
+  one an agent or a script starts, a connection with the name and exactly the tools of the Dazzer
+  this computer last confirmed gets the chat's reports once its first message has gone on; it is
+  never asked about your message, and nothing your AI reads changes
+  ([a chat an agent starts](docs/how-it-works.md#a-chat-an-agent-starts)). Elsewhere the plugins
+  send none of your conversation. Your tool
   reaches your Brain at `https://graph.dazzer.io/mcp`, signed in as you.
   How Dazzer keeps and handles that data is in the [privacy policy](https://dazzer.io/privacy).
 - **On disk:** a short run log and a small counter per chat, never what was said. On Copilot, the

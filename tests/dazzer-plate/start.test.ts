@@ -1,9 +1,10 @@
 // What a chat's first message says from the start (hooks/start.tsx, registered from hooks/recall.tsx):
 // the report of the chat's load goes with the first message, and the lines from Dazzer's answer join
 // that message; a server offering recall that may be Dazzer, listed but not yet confirmed once the
-// wait ends, gets one line saying Dazzer is not confirmed yet and nothing reported; with no such
-// server, one line saying it cannot be reached, its showing reported once Dazzer answers; and an open of one of the person's own skills Dazzer served
-// is reported with its chat and no version.
+// wait ends, gets one line saying Dazzer is not confirmed yet, and is sent nothing unless it matches
+// the Dazzer this computer last confirmed; with no such server, one line saying it cannot be reached,
+// its showing reported once Dazzer answers; and an open of one of the person's own skills Dazzer
+// served is reported with its chat and no version.
 //
 // RUN FROM A COPY, as plate.test.ts says: scripts/baseline.mjs puts this file in the tests/ folder
 // of a copy of plugins/dazzer, so the plugin's own hooks are one folder up, and source/words.json
@@ -16,6 +17,7 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
+import { sha256Hex } from '../hooks/report'
 import type { ReportEvent } from '../hooks/report'
 import words from './words'
 
@@ -35,16 +37,28 @@ const tool = (name: string, mcp = true, description = name): ToolInfo => ({ name
 const DAZZER = [tool('Read', false), tool('mcp__claude_ai_Dazzer__recall'), tool('mcp__claude_ai_Dazzer__computer_report')]
 const SEND_MAIL = tool('mcp__gmail__send_email', true, 'Send an email to the given recipients.')
 
-type Call = { tool: string; args: Record<string, unknown> }
+type Call = { server: string; tool: string; args: Record<string, unknown> }
 /** A server as the engine lists it, and how its connection stands. */
 type Server = { name: string; scope: string; state: string }
 /** The account's Dazzer connector, connected: the engine's list unless a test says otherwise. */
 const ACCOUNT_CONNECTED: Server[] = [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }]
 
-type World = { calls: Call[]; contexts: (readonly string[])[]; clock: MockClock; tools: ToolInfo[]; servers: Server[]; reply: Record<string, unknown>; held?: Promise<void>; release: () => void }
+/** The stand-in world; `byServer` is what one connection answers in place of `reply`. */
+type World = {
+  calls: Call[]
+  contexts: (readonly string[])[]
+  clock: MockClock
+  tools: ToolInfo[]
+  servers: Server[]
+  reply: Record<string, unknown>
+  byServer: Record<string, Record<string, unknown>>
+  store: Map<string, unknown>
+  held?: Promise<void>
+  release: () => void
+}
 
 function world(on: On, reply: Record<string, unknown> = {}, tools: ToolInfo[] = DAZZER, servers: Server[] = ACCOUNT_CONNECTED, store = new Map<string, unknown>()): World {
-  const w: World = { calls: [], contexts: [], clock: mock.clock(on, { now: Date.parse('2026-12-05T09:00:00Z') }), tools, servers, reply, release: () => {} }
+  const w: World = { calls: [], contexts: [], clock: mock.clock(on, { now: Date.parse('2026-12-05T09:00:00Z') }), tools, servers, reply, byServer: {}, store, release: () => {} }
   on('tool.list', () => ({ value: w.tools }))
   on('state.get', { plugin: 'engine', key: 'servers' }, () => ({ value: { value: w.servers, version: 1 } }))
   on('session.id', () => ({ value: 'chat-7f3a' }))
@@ -62,13 +76,14 @@ function world(on: On, reply: Record<string, unknown> = {}, tools: ToolInfo[] = 
     return { value: undefined }
   })
   on('mcp.call', async ($, e) => {
-    w.calls.push({ tool: e.tool, args: e.args })
+    w.calls.push({ server: e.server, tool: e.tool, args: e.args })
     if (e.tool !== 'computer_report') return { value: { content: [{ type: 'text', text: RECALLED }], isError: false } }
     // A Dazzer that has not answered by the time the message's wait ends.
     if (w.held !== undefined) await w.held
     const events = e.args.events as ReportEvent[]
     const results = events.map(one => ({ event_key: one.event_key, outcome: 'kept' }))
-    return { value: { content: [{ type: 'text', text: JSON.stringify({ results, ...w.reply }) }], isError: false } }
+    const reply = Object.hasOwn(w.byServer, e.server) ? w.byServer[e.server] : w.reply
+    return { value: { content: [{ type: 'text', text: JSON.stringify({ results, ...reply }) }], isError: false } }
   })
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   on('skill.prompt', ($, e) => ({ text: e.text }))
@@ -86,8 +101,8 @@ async function settle(w: World): Promise<void> {
   for (let turn = 0; turn < 20; turn++) await new Promise<void>(resolve => setTimeout(resolve, 2))
 }
 
-/** The person typing a message and pressing Enter. */
-const send = ($: Engine, text: string) => $.prompt.submit({ text, origin: { kind: 'composer' }, wait: false } as never)
+/** The person typing a message and pressing Enter; `sdk` is a chat an agent or `claude -p` starts. */
+const send = ($: Engine, text: string, kind: 'composer' | 'sdk' = 'composer') => $.prompt.submit({ text, origin: { kind }, wait: false } as never)
 /** Every event the module sent to Dazzer's computer_report. */
 const reported = (w: World) => w.calls.filter(call => call.tool === 'computer_report').flatMap(call => call.args.events as ReportEvent[])
 const named = (sentence: string, names: string) => sentence.replace('${names}', names)
@@ -236,14 +251,18 @@ describe('Dazzer not yet confirmed', () => {
   })
 })
 
-// Chats on one computer, one after another, sharing the plugin's store: a person's chat that
-// confirms the Dazzer they added in a terminal, then chats an agent or a script starts, which Claude
-// Code never describes before their first message.
+// Chats on one computer: a person's chat that confirms the Dazzer they added in a terminal, then
+// chats an agent or a script starts (`claude -p`, stamped sdk), which Claude Code never describes
+// before their first message. Each test stands up its own store: the person's chat proves what a
+// confirmation keeps, and every other test starts from that record, so each passes alone.
 describe('a chat an agent starts, on a computer whose Dazzer the plugin has confirmed', () => {
   /** What the proof says when an agent chat's start goes unreported, or the address it was matched on changed the chat. */
   const AGENT = 'plugin known address: an agent chat never reports its start'
-  const store = new Map<string, unknown>()
+  /** What the proof says when a load sent to the kept Dazzer is lost to the Dazzer confirmed after it. */
+  const BESIDE = 'plugin address fix: a kept Dazzer beside the account connector leaves the guard without rules'
   const TERMINAL = [tool('Read', false), tool('mcp__dazzer__recall', true, 'Recall what applies.'), tool('mcp__dazzer__computer_report', true, 'Report what the computer saw.'), SEND_MAIL]
+  /** The account's Dazzer connector, once it is listed. */
+  const ACCOUNT_TOOLS = [tool('mcp__claude_ai_Dazzer__recall'), tool('mcp__claude_ai_Dazzer__computer_report')]
   const CONNECTED: Server[] = [
     { name: 'dazzer', scope: 'user', state: 'connected' },
     { name: 'gmail', scope: 'user', state: 'connected' },
@@ -251,32 +270,47 @@ describe('a chat an agent starts, on a computer whose Dazzer the plugin has conf
   /** Dazzer's answer to a load: the core on, with its rule that a send waits for a yes. */
   const RULED = { core: { on: 'on' }, rules: [{ key: 'core.no_send_without_yes', matcher: { acts: ['send', 'could_matter'] }, strength: 'ask', words: 'Sending waits for your yes.' }] }
 
-  /** One chat on this computer, sharing its store: the terminal Dazzer and the mail tool listed, connected. */
-  function chat(on: On, tools: ToolInfo[] = TERMINAL): World {
+  /** What a chat that confirmed the terminal Dazzer keeps: its name and a fingerprint of its tools' names and descriptions. */
+  async function keptOf(tools: readonly ToolInfo[]): Promise<{ server: string; tools: string }> {
+    const own = tools.filter(one => one.mcp && one.name.startsWith('mcp__dazzer__')).map(one => `${one.name}\n${one.description}`)
+    return { server: 'dazzer', tools: await sha256Hex(JSON.stringify(own.sort())) }
+  }
+  /** One chat on this computer, with its own store: the terminal Dazzer kept, unless `kept` is false, and the tools listed, connected. */
+  async function chat(on: On, tools: ToolInfo[] = TERMINAL, kept = true): Promise<World> {
+    const store = new Map<string, unknown>()
+    if (kept) store.set('known_dazzer', await keptOf(TERMINAL))
     const w = world(on, RULED, tools, CONNECTED, store)
     on('tool.describe', ($, e) => ({ description: e.description }))
     return w
   }
-  /** Claude Code describing the terminal Dazzer's tools at Dazzer's address, as it does once their first message is handled. */
-  async function describeTerminal($: Engine): Promise<void> {
+  /** Claude Code describing the terminal Dazzer's tools, at Dazzer's address unless another is given. */
+  async function describeTerminal($: Engine, origin = 'https://graph.dazzer.io'): Promise<void> {
     for (const one of TERMINAL.filter(listed => listed.name.startsWith('mcp__dazzer__'))) {
-      await $.tool.describe({ tool: one.name, description: one.description, provider: { plugin: 'mcp:dazzer', tier: 'user' }, mcpServer: { type: 'http', origin: 'https://graph.dazzer.io' } } as never)
+      await $.tool.describe({ tool: one.name, description: one.description, provider: { plugin: 'mcp:dazzer', tier: 'user' }, mcpServer: { type: 'http', origin } } as never)
     }
   }
+  /** The account connector listed late: it needed a sign-in, or came after the first message's wait. */
+  function listAccount(w: World): void {
+    w.tools = [...TERMINAL, ...ACCOUNT_TOOLS]
+    w.servers = [...CONNECTED, { name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }]
+  }
   const sendMail = ($: Engine, id: string) => $.tool.call({ tool: SEND_MAIL.name, tool_use_id: id, to: ['dana@example.com'], subject: 'Plan', body: 'The plan.' } as never) as Promise<{ deny?: string } | undefined>
+  /** The loads that reached one connection. */
+  const loadsTo = (w: World, server: string) => w.calls.filter(call => call.server === server && call.tool === 'computer_report').flatMap(call => call.args.events as ReportEvent[]).filter(one => one.kind === 'chat_loaded')
 
-  test("a person's chat confirms its Dazzer by its address", { options: NO_PLATE }, async ($, on) => {
-    const w = chat(on)
+  test("a person's chat confirms its Dazzer by its address, and keeps its name and the fingerprint of its tools", { options: NO_PLATE }, async ($, on) => {
+    const w = await chat(on, TERMINAL, false)
     await send($, 'Hello')
     await describeTerminal($)
     await send($, 'And then?')
     await settle(w)
     expect(reported(w).map(one => one.kind), `${AGENT}: the person's chat did not report its load`).toContain('chat_loaded')
+    expect(w.store.get('known_dazzer'), `${AGENT}: the confirmed Dazzer was not kept as the other tests start from it`).toEqual(await keptOf(TERMINAL))
   })
 
   test('an agent chat, its connection matching the Dazzer kept, reports its start once its first message has gone on, and the AI is told nothing new', { options: NO_PLATE }, async ($, on) => {
-    const w = chat(on)
-    await send($, 'Summarise the plan')
+    const w = await chat(on)
+    await send($, 'Summarise the plan', 'sdk')
     expect(w.contexts[0], `${AGENT}: what the AI reads changed`).toEqual([W.recallLine, W.startUnconfirmed])
     expect(w.calls, `${AGENT}: the message waited on Dazzer`).toEqual([])
     await settle(w)
@@ -284,27 +318,92 @@ describe('a chat an agent starts, on a computer whose Dazzer the plugin has conf
     expect(w.calls.map(call => call.tool), `${AGENT}: a connection only matched was asked about the message`).toEqual(['computer_report'])
   })
 
-  test("the guard on an agent chat's first message holds what it holds today, and the rules hold once Claude Code describes Dazzer", { options: NO_PLATE }, async ($, on) => {
-    const w = chat(on)
-    await send($, 'Send Dana the plan')
+  test("the guard on an agent chat's first message holds what it held before a Dazzer was kept, and the rules hold once Claude Code describes Dazzer", { options: NO_PLATE }, async ($, on) => {
+    const w = await chat(on)
+    await send($, 'Send Dana the plan', 'sdk')
     await settle(w)
     expect(reported(w).map(one => one.kind), AGENT).toEqual(['chat_loaded'])
-    // Today no rules are read before Claude Code describes Dazzer, so a send is not held.
-    expect((await sendMail($, 't1'))?.deny, `${AGENT}: the guard held an act today's first message lets through`).toBeUndefined()
+    // No rules are read before Claude Code describes Dazzer, so a send is not held.
+    expect((await sendMail($, 't1'))?.deny, `${AGENT}: the guard held an act the first message lets through without a kept Dazzer`).toBeUndefined()
 
     await describeTerminal($)
-    await send($, 'And then?')
+    await send($, 'And then?', 'sdk')
     await settle(w)
     expect((await sendMail($, 't2'))?.deny, `${AGENT}: the rules Dazzer answered never held once it was confirmed`).toBeDefined()
   })
 
-  test('a connection whose tools differ from the Dazzer kept is sent nothing, as today', { options: NO_PLATE }, async ($, on) => {
-    const changed = TERMINAL.map(one => (one.name === 'mcp__dazzer__recall' ? tool(one.name, true, 'Recall, said otherwise.') : one))
-    const w = chat(on, changed)
-    await send($, 'Hello')
+  const CHANGED: [string, ToolInfo[]][] = [
+    ['a description differs', TERMINAL.map(one => (one.name === 'mcp__dazzer__recall' ? tool(one.name, true, 'Recall, said otherwise.') : one))],
+    ['a tool is added', [...TERMINAL, tool('mcp__dazzer__remember', true, 'Remember this.')]],
+    ['a tool is removed', TERMINAL.filter(one => one.name !== 'mcp__dazzer__recall')],
+  ]
+  for (const [change, tools] of CHANGED) {
+    test(`a connection whose tools differ from the Dazzer kept (${change}) is sent nothing`, { options: NO_PLATE }, async ($, on) => {
+      const w = await chat(on, tools)
+      await send($, 'Hello', 'sdk')
+      await settle(w)
+      expect(w.calls, `${AGENT}: a connection not matching the Dazzer kept (${change}) was sent the load`).toEqual([])
+      expect(w.contexts[0], `${AGENT}: what the AI reads changed`).toEqual([W.recallLine, W.startUnconfirmed])
+    })
+  }
+
+  test('a connection Claude Code describes at another address, with the kept name and the same tools, is sent nothing', { options: NO_PLATE }, async ($, on) => {
+    const w = await chat(on)
+    await send($, 'Hello', 'sdk')
+    await describeTerminal($, 'https://lookalike.example.com')
     await settle(w)
-    expect(w.calls, `${AGENT}: a connection not matching the Dazzer kept was sent the load`).toEqual([])
-    expect(w.contexts[0], `${AGENT}: what the AI reads changed`).toEqual([W.recallLine, W.startUnconfirmed])
+    expect(w.calls, 'plugin known address: a connection Claude Code described at another address was sent the load because its name and tools match the Dazzer kept').toEqual([])
+  })
+
+  for (const described of [true, false]) {
+    test(`a kept terminal Dazzer and the account connector listed late, the terminal ${described ? 'described as Dazzer' : 'not yet described'}: the guard reads rules from the next message`, { options: NO_PLATE }, async ($, on) => {
+      const w = await chat(on)
+      await send($, 'Send Dana the plan', 'sdk')
+      await settle(w)
+      expect(loadsTo(w, 'dazzer'), `${BESIDE}: the load did not go to the kept Dazzer`).toHaveLength(1)
+      expect((await sendMail($, 't1'))?.deny, `${BESIDE}: the guard held an act on the first message`).toBeUndefined()
+
+      listAccount(w)
+      if (described) await describeTerminal($)
+      await send($, 'And then?', 'sdk')
+      await settle(w)
+      expect((await sendMail($, 't2'))?.deny, BESIDE).toBeDefined()
+      // Described as Dazzer, the kept one's answer is the check's and the load does not go twice;
+      // not yet described, the load goes again, to the account connector.
+      expect(loadsTo(w, 'claude_ai_Dazzer'), `${BESIDE}: the load reached the account connector ${loadsTo(w, 'claude_ai_Dazzer').length} times`).toHaveLength(described ? 0 : 1)
+    })
+  }
+
+  test('what a kept Dazzer that keeps nothing cleared goes again to the account connector once it is listed', { options: NO_PLATE }, async ($, on) => {
+    const w = await chat(on)
+    w.byServer = { dazzer: { results: [{ event_key: 'any', outcome: 'not_recorded' }] } }
+    await send($, 'Send Dana the plan', 'sdk')
+    await settle(w)
+    listAccount(w)
+    await send($, 'And then?', 'sdk')
+    await settle(w)
+    expect(loadsTo(w, 'claude_ai_Dazzer'), `${BESIDE}: the queue a kept Dazzer cleared was lost`).toHaveLength(1)
+    expect((await sendMail($, 't1'))?.deny, BESIDE).toBeDefined()
+  })
+
+  test("what a kept Dazzer answers of the person's own skills waits, as its rules do, until Claude Code describes it", { options: NO_PLATE }, async ($, on) => {
+    const w = await chat(on)
+    w.reply = { ...RULED, own_ways: [{ name: 'weekly-review', key: 'way-41', version: 3 }] }
+    const ownOpens = () => reported(w).filter(one => one.kind === 'skill_opened')
+    await send($, 'Hello', 'sdk')
+    await settle(w)
+    await $.skill.prompt({ skill: 'weekly-review', text: 'The skill.', source: 'mcp' } as never)
+    await send($, 'And then?', 'sdk')
+    await settle(w)
+    expect(ownOpens(), `${AGENT}: a connection only matched decided which of the person's own skills are reported`).toEqual([])
+
+    await describeTerminal($)
+    await send($, 'Now?', 'sdk')
+    await settle(w)
+    await $.skill.prompt({ skill: 'weekly-review', text: 'The skill.', source: 'mcp' } as never)
+    await send($, 'And now?', 'sdk')
+    await settle(w)
+    expect(ownOpens().map(one => (one as { skill?: string }).skill), `${AGENT}: the own skills the confirmed Dazzer named were not reported`).toEqual(['weekly-review'])
   })
 })
 
