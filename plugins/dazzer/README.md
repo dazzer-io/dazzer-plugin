@@ -47,3 +47,7 @@ Plugins need a paid Claude plan: Pro, Max, Ultra, Team or Enterprise. In Claude,
 On a Team or Enterprise plan, only an Owner can add a custom connector: under **Organization settings > Connectors**, click **Add**, choose **Custom**, then **Web**, name it exactly **Dazzer**, give it the same address, and click **Add**. Each member then opens **Customize > Connectors**, finds **Dazzer**, clicks **Connect** and signs in, and adds the plugin as in step 2, where the organization allows its marketplace.
 
 That is all: one sign-in, and no terminal. The plugin then reaches Claude Code from your account and updates itself. You need a Dazzer account; access is by request at [dazzer.io](https://dazzer.io). The full guide, including other tools and how to switch on updates for a plugin added from a terminal, is in [docs/install.md](https://github.com/dazzer-io/dazzer-plugin/blob/main/docs/install.md).
+
+## Trademark
+
+The Dazzer name and logo, including the icon this plugin carries, are trademarks of Dazzer Ltd. and are not licensed under MIT. You are welcome to use the name to refer to this plugin, but not in a way that suggests Dazzer endorses you, your product or your service.
