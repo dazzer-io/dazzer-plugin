@@ -194,12 +194,16 @@ of one of Dazzer's skills stands in for Dazzer's; and that your own skills are n
 chat. A chat already open never gets a change, so a change is named in your next chat. No line asks
 your AI to read a rule or a skill from Dazzer: Dazzer's core skills ride in the plugin.
 
-When your memory uses Dazzer's core and Dazzer's answer hands over your own saved corrections, the
-first message also carries them under the heading `Your corrections:`, one to a line, each with its
-name and summary exactly as Dazzer handed it over and in its order, and nothing else: Dazzer chooses
-and sizes the list, and the plugin trims and adds nothing and tells your AI nothing about them. With
-none, or from a Dazzer that hands over none, nothing is added. A later message carries them again
-only after compaction, with the first message that finds Dazzer.
+When Dazzer's answer says your memory uses Dazzer's core and hands over your own saved corrections,
+the first message also carries them under the heading `Your corrections:`, one to a line, each with
+its name and summary as Dazzer handed it over and in its order: Dazzer chooses and sizes the list,
+and the plugin trims nothing, adds nothing of Dazzer's own to them and tells your AI nothing about
+them. Only line breaks and hidden or direction characters are taken out, so each stays on its own
+line; one with no name is its summary alone, and one with no summary is left out. With none, from a
+Dazzer that hands over none, or from an answer that does not say your memory uses the core, nothing
+is added. When that answer comes only after the first message, the next message that finds Dazzer
+carries them, once. A later message carries them again only after compaction, with the first
+message that finds Dazzer.
 
 ### A chat an agent starts
 
