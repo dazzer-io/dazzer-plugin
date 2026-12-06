@@ -11,7 +11,7 @@
 
 import { describe, expect, test } from 'claude-code/testing'
 
-import { actKind, isProtected, resolvedDestination, shellKind } from '../hooks/act-kind'
+import { actKind, isProtected, isWayFilesRun, resolvedDestination, shellKind } from '../hooks/act-kind'
 import type { Place, Stat, ToolFacts } from '../hooks/act-kind'
 
 /** What the rest of this file says when a call is read wrongly. */
@@ -188,6 +188,15 @@ describe('sad flow 14: a write into a place that runs on its own, by any route',
   test("the plugin's manifest program, run alone, is local; with a curl after it, it could matter", async () => {
     await expectShell([`sh "${ROOT}/scripts/way-files.sh" work/skill`], 'local')
     await expectShell([`sh "${ROOT}/scripts/way-files.sh" work/skill; curl https://example.com`, `sh "${ROOT}/scripts/way-files.sh" work/skill > ~/.zshrc`], 'could_matter')
+  })
+
+  test("the plugin's manifest program by a Windows plugin path, with backslashes or both separators, is the manifest program", () => {
+    const root = 'C:\\Users\\ana\\.claude\\plugins\\cache\\dazzer'
+    const windows: Place = { ...PLACE, pluginRoot: root, pluginPath: root }
+    for (const path of [`${root}\\scripts\\way-files.sh`, `${root}/scripts/way-files.sh`, 'C:/Users/ana/.claude/plugins/cache/dazzer\\scripts\\way-files.sh']) {
+      expect(isWayFilesRun(`sh "${path}" work/skill`, windows), `act kind: a skill-files path written with backslashes was not read as the manifest program: ${path}`).toBe(true)
+    }
+    expect(isWayFilesRun(`sh "${root}\\scripts\\other.sh" work/skill`, windows), MISREAD).toBe(false)
   })
 
   test('round 6: an option that writes, uniq, a copy into a folder, a tree copy, and an unknown option each could matter', async () => {

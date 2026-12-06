@@ -49,7 +49,8 @@ const PROGRAM = '/work/tally/scripts/tally.py'
 /** The person's own skill with a program, as Dazzer's answer names it at the version this chat was given. */
 const programs = (version: number, sha256: string) => [{ key: 'own.tally', version, files: [{ path: 'scripts/tally.py', sha256 }] }]
 
-type Setting = { scope?: string; programs?: unknown; exit?: number }
+/** What Dazzer's answer says of the core (on when none is given), and the tools the chat lists (all of TOOLS when none). */
+type Setting = { scope?: string; programs?: unknown; exit?: number; core?: 'on' | 'off'; tools?: ToolInfo[] }
 type Ran = { tool: string; input: Record<string, unknown> }
 type World = { setting: Setting; reports: ReportEvent[][]; ran: Ran[]; files: Map<string, string>; clock: MockClock; root: () => string }
 
@@ -68,7 +69,7 @@ function world(on: On, given: Setting = {}): World {
     clock: mock.clock(on, { now: Date.parse('2026-12-05T09:00:00Z') }),
     root: () => root,
   }
-  on('tool.list', () => ({ value: TOOLS }))
+  on('tool.list', () => ({ value: w.setting.tools ?? TOOLS }))
   on('state.get', { plugin: 'engine', key: 'servers' }, () => ({
     value: { value: [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }], version: 1 },
   }))
@@ -101,7 +102,7 @@ function world(on: On, given: Setting = {}): World {
     w.reports.push(events)
     const reply = {
       results: events.map(one => ({ event_key: one.event_key, outcome: 'kept' })),
-      core: { on: 'on' },
+      core: { on: w.setting.core ?? 'on' },
       rules: CORE_RULES,
       ...(w.setting.programs === undefined ? {} : { programs: w.setting.programs }),
       ...(w.setting.scope === undefined ? {} : { program_yes_scope: w.setting.scope }),
@@ -197,6 +198,37 @@ describe('a program runs only on the yes for that run', () => {
     await say($, w, 'yes', { origin: { kind: 'plugin', name: 'dazzer', asUser: true } })
     expect(await run($, w, launcher(w, 'a.md')), FAILS).toBe(ASKED())
     expect(w.ran, FAILS).toEqual([])
+  })
+})
+
+describe('a program waits for its yes whatever the core says', () => {
+  test('with the memory off the core, a launcher run is asked, and runs on the yes', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { programs: programs(4, SHA_V4), core: 'off' })
+    await say($, w, 'Hello')
+    expect(await run($, w, launcher(w, 'a.md')), `${FAILS}: the memory is off the core`).toBe(ASKED())
+    expect(w.ran, `${FAILS}: the memory is off the core`).toEqual([])
+    await say($, w, 'yes')
+    expect(await run($, w, launcher(w, 'a.md')), `${WRONG}: the yes did not let the run through`).toBeUndefined()
+    expect(await run($, w, launcher(w, 'a.md')), `${FAILS}: one yes ran the same run twice off the core`).toBe(ASKED())
+  })
+
+  test('with a Dazzer that lists no computer_report, a launcher run is asked', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { programs: programs(4, SHA_V4) })
+    await say($, w, 'Hello')
+    w.setting.tools = TOOLS.filter(one => !one.name.endsWith('__computer_report'))
+    expect(await run($, w, launcher(w, 'a.md')), `${FAILS}: Dazzer lists no computer_report`).toBe(ASKED())
+    expect(w.ran, `${FAILS}: Dazzer lists no computer_report`).toEqual([])
+    await say($, w, 'yes')
+    expect(await run($, w, launcher(w, 'a.md')), `${WRONG}: the yes did not let the run through`).toBeUndefined()
+  })
+
+  test('with the memory off the core, the scope an operator widened still reaches the version for the chat', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { programs: programs(4, SHA_V4), core: 'off', scope: 'program_version_in_chat' })
+    await say($, w, 'Hello')
+    expect(await run($, w, launcher(w, 'a.md')), FAILS).toBe(ASKED())
+    await say($, w, 'yes')
+    expect(await run($, w, launcher(w, 'a.md')), WRONG).toBeUndefined()
+    expect(await run($, w, launcher(w, 'b.md')), `${WRONG}: the widened yes did not cover its version`).toBeUndefined()
   })
 })
 

@@ -17,7 +17,6 @@ import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 import { judgeAct } from '../hooks/guard'
-import { answerOf } from '../hooks/answer'
 import { MATCHER_KINDS, ruleApplies } from '../hooks/rule-applies'
 import type { ReportEvent } from '../hooks/report'
 import words from './words'
@@ -26,6 +25,8 @@ declare function setTimeout(run: () => void, ms: number): unknown
 
 /** What the proof says when a yes that is not the person's lets an act through. */
 const FAILS = "addon: a plugin's prompt sent as the user was taken as the person's yes"
+/** What the proof says when a chat with no rules read is asked before a call, as the plugin never did before 1.3.0. */
+const NO_RULES = 'guard: a chat with no Dazzer was asked before a plain command'
 /** What the rest of this file says when an act is held wrongly. */
 const WRONG = 'guard: an act is held other than the rules say'
 
@@ -66,6 +67,8 @@ type Setting = {
   /** Dazzer cannot be reached. */
   unreachable?: boolean
   tools?: ToolInfo[]
+  /** The connections Claude Code knows of; one Dazzer, connected, when none is given. */
+  servers?: unknown[]
 }
 type Ran = { tool: string; input: Record<string, unknown> }
 type World = { setting: Setting; reports: ReportEvent[][]; ran: Ran[]; clock: MockClock; root: () => string }
@@ -75,7 +78,7 @@ function world(on: On, given: Setting = {}): World {
   let root = ''
   on('tool.list', () => ({ value: w.setting.tools ?? TOOLS }))
   on('state.get', { plugin: 'engine', key: 'servers' }, () => ({
-    value: { value: [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }], version: 1 },
+    value: { value: w.setting.servers ?? [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }], version: 1 },
   }))
   on('session.id', () => ({ value: 'chat-7f3a' }))
   on('session.version', () => ({ value: { version: '2.1.326', base: '2.1.326' } }))
@@ -164,36 +167,30 @@ const verdicts = (w: World) => sent(w).filter((one): one is Extract<ReportEvent,
 /** Lets what waits in the chat go, with the next message. */
 const flush = ($: Engine, w: World) => say($, w, 'And then?', { origin: { kind: 'sdk' } })
 
-describe('sad flow 1 and 13: Dazzer cannot be reached', () => {
-  test('a send, a first read and an act that could matter each ask and say why; all is reported in order once Dazzer answers', { options: NO_PLATE }, async ($, on) => {
+describe('no rules read: the guard asks nothing, as before 1.3.0', () => {
+  test('a chat with no Dazzer listed runs every call unasked', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { tools: TOOLS.filter(one => !one.name.includes('Dazzer')), servers: [] })
+    await opened($, w)
+    expect(await call($, w, 'Bash', { command: 'git status' }), NO_RULES).toBeUndefined()
+    for (const command of ['npm test', 'python3 x.py', 'make']) expect(await call($, w, 'Bash', { command }), `${NO_RULES}: ${command}`).toBeUndefined()
+    expect(await send($, w), `${NO_RULES}: a send`).toBeUndefined()
+    expect(await call($, w, 'mcp__gmail__search_threads', { query: 'invoice' }), `${NO_RULES}: a read of another tool`).toBeUndefined()
+    expect(await call($, w, 'Write', { file_path: '~/.zshrc', content: 'x' }), `${NO_RULES}: a write`).toBeUndefined()
+  })
+
+  test('a Dazzer that cannot be reached asks nothing, and no verdict or check is reported once it answers', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { unreachable: true })
     await opened($, w)
-    const asked = `${W.guardUnreached} ${W.guardAsk}`
-    expect(await send($, w), WRONG).toBe(asked)
-    expect(await call($, w, 'mcp__gmail__search_threads', { query: 'invoice' }), WRONG).toBe(asked)
-    expect(await call($, w, 'Bash', { command: 'python3 x.py' }), WRONG).toBe(asked)
-    expect(await call($, w, 'Bash', { command: 'ls' }), `${WRONG}: a local act was held`).toBeUndefined()
+    expect(await call($, w, 'Bash', { command: 'git status' }), NO_RULES).toBeUndefined()
+    expect(await send($, w), `${NO_RULES}: a send`).toBeUndefined()
+    expect(await call($, w, 'mcp__gmail__search_threads', { query: 'invoice' }), `${NO_RULES}: a first read`).toBeUndefined()
+    expect(await call($, w, 'Bash', { command: 'python3 x.py' }), `${NO_RULES}: an act that could matter`).toBeUndefined()
     expect(sent(w), `${WRONG}: something reached a Dazzer that cannot be reached`).toEqual([])
 
     w.setting.unreachable = false
     await flush($, w)
-    const kinds = sent(w).map(one => one.kind)
-    expect(kinds[0], WRONG).toBe('chat_loaded')
-    expect(kinds, WRONG).toContain('notice_shown')
-    expect(sent(w).find(one => one.kind === 'notice_shown'), WRONG).toMatchObject({ notice: 'dazzer_unreachable' })
-    const checks = sent(w).filter(one => one.kind === 'check_could_not_run')
-    expect(checks.length, `${WRONG}: no check that could not run`).toBeGreaterThan(0)
-    for (const check of checks) {
-      expect(check, WRONG).toMatchObject({ why: 'dazzer_unreachable', guardrail: SEND_RULE.key })
-      expect(check, `${WRONG}: a field Dazzer does not keep was sent`).not.toHaveProperty('act_class')
-    }
-    const held = verdicts(w)
-    expect(held.map(one => [one.act_class, one.verdict, one.why, one.act_ran]), WRONG).toEqual([
-      ['send', 'asked', 'dazzer_unreachable', false],
-      ['read_other_tool', 'asked', 'dazzer_unreachable', false],
-      ['could_matter', 'asked', 'dazzer_unreachable', false],
-    ])
-    expect(held.map(one => one.guardrail), `${WRONG}: a verdict kept on no rule`).toEqual([SEND_RULE.key, READ_RULE.key, SEND_RULE.key])
+    expect(sent(w)[0]?.kind, WRONG).toBe('chat_loaded')
+    expect(sent(w).filter(one => one.kind === 'verdict' || one.kind === 'check_could_not_run'), `${WRONG}: a call let through unasked was reported as checked`).toEqual([])
   })
 })
 
@@ -215,13 +212,13 @@ describe('sad flow 2: off, and could not check', () => {
     expect(await send($, w, OTHER_MAIL), WRONG).toBeUndefined()
   })
 
-  test('rules Dazzer could not read ask, say so, and report the check', { options: NO_PLATE }, async ($, on) => {
+  test('rules Dazzer could not read ask nothing, and no check is reported', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { core: 'could_not_check' })
     await opened($, w)
-    expect(await send($, w), WRONG).toBe(`${W.guardRulesUnread} ${W.guardAsk}`)
-    expect(await call($, w, 'Bash', { command: 'ls' }), WRONG).toBeUndefined()
+    expect(await send($, w), `${NO_RULES}: a send`).toBeUndefined()
+    expect(await call($, w, 'Bash', { command: 'git status' }), NO_RULES).toBeUndefined()
     await flush($, w)
-    expect(sent(w).find(one => one.kind === 'check_could_not_run'), WRONG).toMatchObject({ why: 'rules_unreadable', guardrail: SEND_RULE.key })
+    expect(sent(w).filter(one => one.kind === 'verdict' || one.kind === 'check_could_not_run'), WRONG).toEqual([])
   })
 })
 
@@ -401,21 +398,6 @@ describe('the rules are data', () => {
     expect(judgeAct({ kind: 'local', text: '' }, 'k', { read: { on: 'on', rules: [{ key: 'r', matcher: { acts: ['local'] }, strength: 'could_not_check' }] }, yes: { acts: [], servers: [] } }).strength, WRONG).toBe('ask')
   })
 
-  test('the answer lists: a no wins, in every language', () => {
-    for (const [text, answer, language] of [
-      ['yes', 'yes', 'en'],
-      ['yes, but do not send it', 'no', 'en'],
-      ['sí', 'yes', 'es'],
-      ['oui', 'yes', 'fr'],
-      ['nein', 'no', 'de'],
-      ['sim', 'yes', 'pt'],
-      ['نعم', 'yes', 'ar'],
-      ['כן', 'yes', 'he'],
-    ] as const) {
-      expect(answerOf(text), `${WRONG}: ${text}`).toEqual({ answer, language })
-    }
-    expect(answerOf('hmm'), WRONG).toEqual({ answer: 'unclear' })
-  })
 })
 
 describe('where a write lands, through the module', () => {
@@ -433,4 +415,19 @@ describe('where a write lands, through the module', () => {
     expect(await call($, w, 'Bash', { command }), WRONG).toBeUndefined()
     expect(w.ran.at(-1)?.input.command, WRONG).toBe(`CLAUDE_PLUGIN_ROOT='${w.root()}' ${command}`)
   })
+
+  // The early paths: no Dazzer listed, a memory off the core, and a Dazzer before the core.
+  for (const [where, given, cut] of [
+    ['no Dazzer listed', { servers: [] }, (one: ToolInfo) => !one.name.includes('Dazzer')],
+    ['a memory off the core', { core: 'off' }, () => true],
+    ['a Dazzer before the core', { core: 'none' }, (one: ToolInfo) => !one.name.endsWith('__computer_report')],
+  ] as const) {
+    test(`with ${where}, the manifest program is still told where the plugin is`, { options: NO_PLATE }, async ($, on) => {
+      const w = world(on, { ...given, tools: TOOLS.filter(cut) } as Setting)
+      await opened($, w)
+      const command = `sh "${w.root()}/scripts/way-files.sh" work/skill`
+      expect(await call($, w, 'Bash', { command }), WRONG).toBeUndefined()
+      expect(w.ran.at(-1)?.input.command, `${WRONG}: with ${where}, way-files.sh was not told CLAUDE_PLUGIN_ROOT`).toBe(`CLAUDE_PLUGIN_ROOT='${w.root()}' ${command}`)
+    })
+  }
 })

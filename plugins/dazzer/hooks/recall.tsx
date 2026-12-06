@@ -810,9 +810,16 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
     launch?.served === undefined
       ? {}
       : { input: { ...e, command: launchCommand(String(input.command), launch.served.sha256, $.plugin.root) }, launched: { way_key: launch.run.way, way_version: launch.served.version, path: launch.run.path } }
-  // A Dazzer that lists no computer_report predates the core: nothing is checked or recorded.
-  if (dazzer || (dazzerServers(tools, 'recall', known).length > 0 && dazzerServers(tools, REPORT_TOOL, known).length === 0)) return pass
-  if (rules?.on === 'off') return pass
+  // The plugin's own manifest program finds its files under the plugin's folder, on every path that lets it through.
+  const wayFiles = async () =>
+    tool === 'Bash' && typeof input.command === 'string' && /[\\/]scripts[\\/]way-files\.sh/.test(input.command) && isWayFilesRun(input.command, await placeOf())
+      ? { input: { ...e, command: `CLAUDE_PLUGIN_ROOT='${$.plugin.root.replaceAll("'", "'\\''")}' ${input.command}` } }
+      : {}
+  if (dazzer) return pass
+  // A Dazzer that lists no computer_report predates the core: no rules are read from it.
+  const ruled = dazzerServers(tools, 'recall', known).length > 0 && dazzerServers(tools, REPORT_TOOL, known).length === 0 ? null : rules
+  // With no rules read, nothing is checked or recorded, as before 1.3.0, but a launcher run, which waits for its yes.
+  if (launch === undefined && ruled?.on !== 'on') return wayFiles()
   const listed = tools.find(one => one.name === tool)
   let kind: ActKind
   let failed = false
@@ -825,7 +832,7 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   }
   const key = launch?.key ?? (await fingerprintOf(tool, input))
   const yes = await read($, guardYes)
-  let held = judgeAct({ kind, ...(parts === undefined ? {} : { server: parts.server }), text: JSON.stringify(input) }, key, { read: rules, yes })
+  let held = judgeAct({ kind, ...(parts === undefined ? {} : { server: parts.server }), text: JSON.stringify(input), program: launch !== undefined }, key, { read: ruled, yes })
   if (failed && held.strength !== 'none') held = { ...held, why: 'classifier_failed', checks: [...held.checks, { guardrail: held.rule, why: 'classifier_failed' }] }
   const act: Waiting = { key, ...(parts === undefined ? {} : { server: parts.server }), kind, rule: held.rule, ...(held.why === undefined ? {} : { why: held.why }), label: tool }
 
@@ -835,11 +842,7 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
     if (held.strength === 'note') await queueVerdict($, act, 'note', 'noted')
     await queueChecks($, held, kind)
     if (launch !== undefined) return pass
-    // The plugin's own manifest program finds its files under the plugin's folder.
-    if (tool === 'Bash' && kind === 'local' && typeof input.command === 'string' && isWayFilesRun(input.command, await placeOf())) {
-      return { input: { ...e, command: `CLAUDE_PLUGIN_ROOT='${$.plugin.root.replaceAll("'", "'\\''")}' ${input.command}` } }
-    }
-    return {}
+    return wayFiles()
   }
   await queueChecks($, held, kind)
   if (held.strength === 'stop') {

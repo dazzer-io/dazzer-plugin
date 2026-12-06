@@ -5,6 +5,11 @@
 // A NO WINS. Any word of refusal or negation in the message makes it a no, so "yes, but do not
 // send it" and "אל תשלח" are no. A message holding no word of any list is unclear, which the guard
 // treats as no: only a plain yes lets an act through.
+//
+// A QUESTION OR A CONDITION IS NO YES. "ok, what does it do first?" and "si hace falta enviar algo,
+// avísame primero" hold a yes word but say yes to nothing: a message holding a question mark, or an
+// if-word with words after it in its clause, is unclear. The if-words are read before marks are
+// folded, so Spanish "si" is a condition and "sí" a yes; "si" alone in its clause is still a yes.
 
 export type Answer = { answer: 'yes' | 'no' | 'unclear'; language?: string }
 
@@ -54,6 +59,23 @@ function folded(word: string): string {
 
 const FOLDED = LISTS.map(list => ({ language: list.language, yes: new Set(list.yes.map(folded)), no: new Set(list.no.map(folded)) }))
 
+/** Question marks in the scripts the lists cover: Latin, the Spanish opening one, Arabic, full-width. */
+const QUESTION = /[?¿؟？]/u
+/** The if-words of the languages the lists cover, as typed: en, he, es and fr, pt, de, ar. */
+const IF_WORDS = new Set(['if', 'unless', 'אם', 'si', 'se', 'caso', 'wenn', 'falls', 'als', 'إذا', 'اذا', 'لو', 'إن'])
+
+/** Whether the message states a condition: an if-word with a word after it in the same clause. */
+function conditional(text: string): boolean {
+  return text
+    .normalize('NFC')
+    .toLowerCase()
+    .split(/[,;:.!\n،؛]+/u)
+    .some(clause => {
+      const words = clause.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean)
+      return words.some((word, at) => IF_WORDS.has(word) && at < words.length - 1)
+    })
+}
+
 /** What the person's message answers, and which language's list judged it; never the words. */
 export function answerOf(text: string): Answer {
   const words = text
@@ -64,6 +86,7 @@ export function answerOf(text: string): Answer {
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean)
   for (const list of FOLDED) if (words.some(word => list.no.has(word))) return { answer: 'no', language: list.language }
+  if (QUESTION.test(text) || conditional(text)) return { answer: 'unclear' }
   for (const list of FOLDED) if (words.some(word => list.yes.has(word))) return { answer: 'yes', language: list.language }
   return { answer: 'unclear' }
 }

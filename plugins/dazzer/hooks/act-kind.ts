@@ -712,7 +712,13 @@ async function copyLandings(args: Args, isMove: boolean, place: Place): Promise<
   return isMove ? [...landings, ...sources] : landings
 }
 
-/** The plugin's own manifest program run on one folder, with nothing chained: `sh "<plugin root>/scripts/way-files.sh" <path>`. */
+/** A path with every backslash a slash, and no slash at its end: one spelling for either separator, as launchRunOf reads it. */
+const slashed = (path: string) => path.replaceAll('\\', '/').replace(/\/+$/, '')
+
+/**
+ * The plugin's own manifest program run on one folder, with nothing chained: `sh "<plugin root>/scripts/way-files.sh" <path>`.
+ * The program's path may be written with backslashes, as on Windows, or with both separators.
+ */
 export function isWayFilesRun(command: string, place: Place): boolean {
   const read = readCommand(command, place.home)
   if (read === undefined || read.inner.length > 0 || read.parts.length !== 1) return false
@@ -723,7 +729,7 @@ export function isWayFilesRun(command: string, place: Place): boolean {
     words.length === 3 &&
     words.every(word => word.literal) &&
     words[0]!.text === 'sh' &&
-    [place.pluginRoot, place.pluginPath].some(root => root !== undefined && words[1]!.text === joined(root, 'scripts/way-files.sh')) &&
+    [place.pluginRoot, place.pluginPath].some(root => root !== undefined && slashed(words[1]!.text) === `${slashed(root)}/scripts/way-files.sh`) &&
     !words[2]!.text.startsWith('-')
   )
 }
