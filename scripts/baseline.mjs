@@ -17,7 +17,8 @@
  *                               mod's folder and nothing that installs may carry one. tests/dazzer-plate
  *                               runs on plugins/dazzer, whose hooks module it tests: the folder keeps
  *                               the name of the plugin that folded into it (docs/decisions/0003), whose
- *                               pane 1.2 cut (docs/decisions/0004)
+ *                               pane 1.2 cut (docs/decisions/0004-four-things.md)
+ *   tests/<name>/*.test.mjs     a suite of the repository's own scripts, run by `node --test`
  *
  * `claude plugin test` comes from the Claude Code version package-lock.json pins
  * (`npm ci --ignore-scripts`); only when that is not installed does it fall back to `claude` on
@@ -72,7 +73,9 @@ const RUNS_ON = { "dazzer-plate": "dazzer" };
 const pluginOf = (entry) => RUNS_ON[entry] ?? entry;
 
 /** The suites that must be there: found tests that vanish would otherwise just stop running. */
-const REQUIRED = ["capture-sweep", "own-place", "dazzer-plate"];
+const REQUIRED = ["capture-sweep", "own-place", "dazzer-plate", "core-in-plugin"];
+/** The required suites that are folders, which a shell-suites run leaves out. */
+const FOLDER_SUITES = ["dazzer-plate", "core-in-plugin"];
 
 /** The cases the sweep suite keeps, each the kind that once hid a defect. */
 const SWEEP_CASES = {
@@ -139,12 +142,15 @@ function testGates() {
       continue;
     } else if (statSync(path).isDirectory() && isMod(pluginOf(entry))) {
       gates.push({ id: entry, name: `tests/${entry}/, on a copy of plugins/${pluginOf(entry)}`, mod: entry });
+    } else if (statSync(path).isDirectory() && readdirSync(path).some((file) => file.endsWith(".test.mjs"))) {
+      const suites = readdirSync(path).filter((file) => file.endsWith(".test.mjs")).sort().map((file) => `tests/${entry}/${file}`);
+      gates.push({ id: entry, name: `tests/${entry}/, by node --test`, cmd: "node", args: ["--test", ...suites] });
     } else {
       gates.push({ id: entry, name: `tests/${entry}`, unrunnable: true });
     }
   }
   for (const id of REQUIRED) {
-    if (SHELL_ONLY && id === "dazzer-plate") continue;
+    if (SHELL_ONLY && FOLDER_SUITES.includes(id)) continue;
     if (!gates.some((gate) => gate.id === id)) gates.push({ id, name: `tests/${id}`, missing: true });
   }
   return gates;
@@ -180,7 +186,7 @@ for (const gate of [...(SHELL_ONLY ? [] : GATES), ...testGates()]) {
   if (gate.missing) {
     run = { status: 1, stdout: "", stderr: "is missing: it is one of the suites this run requires, so deleting it fails rather than going quiet" };
   } else if (gate.unrunnable) {
-    run = { status: 1, stdout: "", stderr: "nothing runs this: a shell suite is named tests/<name>.test.sh, and a folder runs only as the tests of a mod named in plugins/ (today, tests/dazzer-plate on plugins/dazzer)" };
+    run = { status: 1, stdout: "", stderr: "nothing runs this: a shell suite is named tests/<name>.test.sh, and a folder runs only as the tests of a mod named in plugins/ (today, tests/dazzer-plate on plugins/dazzer) or as the *.test.mjs files it holds" };
   } else if (gate.broken?.length > 0) {
     run = { status: 1, stdout: "", stderr: gate.broken.join("\n") };
   } else if (gate.mod) {

@@ -1,9 +1,10 @@
 # How it works
 
-The Dazzer plugin carries Dazzer's rules as skills, and hooks that act at set points in a chat: when
-it starts, when you send a message, at the end of a reply, or after the chat is compacted. In Claude
-Code the plugin's module asks Dazzer itself what applies before each message, and where the chat
-stood after compaction, but only when a connection it knows is Dazzer is listed in the chat: one at
+The Dazzer plugin carries Dazzer's rules as skills, Dazzer's core skills, and hooks that act at set
+points in a chat: when it starts, when you send a message, at the end of a reply, or after the chat
+is compacted. In Claude Code the plugin's module asks Dazzer itself what applies before each
+message, and where the chat stood after compaction, but only when a connection it knows is Dazzer is
+listed in the chat: one at
 Dazzer's address; the connector on your Claude account named Dazzer; or, in the desktop app, one
 Claude Code has described with an id the app vouches for, offering `recall` and a tool only Dazzer
 has ([which connection counts](#before-each-message-in-claude-code)). A connection it cannot tell
@@ -33,7 +34,7 @@ through the connection your tool holds: your AI reads from your Brain and saves 
 
 | Piece | What it is | Who needs it |
 | --- | --- | --- |
-| `dazzer` | Dazzer's rules as skills, the hooks, the prompt to save, and in Claude Code the module. Carries no connection. | Everyone |
+| `dazzer` | Dazzer's rules as skills, Dazzer's core skills, the hooks, the prompt to save, and in Claude Code the module. Carries no connection. | Everyone |
 | The Dazzer connector | The connection to your Brain, added on your Claude account. | Claude Code, Claude chat and Cowork |
 | Dazzer by its address | The connection to your Brain, `https://graph.dazzer.io/mcp`, added in the tool itself. | Every other tool, and Claude Code without a Claude account |
 | `dazzer-antigravity` | The same reminders in Antigravity's format. Carries no connection. | Antigravity only |
@@ -44,8 +45,9 @@ tool and you sign in once. The plugins that left the store, and how they are rem
 [install guide](install.md#claude-code). The decision records explain why:
 [the first](decisions/0001-reminders-apart-from-the-connection.md),
 [the account connector](decisions/0002-one-plugin-uses-the-account-connector.md),
-[one way in](decisions/0003-one-way-in.md) and
-[four things](decisions/0004-four-things.md).
+[one way in](decisions/0003-one-way-in.md),
+[four things](decisions/0004-four-things.md) and
+[the core rides in the plugin](decisions/0004-the-core-rides-in-the-plugin.md).
 
 ## What reaches your AI
 
@@ -73,6 +75,17 @@ what is worth saving, keeping your place, handing over documents, and talking wi
 copied byte for byte from what Dazzer itself serves, and a check refuses a copy that differs, so
 the rules a skill says and the rules Dazzer serves never disagree. A new rulebook reaches you with
 the next plugin version; Dazzer also serves the current rules through the connection.
+
+The plugin also carries Dazzer's core skills: the skills every person gets, each with the programs
+it runs. They are kept in Dazzer. When the set changes there, the plugin is written again from it,
+every file byte for byte and in full, and a check refuses a file that differs or that Dazzer did
+not name. A change to the core reaches you with the next plugin version, so it reaches you by
+itself only when the plugin updates itself. Added from your Claude account, it does. Installed by
+typed lines, it does once you turn automatic updates on: type `/plugin`, go to **Marketplaces**,
+choose **dazzer**, and select **Enable auto-update**. An admin can turn them on for everyone with
+`"autoUpdate": true` on the `dazzer` entry of `extraKnownMarketplaces` in managed settings.
+[The install guide](install.md) has the steps. Returning the set in Dazzer to an earlier version
+brings the plugin back to that version's skills, for everyone.
 
 ### Before each message, in Claude Code
 
@@ -142,6 +155,18 @@ in a chat a Dazzer not listed yet cannot be told from none, a chat with no conne
 may be Dazzer waits the whole hold on its first message. The hold only waits; it sends nothing. To change it, see
 [Settings](#settings).
 
+That first message also says, in one line, that Dazzer cannot be reached in this chat: your own
+skills are not here, and your rules are not checked. The plugin
+notes that the line was shown and tells Dazzer once it answers, once a chat. When Dazzer is listed,
+the report of what the chat loaded goes with the first message, beside the question to recall and
+waiting no longer than it, and Dazzer's answer adds at most three lines: the skills changed since
+your last chat, or, in place of that line, that your rules could not be read, so they are not checked
+in that chat and only a program of a skill Dazzer served, run through the plugin's launcher, still
+asks you before it runs; where your own version
+of one of Dazzer's skills stands in for Dazzer's; and that your own skills are not served in this
+chat. A chat already open never gets a change, so a change is named in your next chat. No line asks
+your AI to read a rule or a skill from Dazzer: Dazzer's core skills ride in the plugin.
+
 ### The prompt to save
 
 The prompt is a backstop for when your AI has not saved on its own. Each time it could run, the
@@ -194,6 +219,32 @@ recognise. So each tool reads its own file, with the same words:
   A connection it cannot tell yet is sent nothing.
 - **After compaction, in Claude Code, it sends the chat's id to Dazzer** to ask for that chat's
   saved progress, through a connection taken for Dazzer by the same rules.
+- **In Claude Code, it reports to Dazzer what each chat loaded and each of its skills opened**,
+  through the same connection, only when Dazzer lists its `computer_report`. What a chat loaded
+  goes with its first message, beside the question to recall and waiting no longer than it, so the
+  lines from Dazzer's answer reach your AI with that message; every other report goes from a timer
+  once a message has gone on, so it never holds the chat. A chat's report says the plugin's
+  version, the version of Dazzer's core it carries, whether it was installed or loaded from a folder (`unknown` when Claude Code's own record
+  of installed plugins does not name the folder it runs from), how it reached that version (the
+  first chat here, the same version, Claude Code's own refresh, after `/plugin` or
+  `/reload-plugins`, or not known), Claude Code's version, when the chat started, and the names of
+  the skills the plugin carries, each of Dazzer's core skills with its version and a digest of its
+  files: carried, never said to be loaded, since a skill loads only when it is opened. Each open
+  says which of the plugin's skills it was, with a core skill's version and digest, and how it was
+  opened: typed by you, through the Skill tool, before the chat's first message, or not known. An
+  open of one of your own skills Dazzer served in the chat says its name and Dazzer's key for it,
+  with no version: Dazzer reads the version from what it served on that chat's connection. When the
+  first message said Dazzer cannot be reached, that the line was shown is reported too. A chat is named only by a
+  hash of its id, and your computer only by a hash of a random key the plugin made there. No words
+  of a chat cross. Reports wait in the chat, at most 200, the oldest let go past that; Dazzer keeps
+  each once, one it could not keep goes again with the next message, and a Dazzer without
+  `computer_report`, or keeping nothing for your memory, gets nothing. Your AI cannot report in the
+  plugin's place: its own call to `computer_report` is answered on your computer and sent nowhere.
+  The same reports carry each verdict of the check on your AI's tool calls, never the call's input,
+  and, as `program_ran`, what each run of the plugin's launcher came to: run through it, a program
+  of one of your skills runs only as the version Dazzer served, and only after your yes for that
+  run. With no rules of yours read, that yes is the only one the check asks for, and nothing else is
+  checked.
 - **Everywhere else, the reminders and the prompt to save send nothing over the network.** They
   run on your machine and only add notes to the chat.
 - **The connection** is how your tool talks to your Brain at `https://graph.dazzer.io/mcp`, signed
@@ -229,6 +280,11 @@ In it:
 Elsewhere:
 
 - **The plugins themselves**, in your tool's own plugin folder, like any plugin.
+- **In Claude Code, the plugin's own store** (Claude Code keeps it in your Claude Code folder):
+  a random key made once on your computer, sent only as its hash, and, for installed and
+  folder-loaded copies apart, the version and the hashed chat id of the last chat, with whether
+  `/plugin` or `/reload-plugins` ran since. The reports waiting in a chat are kept in that chat's
+  own state, never on disk.
 - **In Copilot**, the instruction file you copy in, at
   `~/.copilot/instructions/dazzer.instructions.md`. It stays after you remove the plugins, until you
   delete it.

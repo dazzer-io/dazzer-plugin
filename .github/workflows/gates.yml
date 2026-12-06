@@ -4,7 +4,8 @@
 # The checks are plain Node scripts and shell suites. The one dependency is the Claude Code
 # that runs the hooks module's tests, pinned with its hash in package-lock.json and installed
 # with its install scripts off. Everything runs in the one job named Gates, because that is
-# the only check the main branch's rules require.
+# the only check the main branch's rules require; the launcher's suite also runs on Windows,
+# in a job of its own, since Gates runs on Linux.
 
 name: Gates
 
@@ -121,3 +122,24 @@ jobs:
       - name: Leak check
         if: ${{ !cancelled() }}
         uses: dazzer-io/.github/leak-check@e3a419d50cd4dc87adfd75ba6ee823232f4aa8f3 # dazzer-io/.github main, 19 Nov 2026
+
+  # The launcher (plugins/dazzer/scripts/launch.sh) on Windows, under Git Bash: there python3 can be
+  # the store's stand-in that answers nothing, and Python is often py -3.
+  launcher-windows:
+    name: The launcher on Windows
+    runs-on: windows-latest # our own machines are Linux, and the launcher must run on a person's Windows
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      # Git for Windows checks text out with Windows line ends, which sh cannot run.
+      - name: Keep the scripts' line ends
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The launcher's suite, under Git Bash
+        shell: bash
+        run: sh tests/launch.test.sh

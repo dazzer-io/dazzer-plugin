@@ -5,11 +5,15 @@
  * hook watching tool calls does with them (R1), what it submits as the person (R2), which tools it
  * calls without the model asking and when (R3), and what it sends and where (R4, R5), and notes what
  * its prompt.submit and tool.describe hooks do (N2, N3). The README renders source/words.json's
- * "sends" and "hooks" lists (scripts/generate.mjs); this reads the module's own source and compares
- * both ways: every Dazzer call, with each argument's fixed value or the named source of its value,
- * the hook that triggers each, and every event the module registers. Since 1.2 the module submits
- * nothing as the person, and a submission is refused outright. tests/dazzer-plate holds the same
- * list to the module as it runs.
+ * "sends", "reports" and "hooks" lists (scripts/generate.mjs); this reads the module's own source and
+ * compares both ways: every Dazzer call, with each argument's fixed value or the named source of its
+ * value, the hook that triggers each, and every event the module registers. Since 1.2 the module
+ * submits nothing as the person, and a submission is refused outright. A module that reports a run
+ * of the plugin's launcher (program_ran) must have the README say, in what its tool.call hook does,
+ * that the launcher runs a program only after the person's yes and that each run is reported to
+ * Dazzer as program_ran. tests/dazzer-plate holds the same lists to the module as it runs:
+ * plate.test.ts the sends, report.test.ts the reports, which go only to a Dazzer listing
+ * computer_report.
  *
  * It reads the code as this repository formats it: a top-level function ends at the first line that
  * is "}" alone, and comments and strings are blanked, offsets kept, to find the code's structure,
@@ -26,17 +30,21 @@ const README = join(PLUGIN, "README.md");
 const WORDS = join(REPO_ROOT, "source", "words.json");
 
 const FAILS =
-  "a call, argument value, value source or trigger the module makes differs from what the README says, the README names one the module does not make, or the module submits a sentence as the person";
+  "a call, argument value, value source or trigger the module makes differs from what the README says, the README names one the module does not make, the module submits a sentence as the person, or the README does not say the launcher runs a program only after the person's yes and reports program_ran to Dazzer";
 
 /** The code that gives a value from outside the code, and that source's name in the list. */
 const SOURCES = {
   "e.text": "message",
   "await $.session.id()": "session",
+  batch: "events",
 };
 
 /** Anthropic's findings a Dazzer call answers (its check of 4 Dec 2026). */
 const FINDINGS = "R1, R3, R4, R5";
-const HOOK_FINDINGS = { "prompt.submit": "N2", "tool.describe": "N3" };
+const HOOK_FINDINGS = { "prompt.submit": "N2", "tool.describe": "N3", "tool.call": "R1" };
+/** What the module reports of a launcher run, and the launcher it runs. */
+const LAUNCH_REPORT = "program_ran";
+const LAUNCHER = "launch.sh";
 
 // --- reading code ---------------------------------------------------------------------------
 
@@ -229,7 +237,9 @@ function moduleSends(findings) {
     const unknown = Object.entries(send.args ?? {}).filter(([, value]) => value?.unknown !== undefined);
     for (const [key, value] of unknown) say(send.line, `the call to ${send.tool} sends \`${key}\` from ${value.unknown}, a value the list cannot name (fixed, or one of ${[...new Set(Object.values(SOURCES))].join(", ")})`);
   }
-  return { sends, events: triggers.map((t) => t.label) };
+  // A run of the launcher is reported by its kind, written as a string in the module.
+  const launches = new RegExp(`kind:\\s*'${LAUNCH_REPORT}'`).test(mod.src);
+  return { sends, events: triggers.map((t) => t.label), launches };
 }
 
 // --- the comparison -------------------------------------------------------------------------
@@ -247,8 +257,8 @@ runGate({
     const fail = (file, message) => findings.push({ file, message });
     const words = readJson(WORDS, findings) ?? {};
     const readme = exists(README) ? read(README) : "";
-    const { sends, events } = moduleSends(findings);
-    const listed = Array.isArray(words.sends) ? words.sends : [];
+    const { sends, events, launches } = moduleSends(findings);
+    const listed = [...(Array.isArray(words.sends) ? words.sends : []), ...(Array.isArray(words.reports) ? words.reports : [])];
     const hooks = Array.isArray(words.hooks) ? words.hooks : [];
     if (!Array.isArray(words.sends)) fail(rel(WORDS), 'has no "sends" list, so the README cannot say what the module sends');
     if (!Array.isArray(words.hooks)) fail(rel(WORDS), 'has no "hooks" list, so the README cannot say what each hook sees and changes');
@@ -295,5 +305,15 @@ runGate({
       if (!hooks.some((hook) => hook?.event === event)) fail(rel(README), `${HOOK_FINDINGS[event] ?? "no finding of its own"}: does not say what the ${event} hook sees and changes`);
     }
     for (const hook of hooks) if (typeof hook?.event === "string" && !events.includes(hook.event)) fail(rel(README), `says what a ${hook.event} hook does, and the module registers none`);
+
+    // The launcher runs programs on the person's computer: what the tool.call hook says of it names
+    // the launcher and the yes in one sentence, and program_ran and Dazzer in one sentence.
+    if (launches) {
+      const sentences = (hooks.find((hook) => hook?.event === "tool.call")?.says ?? "").split(/(?<=\.) /);
+      const says = (...all) => sentences.some((sentence) => all.every((one) => sentence.includes(one)));
+      if (!says(LAUNCHER, "yes") || !says(LAUNCH_REPORT, "Dazzer")) {
+        fail(rel(WORDS), `R1, R4: the module runs programs through the launcher and reports each run as ${LAUNCH_REPORT}, and what "hooks" says of tool.call does not say, a sentence each, that ${LAUNCHER} runs a program only after your yes and that each run is reported to Dazzer as ${LAUNCH_REPORT}`);
+      }
+    }
   },
 });
