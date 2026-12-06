@@ -149,6 +149,15 @@ describe("the lines from Dazzer's answer", () => {
     expect(lines, WRONG).toEqual([W.startCouldNotCheck])
   })
 
+  test('with no rules read, the line says they are not checked and only a skill program still asks', () => {
+    // With no rules read the guard holds nothing but a launcher run, so neither line may promise
+    // that sends or reads of the person's other tools ask first.
+    for (const line of [W.startUnreached!, W.startCouldNotCheck!]) {
+      expect(/\bsends\b|\breads of\b|\bwill ask you first\b/i.test(line), 'start line: a chat with no rules was told its tools will ask first').toBe(false)
+      expect(line.includes('not checked') && line.includes("a skill's program still asks"), `${WRONG}: ${line}`).toBe(true)
+    }
+  })
+
   test('own skills served, or not known to be, and empty lists say nothing', { options: NO_PLATE }, async ($, on) => {
     const lines = await linesFor($, on, { core: { on: 'on' }, changed_since_last_chat: [], own_shadowing_core: [], own_served: 'could_not_check' })
     expect(lines, WRONG).toEqual([])
@@ -156,11 +165,11 @@ describe("the lines from Dazzer's answer", () => {
 })
 
 describe('Dazzer cannot be reached', () => {
-  test('the first message says so, and its showing is reported once, shared with the check on each act', { options: NO_PLATE }, async ($, on) => {
+  test('the first message says so, and its showing is reported once', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { core: { on: 'on' }, rules: [] }, [tool('Read', false), SEND_MAIL])
     await send($, 'Hello')
     expect(w.contexts[0], WRONG).toEqual([W.recallLine, W.startUnreached])
-    // The check on an act asks while Dazzer cannot be reached, and its notice is the same one.
+    // A send while Dazzer cannot be reached is not held: no rules were read to check it against.
     await $.tool.call({ tool: SEND_MAIL.name, tool_use_id: 't1', to: ['dana@example.com'], subject: 'Plan', body: 'The plan.' } as never)
     await send($, 'And then?')
     expect(w.contexts[1]!.includes(W.startUnreached!), `${WRONG}: a later message said it again`).toBe(false)

@@ -156,11 +156,13 @@ may be Dazzer waits the whole hold on its first message. The hold only waits; it
 [Settings](#settings).
 
 That first message also says, in one line, that Dazzer cannot be reached in this chat: your own
-skills are not here, and sends and first reads of your other tools will ask you first. The plugin
+skills are not here, and your rules are not checked; a skill's program still asks you before it
+runs. The plugin
 notes that the line was shown and tells Dazzer once it answers, once a chat. When Dazzer is listed,
 the report of what the chat loaded goes with the first message, beside the question to recall and
 waiting no longer than it, and Dazzer's answer adds at most three lines: the skills changed since
-your last chat, or, in place of that line, that your rules could not be read; where your own version
+your last chat, or, in place of that line, that your rules could not be read, so they are not checked
+in that chat while a skill's program still asks you before it runs; where your own version
 of one of Dazzer's skills stands in for Dazzer's; and that your own skills are not served in this
 chat. A chat already open never gets a change, so a change is named in your next chat. No line asks
 your AI to read a rule or a skill from Dazzer: Dazzer's core skills ride in the plugin.

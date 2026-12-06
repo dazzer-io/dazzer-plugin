@@ -17,11 +17,11 @@
   "launchMismatch": "This program is not the version Dazzer served; it was not run.",
   "launchNotPython": "Only Python programs run through the launcher in this release.",
   "launchNoPython": "Python is not installed; install it from python.org, then try again.",
-  "startUnreached": "[Dazzer] Dazzer cannot be reached in this chat: your own skills are not here, and sends and first reads of your other tools will ask you first.",
+  "startUnreached": "[Dazzer] Dazzer cannot be reached in this chat: your own skills are not here, and your rules are not checked; a skill's program still asks you before it runs.",
   "startChanged": "[Dazzer] Changed since your last chat: ${names}.",
   "startShadowing": "[Dazzer] Your own version stands in for Dazzer's here; use yours: ${names}.",
   "startNotServed": "[Dazzer] Your own skills are not served in this chat.",
-  "startCouldNotCheck": "[Dazzer] Your rules could not be read in this chat, so sends and reads of your other tools will ask you first.",
+  "startCouldNotCheck": "[Dazzer] Your rules could not be read in this chat, so they are not checked here; a skill's program still asks you before it runs.",
   "copilot": [
     "# Dazzer",
     "",

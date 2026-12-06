@@ -123,7 +123,7 @@ describe('the reminders module', () => {
   const CONNECT_START = '[Dazzer] Dazzer is not connected in this chat'
   /** A first message's line when Dazzer is not listed once its wait ends: source/words.json's startUnreached. */
   const START_UNREACHED =
-    '[Dazzer] Dazzer cannot be reached in this chat: your own skills are not here, and sends and first reads of your other tools will ask you first.'
+    "[Dazzer] Dazzer cannot be reached in this chat: your own skills are not here, and your rules are not checked; a skill's program still asks you before it runs."
   const SIGN_IN_START = '[Dazzer] Dazzer is added in this chat but not signed in'
   const ASKED = (text: string) => `What I and my team have recorded that applies to this message: ${text}`
 

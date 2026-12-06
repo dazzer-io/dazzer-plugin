@@ -18,7 +18,7 @@ import { oneLine } from './plate'
 
 /** When Dazzer is not listed once the first message's wait ends: source/words.json's startUnreached. */
 export const START_UNREACHED =
-  '[Dazzer] Dazzer cannot be reached in this chat: your own skills are not here, and sends and first reads of your other tools will ask you first.'
+  "[Dazzer] Dazzer cannot be reached in this chat: your own skills are not here, and your rules are not checked; a skill's program still asks you before it runs."
 /** The skills changed since the last chat: source/words.json's startChanged, the names in place of ${names}. */
 const START_CHANGED = '[Dazzer] Changed since your last chat: ${names}.'
 /** The person's own versions standing in for Dazzer's: source/words.json's startShadowing. */
@@ -26,7 +26,7 @@ const START_SHADOWING = "[Dazzer] Your own version stands in for Dazzer's here; 
 /** The person's own skills not served: source/words.json's startNotServed. */
 const START_NOT_SERVED = '[Dazzer] Your own skills are not served in this chat.'
 /** The rules could not be read: source/words.json's startCouldNotCheck. */
-const START_COULD_NOT_CHECK = '[Dazzer] Your rules could not be read in this chat, so sends and reads of your other tools will ask you first.'
+const START_COULD_NOT_CHECK = "[Dazzer] Your rules could not be read in this chat, so they are not checked here; a skill's program still asks you before it runs."
 
 /** One of the person's own skills this chat's connection was listed, as Dazzer's answer names it. */
 export type OwnWay = { name: string; key: string }
