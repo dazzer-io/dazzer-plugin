@@ -7,7 +7,7 @@
  * `<name>/SKILL.md` per rulebook skill and `digest.json` beside them: the pin, each skill's name, its
  * record and the SHA-256 of its bytes, and a SHA-256 over the pin and that list. That folder is
  * source/rulebook/; the generator copies each file to every destination below: the one plugin's
- * skills/ and the store copy's (store/<name>/skills/, D136).
+ * skills/ and each store copy's (store/dazzer/skills/ and store/claude/skills/, D136, D144).
  *
  * Refused here: a source or shipped skill whose bytes differ from the digest, a digest whose own
  * SHA-256 does not match what it lists, a skill folder in source/rulebook/ the digest does not name,
@@ -22,9 +22,9 @@ import { REPO_ROOT, readJson, rel, runGate, walk } from "./lib/gate.mjs";
 
 const SOURCE = join(REPO_ROOT, "source", "rulebook");
 const DIGEST = join(SOURCE, "digest.json");
-/** Every folder the generator copies the skills into: the one plugin's, and the store copy's. */
-const STORE = readJson(join(REPO_ROOT, "source", "manifest.json"))?.store?.plugin;
-const DESTINATIONS = [join(REPO_ROOT, "plugins", "dazzer", "skills"), ...(STORE ? [join(REPO_ROOT, "store", STORE, "skills")] : [])];
+/** Every folder the generator copies the skills into: the one plugin's, and each store copy's. */
+const STORES = Object.values(readJson(join(REPO_ROOT, "source", "manifest.json"))?.store?.folders ?? {});
+const DESTINATIONS = [join(REPO_ROOT, "plugins", "dazzer", "skills"), ...STORES.map((folder) => join(REPO_ROOT, folder, "skills"))];
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
