@@ -27,9 +27,11 @@
 // THE START OF A CHAT (hooks/start.tsx). The one report that does not wait: a chat's load goes with
 // its first message, beside the recall and bounded as it is, so the lines from Dazzer's answer join
 // that message: what changed since the last chat, or that the rules could not be read, the person's
-// own versions standing in for Dazzer's, and their own skills not served. A Dazzer not listed when
-// the wait ends gets one line saying Dazzer cannot be reached, and that showing is reported once
-// Dazzer answers, once a chat, shared with the check on each act.
+// own versions standing in for Dazzer's, and their own skills not served. A server offering recall
+// that may be Dazzer, listed but not yet confirmed when the wait ends, gets one line saying Dazzer is
+// not confirmed yet and is asked from the next message. Only with no such server does it get one line
+// saying Dazzer cannot be reached, in place of the line asking the AI to call recall, and that
+// showing is reported once Dazzer answers, once a chat, shared with the check on each act.
 //
 // THE CHECK ON EACH ACT (hooks/guard.tsx, hooks/act-kind.ts). Every tool call, a subagent's
 // included, is read for what it does and held at the strength the person's live computer rules
@@ -64,7 +66,7 @@ import { answersAQuestion, bareName, originOf, recallSkips, typedOpenOf } from '
 import type { Origin } from './prompt-origin'
 import { answerOf, BATCH_MOST, installedIdOf, provenanceOf, REPORT_TOOL, routeOf, sha256Hex, updatePathOf, withQueued } from './report'
 import type { LastChat, Provenance, Queue, ReportEvent, Unkeyed, UpdatePath } from './report'
-import { carriedOf, coreParts, ownWayOf, ownWaysOf, START_UNREACHED, startLines } from './start'
+import { carriedOf, coreParts, ownWayOf, ownWaysOf, START_UNCONFIRMED, START_UNREACHED, startLines } from './start'
 import type { OwnWay } from './start'
 import type { ServerFacts } from '../types'
 
@@ -209,6 +211,21 @@ function whyUnlisted(
   if (listed.some(one => kinOf(one, known, tools, engine) !== 'other')) return 'unready'
   if (engine.some(one => kinOf(spelled(one.name), known, tools, engine) !== 'other')) return 'unready'
   return servers === undefined ? 'unready' : 'absent'
+}
+
+/**
+ * Whether a server offering recall is listed that may be Dazzer and is not yet known to be: a
+ * terminal's `dazzer` before Claude Code describes its address. Its name alone never makes it Dazzer.
+ */
+function unconfirmedRecall(
+  tools: readonly ToolInfo[],
+  servers: readonly EngineServer[] | undefined,
+  known: Readonly<Record<string, ServerFacts>>,
+): boolean {
+  return tools.some(one => {
+    const parts = one.mcp ? serverOf(one.name) : undefined
+    return parts?.tool === 'recall' && kinOf(parts.server, known, tools, servers ?? []) === 'maybe'
+  })
 }
 
 /**
@@ -417,7 +434,9 @@ async function beside(
   if (server === undefined) {
     const line = await lineWithout($, tools, isFirst)
     const start = await starting
-    return { added: [line, ...start.lines], pickedUp: false, tools, sent: start.sent }
+    // Asked to call a recall it is told cannot be reached, the AI would get two lines at odds.
+    const lines = line === RECALL_LINE && start.lines.includes(START_UNREACHED) ? start.lines : [line, ...start.lines]
+    return { added: lines, pickedUp: false, tools, sent: start.sent }
   }
   const added: string[] = []
   if (wasCompacted && dazzerServers(tools, 'resume', await knownServers($)).includes(server)) {
@@ -433,13 +452,15 @@ async function beside(
 
 /**
  * A chat's start, on its first message: its load queued, and sent now when Dazzer can take it, with
- * the lines Dazzer's answer gives; with Dazzer not listed, the line saying it cannot be reached, its
- * showing queued once a chat. Whatever fails here, the message goes on with the lines it has.
+ * the lines Dazzer's answer gives; with a server offering recall that may be Dazzer listed but not yet
+ * confirmed, the line saying so, and nothing reported; with none, the line saying Dazzer cannot be
+ * reached, its showing queued once a chat. Whatever fails here, the message goes on with the lines it has.
  */
 async function startOfChat($: EngineInterface, server: string | undefined, tools: readonly ToolInfo[]): Promise<{ lines: string[]; sent: string[] }> {
   try {
     await queueLoad($)
     if (server === undefined) {
+      if (unconfirmedRecall(tools, await engineServers($), await knownServers($))) return { lines: [START_UNCONFIRMED], sent: [] }
       if (!(await read($, guardSaid)).includes(UNREACHED_NOTICE)) {
         await update($, guardSaid, (current): string[] => [...current, UNREACHED_NOTICE])
         await queueReport($, { kind: 'notice_shown', notice: 'dazzer_unreachable' })

@@ -5,8 +5,10 @@
 //
 // AT MOST THREE LINES, each only when Dazzer's answer says something: what changed since the last
 // chat, or, in its place, that the rules could not be read; the person's own versions standing in
-// for Dazzer's; and that the person's own skills are not served. When Dazzer cannot be reached at
-// all, the first message gets one line saying so instead. No line tells the AI to read a rule, a
+// for Dazzer's; and that the person's own skills are not served. When a server offering recall that
+// may be Dazzer is listed but not yet confirmed (a terminal's `dazzer` before Claude Code describes its
+// address), the first message gets one line saying Dazzer is not confirmed yet and is asked from the
+// next message; only with no such server does it get one line saying Dazzer cannot be reached. No line tells the AI to read a rule, a
 // method or a skill from Dazzer: the core's skills ride in the plugin (docs/decisions/0004).
 //
 // Every sentence here is written in source/words.json too; scripts/generate.mjs refuses this file
@@ -16,9 +18,15 @@ import { CORE_CARRIED } from './core-carried'
 import { coreOf } from './guard'
 import { oneLine } from './plate'
 
-/** When Dazzer is not listed once the first message's wait ends: source/words.json's startUnreached. */
+/** When no server offering recall that is or may be Dazzer is listed once the first message's wait ends: source/words.json's startUnreached. */
 export const START_UNREACHED =
   "[Dazzer] Dazzer cannot be reached in this chat: your own skills are not here, and your rules are not checked."
+/**
+ * When a server offering recall that may be Dazzer is listed and not yet confirmed as Dazzer once the
+ * first message's wait ends: source/words.json's startUnconfirmed.
+ */
+export const START_UNCONFIRMED =
+  '[Dazzer] Dazzer is not confirmed yet in this chat, so the plugin did not ask it about this message; it is asked from the next message once confirmed.'
 /** The skills changed since the last chat: source/words.json's startChanged, the names in place of ${names}. */
 const START_CHANGED = '[Dazzer] Changed since your last chat: ${names}.'
 /** The person's own versions standing in for Dazzer's: source/words.json's startShadowing. */

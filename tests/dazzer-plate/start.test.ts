@@ -1,7 +1,8 @@
 // What a chat's first message says from the start (hooks/start.tsx, registered from hooks/recall.tsx):
 // the report of the chat's load goes with the first message, and the lines from Dazzer's answer join
-// that message; a Dazzer not listed once the wait ends gets one line saying it cannot be reached, its
-// showing reported once Dazzer answers; and an open of one of the person's own skills Dazzer served
+// that message; a server offering recall that may be Dazzer, listed but not yet confirmed once the
+// wait ends, gets one line saying Dazzer is not confirmed yet and nothing reported; with no such
+// server, one line saying it cannot be reached, its showing reported once Dazzer answers; and an open of one of the person's own skills Dazzer served
 // is reported with its chat and no version.
 //
 // RUN FROM A COPY, as plate.test.ts says: scripts/baseline.mjs puts this file in the tests/ folder
@@ -179,10 +180,11 @@ describe("the lines from Dazzer's answer", () => {
 })
 
 describe('Dazzer cannot be reached', () => {
-  test('the first message says so, and its showing is reported once', { options: NO_PLATE }, async ($, on) => {
+  test('with no server offering recall, the first message says so, and its showing is reported once', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { core: { on: 'on' }, rules: [] }, [tool('Read', false), SEND_MAIL])
     await send($, 'Hello')
-    expect(w.contexts[0], WRONG).toEqual([W.recallLine, W.startUnreached])
+    // Alone: beside it, the line asking the AI to call recall would say the opposite.
+    expect(w.contexts[0], `${WRONG}: ${JSON.stringify(w.contexts[0])}`).toEqual([W.startUnreached])
     // A send while Dazzer cannot be reached is not held: no rules were read to check it against.
     await $.tool.call({ tool: SEND_MAIL.name, tool_use_id: 't1', to: ['dana@example.com'], subject: 'Plan', body: 'The plan.' } as never)
     await send($, 'And then?')
@@ -196,6 +198,39 @@ describe('Dazzer cannot be reached', () => {
     expect(kinds[0], WRONG).toBe('chat_loaded')
     expect(kinds.filter(kind => kind === 'notice_shown'), `${WRONG}: the notice was not reported once`).toHaveLength(1)
     expect(reported(w).find(one => one.kind === 'notice_shown'), WRONG).toMatchObject({ notice: 'dazzer_unreachable', session_hash: CHAT_HASH })
+  })
+})
+
+describe('Dazzer not yet confirmed', () => {
+  /** What the proof says when a Dazzer still waiting for its description was told unreachable. */
+  const UNCONFIRMED = 'unconfirmed start: a Dazzer not yet confirmed was called unreachable'
+  /** Dazzer added in a terminal: named dazzer, its address described only after the first message is handled. */
+  const TERMINAL = [tool('Read', false), tool('mcp__dazzer__recall'), tool('mcp__dazzer__computer_report')]
+
+  test('the first message is told Dazzer is not confirmed yet, nothing is reported unreachable, and the load goes once it is', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { core: { on: 'on' }, rules: [] }, TERMINAL)
+    on('tool.describe', ($, e) => ({ description: e.description }))
+    await send($, 'Hello')
+    const first = JSON.stringify(w.contexts[0])
+    expect(w.contexts[0]!.includes(W.startUnreached!), `${UNCONFIRMED}: ${first}`).toBe(false)
+    expect(w.contexts[0], `${UNCONFIRMED}: ${first}`).toEqual([W.recallLine, W.startUnconfirmed])
+    // Its name alone never makes it Dazzer: nothing is sent before its address is described.
+    expect(w.calls, `${WRONG}: a server only named dazzer was sent something`).toEqual([])
+
+    for (const name of ['recall', 'computer_report']) {
+      await $.tool.describe({
+        tool: `mcp__dazzer__${name}`,
+        description: name,
+        provider: { plugin: 'mcp:dazzer', tier: 'user' },
+        mcpServer: { type: 'http', origin: 'https://graph.dazzer.io' },
+      } as never)
+    }
+    await send($, 'And then?')
+    await settle(w)
+    expect(w.contexts[1], `${WRONG}: the confirmed Dazzer was not asked`).toEqual([RECALLED])
+    const kinds = reported(w).map(one => one.kind)
+    expect(kinds.includes('notice_shown'), `${UNCONFIRMED}: ${JSON.stringify(kinds)}`).toBe(false)
+    expect(kinds, `${WRONG}: the load did not go once Dazzer was confirmed`).toContain('chat_loaded')
   })
 })
 
