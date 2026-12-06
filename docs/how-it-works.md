@@ -195,15 +195,21 @@ chat. A chat already open never gets a change, so a change is named in your next
 your AI to read a rule or a skill from Dazzer: Dazzer's core skills ride in the plugin.
 
 When Dazzer's answer says your memory uses Dazzer's core and hands over your own saved corrections,
-the first message also carries them under the heading `Your corrections:`, one to a line, each with
-its name and summary as Dazzer handed it over and in its order: Dazzer chooses and sizes the list,
-and the plugin trims nothing, adds nothing of Dazzer's own to them and tells your AI nothing about
-them. Only line breaks and hidden or direction characters are taken out, so each stays on its own
-line; one with no name is its summary alone, and one with no summary is left out. With none, from a
+the first message also carries them under the heading `Your corrections:`, one to a line, each after
+a fixed `- ` and with its name and summary as Dazzer handed it over and in its order: Dazzer chooses
+and sizes the list, and the plugin trims nothing, adds no other words of Dazzer's to them and tells
+your AI nothing about them. The `- ` means no word handed over starts a line, where the plugin's own
+words go. Line breaks and other control characters become spaces, so each stays on its own line;
+direction controls (U+202A-U+202E, U+2066-U+2069) and marks (U+200E, U+200F, U+061C), zero-width
+characters (U+200B-U+200D, U+2060, U+FEFF), the soft hyphen (U+00AD), hidden tag characters and
+supplementary variation selectors (U+E0000-U+E007F, U+E0100-U+E01EF) are taken out; a backtick
+becomes an apostrophe, and half of a broken character the replacement character (U+FFFD). Nothing
+else changes. One with no name is its summary alone, and one with no summary is left out. With none, from a
 Dazzer that hands over none, or from an answer that does not say your memory uses the core, nothing
 is added. When that answer comes only after the first message, the next message that finds Dazzer
 carries them, once. A later message carries them again only after compaction, with the first
-message that finds Dazzer.
+message that finds Dazzer, and only while Dazzer's latest answer still says your memory uses the
+core: a later answer saying it is off, or that it could not be checked, clears them.
 
 ### A chat an agent starts
 

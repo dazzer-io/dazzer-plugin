@@ -98,16 +98,17 @@ export function correctionsOf(blocks: readonly string[]): Correction[] | undefin
 
 /**
  * The corrections as the AI reads them: the heading, then each one's name and summary on its own
- * line, its spaces kept; a correction with no name is its summary alone, one with no summary is
- * left out, and nothing comes when none is left.
+ * line after "- ", its spaces kept; a correction with no name is its summary alone, one with no
+ * summary is left out, and nothing comes when none is left.
  */
 export function correctionLines(corrections: readonly Correction[]): string[] {
-  // Neutralised, so no words handed over start a line of their own that reads as the plugin's.
+  // Every line starts with the fixed "- ", so no word handed over, "[Dazzer]" included, starts a
+  // line where the plugin's own words go; the plain pass keeps each on the line it was put on.
   const lines = corrections.flatMap(one => {
     const summary = plain(one.summary)
     const name = plain(one.name ?? '')
     if (summary.trim() === '') return []
-    return [name.trim() === '' ? summary : `${name}: ${summary}`]
+    return [`- ${name.trim() === '' ? summary : `${name}: ${summary}`}`]
   })
   return lines.length === 0 ? [] : [[START_CORRECTIONS, ...lines].join('\n')]
 }

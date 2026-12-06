@@ -507,7 +507,7 @@ const startedAt = atom({ plugin: 'dazzer', key: 'startedAt' } as const, null as 
 const ownWays = atom({ plugin: 'dazzer', key: 'ownWays' } as const, [] as OwnWay[])
 /** The programs of the person's own skills, at the versions this chat was given, from Dazzer's last answer. */
 const programs = atom({ plugin: 'dazzer', key: 'programs' } as const, [] as Program[])
-/** The person's own corrections Dazzer handed over in its answer to this chat's load, when it says the memory is on the core. */
+/** The person's own corrections Dazzer handed over in its answer to this chat's load, when it says the memory is on the core; emptied by any later answer saying it is not. */
 const corrections = atom({ plugin: 'dazzer', key: 'corrections' } as const, [] as Correction[])
 /** Whether the corrections have gone with a message in this chat; a compaction brings them again whatever this says. */
 const correctionsShown = atom({ plugin: 'dazzer', key: 'correctionsShown' } as const, false as boolean)
@@ -717,9 +717,11 @@ async function keepRules($: EngineInterface, blocks: string[], loaded: boolean):
   if (listed !== undefined || loaded) await update($, programs, (): Program[] => listed ?? [])
   const ways = ownWaysOf(blocks)
   if (ways !== undefined || loaded) await update($, ownWays, (): OwnWay[] => ways ?? [])
-  // Corrections are the core's: an answer that does not say the memory is on it hands over none.
+  // Corrections are the core's: an answer that does not say the memory is on it hands over none,
+  // and any answer saying it is off or could not be checked clears those kept, so a compaction
+  // never brings them back.
   const handed = core?.on === 'on' ? correctionsOf(blocks) : undefined
-  if (handed !== undefined || loaded) await update($, corrections, (): Correction[] => handed ?? [])
+  if (handed !== undefined || loaded || (core !== undefined && core.on !== 'on')) await update($, corrections, (): Correction[] => handed ?? [])
 }
 
 /**

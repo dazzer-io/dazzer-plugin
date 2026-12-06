@@ -19,5 +19,9 @@ function neutral(value: string): string {
 /** Someone else's words on one line: neutralised, every run of spaces one space, trimmed. */
 export const oneLine = (value: string) => neutral(value).replace(/\s+/g, ' ').trim()
 
-/** Someone else's words kept on the line they are put on, their spaces as they are: neutralised only. */
-export const plain = neutral
+/**
+ * Someone else's words kept on the line they are put on, their spaces as they are: neutralised, and
+ * zero-width characters, the soft hyphen and direction marks taken out too, so nothing unseen rides
+ * in words handed over as the person's. The board's own pass stays as it is.
+ */
+export const plain = (value: string) => neutral(value).replace(/[\u{200b}-\u{200f}\u{2060}\u{feff}\u{ad}\u{61c}]/gu, '')
