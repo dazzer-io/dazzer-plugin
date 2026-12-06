@@ -30,9 +30,10 @@
 // THE START OF A CHAT (hooks/start.tsx). The one report that does not wait: a chat's load goes with
 // its first message, beside the recall and bounded as it is, so the lines from Dazzer's answer join
 // that message: what changed since the last chat, or that the rules could not be read, the person's
-// own versions standing in for Dazzer's, and their own skills not served. A server offering recall
-// that may be Dazzer, listed but not yet confirmed when the wait ends, gets one line saying Dazzer is
-// not confirmed yet and is asked from the next message. Only with no such server does it get one line
+// own versions standing in for Dazzer's, their own skills not served, and their own corrections
+// Dazzer handed over, which come again with the first message after a compaction that finds Dazzer.
+// A server offering recall that may be Dazzer, listed but not yet confirmed when the wait ends, gets
+// one line saying Dazzer is not confirmed yet and is asked from the next message. Only with no such server does it get one line
 // saying Dazzer cannot be reached, in place of the line asking the AI to call recall, and that
 // showing is reported once Dazzer answers, once a chat, shared with the check on each act.
 //
@@ -69,8 +70,8 @@ import { answersAQuestion, bareName, originOf, recallSkips, typedOpenOf } from '
 import type { Origin } from './prompt-origin'
 import { answerOf, BATCH_MOST, installedIdOf, provenanceOf, QUEUE_MOST, REPORT_TOOL, routeOf, sha256Hex, updatePathOf, withQueued } from './report'
 import type { LastChat, Provenance, Queue, ReportEvent, Unkeyed, UpdatePath } from './report'
-import { carriedOf, coreParts, ownWayOf, ownWaysOf, START_UNCONFIRMED, START_UNREACHED, startLines } from './start'
-import type { OwnWay } from './start'
+import { carriedOf, coreParts, correctionLines, correctionsOf, ownWayOf, ownWaysOf, START_UNCONFIRMED, START_UNREACHED, startLines } from './start'
+import type { Correction, OwnWay } from './start'
 import type { ServerFacts } from '../types'
 
 /** What Dazzer is asked with each message: source/words.json's recallHook, the message in place of ${prompt}. */
@@ -442,6 +443,9 @@ async function beside(
   const query = RECALL_HOOK.replace('${prompt}', () => text)
   const answer = await askDazzer($, server, 'recall', { query, view: 'answer', limit: 10, reply_as: 'text' })
   added.push(answer ?? RECALL_LINE)
+  // A compaction drops the first message's lines, so the person's corrections come again; the first
+  // message itself has them from its own start.
+  if (wasCompacted && !isFirst) added.push(...correctionLines(await read($, corrections)))
   const start = await starting
   return { added: [...added, ...start.lines], pickedUp: true, tools, sent: start.sent }
 }
@@ -475,7 +479,8 @@ async function startOfChat(
     const load = (await read($, reports)).events.filter(one => one.kind === 'chat_loaded')
     if (reporter === undefined || load.length === 0) return { lines: [], sent: [] }
     const answered = await sendBatch($, reporter, load)
-    return { lines: answered === undefined ? [] : startLines(answered.blocks), sent: load.map(one => one.event_key) }
+    const lines = answered === undefined ? [] : [...startLines(answered.blocks), ...correctionLines(correctionsOf(answered.blocks) ?? [])]
+    return { lines, sent: load.map(one => one.event_key) }
   } catch {
     return { lines: [], sent: [] }
   }
@@ -496,6 +501,8 @@ const startedAt = atom({ plugin: 'dazzer', key: 'startedAt' } as const, null as 
 const ownWays = atom({ plugin: 'dazzer', key: 'ownWays' } as const, [] as OwnWay[])
 /** The programs of the person's own skills, at the versions this chat was given, from Dazzer's last answer. */
 const programs = atom({ plugin: 'dazzer', key: 'programs' } as const, [] as Program[])
+/** The person's own corrections Dazzer handed over in its answer to this chat's load, for the first message after a compaction. */
+const corrections = atom({ plugin: 'dazzer', key: 'corrections' } as const, [] as Correction[])
 
 /** The store's record of the last chat on this computer, kept apart per provenance. */
 const LAST_CHAT = 'last_chat'
@@ -515,7 +522,7 @@ type Unconfirmed = { server: string; load: string[] | null; gone: ReportEvent[] 
 const unconfirmed = atom({ plugin: 'dazzer', key: 'unconfirmed' } as const, null as Unconfirmed | null)
 
 /** A fingerprint of one server's tools as listed: each tool's name and description. */
-async function toolsPrintOf(server: string, tools: readonly ToolInfo[]): Promise<string> {
+export async function toolsPrintOf(server: string, tools: readonly ToolInfo[]): Promise<string> {
   const own = tools.flatMap(one => (one.mcp && serverOf(one.name)?.server === server ? [`${one.name}\n${one.description}`] : []))
   return sha256Hex(JSON.stringify(own.sort()))
 }
@@ -692,7 +699,7 @@ async function sendBatch($: EngineInterface, reporter: string, batch: ReportEven
   return { blocks, more: !answer.notRecorded && answer.done.size > 0 }
 }
 
-/** Keeps what Dazzer's answer says for the chat: whether the memory is on the core, its live rules, the programs served and the person's own skills. */
+/** Keeps what Dazzer's answer says for the chat: whether the memory is on the core, its live rules, the programs served, the person's own skills and their corrections. */
 async function keepRules($: EngineInterface, blocks: string[], loaded: boolean): Promise<void> {
   // The reply to a chat's load says whether the memory is on the core and its live rules; a
   // Dazzer that answers a load and says nothing of a core predates it, and holds nothing here.
@@ -702,6 +709,8 @@ async function keepRules($: EngineInterface, blocks: string[], loaded: boolean):
   if (listed !== undefined || loaded) await update($, programs, (): Program[] => listed ?? [])
   const ways = ownWaysOf(blocks)
   if (ways !== undefined || loaded) await update($, ownWays, (): OwnWay[] => ways ?? [])
+  const handed = correctionsOf(blocks)
+  if (handed !== undefined || loaded) await update($, corrections, (): Correction[] => handed ?? [])
 }
 
 /**
@@ -717,9 +726,18 @@ async function settleUnconfirmed($: EngineInterface, tools: readonly ToolInfo[],
   if (kinOf(held.server, known, tools) === 'dazzer') {
     if (held.load !== null) await keepRules($, held.load, true)
   } else if (confirmed || reporter !== held.server) {
-    await update($, reports, (queue): Queue => ({ ...queue, events: [...held.gone, ...queue.events].slice(-QUEUE_MOST) }))
+    // What was put back goes ahead of the rest and is kept ahead of it past QUEUE_MOST; the rest's
+    // oldest goes, uncounted, as withQueued lets the oldest go.
+    await update($, reports, (queue): Queue => ({ ...queue, events: [...held.gone, ...queue.events.slice(Math.max(0, queue.events.length - (QUEUE_MOST - held.gone.length)))] }))
   } else return
-  await update($, unconfirmed, () => null)
+  // Read again, not cleared: an answer that landed meanwhile stays to be settled.
+  await update($, unconfirmed, (now): Unconfirmed | null => {
+    if (now === null) return null
+    const settled = new Set(held.gone.map(one => one.event_key))
+    const gone = now.gone.filter(one => !settled.has(one.event_key))
+    const load = JSON.stringify(now.load) === JSON.stringify(held.load) ? null : now.load
+    return gone.length === 0 && load === null ? null : { ...now, load, gone }
+  })
 }
 
 /**

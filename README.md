@@ -95,8 +95,10 @@ More checks, every other tool, updates and removal: [docs/install.md](docs/insta
   message and, after compaction, the chat's saved progress, or, with no Dazzer connection in the
   chat, one line saying how you connect it; elsewhere, short notes that start with `[Dazzer]`. A new
   Claude Code chat's first message waits a moment for the connector, at most the time set in
-  `/config`. A note starting `Dazzer checkpoint` asks it to save what was decided; in Claude Code
-  it carries a label for the chat, made from the id your tool already gives it.
+  `/config`; when your memory uses Dazzer's core, that message may also carry your own saved
+  corrections, handed over by Dazzer under `Your corrections:`, and nothing else. A note starting
+  `Dazzer checkpoint` asks it to save what was decided; in Claude Code it carries a label for the
+  chat, made from the id your tool already gives it.
 - **Over the network:** what your AI looks up in or saves to your Brain goes to Dazzer's servers.
   In Claude Code the plugin itself sends your message to Dazzer before each message, asking what
   applies to it, and the chat's id after compaction, both through your Dazzer connection and only

@@ -194,6 +194,13 @@ of one of Dazzer's skills stands in for Dazzer's; and that your own skills are n
 chat. A chat already open never gets a change, so a change is named in your next chat. No line asks
 your AI to read a rule or a skill from Dazzer: Dazzer's core skills ride in the plugin.
 
+When your memory uses Dazzer's core and Dazzer's answer hands over your own saved corrections, the
+first message also carries them under the heading `Your corrections:`, one to a line, each with its
+name and summary exactly as Dazzer handed it over and in its order, and nothing else: Dazzer chooses
+and sizes the list, and the plugin trims and adds nothing and tells your AI nothing about them. With
+none, or from a Dazzer that hands over none, nothing is added. A later message carries them again
+only after compaction, with the first message that finds Dazzer.
+
 ### A chat an agent starts
 
 Claude Code describes a chat's connections only after its first message is handled, and a chat an
@@ -211,8 +218,9 @@ nothing your AI reads changes.
 
 In full: a listed connection with the kept name, offering `computer_report`, whose tools give the
 same fingerprint, gets every report the chat queues (what it loaded, skills opened, the check's
-verdicts, launcher runs) from the timer after each message, for as long as Claude Code has described
-neither that name nor any Dazzer connection that takes reports or offers `recall`. So no message
+verdicts, launcher runs) from the timer after each message, for as long as Claude Code has not
+described that name, and no Dazzer connection that takes reports or offers `recall` is described or
+listed. So no message
 waits longer than it would without it. What Dazzer answers through it, about your rules, the
 programs it served and your own skills, is kept aside, only its latest answer to the chat's load,
 and becomes the chat's once Claude Code describes that connection as Dazzer: the check on your AI's
@@ -245,7 +253,8 @@ a plugin nothing about how long the chat has grown, so there the prompt never ru
 
 Your AI saves its progress in a chat as it goes. After compaction it is put back on track. In Claude
 Code the module asks Dazzer for the chat's saved progress itself, by the chat's id, when Dazzer lists
-`resume`, once, with the next message you send that finds Dazzer listed, and adds the answer to it;
+`resume`, once, with the next message you send that finds Dazzer listed, and adds the answer to it,
+with your own corrections Dazzer handed over at the chat's start;
 until one does, it keeps the compaction in mind rather than dropping it. Once Dazzer is found it
 asks only that once, whatever Dazzer answers; a compaction that lands while that message is handled
 is kept for the next. Where an organization manages Claude
