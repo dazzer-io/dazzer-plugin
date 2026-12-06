@@ -16,12 +16,16 @@
     {
       "url": "https://claude.com/docs/plugins/submit.md",
       "on": "2026-12-01"
+    },
+    {
+      "url": "https://dazzer.io/privacy",
+      "on": "2026-12-05"
     }
   ],
   "owner": {
     "id": "account",
     "label": "Claude account the listings sit on",
-    "owner": "Are you signed in to the portal on the company Claude account D96 names, not a personal one? The address is not written here because this repository is public."
+    "owner": "Are you signed in to the portal on the company Claude account the listings belong to, not a personal one? The address is not written here because this repository is public."
   },
   "beforeYouSubmit": [
     {
@@ -104,12 +108,14 @@
             {
               "id": "privacyWording",
               "label": "What the privacy page says about the connection",
-              "owner": "https://dazzer.io/privacy does not yet mention AI apps or the connection. What should it say about what an AI app sends to Dazzer, what Dazzer keeps, for how long, and who it is shared with?"
+              "value": "You choose which AI apps, assistants or agents to connect to Dazzer. A connected tool sends Dazzer what it asks Dazzer to find or save, and receives our answer. If you use the Dazzer plugin in Claude Code, the plugin also sends Dazzer each message you write, before your AI answers it, to ask what Dazzer knows that applies, and, after Claude Code shortens a long chat, that chat’s id, so your AI can pick up where it stood. It sends these only through your own Dazzer connection, signed in as you, and nothing to any other connection. Each such message is handled as a search, so the search-learning rule below applies to it. Beyond these messages, Dazzer does not read the tool’s chat history, its own memory or your other files. What the tool and its model provider do with your conversation is governed by their own terms, not by this policy. Disconnecting a tool stops it from reaching Dazzer. What it already saved stays in Dazzer until you delete it.",
+              "source": "the live privacy page, https://dazzer.io/privacy, its section \"AI apps and tools you connect\", quoted as read on 5 Dec 2026"
             },
             {
               "id": "support",
               "label": "Support contact",
-              "owner": "Which email address or page do people use to get help with Dazzer?"
+              "value": "support@dazzer.io",
+              "source": "the contact address the live privacy page, https://dazzer.io/privacy, gives"
             },
             {
               "id": "icon",
@@ -346,7 +352,6 @@
   "tools": {
     "wording": {
       "repository": "the server's repository",
-      "path": "packages/graph/src/mcp/tool-wording.ts",
       "customerToolsEndAt": "// ── Ours, not a customer's"
     },
     "customer": [
@@ -485,6 +490,10 @@
       {
         "name": "how_a_run_went",
         "title": "Report how a run went"
+      },
+      {
+        "name": "computer_report",
+        "title": "Report what the computer saw"
       },
       {
         "name": "ability_numbers",

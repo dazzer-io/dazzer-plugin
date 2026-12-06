@@ -17,8 +17,8 @@
     {
       "name": "dazzer",
       "displayName": "Dazzer",
-      "description": "Dazzer's rules and reminders for your AI. It adds no connection of its own: it works through the one Dazzer connection you add, the connector on your Claude account or Dazzer by its address in your tool. In Claude Code, before each message it asks Dazzer what applies, sending your message to Dazzer; it reminds the AI to save what settles and restores its place after a reset. Adds Dazzer's rules for using it as skills.",
-      "listing": "Dazzer's rules as skills and, in Claude Code, reminders that ask Dazzer what applies before each message (sending your message to Dazzer), prompt a save, and restore the AI's place after a reset. Uses the Dazzer connector on your Claude account; adds no connection of its own.",
+      "description": "Dazzer's rules and reminders for your AI. It adds no connection of its own: it works through the one Dazzer connection you add, the connector on your Claude account or Dazzer by its address in your tool. In Claude Code, before each message it asks Dazzer what applies, sending your message to Dazzer; it reminds the AI to save what settles and restores its place after a reset. Adds Dazzer's rules for using it as skills, and Dazzer's core skills, kept in Dazzer and updated with the plugin.",
+      "listing": "Dazzer's rules as skills and, in Claude Code, reminders that ask Dazzer what applies before each message (sending your message to Dazzer), prompt a save, and restore the AI's place after a reset. Also carries Dazzer's core skills, kept in Dazzer and updated with the plugin. Uses the Dazzer connector on your Claude account; adds no connection of its own.",
       "keywords": ["memory", "knowledge", "brain", "mcp"],
       "carries": "rules and reminders",
       "startupHold": {
@@ -87,12 +87,12 @@
     {
       "name": "dazzer-connect",
       "on": "2026-12-02",
-      "why": "A second connection to Dazzer beside the account connector (D113, D114): Claude users add the Dazzer connector on their Claude account, and every other tool adds Dazzer by its address in the tool itself."
+      "why": "A second connection to Dazzer beside the account connector (docs/decisions/0003): Claude users add the Dazzer connector on their Claude account, and every other tool adds Dazzer by its address in the tool itself."
     },
     {
       "name": "dazzer-plate",
       "on": "2026-12-02",
-      "why": "The plate pane folded into the dazzer plugin (D113): one plugin per person."
+      "why": "The plate pane folded into the dazzer plugin (docs/decisions/0003): one plugin per person."
     }
   ]
 }

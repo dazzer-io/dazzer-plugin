@@ -25,8 +25,9 @@ no terminal:
   adding it is your one sign-in.
 - **The Dazzer plugin**, added on the same account. It carries Dazzer's rules as skills, and in
   Claude Code it asks Dazzer what applies before each message, prompts your AI to save what
-  settles, and puts it back on track after a long chat is compacted. It carries no connection of
-  its own: it uses the one you added.
+  settles, and puts it back on track after a long chat is compacted. It also carries Dazzer's core
+  skills, kept in Dazzer and updated with the plugin. It carries no connection of its own: it uses
+  the one you added.
 
 **Every other tool** takes the same plugin from this repository, and adds Dazzer by its address,
 `https://graph.dazzer.io/mcp`, in the tool itself: one step, in that tool's own words. No plugin
@@ -100,7 +101,8 @@ lines, Claude Code turns automatic updates off by default for a marketplace like
 keep the version you installed until you update. To turn them on, type `/plugin`, go to
 **Marketplaces**, choose **dazzer**, and select **Enable auto-update**. An admin can turn them on for
 everyone by setting `"autoUpdate": true` on the `dazzer` entry of `extraKnownMarketplaces` in managed
-settings.
+settings. Dazzer's core skills come with the plugin, so a change to them reaches you with a plugin
+update: with automatic updates off, you keep the core skills of the version you installed.
 
 To update by hand instead, type the lines below into a terminal, not into Claude Code, in this
 order, then restart Claude Code:

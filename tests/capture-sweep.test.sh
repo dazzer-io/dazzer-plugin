@@ -308,7 +308,7 @@ case_run "envelope:with-next-message-names-the-chats-own-place" fire "$(payload 
 
 # The words a checkpoint ends on when nothing settled: the model just carries on, and nothing
 # is hidden. They replace "THIS CHECKPOINT IS INVISIBLE: do not mention it", which Anthropic's
-# directory policy 2.G refuses as a hidden instruction (D112, D121), and "there is nothing to
+# directory policy 2.G refuses as a hidden instruction, and "there is nothing to
 # do", which invites the model to tell the person it saved nothing; both old wordings are
 # forbidden here, so neither can come back.
 EXPECT_ENVELOPE='If nothing settled, just carry on.' FORBID_ENVELOPE='INVISIBLE'
@@ -317,7 +317,7 @@ EXPECT_ENVELOPE='If nothing settled, just carry on.' FORBID_ENVELOPE='nothing to
 case_run "the-checkpoint-that-saved-nothing-just-carries-on" fire "$(payload e3e "$BIG")" DAZZER_TOOL=claude-code
 
 # The checkpoint says plainly what it is and asks the model to say what it saved: nothing in
-# it is hidden from the person (D112, D121).
+# it is hidden from the person.
 EXPECT_ENVELOPE='a reminder from the Dazzer plugin this person installed' FORBID_ENVELOPE='do not mention'
 case_run "the-checkpoint-says-what-it-is" fire "$(payload e3c "$BIG")" DAZZER_TOOL=claude-code
 EXPECT_ENVELOPE='tell them briefly what you saved' FORBID_ENVELOPE='and nothing else'
