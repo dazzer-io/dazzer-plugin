@@ -341,6 +341,12 @@ const PLANTS = [
   ["the open store README under the word floor", `${STORE_OPEN}/README.md`, GONE, "a store listing needs a README of at least 40", STORE_COPY],
   ["Anthropic's layout with no icon file", STORE_ICON_FILE, GONE, "Anthropic's layout has no icon file", STORE_COPY],
   ["Anthropic's layout naming no icon", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, jsonDoc((doc) => ("icon" in doc ? void delete doc.icon : false)), "Anthropic's layout names no icon", STORE_COPY],
+  ["Anthropic's layout with no privacy policy link", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, jsonDoc((doc) => ("privacyPolicyUrl" in doc ? void delete doc.privacyPolicyUrl : false)), "Anthropic's layout gives no https privacy policy link", STORE_COPY],
+  ["Anthropic's layout with a plain http privacy policy link", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, swap('"privacyPolicyUrl": "https://', '"privacyPolicyUrl": "http://'), "Anthropic's layout gives no https privacy policy link", STORE_COPY],
+  ["OpenAI's listing with no logo", `${STORE_OPEN}/plugin.json`, jsonDoc((doc) => { const ui = doc.extensions?.["com.openai"]?.interface; return ui && "logo" in ui ? void delete ui.logo : false; }), "OpenAI's listing has no logo", STORE_COPY],
+  ["OpenAI's listing with an empty composer icon", `${STORE_OPEN}/plugin.json`, jsonDoc((doc) => { const ui = doc.extensions?.["com.openai"]?.interface; return ui && "composerIcon" in ui ? void (ui.composerIcon = " ") : false; }), "OpenAI's listing has no composerIcon", STORE_COPY],
+  ["OpenAI's listing with no privacy policy link", `${STORE_OPEN}/plugin.json`, jsonDoc((doc) => { const ui = doc.extensions?.["com.openai"]?.interface; return ui && "privacyPolicyURL" in ui ? void delete ui.privacyPolicyURL : false; }), "OpenAI's listing has no privacyPolicyURL", STORE_COPY],
+  ["the main Claude icon missing", CLAUDE_ICON_FILE, GONE, `${CLAUDE_ICON_FILE} is missing: it is one of Dazzer's logo files`],
   ["Anthropic's store copy offered in the Claude store", MARKET, jsonDoc((doc) => (Array.isArray(doc.plugins) ? void doc.plugins.push({ name: "dazzer-store", source: `./${STORE_CLAUDE}`, description: "x" }) : false)), "is offered in the Claude store", STORE_COPY],
   ["the open store copy offered in the Claude store", MARKET, jsonDoc((doc) => (Array.isArray(doc.plugins) ? void doc.plugins.push({ name: "dazzer-open", source: `./${STORE_OPEN}`, description: "x" }) : false)), "is offered in the Claude store", STORE_COPY],
   ["no store folders in the manifest", "source/manifest.json", jsonDoc((doc) => (doc.store?.folders ? void delete doc.store.folders : false)), "names no store folders", STORE_COPY],
@@ -890,8 +896,11 @@ emit(
   storeShape([...BASE_KEYS, "icon", "privacyPolicyUrl"], STORE_CLAUDE),
 );
 emit(`${STORE_CLAUDE}/.mcp.json`, json({ mcpServers: { [manifest.connection.name]: { type: "http", url: manifest.connection.url } } }), storeShape(["mcpServers"], STORE_CLAUDE));
-files.set(`${STORE_OPEN}/assets/logo.png`, readFileSync(join(ROOT, CLAUDE_ICON_FILE)));
-files.set(STORE_ICON_FILE, readFileSync(join(ROOT, CLAUDE_ICON_FILE)));
+// With the main icon gone, the logo-file check below says so plainly instead of a read crashing here.
+if (existsSync(join(ROOT, CLAUDE_ICON_FILE))) {
+  files.set(`${STORE_OPEN}/assets/logo.png`, readFileSync(join(ROOT, CLAUDE_ICON_FILE)));
+  files.set(STORE_ICON_FILE, readFileSync(join(ROOT, CLAUDE_ICON_FILE)));
+}
 const storeReadme = `${words.storeReadme
   .join("\n")
   .replace("${server}", () => manifest.connection.url)

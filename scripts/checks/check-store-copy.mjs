@@ -14,8 +14,10 @@
  * refusal for store/claude only, here, and store/dazzer never gains them.
  *
  * Both copies agree on name, version and Dazzer's one server, each carries a licence and a README of
- * at least 40 words, and neither is ever offered in the Claude store, where a plugin's own server
- * outranks the account's Dazzer connector and asks for a second sign-in (docs/decisions/0003).
+ * at least 40 words, each manifest carries the listing fields its directory reads (store/claude an
+ * https privacyPolicyUrl, store/dazzer OpenAI's logo, composerIcon and https privacyPolicyURL), and
+ * neither is ever offered in the Claude store, where a plugin's own server outranks the account's
+ * Dazzer connector and asks for a second sign-in (docs/decisions/0003).
  *
  * Held elsewhere, not here: their skills are the rulebook's bytes (check-rulebook-copy.mjs), and every
  * file in them is one the generator writes (node scripts/generate.mjs --check).
@@ -35,11 +37,13 @@ const proseWords = (text) => text.replace(/```[\s\S]*?```/g, " ").split(/\s+/).f
 const README_WORDS = 40;
 /** Anthropic's listing icon, as .claude-plugin/plugin.json names it. */
 const ICON = "./.claude-plugin/icon.png";
+/** A privacy policy link the directories take: an https address. */
+const HTTPS = /^https:\/\/\S+$/;
 
 runGate({
   id: "store-copy",
   purpose: "The store copies carry no reminders today, each holds its layout with Dazzer's one server, and neither is in the Claude store.",
-  rule: "store/dazzer holds plugin.json and mcp.json, store/claude holds .claude-plugin/plugin.json, its icon and .mcp.json, both name the same plugin, version and one Dazzer server, neither holds a hook or script, and .claude-plugin/marketplace.json offers neither",
+  rule: "store/dazzer holds plugin.json and mcp.json, store/claude holds .claude-plugin/plugin.json, its icon and .mcp.json, both name the same plugin, version and one Dazzer server, each names its directory's listing icon and https privacy link, neither holds a hook or script, and .claude-plugin/marketplace.json offers neither",
   assert(findings) {
     const manifest = readJson(join(REPO_ROOT, "source", "manifest.json"), findings);
     if (manifest === undefined) return;
@@ -106,11 +110,23 @@ runGate({
     }
 
     // Anthropic's layout names its listing icon at .claude-plugin/icon.png, the one place its directory
-    // takes it (code.claude.com/docs/en/plugins-reference), and the file is there.
+    // takes it (Anthropic's directory check of 4 Dec 2026, its N4), and the file is there.
     if (claude.doc && claude.doc.icon !== ICON) {
       findings.push({ file: rel(claude.at(claude.manifest)), message: `Anthropic's layout names no icon at ${ICON} ("icon" is ${JSON.stringify(claude.doc.icon)}), so its directory lists the copy with no Dazzer logo` });
     }
     if (!exists(claude.at(ICON))) findings.push({ file: rel(claude.at(ICON)), message: "Anthropic's layout has no icon file, so its directory lists the copy with no Dazzer logo" });
+
+    // The listing fields each directory reads from the copy's own manifest: Anthropic's privacy link,
+    // and OpenAI's logo, composer icon and privacy link.
+    if (claude.doc && !HTTPS.test(claude.doc.privacyPolicyUrl ?? "")) {
+      findings.push({ file: rel(claude.at(claude.manifest)), message: `Anthropic's layout gives no https privacy policy link ("privacyPolicyUrl" is ${JSON.stringify(claude.doc.privacyPolicyUrl)}), so its listing has no privacy policy to show` });
+    }
+    const listing = open.doc?.extensions?.["com.openai"]?.interface;
+    for (const [key, shape] of [["logo", /\S/], ["composerIcon", /\S/], ["privacyPolicyURL", HTTPS]]) {
+      if (open.doc && !shape.test(typeof listing?.[key] === "string" ? listing[key] : "")) {
+        findings.push({ file: rel(open.at(open.manifest)), message: `OpenAI's listing has no ${key} (extensions."com.openai".interface.${key} is ${JSON.stringify(listing?.[key])}), and its directory reads it from there` });
+      }
+    }
 
     // Never offered in the Claude store.
     const market = join(REPO_ROOT, ".claude-plugin", "marketplace.json");

@@ -74,10 +74,13 @@ message. Everything under `plugins/` ships to every user, and this repository is
 1. **No plugin contains a connection**, at any depth, not even for telemetry. A bundled connection
    once replaced people's signed-in connections with signed-out ones, and a second plugin that was
    only a connection gave people two ways in and a hook error on every message. Each tool adds
-   Dazzer by its address, in the tool itself. The one exception is the two store copies, `store/dazzer/`
-   and `store/claude/`, which declare Dazzer's one server because the stores that review by hand take
-   a plugin with its server; neither is in the Claude store list, where that server would outrank the
-   account's Dazzer connector. `scripts/checks/check-store-copy.mjs` holds them to that.
+   Dazzer by its address, in the tool itself. The one exception is the two store copies, which declare
+   Dazzer's one server because the stores that review by hand take a plugin with its server:
+   `store/dazzer/` is for OpenAI's directory, VS Code and Kiro, and `store/claude/` is the copy filed in
+   Anthropic's directory, whose server entry points at the same address as the Dazzer connector, as
+   Anthropic asks of a plugin; someone who already has Dazzer connected in Claude doesn't need it.
+   Neither is in the Claude store list. `store/claude/` may gain the reminders after Verified;
+   `store/dazzer/` never. `scripts/checks/check-store-copy.mjs` holds them to that.
 2. **No hook calls a server.** A settings hook that names a server shows a hook error whenever that
    server is not connected. What asks Dazzer is Claude Code's module, which looks first.
 3. **Every connection step gives an address Dazzer owns** (`graph.dazzer.io`), never a hostname a

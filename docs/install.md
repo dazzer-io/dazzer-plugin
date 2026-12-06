@@ -331,13 +331,14 @@ run), an update step, and how to remove the plugin.
 ## The store copy
 
 Two folders in this repository are copies of the Dazzer plugin for the stores that review plugins
-by hand: `store/dazzer/` for OpenAI's plugin directory, VS Code's default list and Kiro's registry,
-and `store/claude/` for Anthropic's directory. Each carries the same rulebook skills, adds Dazzer by
-its address, `https://graph.dazzer.io/mcp`, and runs no hooks or scripts, so none of the notes above
+by hand. `store/dazzer/` is for OpenAI's plugin directory, VS Code's default list and Kiro's
+registry. `store/claude/` is the copy filed in Anthropic's directory; its server entry points at the
+same address as the Dazzer connector, `https://graph.dazzer.io/mcp`, as Anthropic asks of a plugin.
+If you already have Dazzer connected in Claude, you don't need it. Each copy carries the same
+rulebook skills, adds Dazzer by its address and runs no hooks or scripts, so none of the notes above
 arrive through it. `store/claude/` may gain those notes in a later update, once Anthropic has
-verified Dazzer; `store/dazzer/` never will. Neither is in the Claude store list, so nothing above
-installs them: in Claude Code their own connection would outrank the connector on your Claude
-account and ask you to sign in again. Once a store lists one, take it from that store.
+verified Dazzer; `store/dazzer/` never will. Neither is in this repository's Claude store list, so
+nothing above installs them; once a store lists one, take it from that store.
 
 ## Check it worked
 
