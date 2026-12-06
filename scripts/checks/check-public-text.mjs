@@ -6,7 +6,7 @@
  * a required check guarded main when it did not, under a licence that named no company.
  *
  * Refused in every tracked text file but package-lock.json (whose hashes are not prose), naming file
- * and line: an internal decision number (D and one to three digits, standing alone), a person named
+ * and line: an internal decision number (D and one to three digits, standing alone, not a %-encoded byte), a person named
  * (or their ruling cited), and a path inside the private server (under its packages, apps or infra folders, or any path
  * attributed to the server by "dazzer:" or "the dazzer repository"; this repository's own paths stay
  * allowed). A public decision record is cited by its four-digit number (decision 0003) and stays
@@ -26,7 +26,7 @@ import { REPO_ROOT, runGate } from "./lib/gate.mjs";
 
 const COPYRIGHT = "Copyright (c) 2026 Dazzer Ltd.";
 const LINE_RULES = [
-  { pattern: /\bD\d{1,3}\b/, message: "cites an internal decision number; say what was decided, or cite a public record by its four-digit number" },
+  { pattern: /(?<![%\w])D\d{1,3}\b/, message: "cites an internal decision number; say what was decided, or cite a public record by its four-digit number" },
   { pattern: /\bBen\b/, message: "names a person; say what was decided, not who ruled it" },
   { pattern: /(?<![\w./-])(?:packages|apps|infra)\//, message: "names a path inside the private server, which nobody reading here can open" },
   // This repository's own scripts/, tests/ and docs/ paths stay allowed until they are said to be the server's.
@@ -86,7 +86,7 @@ const PLANTS = [
   ["a missing AGENTS.md", [["LICENSE", `MIT License\n\n${COPYRIGHT}\n`]], "AGENTS.md is missing"],
 ];
 const CLEAN = [
-  ["docs/x.md", "As decision 0003 says, read scripts/checks/x.mjs, tests/x.test.sh, docs/x.md, source/x.json and plugins/dazzer/x. 2D shapes, abc1234 and https://github.com/apps/x stay. Dazzer: see the guide."],
+  ["docs/x.md", "As decision 0003 says, read scripts/checks/x.mjs, tests/x.test.sh, docs/x.md, source/x.json and plugins/dazzer/x. 2D shapes, abc1234 and https://github.com/apps/x stay. Dazzer: see the guide. A URL-encoded letter, %D7%93, stays."],
   ["AGENTS.md", "It all runs in the one job named **Gates**. GitHub's rules on `main` require the status check **Gates**, the required workflow `.github/workflows/security-scan.yml` (the organisation's security scan) and code scanning by **CodeQL**. **Engineer review** is a status set on every pull request, and `main` does not require it."],
   ["LICENSE", `MIT License\n\n${COPYRIGHT}\n`],
 ];

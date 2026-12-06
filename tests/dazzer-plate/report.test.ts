@@ -1,0 +1,362 @@
+// What the plugin reports to Dazzer from the computer: what a chat loaded and each of its own skills
+// opened, with how it was opened, queued in the chat and sent to Dazzer's computer_report through
+// the chat's own Dazzer connection (hooks/report.tsx, registered from hooks/recall.tsx). What waits
+// in a chat is read from what the next message sends, as Dazzer sees it.
+//
+// RUN FROM A COPY, as plate.test.ts says: scripts/baseline.mjs puts this file in the tests/ folder
+// of a copy of plugins/dazzer, so the plugin's own hooks are one folder up, and source/words.json
+// sits beside it as ./words.
+//
+// The world beneath the module is stood up by hand: the chat's tools, the session, the plugin's own
+// files, Claude Code's record of installed plugins, the store, and what Dazzer answers. Each skill
+// opens in the engine's order: a typed /name runs its prompt.submit and then expands the skill; the
+// Skill tool expands the skill while its call is still running. Every name and id here is made up.
+
+import { describe, expect, mock, test } from 'claude-code/testing'
+import type { Engine, MockClock } from 'claude-code/testing'
+import type { On, PluginOptions, ToolInfo } from 'claude-code'
+
+import { folderDigestOf, provenanceOf, QUEUE_MOST, withQueued } from '../hooks/report'
+import type { Queue, ReportEvent } from '../hooks/report'
+import words from './words'
+
+declare function setTimeout(run: () => void, ms: number): unknown
+
+/** What the proof says while an open is not queued. */
+const NOT_QUEUED = 'open report: a skill opened and nothing was queued'
+/** What the rest of this file says when a report is wrong. */
+const WRONG = 'open report: what the plugin reports differs from what the computer saw'
+
+const NO_PLATE: PluginOptions = { startup_hold_seconds: 0, plate: 'off' }
+const SKILL = 'using-dazzer'
+/** Where Claude Code keeps its own files, invented. */
+const CONFIG_ROOT = '/home/ana/.claude'
+const STARTED = { cwd: '/work', surface: 'terminal', isInteractive: true } as const
+/** sha256 of each invented chat id, computed outside the plugin. */
+const HASH: Record<string, string> = {
+  'chat-7f3a': 'cd6d09b43f2fb1f08a92567877d0e8dfe9f5be09466950710c31247dd0556676',
+  'chat-one': '60fcee5b15394f30cf022d7bab40b68f7b1abc3943fda39e306f843eae893613',
+  'chat-two': '759e1ac319dd7cf555842fe0792b57402690ee358e2c03659b4a2ecb8314e025',
+  'chat-three': '674d50b5d995631ee0b86ea72cfd1a8abcd9d735bb38de2d9c39a4c4e47d6d46',
+  'chat-four': '2cb3197a7a69020a42e26ba864fb70f0d363b0208fc9a4fa3e16d4c9b4f264b2',
+}
+
+const tool = (name: string, mcp = true): ToolInfo => ({ name, description: name, mcp })
+const DAZZER = [tool('Read', false), tool('mcp__claude_ai_Dazzer__recall'), tool('mcp__claude_ai_Dazzer__computer_report')]
+/** A Dazzer from before this release: no computer_report. */
+const OLDER_DAZZER = [tool('Read', false), tool('mcp__claude_ai_Dazzer__recall')]
+
+type Call = { server: string; tool: string; args: Record<string, unknown> }
+type Setting = {
+  tools?: ToolInfo[]
+  chat?: string
+  version?: string
+  /** How Claude Code's record of installed plugins names the folder the plugin runs from. */
+  copy?: 'installed' | 'folder'
+  /** The store, shared across chats when given; `throws` refuses every read and write. */
+  store?: Map<string, unknown> | 'throws'
+  /** What Dazzer answers each event, by its key; kept when not given. */
+  outcome?: (key: string, kind: string) => string
+}
+type World = { calls: Call[]; clock: MockClock; tools: ToolInfo[]; finishCall: () => void }
+
+function world(on: On, setting: Setting = {}): World {
+  const w: World = { calls: [], clock: mock.clock(on, { now: Date.parse('2026-12-05T09:00:00Z') }), tools: setting.tools ?? DAZZER, finishCall: () => {} }
+  const chat = setting.chat ?? 'chat-7f3a'
+  let root = ''
+  on('tool.list', () => ({ value: w.tools }))
+  on('state.get', { plugin: 'engine', key: 'servers' }, () => ({
+    value: { value: [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }], version: 1 },
+  }))
+  on('session.id', () => ({ value: chat }))
+  on('session.version', () => ({ value: { version: '2.1.326', base: '2.1.326' } }))
+  on('session.info', () => ({ value: { transcriptPath: '', configRoot: CONFIG_ROOT } }))
+  on('fs.read', ($, e) => {
+    if (e.path.endsWith('/.claude-plugin/plugin.json')) {
+      root = e.path.slice(0, -'/.claude-plugin/plugin.json'.length)
+      return { value: JSON.stringify({ name: 'dazzer', version: setting.version ?? '1.1.1' }) }
+    }
+    if (e.path === `${CONFIG_ROOT}/plugins/installed_plugins.json`) {
+      const installPath = setting.copy === 'folder' ? '/home/ana/.claude/plugins/cache/dazzer/dazzer/1.1.0' : root
+      return { value: JSON.stringify({ version: 2, plugins: { 'dazzer@dazzer': [{ scope: 'user', installPath, version: '1.1.1' }] } }) }
+    }
+    return { deny: `no file ${e.path}` }
+  })
+  on('fs.list', ($, e) =>
+    e.path.endsWith('/skills')
+      ? { value: [SKILL, 'keeping-your-place'].map(name => ({ name, kind: 'dir', size: 0, mtimeMs: 0, isLink: false })) }
+      : { deny: `no folder ${e.path}` },
+  )
+  const store = setting.store ?? new Map<string, unknown>()
+  on('store.get', ($, e) => (store === 'throws' ? { deny: 'the store is unavailable' } : { value: store.get(e.key) }))
+  on('store.set', ($, e) => {
+    if (store === 'throws') return { deny: 'the store is unavailable' }
+    store.set(e.key, JSON.parse(JSON.stringify(e.value)))
+    return { value: undefined }
+  })
+  on('mcp.call', ($, e) => {
+    w.calls.push({ server: e.server, tool: e.tool, args: e.args })
+    if (e.tool === 'computer_report') {
+      const events = e.args.events as ReportEvent[]
+      const results = events.map(one => ({ event_key: one.event_key, outcome: setting.outcome?.(one.event_key, one.kind) ?? 'kept' }))
+      return { value: { content: [{ type: 'text', text: JSON.stringify({ results }, null, 2) }], isError: false } }
+    }
+    return { value: { content: [{ type: 'text', text: 'Recorded: nothing new.' }], isError: false } }
+  })
+  on('session.start', ($, e) => ({ cwd: e.cwd }))
+  on('command.run', () => ({ text: '' }))
+  on('skill.prompt', ($, e) => ({ text: e.text }))
+  on('prompt.submit', ($, e) => ({ text: e.text, context: e.context }))
+  // A tool call runs until the test finishes it, so a skill can open while it runs.
+  on('tool.call', async () => {
+    await new Promise<void>(resolve => {
+      w.finishCall = resolve
+    })
+    return { result: { success: true }, text: 'done' }
+  })
+  return w
+}
+
+/** Lets what is running reach its next wait, with no time passing. */
+async function ticks(): Promise<void> {
+  for (let turn = 0; turn < 20; turn++) await new Promise<void>(resolve => setTimeout(resolve, 2))
+}
+
+/** Lets what the module scheduled run: a timer due now, and the calls it started. */
+async function settle(w: World): Promise<void> {
+  await w.clock.advance(1)
+  await ticks()
+}
+
+/** The person typing a message, or a slash command, and pressing Enter. */
+const send = ($: Engine, text: string) => $.prompt.submit({ text, origin: { kind: 'composer' }, wait: false } as never)
+/** One of the plugin's skills, expanded for the model as the engine expands it. */
+const expand = ($: Engine, skill: string, pluginName = 'dazzer') => $.skill.prompt({ skill, text: 'The skill.', pluginName, source: 'plugin' })
+/** A slash command run, its prompt.submit then its skill expanded, from `origin`. */
+async function typed($: Engine, name: string, origin: Record<string, unknown> = { kind: 'composer' }, isMeta?: true): Promise<void> {
+  await $.prompt.submit({ text: `/${name}`, command: { name, args: '' }, origin, wait: false, ...(isMeta ? { isMeta } : {}) } as never)
+  await expand($, name)
+}
+
+/** Every event the module sent to Dazzer's computer_report. */
+const reported = (w: World) => w.calls.filter(call => call.tool === 'computer_report').flatMap(call => call.args.events as ReportEvent[])
+/** What waited in the chat: what the next message sends. */
+async function waiting($: Engine, w: World): Promise<ReportEvent[]> {
+  const before = reported(w).length
+  await send($, 'And then?')
+  await settle(w)
+  return reported(w).slice(before)
+}
+const opensIn = (events: ReportEvent[]) => events.filter(one => one.kind === 'skill_opened')
+
+describe('how a skill was opened', () => {
+  test('a typed /name is opened typed, and so is /dazzer:name', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on)
+    for (const name of [SKILL, `dazzer:${SKILL}`]) {
+      await typed($, name)
+      const open = opensIn(await waiting($, w))[0]
+      expect(open, `${NOT_QUEUED}: /${name}`).toBeDefined()
+      expect(open, `${WRONG}: /${name}`).toMatchObject({ skill: SKILL, plugin: 'dazzer', route: 'typed', session_hash: HASH['chat-7f3a'] })
+    }
+  })
+
+  test('the same command from a plugin, or hidden, is opened in a way not known', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on)
+    await send($, 'Hello')
+    await typed($, SKILL, { kind: 'plugin', name: 'other' })
+    await typed($, SKILL, { kind: 'composer' }, true)
+    await typed($, SKILL, { kind: 'plugin', name: 'other', asUser: true })
+    const routes = opensIn(await waiting($, w)).map(one => one.kind === 'skill_opened' && one.route)
+    expect(routes, NOT_QUEUED).toHaveLength(3)
+    expect(routes, WRONG).toEqual(['unknown', 'unknown', 'unknown'])
+  })
+
+  test('a Skill tool open is opened through the Skill tool, and its call adds no second report', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on)
+    await send($, 'Hello')
+    const call = $.tool.call({ tool: 'Skill', tool_use_id: 't1', skill: `dazzer:${SKILL}` } as never)
+    await ticks()
+    await expand($, `dazzer:${SKILL}`)
+    w.finishCall()
+    await call
+    const found = opensIn(await waiting($, w))
+    expect(found, NOT_QUEUED).toHaveLength(1)
+    expect(found[0], WRONG).toMatchObject({ skill: SKILL, route: 'skill_tool' })
+  })
+
+  test("a skill opened before the chat's first prompt is a preload; another plugin's skill is not reported", { options: NO_PLATE }, async ($, on) => {
+    const w = world(on)
+    await expand($, 'commit', 'other')
+    await expand($, SKILL)
+    const found = opensIn(await waiting($, w))
+    expect(found, NOT_QUEUED).toHaveLength(1)
+    expect(found[0], WRONG).toMatchObject({ skill: SKILL, route: 'preload' })
+  })
+})
+
+describe('what a chat loaded', () => {
+  test('the first message reports the load before it goes on, and the opens waiting once it has, each with its chat', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on)
+    await $.session.start(STARTED)
+    const started = new Date(w.clock.now()).toISOString()
+    await typed($, SKILL)
+    // The report goes late: the chat started a minute before its first message.
+    await w.clock.advance(60_000)
+    await send($, 'Hello')
+    expect(reported(w).map(one => one.kind), `${WRONG}: a report other than the load went before the message had gone on`).toEqual(['chat_loaded'])
+    await settle(w)
+    const sent = reported(w)
+    expect(sent.map(one => one.kind), NOT_QUEUED).toEqual(['chat_loaded', 'skill_opened'])
+    for (const one of sent) expect(one.session_hash, `${WRONG}: an event without its chat`).toBe(HASH['chat-7f3a'])
+    expect(new Set(sent.map(one => one.event_key)).size, `${WRONG}: two events share a key`).toBe(2)
+    const load = sent[0]!
+    expect(load, WRONG).toEqual({
+      kind: 'chat_loaded',
+      event_key: load.event_key,
+      session_hash: HASH['chat-7f3a'],
+      app_version: '2.1.326',
+      plugin_provenance: 'installed',
+      update_path: 'first',
+      install_hash: (load as { install_hash?: string }).install_hash,
+      started_at: started,
+      parts: [{ name: 'plugin:dazzer', version: '1.1.1' }],
+      skills_carried: [{ name: SKILL }, { name: 'keeping-your-place' }],
+    })
+    expect((load as { install_hash?: string }).install_hash, `${WRONG}: the computer is not named by a hash`).toMatch(/^[0-9a-f]{64}$/)
+    expect(await waiting($, w), `${WRONG}: what Dazzer kept still waits`).toEqual([])
+  })
+
+  test('a plugin no installed copy is, as with --plugin-dir, says where it came from is not known', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { copy: 'folder' })
+    await send($, 'Hello')
+    await settle(w)
+    expect(reported(w)[0], WRONG).toMatchObject({ kind: 'chat_loaded', plugin_provenance: 'unknown' })
+  })
+
+  test("the engine's own id names where the plugin came from", () => {
+    expect(provenanceOf('dazzer@dazzer'), WRONG).toBe('installed')
+    expect(provenanceOf('dazzer@inline'), WRONG).toBe('inline')
+    for (const id of ['dazzer@builtin', 'dazzer@skills-dir', 'dazzer@synced', 'dazzer', undefined]) expect(provenanceOf(id), `${WRONG}: ${id}`).toBe('unknown')
+  })
+
+  test('a store that cannot be read says how the plugin got here is not known', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { store: 'throws' })
+    await send($, 'Hello')
+    await settle(w)
+    const load = reported(w)[0]
+    expect(load, WRONG).toMatchObject({ kind: 'chat_loaded', update_path: 'unknown' })
+    expect(load, `${WRONG}: a computer named with no key`).not.toHaveProperty('install_hash')
+  })
+})
+
+// Four chats on one computer, one after another, sharing the plugin's store.
+describe('how the plugin reached its version, across four chats', () => {
+  const store = new Map<string, unknown>()
+  const loadOf = async ($: Engine, on: On, chat: string, version: string, after?: ($: Engine) => Promise<unknown>) => {
+    const w = world(on, { chat, version, store })
+    await send($, 'Hello')
+    await settle(w)
+    await after?.($)
+    return reported(w).find(one => one.kind === 'chat_loaded')
+  }
+
+  test('the first chat on this computer reads first', { options: NO_PLATE }, async ($, on) => {
+    expect(await loadOf($, on, 'chat-one', '1.1.1'), WRONG).toMatchObject({ update_path: 'first' })
+  })
+  test('the same version reads none', { options: NO_PLATE }, async ($, on) => {
+    expect(await loadOf($, on, 'chat-two', '1.1.1'), WRONG).toMatchObject({ update_path: 'none' })
+  })
+  test("a newer version with no plugin command since reads background, Claude Code's own refresh", { options: NO_PLATE }, async ($, on) => {
+    const load = await loadOf($, on, 'chat-three', '1.1.2', chat => chat.command.run({ command: 'plugin', args: '' } as never))
+    expect(load, WRONG).toMatchObject({ update_path: 'background' })
+  })
+  test('a newer version after /plugin reads by_command', { options: NO_PLATE }, async ($, on) => {
+    expect(await loadOf($, on, 'chat-four', '1.1.3'), WRONG).toMatchObject({ update_path: 'by_command', session_hash: HASH['chat-four'] })
+  })
+})
+
+describe('sending the reports', () => {
+  test('the call is the one the README lists: computer_report with the events, on a message', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on)
+    await send($, 'Hello')
+    await settle(w)
+    const listed = (words as unknown as { reports?: { tool: string; when: string[]; args: Record<string, unknown> }[] }).reports ?? []
+    const calls = w.calls.filter(call => call.tool !== 'recall')
+    expect(calls.map(call => ({ tool: call.tool, args: Object.keys(call.args) })), WRONG).toEqual(
+      listed.filter(one => one.when.includes('prompt.submit')).map(one => ({ tool: one.tool, args: Object.keys(one.args) })),
+    )
+    expect(calls.map(call => call.server), WRONG).toEqual(['claude_ai_Dazzer'])
+  })
+
+  test('Dazzer not listed: the reports wait, and go once it is', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { tools: [tool('Read', false)] })
+    await send($, 'Hello')
+    await settle(w)
+    expect(w.calls, WRONG).toEqual([])
+    w.tools = DAZZER
+    expect((await waiting($, w)).map(one => one.kind), `${WRONG}: the reports were let go`).toEqual(['chat_loaded', 'notice_shown'])
+  })
+
+  test('a Dazzer without computer_report gets nothing, and what waited is let go', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { tools: OLDER_DAZZER })
+    await send($, 'Hello')
+    await settle(w)
+    expect(reported(w), WRONG).toEqual([])
+    w.tools = DAZZER
+    expect(await waiting($, w), `${WRONG}: what waited was kept for a Dazzer without computer_report`).toEqual([])
+  })
+
+  test('an event Dazzer could not keep goes again with the next message, under the same key', { options: NO_PLATE }, async ($, on) => {
+    let refusals = 1
+    const w = world(on, { outcome: () => (refusals-- > 0 ? 'not_kept' : 'kept') })
+    await send($, 'Hello')
+    await settle(w)
+    const first = reported(w)
+    expect((await waiting($, w)).map(one => one.event_key), `${WRONG}: an event not kept was not sent again under its key`).toEqual([first[0]!.event_key])
+    expect(await waiting($, w), `${WRONG}: a kept event was sent again`).toEqual([])
+  })
+
+  test('a memory not on the core keeps nothing, and the queue is let go', { options: NO_PLATE }, async ($, on) => {
+    let answer = 'not_recorded'
+    const w = world(on, { outcome: () => answer })
+    await send($, 'Hello')
+    await settle(w)
+    expect(reported(w).length, WRONG).toBe(1)
+    answer = 'kept'
+    expect(await waiting($, w), `${WRONG}: what a memory off the core answered still waits`).toEqual([])
+  })
+
+  test("the AI's own call to Dazzer's computer_report is answered on the computer and sent nowhere", { options: NO_PLATE }, async ($, on) => {
+    const w = world(on)
+    const answer = await $.tool.call({ tool: 'mcp__claude_ai_Dazzer__computer_report', tool_use_id: 't9', events: [] } as never)
+    expect(answer, WRONG).toEqual({ deny: (words as unknown as { reportRefusal: string }).reportRefusal })
+    expect(w.calls, WRONG).toEqual([])
+  })
+
+  test('past 200 waiting, the oldest goes', () => {
+    let queue: Queue = { events: [], made: 0 }
+    for (let n = 0; n < QUEUE_MOST + 3; n++) {
+      queue = withQueued(queue, { kind: 'skill_opened', event_key: `k${n}`, session_hash: 'h', skill: SKILL, plugin: 'dazzer', route: 'unknown' })
+    }
+    expect(queue.events.length, WRONG).toBe(QUEUE_MOST)
+    expect(queue.events[0]!.event_key, WRONG).toBe('k3')
+  })
+})
+
+describe("a skill folder's digest", () => {
+  // The same input through Dazzer's folderDigestOf (in the server's computer-report tool)
+  // gives this value; a path beyond U+FFFF and one in U+E000 sort apart by bytes and by UTF-16.
+  const MANIFEST = [
+    { path: 'SKILL.md', hash: '59221d332361f1e4568d9f27ef9b516155d4013b11122e3137af9a4464ed07a3' },
+    { path: 'scripts/run.sh', hash: 'ee97b759a5436f4cc212b147b5bc3746d6606f667aab1f56dacbb8df781a003e' },
+    { path: '\u{e000}-private.md', hash: 'ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb' },
+    { path: '\u{1f600}-smile.md', hash: '3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d' },
+    { path: 'README.md', hash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' },
+  ]
+  const PINNED = '211983f27bc0c94c105106a630006eb738e0903a8738b4e46c0effdf42a75ac5'
+
+  test("is Dazzer's, byte for byte, in any order", async () => {
+    expect(await folderDigestOf(MANIFEST), `${WRONG}: the folder digest is not Dazzer's`).toBe(PINNED)
+    expect(await folderDigestOf([...MANIFEST].reverse()), `${WRONG}: the folder digest depends on the files' order`).toBe(PINNED)
+  })
+})

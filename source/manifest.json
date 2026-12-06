@@ -1,5 +1,5 @@
 {
-  "version": "1.2.3",
+  "version": "1.3.0",
   "marketplace": "dazzer",
   "publisher": {
     "name": "Dazzer",
@@ -17,8 +17,8 @@
     {
       "name": "dazzer",
       "displayName": "Dazzer",
-      "description": "Dazzer's rules and reminders for your AI. It adds no connection of its own: it works through the one Dazzer connection you add, the connector on your Claude account or Dazzer by its address in your tool. In Claude Code, before each message it asks Dazzer what applies, sending your message to Dazzer; it reminds the AI to save what settles and restores its place after a reset. Adds Dazzer's rules for using it as skills.",
-      "listing": "Dazzer's rules as skills and, in Claude Code, reminders that ask Dazzer what applies before each message (sending your message to Dazzer), prompt a save, and restore the AI's place after a reset. Uses the Dazzer connector on your Claude account; adds no connection of its own.",
+      "description": "Dazzer's rules and reminders for your AI. It adds no connection of its own: it works through the one Dazzer connection you add, the connector on your Claude account or Dazzer by its address in your tool. In Claude Code, before each message it asks Dazzer what applies, sending your message to Dazzer; it reminds the AI to save what settles and restores its place after a reset. Adds Dazzer's rules for using it as skills, and Dazzer's core skills, kept in Dazzer and updated with the plugin.",
+      "listing": "Dazzer's rules as skills and, in Claude Code, reminders that ask Dazzer what applies before each message (sending your message to Dazzer), prompt a save, and restore the AI's place after a reset. Also carries Dazzer's core skills, kept in Dazzer and updated with the plugin. Uses the Dazzer connector on your Claude account; adds no connection of its own.",
       "keywords": ["memory", "knowledge", "brain", "mcp"],
       "carries": "rules and reminders",
       "startupHold": {

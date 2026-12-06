@@ -492,6 +492,10 @@
         "title": "Report how a run went"
       },
       {
+        "name": "computer_report",
+        "title": "Report what the computer saw"
+      },
+      {
         "name": "ability_numbers",
         "title": "Read your numbers"
       },
