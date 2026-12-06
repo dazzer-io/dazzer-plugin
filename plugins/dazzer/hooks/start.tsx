@@ -5,11 +5,13 @@
 //
 // AT MOST THREE LINES, each only when Dazzer's answer says something: what changed since the last
 // chat, or, in its place, that the rules could not be read; the person's own versions standing in
-// for Dazzer's; and that the person's own skills are not served. When a server offering recall that
-// may be Dazzer is listed but not yet confirmed (a terminal's `dazzer` before Claude Code describes its
-// address), the first message gets one line saying Dazzer is not confirmed yet and is asked from the
-// next message; only with no such server does it get one line saying Dazzer cannot be reached. No line tells the AI to read a rule, a
-// method or a skill from Dazzer: the core's skills ride in the plugin (docs/decisions/0004).
+// for Dazzer's; and that the person's own skills are not served. When no Dazzer is found once the
+// first message's wait ends, only a chat where nothing in the tools or the engine's list is or may be
+// Dazzer gets one line saying Dazzer cannot be reached; one where a Dazzer is present but not ready
+// (still connecting, not yet confirmed, or its tools not loaded) gets one line saying Dazzer is not
+// confirmed yet and is asked from the next message, unless it waits for a sign-in, which its own line
+// says. No line tells the AI to read a rule, a method or a skill from Dazzer: the core's skills ride
+// in the plugin (docs/decisions/0004).
 //
 // Every sentence here is written in source/words.json too; scripts/generate.mjs refuses this file
 // when one differs.
@@ -18,12 +20,12 @@ import { CORE_CARRIED } from './core-carried'
 import { coreOf } from './guard'
 import { oneLine } from './plate'
 
-/** When no server offering recall that is or may be Dazzer is listed once the first message's wait ends: source/words.json's startUnreached. */
+/** When nothing in the tools or the engine's list is or may be Dazzer once the first message's wait ends: source/words.json's startUnreached. */
 export const START_UNREACHED =
   "[Dazzer] Dazzer cannot be reached in this chat: your own skills are not here, and your rules are not checked."
 /**
- * When a server offering recall that may be Dazzer is listed and not yet confirmed as Dazzer once the
- * first message's wait ends: source/words.json's startUnconfirmed.
+ * When a Dazzer is present but not ready once the first message's wait ends, and not waiting for a
+ * sign-in: source/words.json's startUnconfirmed.
  */
 export const START_UNCONFIRMED =
   '[Dazzer] Dazzer is not confirmed yet in this chat, so the plugin did not ask it about this message; it is asked from the next message once confirmed.'

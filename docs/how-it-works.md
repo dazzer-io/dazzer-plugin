@@ -54,7 +54,7 @@ a second time, so there is one way in per tool and you sign in once. The plugins
 
 | Note | What your AI is told |
 | --- | --- |
-| Check before answering | In Claude Code: what Dazzer finds applies to your message, asked before each message when Dazzer is listed in the chat. If that ask fails, Dazzer is still connecting, or a connection that may be Dazzer cannot be told yet, one fixed line: call Dazzer recall with the message before answering. On a chat's first message, a connection offering recall that may be Dazzer adds one line saying Dazzer is not confirmed yet and is asked from the next message; with none, one line saying Dazzer cannot be reached in this chat takes the fixed line's place. If Dazzer waits for you to sign in and no other Dazzer is connecting or connected, one line asking your AI to tell you to; a Dazzer connecting, then one connected, wins over the sign-in and gets the fixed line. If the chat has no Dazzer connection at all, from its second message on, one line saying Dazzer is not connected here and how you connect it, which your AI passes on once. Elsewhere: look in your Brain before answering anything it may already know, and say so plainly if the Brain cannot be reached. |
+| Check before answering | In Claude Code: what Dazzer finds applies to your message, asked before each message when Dazzer is listed in the chat. If that ask fails, Dazzer is still connecting, or a connection that may be Dazzer cannot be told yet, one fixed line: call Dazzer recall with the message before answering. On a chat's first message, a Dazzer present but not ready (still connecting, not yet confirmed, its tools not loaded, or no list of connections to tell) adds one line saying Dazzer is not confirmed yet and is asked from the next message; only when nothing in the chat is or may be Dazzer does one line saying Dazzer cannot be reached in this chat take the fixed line's place. If Dazzer waits for you to sign in and no other Dazzer is connecting or connected, one line asking your AI to tell you to; a Dazzer connecting, then one connected, wins over the sign-in and gets the fixed line. If the chat has no Dazzer connection at all, from its second message on, one line saying Dazzer is not connected here and how you connect it, which your AI passes on once. Elsewhere: look in your Brain before answering anything it may already know, and say so plainly if the Brain cannot be reached. |
 | Prompt to save | Save what was decided; say nothing if nothing was. |
 | After compaction | In Claude Code: this chat's saved progress, asked of Dazzer once, with your first message that finds Dazzer. Elsewhere: restore your saved progress before carrying on, and before asking you to repeat anything. |
 
@@ -113,7 +113,8 @@ itself, through its own connection, and never the line saying Dazzer is not conn
 Claude Code states a connection's address only once it has shown that connection's tools to your
 AI, so one added in a terminal as `dazzer` is asked from a chat's second message on. The first gets
 the fixed line below and one more saying Dazzer is not confirmed yet in this chat and is asked from
-the next message; never that Dazzer cannot be reached, and nothing about it is reported.
+the next message; never that Dazzer cannot be reached, and nothing about it is reported. The same
+goes for any Dazzer present but not ready on the first message (see below).
 
 Found, it sends your message to Dazzer inside one question, waits up to 30 seconds for the answer,
 and puts the answer beside your message for your AI only. If the ask fails, it adds one fixed line
@@ -150,20 +151,22 @@ before Claude Code describes it, so a ready desktop chat does not sit out the ho
 second wait had missed the connector in 6 of 8 earlier runs.
 
 If Dazzer is still not listed when the wait ends, for any reason (it is slower than the hold, the
-hold is 0, or there is no Dazzer connection at all), what the first message gets depends on whether
-a connection that may be Dazzer offers `recall`, such as one added in a terminal as `dazzer` before
-Claude Code states its address. If one does, the first message gets the fixed line asking your AI to
-call Dazzer recall itself and one line saying Dazzer is not confirmed yet in this chat, so the
-plugin did not ask it about this message, and it is asked from the next message once confirmed. Its
-name alone never makes it Dazzer, so it is sent nothing until then, and nothing is reported about
-it. A first message is never told that Dazzer is not connected:
+hold is 0, or there is no Dazzer connection at all), what the first message gets depends on the same
+reading of Claude Code's list as any later message. If anything in the chat's tools or that list is
+or may be Dazzer (one still connecting, one added in a terminal as `dazzer` before Claude Code states
+its address, a desktop connector whose tools are not loaded yet), or Claude Code gives no list, the
+first message gets the line any message would (the fixed line asking your AI to call Dazzer recall
+itself, or the sign-in line) and, beside the fixed line, one line saying Dazzer is not confirmed yet
+in this chat, so the plugin did not ask it about this message, and it is asked from the next message
+once confirmed. Beside the sign-in line it gets no more. No name alone makes a connection Dazzer, so
+it is sent nothing until then, and nothing is reported about it. A first message is never told that Dazzer is not connected:
 that line comes only on a later message, once Claude Code's list still holds no Dazzer. Since early
 in a chat a Dazzer not listed yet cannot be told from none, a chat with no connection that is or
 may be Dazzer waits the whole hold on its first message. The hold only waits; it sends nothing. To change it, see
 [Settings](#settings).
 
-With no connection offering `recall` that is or may be Dazzer when the wait ends, the first
-message instead gets one line saying that Dazzer cannot be reached in this chat: your own skills
+Only when nothing in the chat's tools or Claude Code's list is or may be Dazzer when the wait ends
+does the first message instead get one line saying that Dazzer cannot be reached in this chat: your own skills
 are not here, and your rules are not checked. It takes the fixed line's place, since your AI would
 otherwise be asked to call a recall it is told cannot be reached. The plugin notes that the line
 was shown and tells Dazzer once it answers, once a chat. Either way the report of what the chat

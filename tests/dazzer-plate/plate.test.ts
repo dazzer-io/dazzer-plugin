@@ -111,10 +111,10 @@ type Call = { server: string; tool: string; args: Record<string, unknown> }
 // Dazzer server still connecting, or one that may be Dazzer, gets the fixed line asking the AI to ask
 // Dazzer itself, one waiting for a sign-in a line asking the person to sign in, and only a chat whose
 // engine lists no server that is or may be Dazzer gets the line saying Dazzer is not connected, and
-// never on its first message. A first message with a server offering recall that may be Dazzer
-// listed also gets the line saying Dazzer is not confirmed yet; with none, the line saying Dazzer
-// cannot be reached takes the fixed line's place, never beside it; nothing it meets ever stops the
-// message or shows the person an error.
+// never on its first message. There, only a chat where nothing in the tools or the engine's list is or
+// may be Dazzer gets the line saying Dazzer cannot be reached, in the fixed line's place, never beside
+// it; any other first message keeps its line and, unless it waits for a sign-in, also gets the line
+// saying Dazzer is not confirmed yet; nothing it meets ever stops the message or shows the person an error.
 // After a compaction, the next message with Dazzer listed also carries Dazzer's answer to resume. A chat's first message
 // waits for Dazzer to be listed, for at most the Startup hold option, its manifest default when unset.
 
@@ -123,12 +123,12 @@ describe('the reminders module', () => {
   const RECALL_LINE =
     '[Dazzer] If no answer from Dazzer recall for this message is already in front of you, call Dazzer recall with this message before you answer, to see what this person and their team have recorded that applies to it.'
   const CONNECT_START = '[Dazzer] Dazzer is not connected in this chat'
-  /** A first message's line when Dazzer is not listed once its wait ends: source/words.json's startUnreached. */
+  /** A first message's line when nothing is or may be Dazzer once its wait ends: source/words.json's startUnreached. */
   const START_UNREACHED =
     "[Dazzer] Dazzer cannot be reached in this chat: your own skills are not here, and your rules are not checked."
   /**
-   * A first message's line when a server offering recall that may be Dazzer is listed but not yet
-   * confirmed once its wait ends: source/words.json's startUnconfirmed.
+   * A first message's line when a Dazzer is present but not ready once its wait ends, and not waiting
+   * for a sign-in: source/words.json's startUnconfirmed.
    */
   const START_UNCONFIRMED =
     '[Dazzer] Dazzer is not confirmed yet in this chat, so the plugin did not ask it about this message; it is asked from the next message once confirmed.'
@@ -369,7 +369,7 @@ describe('the reminders module', () => {
     await send($, 'Hello')
     await send($, 'Again')
 
-    expect(r.sent.map(one => one.context), MISSES).toEqual([[START_UNREACHED], [RECALL_LINE]])
+    expect(r.sent.map(one => one.context), MISSES).toEqual([[RECALL_LINE, START_UNCONFIRMED], [RECALL_LINE]])
   })
 
   test('a Dazzer call that is refused or answers an error gives the fixed line, and the message goes on', { options: NO_HOLD }, async ($, on) => {
@@ -435,14 +435,14 @@ describe('the reminders module', () => {
     expect(r.sent[0]!.context, 'a first message is told Dazzer is not connected while Dazzer is still connecting').toEqual(['Recorded: the project is called Lumen.'])
   })
 
-  test('Dazzer still connecting when the hold ends: the first message gets the cannot-be-reached line alone, never the connect line', { options: HOLD }, async ($, on) => {
+  test('Dazzer still connecting when the hold ends gets the fixed line, never the connect line or the cannot-be-reached line', { options: HOLD }, async ($, on) => {
     const r = reminders(on, () => OTHER_TOOLS, () => said('never'), () => [...OTHERS_CONNECTED, ACCOUNT_PENDING])
     const first = send($, 'What is our project called?')
     await runFor(r, 1500)
     await first
 
     expect(r.calls).toEqual([])
-    expect(r.sent[0]!.context, 'a first message is told Dazzer is not connected while Dazzer is still connecting').toEqual([START_UNREACHED])
+    expect(r.sent[0]!.context, 'a first message is told Dazzer is not connected while Dazzer is still connecting').toEqual([RECALL_LINE, START_UNCONFIRMED])
   })
 
   test('a later message while Dazzer reconnects gets the fixed line, never the connect line', { options: NO_HOLD }, async ($, on) => {
@@ -466,11 +466,13 @@ describe('the reminders module', () => {
 
     expect(r.calls).toEqual([])
     expect(r.sent[0]!.context[0]!.startsWith(SIGN_IN_START), `not the sign-in line: ${r.sent[0]!.context[0]}`).toBe(true)
+    // Alone: "not confirmed yet" would contradict it, and a Dazzer waiting for a sign-in is not unreachable.
+    expect(r.sent[0]!.context, `a sign-in line was given another start line: ${JSON.stringify(r.sent[0]!.context)}`).toHaveLength(1)
     // Nothing more could come of waiting, so it did not.
     expect(r.listed()).toBe(1)
   })
 
-  test('when the engine does not say which servers the chat has, the first message waits the hold and gets the cannot-be-reached line alone', { options: HOLD }, async ($, on) => {
+  test('when the engine does not say which servers the chat has, the first message waits the hold and is never told Dazzer cannot be reached', { options: HOLD }, async ($, on) => {
     const r = reminders(on, () => OTHER_TOOLS, () => said('never'), () => undefined)
     let entered = false
     const first = send($, 'Hello').then(() => (entered = true))
@@ -480,7 +482,7 @@ describe('the reminders module', () => {
     await r.clock.advance(250)
     await first
 
-    expect(r.sent[0]!.context, 'no list from the engine was taken as no Dazzer').toEqual([START_UNREACHED])
+    expect(r.sent[0]!.context, 'no list from the engine was taken as no Dazzer').toEqual([RECALL_LINE, START_UNCONFIRMED])
   })
 
   test('with no Dazzer at all, the first message waits at most the Startup hold and is not given the connect line; a later one is, and does not wait', { options: HOLD }, async ($, on) => {
@@ -568,7 +570,7 @@ describe('the reminders module', () => {
     await send($, 'Hello')
     await send($, 'Again')
 
-    expect(r.sent.map(one => one.context), `${FOUR}: ${JSON.stringify(r.sent.map(one => one.context))}`).toEqual([[START_UNREACHED], [RECALL_LINE]])
+    expect(r.sent.map(one => one.context), `${FOUR}: ${JSON.stringify(r.sent.map(one => one.context))}`).toEqual([[RECALL_LINE, START_UNCONFIRMED], [RECALL_LINE]])
     expect(r.calls, `${FOUR}: the plugin sent words to a server it does not know is Dazzer`).toEqual([])
   })
 
@@ -610,7 +612,7 @@ describe('the reminders module', () => {
     await send($, 'Again')
     await send($, 'And again')
 
-    expect(r.sent.map(one => one.context), `${ENDLESS}: ${JSON.stringify(r.sent.map(one => one.context))}`).toEqual([[START_UNREACHED], [RECALL_LINE], [RECALL_LINE]])
+    expect(r.sent.map(one => one.context), `${ENDLESS}: ${JSON.stringify(r.sent.map(one => one.context))}`).toEqual([[RECALL_LINE, START_UNCONFIRMED], [RECALL_LINE], [RECALL_LINE]])
     expect(r.calls, `${ENDLESS}: the plugin sent words to a server whose recall is not listed`).toEqual([])
   })
 

@@ -721,7 +721,7 @@ const MODULE = "./recall.tsx";
 /** The words the module must carry exactly as source/words.json writes them. */
 const MODULE_WORDS = ["recallHook", "recallLine", "connectLine", "signInLine", "reportRefusal", "guardCouldMatter", "guardWaits", "guardUnreached", "guardRulesUnread", "guardAsk", "guardStopped"];
 /** The words the lines a chat starts with must carry, in hooks/start.tsx, exactly as source/words.json writes them. */
-const START_WORDS = ["startUnreached", "startChanged", "startShadowing", "startNotServed", "startCouldNotCheck"];
+const START_WORDS = ["startUnreached", "startUnconfirmed", "startChanged", "startShadowing", "startNotServed", "startCouldNotCheck"];
 /** The words the launcher says, each with the file that says it, exactly as source/words.json writes them. */
 const LAUNCH_WORDS = [
   ["plugins/dazzer/hooks/launch.tsx", "launchUnknown"],

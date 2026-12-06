@@ -214,21 +214,6 @@ function whyUnlisted(
 }
 
 /**
- * Whether a server offering recall is listed that may be Dazzer and is not yet known to be: a
- * terminal's `dazzer` before Claude Code describes its address. Its name alone never makes it Dazzer.
- */
-function unconfirmedRecall(
-  tools: readonly ToolInfo[],
-  servers: readonly EngineServer[] | undefined,
-  known: Readonly<Record<string, ServerFacts>>,
-): boolean {
-  return tools.some(one => {
-    const parts = one.mcp ? serverOf(one.name) : undefined
-    return parts?.tool === 'recall' && kinOf(parts.server, known, tools, servers ?? []) === 'maybe'
-  })
-}
-
-/**
  * Whether every Dazzer server the engine lists has stopped short of ready (waiting for a sign-in,
  * failed or switched off), so waiting longer cannot bring it: false while none is listed, or one is
  * connecting or connected.
@@ -407,8 +392,7 @@ async function askDazzer($: EngineInterface, server: string, tool: string, args:
  * The line for a message Dazzer was not asked about, by why its recall is not listed. A chat's first
  * message never gets the connect line: Dazzer may be listed only after the wait.
  */
-async function lineWithout($: EngineInterface, tools: readonly ToolInfo[], isFirst: boolean): Promise<string> {
-  const why = whyUnlisted(tools, await engineServers($), await knownServers($))
+function lineWithout(why: Unlisted, isFirst: boolean): string {
   return why === 'absent' && !isFirst ? CONNECT_LINE : why === 'sign-in' ? SIGN_IN_LINE : RECALL_LINE
 }
 
@@ -428,16 +412,20 @@ async function beside(
   wasCompacted: boolean,
 ): Promise<{ added: string[]; pickedUp: boolean; tools: readonly ToolInfo[]; sent: string[] }> {
   const { server, tools } = isFirst ? await waitForDazzer($, seconds) : await lookNow($)
-  // The load's report goes beside the recall, so the message waits for the slower of the two.
-  let starting: Promise<{ lines: string[]; sent: string[] }> = Promise.resolve({ lines: [], sent: [] })
-  if (isFirst) starting = startOfChat($, server, tools)
   if (server === undefined) {
-    const line = await lineWithout($, tools, isFirst)
-    const start = await starting
+    // One reading decides both the line and the start's, so they never disagree; a server described
+    // as Dazzer after the wait reads as present, never absent.
+    const why = whyUnlisted(tools, await engineServers($), await knownServers($))
+    const line = lineWithout(why, isFirst)
+    let start: { lines: string[]; sent: string[] } = { lines: [], sent: [] }
+    if (isFirst) start = await startOfChat($, undefined, tools, why)
     // Asked to call a recall it is told cannot be reached, the AI would get two lines at odds.
     const lines = line === RECALL_LINE && start.lines.includes(START_UNREACHED) ? start.lines : [line, ...start.lines]
     return { added: lines, pickedUp: false, tools, sent: start.sent }
   }
+  // The load's report goes beside the recall, so the message waits for the slower of the two.
+  let starting: Promise<{ lines: string[]; sent: string[] }> = Promise.resolve({ lines: [], sent: [] })
+  if (isFirst) starting = startOfChat($, server, tools)
   const added: string[] = []
   if (wasCompacted && dazzerServers(tools, 'resume', await knownServers($)).includes(server)) {
     const place = await askDazzer($, server, 'resume', { thread: await $.session.id(), reply_as: 'text' })
@@ -452,15 +440,23 @@ async function beside(
 
 /**
  * A chat's start, on its first message: its load queued, and sent now when Dazzer can take it, with
- * the lines Dazzer's answer gives; with a server offering recall that may be Dazzer listed but not yet
- * confirmed, the line saying so, and nothing reported; with none, the line saying Dazzer cannot be
- * reached, its showing queued once a chat. Whatever fails here, the message goes on with the lines it has.
+ * the lines Dazzer's answer gives. With no Dazzer found, `why` its recall is not listed decides: only
+ * `absent` (nothing in the tools or the engine's list is or may be Dazzer) gets the line saying Dazzer
+ * cannot be reached, its showing queued once a chat; any other gets the line saying Dazzer is not
+ * confirmed yet, or none beside the sign-in line, and nothing reported. Whatever fails here, the
+ * message goes on with the lines it has.
  */
-async function startOfChat($: EngineInterface, server: string | undefined, tools: readonly ToolInfo[]): Promise<{ lines: string[]; sent: string[] }> {
+async function startOfChat(
+  $: EngineInterface,
+  server: string | undefined,
+  tools: readonly ToolInfo[],
+  why?: Unlisted,
+): Promise<{ lines: string[]; sent: string[] }> {
   try {
     await queueLoad($)
     if (server === undefined) {
-      if (unconfirmedRecall(tools, await engineServers($), await knownServers($))) return { lines: [START_UNCONFIRMED], sent: [] }
+      // Beside the sign-in line, "not confirmed yet" would tell the AI something other than what stands.
+      if (why !== 'absent') return { lines: why === 'sign-in' ? [] : [START_UNCONFIRMED], sent: [] }
       if (!(await read($, guardSaid)).includes(UNREACHED_NOTICE)) {
         await update($, guardSaid, (current): string[] => [...current, UNREACHED_NOTICE])
         await queueReport($, { kind: 'notice_shown', notice: 'dazzer_unreachable' })
