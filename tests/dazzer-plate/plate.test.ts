@@ -372,6 +372,15 @@ describe('the reminders module', () => {
     expect(r.sent.map(one => one.context), MISSES).toEqual([[RECALL_LINE, START_UNCONFIRMED], [RECALL_LINE]])
   })
 
+  test('a Dazzer added in a terminal, its recall listed before Claude Code states its address, beside another waiting for a sign-in: the first message asks the AI to call recall, never to sign in', { options: NO_HOLD }, async ($, on) => {
+    const terminal = [tool('Read', false), ...WHOLE_SET.map(name => tool(`mcp__dazzer__${name}`))]
+    const r = reminders(on, () => terminal, () => said('never'), () => [...connectedFor(terminal), ACCOUNT_SIGN_IN])
+    await send($, 'Hello')
+
+    expect(r.calls, `${MISSES}: a server not yet described was sent the message`).toEqual([])
+    expect(r.sent[0]!.context, `${MISSES}: a Dazzer ready in a terminal was left uncalled for a sign-in elsewhere`).toEqual([RECALL_LINE, START_UNCONFIRMED])
+  })
+
   test('a Dazzer call that is refused or answers an error gives the fixed line, and the message goes on', { options: NO_HOLD }, async ($, on) => {
     let n = 0
     const r = reminders(on, () => ACCOUNT_TOOLS, () => ((n += 1) === 1 ? { refuse: 'MCP server not connected' } : { content: [{ type: 'text', text: 'boom' }], isError: true }))

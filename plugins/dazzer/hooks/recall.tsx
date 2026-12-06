@@ -22,7 +22,10 @@
 // own state and go to Dazzer's computer_report from a timer after a message has gone on, so a
 // report never holds the chat; a Dazzer that does not list computer_report, or keeps nothing for
 // this memory, clears the queue. The AI's own call to computer_report is answered here and sent
-// nowhere: only the plugin reports what the computer saw.
+// nowhere: only the plugin reports what the computer saw. A chat Claude Code has not described yet,
+// as one an agent starts, reports from that timer to a connection matching the Dazzer this computer
+// last confirmed (KNOWN_DAZZER), asks it nothing, and keeps its answer from the check until Claude
+// Code describes it.
 //
 // THE START OF A CHAT (hooks/start.tsx). The one report that does not wait: a chat's load goes with
 // its first message, beside the recall and bounded as it is, so the lines from Dazzer's answer join
@@ -203,9 +206,13 @@ function whyUnlisted(
   const engine = servers ?? []
   const dazzer = engine.filter(one => kinOf(spelled(one.name), known, tools, engine) === 'dazzer')
   if (dazzer.some(one => one.state === 'pending')) return 'connecting'
-  // A connected Dazzer needs no sign-in, whatever another one waits for.
+  // A connected Dazzer needs no sign-in, whatever another one waits for; nor does one that may be
+  // Dazzer, connected with its recall listed, as one added in a terminal before its address is stated.
   if (dazzer.some(one => one.state === 'connected')) return 'unready'
-  if (dazzer.some(one => one.state === 'needs-auth')) return 'sign-in'
+  if (dazzer.some(one => one.state === 'needs-auth')) {
+    const callable = engine.some(one => one.state === 'connected' && kinOf(spelled(one.name), known, tools, engine) === 'maybe' && dazzerOffer(spelled(one.name), tools).recall)
+    return callable ? 'unready' : 'sign-in'
+  }
   if (dazzer.length > 0) return 'unready'
   const listed = tools.flatMap(one => (one.mcp ? [serverOf(one.name)?.server] : [])).filter((one): one is string => one !== undefined)
   if (listed.some(one => kinOf(one, known, tools, engine) !== 'other')) return 'unready'
@@ -493,6 +500,48 @@ const programs = atom({ plugin: 'dazzer', key: 'programs' } as const, [] as Prog
 const LAST_CHAT = 'last_chat'
 /** The store's random key for this computer, made once and only ever sent as its hash. */
 const INSTALL_KEY = 'install_key'
+/**
+ * The store's record of the Dazzer last confirmed on this computer by Claude Code's description of
+ * it: the connection's name and a fingerprint of its tools. A chat Claude Code has not described yet,
+ * as one an agent or a script starts, reports to a connection that matches it, and asks it nothing.
+ */
+const KNOWN_DAZZER = 'known_dazzer'
+/** Dazzer's answers to reports sent to a connection known only by KNOWN_DAZZER, kept until Claude Code describes it. */
+const heldAnswers = atom({ plugin: 'dazzer', key: 'heldAnswers' } as const, [] as { server: string; blocks: string[]; loaded: boolean }[])
+
+/** A fingerprint of one server's tools as listed: each tool's name and description. */
+async function toolsPrintOf(server: string, tools: readonly ToolInfo[]): Promise<string> {
+  const own = tools.flatMap(one => (one.mcp && serverOf(one.name)?.server === server ? [`${one.name}\n${one.description}`] : []))
+  return sha256Hex(JSON.stringify(own.sort()))
+}
+
+/** Keeps a reporter in KNOWN_DAZZER when only Claude Code's description of it makes it Dazzer. */
+async function keepKnown($: EngineInterface, server: string, tools: readonly ToolInfo[]): Promise<void> {
+  if (kinOf(server, {}, tools) === 'dazzer') return
+  try {
+    const kept = { server, tools: await toolsPrintOf(server, tools) }
+    const was = (await $.store.get(KNOWN_DAZZER)) as { server?: unknown; tools?: unknown } | null
+    if (was?.server !== kept.server || was?.tools !== kept.tools) await $.store.set(KNOWN_DAZZER, kept)
+  } catch {
+    // The next chat then waits for Claude Code's description, as before.
+  }
+}
+
+/**
+ * The listed server offering computer_report that matches KNOWN_DAZZER, by name and the fingerprint
+ * of its tools; none when any description of it is known, since that decides, or nothing matches.
+ */
+async function knownReporter($: EngineInterface, tools: readonly ToolInfo[], known: Readonly<Record<string, ServerFacts>>): Promise<string | undefined> {
+  try {
+    const kept = (await $.store.get(KNOWN_DAZZER)) as { server?: unknown; tools?: unknown } | null
+    const server = kept?.server
+    if (typeof server !== 'string' || Object.hasOwn(known, server)) return undefined
+    if (!tools.some(one => one.mcp && one.name === `mcp__${server}__${REPORT_TOOL}`)) return undefined
+    return kept?.tools === (await toolsPrintOf(server, tools)) ? server : undefined
+  } catch {
+    return undefined
+  }
+}
 
 /** Adds one event to the chat's queue, keyed by the session, its kind and a count. */
 async function queueReport($: EngineInterface, event: Unkeyed): Promise<void> {
@@ -615,24 +664,32 @@ async function notePluginCommand($: EngineInterface): Promise<void> {
  * Gives the answer's blocks, and whether more may go; undefined when it failed, said nothing
  * readable, or has not answered within RECALL_LIMIT_MS, and then the batch stays queued.
  */
-async function sendBatch($: EngineInterface, reporter: string, batch: ReportEvent[]): Promise<{ blocks: string[]; more: boolean } | undefined> {
+async function sendBatch($: EngineInterface, reporter: string, batch: ReportEvent[], confirmed = true): Promise<{ blocks: string[]; more: boolean } | undefined> {
   const result = await within($, $.mcp.call(reporter, 'computer_report', { events: batch }).catch(() => undefined))
   if (result === undefined || result.isError) return undefined
   const blocks = blocksOf(result)
   const answer = answerOf(blocks)
   if (answer === undefined) return undefined
-  // The reply to a chat's load says whether the memory is on the core and its live rules; a
-  // Dazzer that answers a load and says nothing of a core predates it, and holds nothing here.
-  const core = coreOf(blocks)
   const loaded = batch.some(one => one.kind === 'chat_loaded')
-  if (core !== undefined || loaded) await update($, guardRead, () => core ?? { on: 'off', rules: [] })
+  // A connection known only by the address kept never makes the check read rules earlier than
+  // Claude Code's description of it would: its answer waits until then.
+  if (confirmed) await keepRules($, blocks, loaded)
+  else await update($, heldAnswers, current => [...current, { server: reporter, blocks, loaded }])
   const ways = ownWaysOf(blocks)
   if (ways !== undefined || loaded) await update($, ownWays, (): OwnWay[] => ways ?? [])
-  const listed = programsOf(blocks)
-  if (listed !== undefined || loaded) await update($, programs, (): Program[] => listed ?? [])
   if (answer.notRecorded) await update($, reports, (queue): Queue => ({ ...queue, events: [] }))
   else await update($, reports, (queue): Queue => ({ ...queue, events: queue.events.filter(one => !answer.done.has(one.event_key)) }))
   return { blocks, more: !answer.notRecorded && answer.done.size > 0 }
+}
+
+/** Keeps what Dazzer's answer says for the check: whether the memory is on the core, its live rules, and the programs served. */
+async function keepRules($: EngineInterface, blocks: string[], loaded: boolean): Promise<void> {
+  // The reply to a chat's load says whether the memory is on the core and its live rules; a
+  // Dazzer that answers a load and says nothing of a core predates it, and holds nothing here.
+  const core = coreOf(blocks)
+  if (core !== undefined || loaded) await update($, guardRead, () => core ?? { on: 'off', rules: [] })
+  const listed = programsOf(blocks)
+  if (listed !== undefined || loaded) await update($, programs, (): Program[] => listed ?? [])
 }
 
 /**
@@ -643,16 +700,24 @@ async function sendBatch($: EngineInterface, reporter: string, batch: ReportEven
  */
 async function sendReports($: EngineInterface, tools: readonly ToolInfo[], sent: readonly string[]): Promise<void> {
   const known = await knownServers($)
-  const reporter = dazzerServers(tools, REPORT_TOOL, known)[0]
-  if (reporter === undefined) {
+  let reporter = dazzerServers(tools, REPORT_TOOL, known)[0]
+  const confirmed = reporter !== undefined
+  if (reporter !== undefined) {
+    await keepKnown($, reporter, tools)
+    // What a connection known only by the address kept answered is the check's now, if it is this Dazzer.
+    const held = await read($, heldAnswers)
+    if (held.length > 0) await update($, heldAnswers, () => [])
+    for (const one of held) if (one.server === reporter) await keepRules($, one.blocks, one.loaded)
+  } else {
     if (dazzerServers(tools, 'recall', known).length > 0) await update($, reports, (queue): Queue => ({ ...queue, events: [] }))
-    return
+    else reporter = await knownReporter($, tools, known)
+    if (reporter === undefined) return
   }
   for (;;) {
     await keepOnRules($)
     const batch = (await read($, reports)).events.filter(one => isSendable(one) && !sent.includes(one.event_key)).slice(0, BATCH_MOST).map(sendable)
     if (batch.length === 0) return
-    const answered = await sendBatch($, reporter, batch)
+    const answered = await sendBatch($, reporter, batch, confirmed)
     if (answered?.more !== true) return
   }
 }

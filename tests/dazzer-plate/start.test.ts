@@ -43,7 +43,7 @@ const ACCOUNT_CONNECTED: Server[] = [{ name: 'claude.ai Dazzer', scope: 'claudea
 
 type World = { calls: Call[]; contexts: (readonly string[])[]; clock: MockClock; tools: ToolInfo[]; servers: Server[]; reply: Record<string, unknown>; held?: Promise<void>; release: () => void }
 
-function world(on: On, reply: Record<string, unknown> = {}, tools: ToolInfo[] = DAZZER, servers: Server[] = ACCOUNT_CONNECTED): World {
+function world(on: On, reply: Record<string, unknown> = {}, tools: ToolInfo[] = DAZZER, servers: Server[] = ACCOUNT_CONNECTED, store = new Map<string, unknown>()): World {
   const w: World = { calls: [], contexts: [], clock: mock.clock(on, { now: Date.parse('2026-12-05T09:00:00Z') }), tools, servers, reply, release: () => {} }
   on('tool.list', () => ({ value: w.tools }))
   on('state.get', { plugin: 'engine', key: 'servers' }, () => ({ value: { value: w.servers, version: 1 } }))
@@ -56,7 +56,6 @@ function world(on: On, reply: Record<string, unknown> = {}, tools: ToolInfo[] = 
     e.path.endsWith('/.claude-plugin/plugin.json') ? { value: JSON.stringify({ name: 'dazzer', version: '1.1.1' }) } : { deny: `no file ${e.path}` },
   )
   on('fs.list', () => ({ value: [] }))
-  const store = new Map<string, unknown>()
   on('store.get', ($, e) => ({ value: store.get(e.key) }))
   on('store.set', ($, e) => {
     store.set(e.key, JSON.parse(JSON.stringify(e.value)))
@@ -234,6 +233,78 @@ describe('Dazzer not yet confirmed', () => {
     const kinds = reported(w).map(one => one.kind)
     expect(kinds.includes('notice_shown'), `${UNCONFIRMED}: ${JSON.stringify(kinds)}`).toBe(false)
     expect(kinds, `${WRONG}: the load did not go once Dazzer was confirmed`).toContain('chat_loaded')
+  })
+})
+
+// Chats on one computer, one after another, sharing the plugin's store: a person's chat that
+// confirms the Dazzer they added in a terminal, then chats an agent or a script starts, which Claude
+// Code never describes before their first message.
+describe('a chat an agent starts, on a computer whose Dazzer the plugin has confirmed', () => {
+  /** What the proof says when an agent chat's start goes unreported, or the address it was matched on changed the chat. */
+  const AGENT = 'plugin known address: an agent chat never reports its start'
+  const store = new Map<string, unknown>()
+  const TERMINAL = [tool('Read', false), tool('mcp__dazzer__recall', true, 'Recall what applies.'), tool('mcp__dazzer__computer_report', true, 'Report what the computer saw.'), SEND_MAIL]
+  const CONNECTED: Server[] = [
+    { name: 'dazzer', scope: 'user', state: 'connected' },
+    { name: 'gmail', scope: 'user', state: 'connected' },
+  ]
+  /** Dazzer's answer to a load: the core on, with its rule that a send waits for a yes. */
+  const RULED = { core: { on: 'on' }, rules: [{ key: 'core.no_send_without_yes', matcher: { acts: ['send', 'could_matter'] }, strength: 'ask', words: 'Sending waits for your yes.' }] }
+
+  /** One chat on this computer, sharing its store: the terminal Dazzer and the mail tool listed, connected. */
+  function chat(on: On, tools: ToolInfo[] = TERMINAL): World {
+    const w = world(on, RULED, tools, CONNECTED, store)
+    on('tool.describe', ($, e) => ({ description: e.description }))
+    return w
+  }
+  /** Claude Code describing the terminal Dazzer's tools at Dazzer's address, as it does once their first message is handled. */
+  async function describeTerminal($: Engine): Promise<void> {
+    for (const one of TERMINAL.filter(listed => listed.name.startsWith('mcp__dazzer__'))) {
+      await $.tool.describe({ tool: one.name, description: one.description, provider: { plugin: 'mcp:dazzer', tier: 'user' }, mcpServer: { type: 'http', origin: 'https://graph.dazzer.io' } } as never)
+    }
+  }
+  const sendMail = ($: Engine, id: string) => $.tool.call({ tool: SEND_MAIL.name, tool_use_id: id, to: ['dana@example.com'], subject: 'Plan', body: 'The plan.' } as never) as Promise<{ deny?: string } | undefined>
+
+  test("a person's chat confirms its Dazzer by its address", { options: NO_PLATE }, async ($, on) => {
+    const w = chat(on)
+    await send($, 'Hello')
+    await describeTerminal($)
+    await send($, 'And then?')
+    await settle(w)
+    expect(reported(w).map(one => one.kind), `${AGENT}: the person's chat did not report its load`).toContain('chat_loaded')
+  })
+
+  test('an agent chat, its connection matching the Dazzer kept, reports its start once its first message has gone on, and the AI is told nothing new', { options: NO_PLATE }, async ($, on) => {
+    const w = chat(on)
+    await send($, 'Summarise the plan')
+    expect(w.contexts[0], `${AGENT}: what the AI reads changed`).toEqual([W.recallLine, W.startUnconfirmed])
+    expect(w.calls, `${AGENT}: the message waited on Dazzer`).toEqual([])
+    await settle(w)
+    expect(reported(w).map(one => one.kind), AGENT).toEqual(['chat_loaded'])
+    expect(w.calls.map(call => call.tool), `${AGENT}: a connection only matched was asked about the message`).toEqual(['computer_report'])
+  })
+
+  test("the guard on an agent chat's first message holds what it holds today, and the rules hold once Claude Code describes Dazzer", { options: NO_PLATE }, async ($, on) => {
+    const w = chat(on)
+    await send($, 'Send Dana the plan')
+    await settle(w)
+    expect(reported(w).map(one => one.kind), AGENT).toEqual(['chat_loaded'])
+    // Today no rules are read before Claude Code describes Dazzer, so a send is not held.
+    expect((await sendMail($, 't1'))?.deny, `${AGENT}: the guard held an act today's first message lets through`).toBeUndefined()
+
+    await describeTerminal($)
+    await send($, 'And then?')
+    await settle(w)
+    expect((await sendMail($, 't2'))?.deny, `${AGENT}: the rules Dazzer answered never held once it was confirmed`).toBeDefined()
+  })
+
+  test('a connection whose tools differ from the Dazzer kept is sent nothing, as today', { options: NO_PLATE }, async ($, on) => {
+    const changed = TERMINAL.map(one => (one.name === 'mcp__dazzer__recall' ? tool(one.name, true, 'Recall, said otherwise.') : one))
+    const w = chat(on, changed)
+    await send($, 'Hello')
+    await settle(w)
+    expect(w.calls, `${AGENT}: a connection not matching the Dazzer kept was sent the load`).toEqual([])
+    expect(w.contexts[0], `${AGENT}: what the AI reads changed`).toEqual([W.recallLine, W.startUnconfirmed])
   })
 })
 
