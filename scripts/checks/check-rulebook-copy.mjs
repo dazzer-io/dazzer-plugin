@@ -14,7 +14,7 @@
  * and a skill under plugins/ or store/ the digest does not name, or outside a destination. The last
  * is what keeps a skill written by hand from shipping as though it were Dazzer's.
  *
- * The core's skills are held the same way (docs/decisions/0004). Dazzer's core pipeline writes
+ * The core's skills are held the same way (docs/decisions/0005). Dazzer's core pipeline writes
  * source/core/<key>/ for each way, its SKILL.md and its programs, and source/core/digest.json naming
  * every file's SHA-256; the generator copies each to plugins/dazzer/skills/<key>/. Refused here: a
  * source or shipped core file whose bytes differ from that digest or that is missing, a file in

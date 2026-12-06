@@ -48,7 +48,7 @@ a second time, so there is one way in per tool and you sign in once. The plugins
 [the account connector](decisions/0002-one-plugin-uses-the-account-connector.md),
 [one way in](decisions/0003-one-way-in.md),
 [four things](decisions/0004-four-things.md) and
-[the core rides in the plugin](decisions/0004-the-core-rides-in-the-plugin.md).
+[the core rides in the plugin](decisions/0005-the-core-rides-in-the-plugin.md).
 
 ## What reaches your AI
 

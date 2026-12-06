@@ -11,7 +11,7 @@
 // (still connecting, not yet confirmed, or its tools not loaded) gets one line saying Dazzer is not
 // confirmed yet and is asked from the next message, unless it waits for a sign-in, which its own line
 // says. No line tells the AI to read a rule, a method or a skill from Dazzer: the core's skills ride
-// in the plugin (docs/decisions/0004).
+// in the plugin (docs/decisions/0005).
 //
 // Every sentence here is written in source/words.json too; scripts/generate.mjs refuses this file
 // when one differs.

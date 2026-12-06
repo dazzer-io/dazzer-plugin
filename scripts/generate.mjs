@@ -529,7 +529,7 @@ for (const skill of rulebook.skills) {
     refusals.push(`source/words.json: "skillGlosses" gives no plain gloss for the skill ${skill?.name}, so the README cannot list it`);
   }
 }
-// THE CORE RIDES IN THE PLUGIN (docs/decisions/0004-the-core-rides-in-the-plugin.md).
+// THE CORE RIDES IN THE PLUGIN (docs/decisions/0005-the-core-rides-in-the-plugin.md).
 // source/core/digest.json names the core's version and, for each way, its key, its version and every
 // file with its SHA-256; Dazzer's own pipeline writes the folder whole. Each way becomes the skill plugins/dazzer/skills/<key>/, every file byte
 // for byte and in full, and hooks/core-carried.ts records what was carried. With no source/core/ the
