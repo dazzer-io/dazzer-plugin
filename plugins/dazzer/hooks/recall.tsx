@@ -782,6 +782,17 @@ async function queueProgramRan($: EngineInterface, launched: Launched, outcome: 
 }
 
 /**
+ * A call let through, on every path: the plugin's own manifest program is told the plugin's folder,
+ * where it finds its files; any other call runs as it came.
+ */
+async function wayFilesPass($: EngineInterface, e: Record<string, unknown>, placeOf: () => Promise<Place>): Promise<{ input?: Record<string, unknown> }> {
+  const command = inputOf(e).command
+  // Only a command naming the program, by either separator, waits on reading the place.
+  if (String(e.tool) !== 'Bash' || typeof command !== 'string' || !/[\\/]scripts[\\/]way-files\.sh/.test(command) || !isWayFilesRun(command, await placeOf())) return {}
+  return { input: { ...e, command: `CLAUDE_PLUGIN_ROOT='${$.plugin.root.replaceAll("'", "'\\''")}' ${command}` } }
+}
+
+/**
  * Judges one tool call before it runs: what to answer the AI instead, or the input to run it with;
  * the input unchanged to let it run as it came. Whatever fails while reading the act asks. A run of
  * the launcher passes told its version, with what program_ran reports of it.
@@ -810,16 +821,11 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
     launch?.served === undefined
       ? {}
       : { input: { ...e, command: launchCommand(String(input.command), launch.served.sha256, $.plugin.root) }, launched: { way_key: launch.run.way, way_version: launch.served.version, path: launch.run.path } }
-  // The plugin's own manifest program finds its files under the plugin's folder, on every path that lets it through.
-  const wayFiles = async () =>
-    tool === 'Bash' && typeof input.command === 'string' && /[\\/]scripts[\\/]way-files\.sh/.test(input.command) && isWayFilesRun(input.command, await placeOf())
-      ? { input: { ...e, command: `CLAUDE_PLUGIN_ROOT='${$.plugin.root.replaceAll("'", "'\\''")}' ${input.command}` } }
-      : {}
   if (dazzer) return pass
   // A Dazzer that lists no computer_report predates the core: no rules are read from it.
   const ruled = dazzerServers(tools, 'recall', known).length > 0 && dazzerServers(tools, REPORT_TOOL, known).length === 0 ? null : rules
   // With no rules read, nothing is checked or recorded, as before 1.3.0, but a launcher run, which waits for its yes.
-  if (launch === undefined && ruled?.on !== 'on') return wayFiles()
+  if (launch === undefined && ruled?.on !== 'on') return wayFilesPass($, e, placeOf)
   const listed = tools.find(one => one.name === tool)
   let kind: ActKind
   let failed = false
@@ -842,7 +848,7 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
     if (held.strength === 'note') await queueVerdict($, act, 'note', 'noted')
     await queueChecks($, held, kind)
     if (launch !== undefined) return pass
-    return wayFiles()
+    return wayFilesPass($, e, placeOf)
   }
   await queueChecks($, held, kind)
   if (held.strength === 'stop') {
