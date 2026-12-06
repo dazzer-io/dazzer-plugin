@@ -31,7 +31,8 @@ no terminal:
 
 **Every other tool** takes the same plugin from this repository, and adds Dazzer by its address,
 `https://graph.dazzer.io/mcp`, in the tool itself: one step, in that tool's own words. No plugin
-carries a connection, so there is one way in per tool. A hook is a small command your tool runs at
+you install from here carries a connection, so there is one way in per tool; only the store copies
+(below), which the stores that review by hand list, declare Dazzer's server. A hook is a small command your tool runs at
 a set point in a chat, such as its start.
 
 The plugins install from a marketplace, the plugin store your tool installs from. Here it is the

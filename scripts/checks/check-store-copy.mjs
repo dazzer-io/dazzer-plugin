@@ -16,21 +16,32 @@
  * Both copies agree on name, version and Dazzer's one server, each carries a licence and a README of
  * at least 40 words, each manifest carries the listing fields its directory reads (store/claude an
  * https privacyPolicyUrl, store/dazzer OpenAI's logo, composerIcon and https privacyPolicyURL), and
- * neither is ever offered in the Claude store, where a plugin's own server outranks the account's
- * Dazzer connector and asks for a second sign-in (docs/decisions/0003).
+ * neither is ever offered in this repository's Claude store list, .claude-plugin/marketplace.json,
+ * where a copy's own server would outrank the account's Dazzer connector and ask for a second sign-in
+ * (docs/decisions/0003). The stores that review by hand list them; this repository's list never does.
+ *
+ * What is written about a copy says what the copy declares: while a copy declares Dazzer's server, its
+ * README and manifest, and for the copy filed in Anthropic's directory (source/directory.json's
+ * pluginPath) the filing page and its source, never say it declares, carries or has no server or
+ * connection. The filing page once said the plugin declared no server of its own while store/claude's
+ * .mcp.json declared Dazzer's (follow-up review of #69).
  *
  * Held elsewhere, not here: their skills are the rulebook's bytes (check-rulebook-copy.mjs), and every
  * file in them is one the generator writes (node scripts/generate.mjs --check).
  */
 
 import { join } from "node:path";
-import { REPO_ROOT, exists, read, readJson, rel, runGate, walk } from "./lib/gate.mjs";
+import { REPO_ROOT, exists, lines, read, readJson, rel, runGate, walk } from "./lib/gate.mjs";
 
 /** A path that runs something: a hooks file or folder, a scripts folder, or a file a tool executes. */
 const RUNS = /(^|\/)(hooks|scripts)\/|(^|\/)hooks\.json$|\.(sh|bash|zsh|js|mjs|cjs|ts|tsx|py)$/;
 
 /** True if any object anywhere in this JSON names hooks. */
 const namesHooks = (value) => value !== null && typeof value === "object" && (Object.hasOwn(value, "hooks") || Object.values(value).some(namesHooks));
+
+/** The value of the field with this id anywhere in source/directory.json. */
+const fieldValue = (node, id) =>
+  node !== null && typeof node === "object" ? (node.id === id ? node.value : Object.values(node).reduce((found, child) => found ?? fieldValue(child, id), undefined)) : undefined;
 
 /** README words outside code blocks, as Anthropic's directory counts them. */
 const proseWords = (text) => text.replace(/```[\s\S]*?```/g, " ").split(/\s+/).filter((word) => /\w/.test(word)).length;
@@ -39,11 +50,14 @@ const README_WORDS = 40;
 const ICON = "./.claude-plugin/icon.png";
 /** A privacy policy link the directories take: an https address. */
 const HTTPS = /^https:\/\/\S+$/;
+/** A sentence saying a plugin has no server or connection of its own. */
+const DENIES_SERVER =
+  /\b(?:declares|carries|contains|has|holds|adds|opens|ships|includes)\s+no\s+(?:(?:MCP|remote|connector)\s+)?(?:server|connection|connector)s?\b|\bno\s+(?:server|connection|connector)\s+of\s+its\s+own\b|\bwithout\s+(?:a|any|its\s+own)\s+(?:MCP\s+)?(?:server|connection|connector)\b/i;
 
 runGate({
   id: "store-copy",
-  purpose: "The store copies carry no reminders today, each holds its layout with Dazzer's one server, and neither is in the Claude store.",
-  rule: "store/dazzer holds plugin.json and mcp.json, store/claude holds .claude-plugin/plugin.json, its icon and .mcp.json, both name the same plugin, version and one Dazzer server, each names its directory's listing icon and https privacy link, neither holds a hook or script, and .claude-plugin/marketplace.json offers neither",
+  purpose: "The store copies carry no reminders today, each holds its layout with Dazzer's one server, what is written about each says so, and neither is in the Claude store list.",
+  rule: "store/dazzer holds plugin.json and mcp.json, store/claude holds .claude-plugin/plugin.json, its icon and .mcp.json, both name the same plugin, version and one Dazzer server, each names its directory's listing icon and https privacy link, neither holds a hook or script, no listing or filing page says a copy has no server while it declares one, and .claude-plugin/marketplace.json offers neither",
   assert(findings) {
     const manifest = readJson(join(REPO_ROOT, "source", "manifest.json"), findings);
     if (manifest === undefined) return;
@@ -128,11 +142,27 @@ runGate({
       }
     }
 
-    // Never offered in the Claude store.
+    // What is written about a copy never denies the server it declares.
+    const directory = join(REPO_ROOT, "source", "directory.json");
+    const filedAt = exists(directory) ? fieldValue(readJson(directory, findings), "pluginPath") : undefined;
+    const filed = copies.find((copy) => rel(copy.dir) === filedAt);
+    const writings = copies.flatMap((copy) => [[copy, copy.at("README.md")], [copy, copy.at(copy.manifest)]]);
+    if (filed) writings.push([filed, directory], [filed, join(REPO_ROOT, "docs", "submission", "anthropic.md")]);
+    for (const [copy, file] of writings) {
+      if (copy.server === undefined || !exists(file)) continue;
+      for (const { n, text } of lines(read(file))) {
+        const denial = text.match(DENIES_SERVER)?.[0];
+        if (denial) {
+          findings.push({ file: rel(file), line: n, message: `says "${denial}" of the plugin, and ${rel(copy.at(copy.servers))} declares Dazzer's server (${copy.server}): say what the copy declares` });
+        }
+      }
+    }
+
+    // Never offered in this repository's Claude store list.
     const market = join(REPO_ROOT, ".claude-plugin", "marketplace.json");
     for (const entry of readJson(market, findings)?.plugins ?? []) {
       if (JSON.stringify(entry?.source ?? "").includes("store/")) {
-        findings.push({ file: rel(market), message: `a store copy is offered in the Claude store as ${JSON.stringify(entry?.name)}: there its own server outranks the account's Dazzer connector and asks for a second sign-in` });
+        findings.push({ file: rel(market), message: `a store copy is offered in the Claude store list as ${JSON.stringify(entry?.name)}: there its own server would outrank the account's Dazzer connector and ask for a second sign-in` });
       }
     }
   },

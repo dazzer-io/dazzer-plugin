@@ -32,7 +32,7 @@ There are two submissions, the connector first, then the plugin. Each section be
 
 ## Before you submit
 
-- The plugin called dazzer declares no server of its own (docs/decisions/0002), so the portal may not count it as a plugin that references the connector when you pair the two listings.  
+- The plugin filed here, store/claude, declares one server in its .mcp.json: Dazzer's, at https://graph.dazzer.io/mcp, the address the connector submission gives, so it is a plugin that references the connector when you pair the two listings.  
   > **Pairing with your plugin**: when the connector and a plugin bundle that references it are submitted from the same organization, you can pair the two listings  
   _From: https://claude.com/docs/directory/publish.md_
 - Connect your GitHub account on claude.ai in the organization you submit from, with push access to dazzer-io/dazzer-plugin.  

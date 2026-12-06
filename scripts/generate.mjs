@@ -23,9 +23,10 @@
  *
  * ONE WAY IN (docs/decisions/0003). The store offers the one plugin, dazzer, and Antigravity's
  * reminders package, and no connection. A plugin's own server in Claude Code outranks a claude.ai
- * connector at the same address and keeps a sign-in of its own, so no plugin here declares one: a
- * Claude user adds the Dazzer connector on their Claude account, and every other tool adds Dazzer by
- * its address in the tool itself. The plugins retired from the store are source/manifest.json's
+ * connector at the same address and keeps a sign-in of its own, so no plugin the store offers
+ * declares one (the store copies below declare Dazzer's, and are never offered here): a Claude user
+ * adds the Dazzer connector on their Claude account, and every other tool adds Dazzer by its address
+ * in the tool itself. The plugins retired from the store are source/manifest.json's
  * `retired`, which only grows: each becomes `renames: { <name>: null }` in marketplace.json, beside
  * `forceRemoveDeletedPlugins`, so Claude Code drops it from people's settings and uninstalls it. A
  * marketplace that still offers a retired plugin, in source or in the file on disk, is refused.
@@ -353,6 +354,10 @@ const PLANTS = [
   ["the main Claude icon missing", CLAUDE_ICON_FILE, GONE, `${CLAUDE_ICON_FILE} is missing: it is one of Dazzer's logo files`],
   ["Anthropic's store copy offered in the Claude store", MARKET, jsonDoc((doc) => (Array.isArray(doc.plugins) ? void doc.plugins.push({ name: "dazzer-store", source: `./${STORE_CLAUDE}`, description: "x" }) : false)), "is offered in the Claude store", STORE_COPY],
   ["the open store copy offered in the Claude store", MARKET, jsonDoc((doc) => (Array.isArray(doc.plugins) ? void doc.plugins.push({ name: "dazzer-open", source: `./${STORE_OPEN}`, description: "x" }) : false)), "is offered in the Claude store", STORE_COPY],
+  // What is written about a store copy contradicting the server it declares (follow-up review of #69).
+  ["the filing page saying the filed copy declares no server", "source/directory.json", first("so it is a plugin that references the connector", "so it is a plugin that references the connector, and it declares no server of its own"), "declares Dazzer's server", STORE_COPY],
+  ["Anthropic's store README saying it carries no connection", `${STORE_CLAUDE}/README.md`, (text) => (text ? `${text}\nIt carries no connection of its own.\n` : null), "declares Dazzer's server", STORE_COPY],
+  ["the open store listing saying it has no server", `${STORE_OPEN}/plugin.json`, jsonDoc((doc) => (typeof doc.description === "string" ? void (doc.description += " It has no server.") : false)), "declares Dazzer's server", STORE_COPY],
   ["no store folders in the manifest", "source/manifest.json", jsonDoc((doc) => (doc.store?.folders ? void delete doc.store.folders : false)), "names no store folders", STORE_COPY],
   ["an open store skill that differs from its digest", `${STORE_OPEN}/skills/using-dazzer/SKILL.md`, (text) => (text ? `${text}\nOne more line.\n` : null), "differs from what source/rulebook/digest.json names", RULEBOOK_COPY],
   ["an Anthropic store skill that differs from its digest", `${STORE_CLAUDE}/skills/using-dazzer/SKILL.md`, (text) => (text ? `${text}\nOne more line.\n` : null), "differs from what source/rulebook/digest.json names", RULEBOOK_COPY],
