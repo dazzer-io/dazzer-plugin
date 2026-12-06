@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * @purpose Keeps the two store copies (written by scripts/generate.mjs from source/manifest.json's
- * `store`, D136, D144) what the stores that review by hand can take.
+ * `store`) what the stores that review by hand can take.
  *
  * store/dazzer/ is the open layout for OpenAI's plugin directory, VS Code's default list and Kiro's
  * registry: plugin.json and mcp.json at its root. OpenAI's directory refuses a plugin with hooks and
@@ -10,7 +10,7 @@
  * store/claude/ is Anthropic's layout: .claude-plugin/plugin.json naming its icon, the icon file, and
  * .mcp.json. Anthropic ties a listing to its folder for good, so this copy has its own folder: it is
  * filed without the reminders now and MAY gain them after Verified, as an ordinary update in the same
- * folder (D143). Until that update, a hook or a script here is refused as well; the update lifts the
+ * folder. Until that update, a hook or a script here is refused as well; the update lifts the
  * refusal for store/claude only, here, and store/dazzer never gains them.
  *
  * Both copies agree on name, version and Dazzer's one server, each carries a licence and a README of
@@ -75,7 +75,7 @@ runGate({
       const at = (path) => join(copy.dir, path);
       for (const file of walk(copy.dir)) {
         if (RUNS.test(rel(file).slice(rel(copy.dir).length + 1))) {
-          findings.push({ file: rel(file), message: "the store copy carries a hook or a script: OpenAI's plugin directory refuses a plugin with hooks, and neither copy runs anything on a person's computer before Verified (D143)" });
+          findings.push({ file: rel(file), message: "the store copy carries a hook or a script: OpenAI's plugin directory refuses a plugin with hooks, and neither copy runs anything on a person's computer before Verified" });
         }
       }
       for (const path of [copy.manifest, copy.servers, "LICENSE"]) {

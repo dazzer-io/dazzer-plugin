@@ -7,7 +7,7 @@
  * `<name>/SKILL.md` per rulebook skill and `digest.json` beside them: the pin, each skill's name, its
  * record and the SHA-256 of its bytes, and a SHA-256 over the pin and that list. That folder is
  * source/rulebook/; the generator copies each file to every destination below: the one plugin's
- * skills/ and each store copy's (store/dazzer/skills/ and store/claude/skills/, D136, D144).
+ * skills/ and each store copy's (store/dazzer/skills/ and store/claude/skills/).
  *
  * Refused here: a source or shipped skill whose bytes differ from the digest, a digest whose own
  * SHA-256 does not match what it lists, a skill folder in source/rulebook/ the digest does not name,

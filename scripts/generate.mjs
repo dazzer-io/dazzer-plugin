@@ -93,14 +93,14 @@
  * (PNG IHDR, JPEG SOF) is read here for that, so an SVG or a wrong size is refused. Cursor's logo
  * stays the SVG.
  *
- * THE STORE COPIES (D136, D144). OpenAI's plugin directory refuses a plugin with hooks, and VS Code's
+ * THE STORE COPIES. OpenAI's plugin directory refuses a plugin with hooks, and VS Code's
  * default list and Kiro's registry read plugin.json and mcp.json at the plugin's root, so
  * source/manifest.json's `store` is also written as two folders. store/dazzer/ is the open layout: the
  * Agent Plugins plugin.json with OpenAI's listing under extensions.com.openai, its mcp.json, and the
  * Claude icon as assets/logo.png; it never carries hooks. store/claude/ is Anthropic's layout of the same
  * plugin (.claude-plugin/plugin.json naming .claude-plugin/icon.png, .mcp.json). Anthropic ties a
  * listing to its folder for good, so it has its own: filed without the reminders now, it may gain them
- * after Verified, as an ordinary update in the same folder (D143). Both carry the one plugin's name,
+ * after Verified, as an ordinary update in the same folder. Both carry the one plugin's name,
  * version and rulebook skills, Dazzer's one server, a LICENSE and a README, and no scripts today.
  * Neither is ever offered in .claude-plugin/marketplace.json, where a plugin's own server would outrank
  * the account's Dazzer connector (ONE WAY IN above); scripts/checks/check-store-copy.mjs holds them to that.
@@ -1026,8 +1026,11 @@ const storeReadme = `${words.storeReadme
   .replace("${privacy}", () => STORE.openai.privacyPolicyURL)
   .replace("${support}", () => STORE.openai.supportURL)
   .replace("${terms}", () => STORE.openai.termsOfServiceURL)}\n`;
+// A tree with no LICENSE writes the copies without one, which check-store-copy refuses; a copy of the
+// tree made only to generate the plugin (tests/core-in-plugin) has none and still generates.
+const LICENSE_TEXT = existsSync(join(ROOT, "LICENSE")) ? readFileSync(join(ROOT, "LICENSE"), "utf8") : undefined;
 for (const folder of [STORE_OPEN, STORE_CLAUDE]) {
-  files.set(`${folder}/LICENSE`, readFileSync(join(ROOT, "LICENSE"), "utf8"));
+  if (LICENSE_TEXT !== undefined) files.set(`${folder}/LICENSE`, LICENSE_TEXT);
   files.set(`${folder}/README.md`, storeReadme);
   for (const skill of rulebook.skills) {
     files.set(`${folder}/skills/${skill.name}/SKILL.md`, readFileSync(join(ROOT, "source", "rulebook", skill.name, "SKILL.md"), "utf8"));
