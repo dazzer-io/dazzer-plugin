@@ -359,6 +359,10 @@ const PLANTS = [
   ["Anthropic's store README saying it carries no connection", `${STORE_CLAUDE}/README.md`, (text) => (text ? `${text}\nIt carries no connection of its own.\n` : null), "declares Dazzer's server", STORE_COPY],
   ["the open store listing saying it has no server", `${STORE_OPEN}/plugin.json`, jsonDoc((doc) => (typeof doc.description === "string" ? void (doc.description += " It has no server.") : false)), "declares Dazzer's server", STORE_COPY],
   ["the front page saying no plugin here carries a connection", "README.md", (text) => (text ? `${text}\nNo plugin here carries a connection.\n` : null), "declares Dazzer's server", STORE_COPY],
+  // The same claims wrapped across two lines, and in the install facts the web app reads.
+  ["the front page saying it wrapped across two lines", "README.md", (text) => (text ? `${text}\nNo plugin here\ncarries a connection.\n` : null), "declares Dazzer's server", STORE_COPY],
+  ["Anthropic's store README denying its server across two lines", `${STORE_CLAUDE}/README.md`, (text) => (text ? `${text}\nIt declares\nno server.\n` : null), "declares Dazzer's server", STORE_COPY],
+  ["the install facts saying no plugin carries a connection", "tools.manifest.json", jsonDoc((doc) => (typeof doc.installConnection?.note === "string" ? void (doc.installConnection.note += " No plugin carries a connection.") : false)), "installConnection.note says", STORE_COPY],
   ["no store folders in the manifest", "source/manifest.json", jsonDoc((doc) => (doc.store?.folders ? void delete doc.store.folders : false)), "names no store folders", STORE_COPY],
   ["an open store skill that differs from its digest", `${STORE_OPEN}/skills/using-dazzer/SKILL.md`, (text) => (text ? `${text}\nOne more line.\n` : null), "differs from what source/rulebook/digest.json names", RULEBOOK_COPY],
   ["an Anthropic store skill that differs from its digest", `${STORE_CLAUDE}/skills/using-dazzer/SKILL.md`, (text) => (text ? `${text}\nOne more line.\n` : null), "differs from what source/rulebook/digest.json names", RULEBOOK_COPY],
