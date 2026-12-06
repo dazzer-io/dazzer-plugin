@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * @purpose Keeps the shared leak check inside Gates, the one check main requires, so no change
+ * @purpose Keeps the shared leak check inside Gates, which main requires beside the security scan and CodeQL, so no change
  * reaches this public repository carrying a private name. A test file once carried a private work
  * list here in public for six weeks, because nothing read the files for private names.
  *
