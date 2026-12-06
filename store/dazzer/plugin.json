@@ -1,0 +1,46 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "dazzer",
+  "version": "1.3.1",
+  "description": "Dazzer for your AI: a memory you and your team's AI tools read from and save to. It connects your AI to Dazzer at https://graph.dazzer.io/mcp, where you sign in with your Dazzer account, and adds Dazzer's rules for using it as skills. It runs no hooks or scripts on your computer.",
+  "author": {
+    "name": "Dazzer",
+    "url": "https://dazzer.io"
+  },
+  "homepage": "https://dazzer.io",
+  "repository": "https://github.com/dazzer-io/dazzer-plugin",
+  "license": "MIT",
+  "keywords": [
+    "memory",
+    "knowledge",
+    "brain",
+    "mcp"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Dazzer",
+        "shortDescription": "Memory your AI reads and saves",
+        "longDescription": "Dazzer is a memory you and the AI tools you use can read from and save to, shared with your team in your Dazzer Brain. This plugin connects your AI to Dazzer at https://graph.dazzer.io/mcp, where you sign in with your Dazzer account, and adds Dazzer's rules for using it as skills: how your AI answers from what you have recorded, keeps what was decided or learned, and picks up where it left off. It needs a seat in a Dazzer account; anyone without one asks at https://dazzer.io/request-access. It runs no hooks or scripts on your computer.",
+        "developerName": "Dazzer",
+        "category": "Productivity",
+        "capabilities": [
+          "Answer from what you have recorded",
+          "Save what you decide",
+          "Track work"
+        ],
+        "websiteURL": "https://dazzer.io",
+        "supportURL": "https://dazzer.io/support",
+        "privacyPolicyURL": "https://dazzer.io/privacy",
+        "termsOfServiceURL": "https://dazzer.io/customer-terms",
+        "defaultPrompt": [
+          "What have we decided about the launch?",
+          "Remember that the review moved to Thursday.",
+          "What is still open on my list?"
+        ],
+        "composerIcon": "./assets/logo.png",
+        "logo": "./assets/logo.png"
+      }
+    }
+  }
+}

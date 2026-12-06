@@ -123,9 +123,10 @@ More checks, every other tool, updates and removal: [docs/install.md](docs/insta
 
 ## What it never does
 
-- **No plugin here touches a connection.** Installing one adds none and changes none; the Dazzer
-  plugin uses the connection you added, the connector on your Claude account or Dazzer by its
-  address.
+- **The plugins you install from here touch no connection.** Installing one adds none and changes
+  none; the Dazzer plugin uses the connection you added, the connector on your Claude account or
+  Dazzer by its address. Only the store copies, which the stores that review by hand list, declare
+  Dazzer's one server.
 - **It never decides what is saved, and never writes to your Brain itself.** Your AI does the
   saving, through its own connection.
 - **It never stores your chat.** To know when to prompt a save it counts the lines of your tool's

@@ -39,9 +39,10 @@ through the connection your tool holds: your AI reads from your Brain and saves 
 | Dazzer by its address | The connection to your Brain, `https://graph.dazzer.io/mcp`, added in the tool itself. | Every other tool, and Claude Code without a Claude account |
 | `dazzer-antigravity` | The same reminders in Antigravity's format. Carries no connection. | Antigravity only |
 
-No plugin carries a connection, on purpose. In Claude Code a plugin's own connection outranks the
-connector on your Claude account and asks you to sign in a second time, so there is one way in per
-tool and you sign in once. The plugins that left the store, and how they are removed, are in the
+The plugin you install from this repository's Claude store carries no connection, on purpose; only
+the store copies, which the stores that review by hand list, declare Dazzer's one server. In Claude
+Code a plugin's own connection outranks the connector on your Claude account and asks you to sign in
+a second time, so there is one way in per tool and you sign in once. The plugins that left the store, and how they are removed, are in the
 [install guide](install.md#claude-code). The decision records explain why:
 [the first](decisions/0001-reminders-apart-from-the-connection.md),
 [the account connector](decisions/0002-one-plugin-uses-the-account-connector.md),

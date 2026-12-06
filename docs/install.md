@@ -9,6 +9,7 @@
 - [Cursor](#cursor)
 - [Antigravity](#antigravity)
 - [Devin](#devin)
+- [The store copy](#the-store-copy)
 - [Check it worked](#check-it-worked)
 - [Remove](#remove)
 
@@ -30,7 +31,8 @@ no terminal:
 
 **Every other tool** takes the same plugin from this repository, and adds Dazzer by its address,
 `https://graph.dazzer.io/mcp`, in the tool itself: one step, in that tool's own words. No plugin
-carries a connection, so there is one way in per tool. A hook is a small command your tool runs at
+you install from here carries a connection, so there is one way in per tool; only the store copies
+(below), which the stores that review by hand list, declare Dazzer's server. A hook is a small command your tool runs at
 a set point in a chat, such as its start.
 
 The plugins install from a marketplace, the plugin store your tool installs from. Here it is the
@@ -328,6 +330,18 @@ devin mcp login dazzer
 
 **Not yet confirmed:** the connection step and the sign-in (written from Devin's own page, not yet
 run), an update step, and how to remove the plugin.
+
+## The store copy
+
+Two folders in this repository are copies of the Dazzer plugin for the stores that review plugins
+by hand. `store/dazzer/` is for OpenAI's plugin directory, VS Code's default list and Kiro's
+registry. `store/claude/` is the copy filed in Anthropic's directory; its server entry points at the
+same address as the Dazzer connector, `https://graph.dazzer.io/mcp`, as Anthropic asks of a plugin.
+If you already have Dazzer connected in Claude, you don't need it. Each copy carries the same
+rulebook skills, adds Dazzer by its address and runs no hooks or scripts, so none of the notes above
+arrive through it. `store/claude/` may gain those notes in a later update, once Anthropic has
+verified Dazzer; `store/dazzer/` never will. Neither is in this repository's Claude store list, so
+nothing above installs them; once a store lists one, take it from that store.
 
 ## Check it worked
 

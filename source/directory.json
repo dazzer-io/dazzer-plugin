@@ -29,7 +29,7 @@
   },
   "beforeYouSubmit": [
     {
-      "finding": "The plugin called dazzer declares no server of its own (docs/decisions/0002), so the portal may not count it as a plugin that references the connector when you pair the two listings.",
+      "finding": "The plugin filed here, store/claude, declares one server in its .mcp.json: Dazzer's, at https://graph.dazzer.io/mcp, the address the connector submission gives, so it is a plugin that references the connector when you pair the two listings.",
       "says": "**Pairing with your plugin**: when the connector and a plugin bundle that references it are submitted from the same organization, you can pair the two listings",
       "source": "https://claude.com/docs/directory/publish.md"
     },
@@ -120,7 +120,7 @@
             {
               "id": "icon",
               "label": "Icon",
-              "owner": "Will you upload plugins/dazzer/.claude-plugin/icon.png, Dazzer's app icon as a 1024 px square PNG, as the icon here? The connector listing (https://claude.ai/directory/manage) takes it by upload, and the plugin listing takes the same file from the plugin's plugin.json, which names it; the plugin's first save or submission in the portal fixes its icon, and changing the file later does not change it."
+              "owner": "Will you upload store/claude/.claude-plugin/icon.png, Dazzer's app icon as a 1024 px square PNG, as the icon here? The connector listing (https://claude.ai/directory/manage) takes it by upload, and the plugin listing takes the same file from store/claude/.claude-plugin/plugin.json, which names it; the plugin's first save or submission in the portal fixes its icon, and changing the file later does not change it."
             },
             {
               "id": "slug",
@@ -265,8 +265,8 @@
             {
               "id": "pluginPath",
               "label": "Plugin path",
-              "value": "plugins/dazzer",
-              "source": "source/manifest.json, the plugin called dazzer"
+              "value": "store/claude",
+              "source": "source/manifest.json store.folders.claude, the copy filed in Anthropic's directory"
             },
             {
               "id": "branch",
@@ -283,7 +283,7 @@
             {
               "id": "pluginListing",
               "label": "Where the listing comes from",
-              "value": "plugins/dazzer/.claude-plugin/plugin.json and the README in plugins/dazzer; nothing is typed in the portal",
+              "value": "store/claude/.claude-plugin/plugin.json and the README in store/claude; nothing is typed in the portal",
               "source": "https://claude.com/docs/plugins/submit.md"
             }
           ]
@@ -295,7 +295,7 @@
             {
               "id": "personalData",
               "label": "Reads or stores personal data",
-              "owner": "Does the plugin read or store personal data? (Before each message it sends the message to Dazzer.)"
+              "owner": "Does the plugin read or store personal data? (It carries Dazzer's rulebook skills and adds Dazzer's server by its address, https://graph.dazzer.io/mcp; it runs nothing before each message.)"
             },
             {
               "id": "otherServices",

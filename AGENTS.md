@@ -15,6 +15,7 @@ This repository is public. Every file, commit message and branch name is public.
 | `source/` | The one place the generated files come from: `manifest.json` (the version, the plugins, what each tool's listing adds), `words.json` (every sentence the plugins say), `rulebook/` (Dazzer's rulebook as skills, written by Dazzer's own export with `digest.json` naming each file's SHA-256) and `directory.json` (the answers for Anthropic's directory submission, which `docs/submission/anthropic.md` is written from). |
 | `scripts/generate.mjs` | The generator. Writes every per-tool file from `source/`, and lists them. |
 | `plugins/` | What installs on people's machines: `dazzer` and `dazzer-antigravity`. The listings, hook files, README, Copilot instruction file, save prompt and the seven rulebook skills are generated. The shell scripts (`scripts/`, with the hook-input reader both load), Claude Code's module (`hooks/recall.tsx`: the check before each message and the pick-up after a compaction) and its types (`types/`) are written by hand; the logos (`assets/`, `.claude-plugin/icon.png`) are Dazzer's design system files, pinned by SHA-256. The generator names them all, refuses any other file there, and refuses a module whose sentences differ from `source/words.json`. |
+| `store/dazzer/`, `store/claude/` | The two store copies, for the stores that review plugins by hand, generated in full from `source/manifest.json`'s `store`. Both carry the one plugin's name, version and rulebook skills, Dazzer's one server, a README and the licence, and neither is ever in the Claude store list, `.claude-plugin/marketplace.json`. `store/dazzer/` is the open layout for OpenAI's plugin directory, VS Code's default list and Kiro's registry: `plugin.json` with OpenAI's listing, `mcp.json`, the Claude icon as `assets/logo.png`. It never carries hooks or scripts. `store/claude/` is Anthropic's layout: `.claude-plugin/plugin.json` naming `.claude-plugin/icon.png`, and `.mcp.json`. Anthropic ties a listing to its folder for good, so it has its own folder: filed without the reminders now, it may gain them after Verified, as an ordinary update in the same folder; until then `scripts/checks/check-store-copy.mjs` refuses hooks and scripts there too. |
 | `.claude-plugin/` | The marketplace listing tools install from. Generated. A plugin retired from it stays in `source/manifest.json`'s `retired` list, which writes it into `renames` as removed with `forceRemoveDeletedPlugins`, so Claude Code takes it off people's machines; the generator refuses a retired plugin still offered or still in `plugins/`. |
 | `tools.manifest.json` | The install facts in a form a screen can render. The generator rewrites four things in it: the connection's address and name, the text of each reminder sentence, and how often the check-before-answering note arrives in each tool. Everything else is written by hand, including the tool list, what reaches each tool, and the install, sign-in, update and run-log commands, which must match `docs/install.md`. |
 | `scripts/baseline.mjs`, `scripts/checks/` | The check runner and the checks it runs. Plain Node, no dependencies. |
@@ -76,7 +77,13 @@ message. Everything under `plugins/` ships to every user, and this repository is
 1. **No plugin contains a connection**, at any depth, not even for telemetry. A bundled connection
    once replaced people's signed-in connections with signed-out ones, and a second plugin that was
    only a connection gave people two ways in and a hook error on every message. Each tool adds
-   Dazzer by its address, in the tool itself.
+   Dazzer by its address, in the tool itself. The one exception is the two store copies, which declare
+   Dazzer's one server because the stores that review by hand take a plugin with its server:
+   `store/dazzer/` is for OpenAI's directory, VS Code and Kiro, and `store/claude/` is the copy filed in
+   Anthropic's directory, whose server entry points at the same address as the Dazzer connector, as
+   Anthropic asks of a plugin; someone who already has Dazzer connected in Claude doesn't need it.
+   Neither is in the Claude store list. `store/claude/` may gain the reminders after Verified;
+   `store/dazzer/` never. `scripts/checks/check-store-copy.mjs` holds them to that.
 2. **No hook calls a server.** A settings hook that names a server shows a hook error whenever that
    server is not connected. What asks Dazzer is Claude Code's module, which looks first.
 3. **Every connection step gives an address Dazzer owns** (`graph.dazzer.io`), never a hostname a

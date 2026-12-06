@@ -23,9 +23,10 @@
  *
  * ONE WAY IN (docs/decisions/0003). The store offers the one plugin, dazzer, and Antigravity's
  * reminders package, and no connection. A plugin's own server in Claude Code outranks a claude.ai
- * connector at the same address and keeps a sign-in of its own, so no plugin here declares one: a
- * Claude user adds the Dazzer connector on their Claude account, and every other tool adds Dazzer by
- * its address in the tool itself. The plugins retired from the store are source/manifest.json's
+ * connector at the same address and keeps a sign-in of its own, so no plugin the store offers
+ * declares one (the store copies below declare Dazzer's, and are never offered here): a Claude user
+ * adds the Dazzer connector on their Claude account, and every other tool adds Dazzer by its address
+ * in the tool itself. The plugins retired from the store are source/manifest.json's
  * `retired`, which only grows: each becomes `renames: { <name>: null }` in marketplace.json, beside
  * `forceRemoveDeletedPlugins`, so Claude Code drops it from people's settings and uninstalls it. A
  * marketplace that still offers a retired plugin, in source or in the file on disk, is refused.
@@ -92,6 +93,18 @@
  * (PNG IHDR, JPEG SOF) is read here for that, so an SVG or a wrong size is refused. Cursor's logo
  * stays the SVG.
  *
+ * THE STORE COPIES. OpenAI's plugin directory refuses a plugin with hooks, and VS Code's
+ * default list and Kiro's registry read plugin.json and mcp.json at the plugin's root, so
+ * source/manifest.json's `store` is also written as two folders. store/dazzer/ is the open layout: the
+ * Agent Plugins plugin.json with OpenAI's listing under extensions.com.openai, its mcp.json, and the
+ * Claude icon as assets/logo.png; it never carries hooks. store/claude/ is Anthropic's layout of the same
+ * plugin (.claude-plugin/plugin.json naming .claude-plugin/icon.png, .mcp.json). Anthropic ties a
+ * listing to its folder for good, so it has its own: filed without the reminders now, it may gain them
+ * after Verified, as an ordinary update in the same folder. Both carry the one plugin's name,
+ * version and rulebook skills, Dazzer's one server, a LICENSE and a README, and no scripts today.
+ * Neither is ever offered in .claude-plugin/marketplace.json, where a plugin's own server would outrank
+ * the account's Dazzer connector (ONE WAY IN above); scripts/checks/check-store-copy.mjs holds them to that.
+ *
  * Every file keeps the layout it had when it was written by hand, so the first generation changed
  * no byte: the Claude manifests write short lists on one line, the other formats one item a line.
  */
@@ -111,6 +124,8 @@ const readJson = (path) => JSON.parse(readFileSync(join(ROOT, path), "utf8"));
 // check in a copy of this tree; the run fails unless each is refused with its own words and the
 // untouched copy passes. A plant that no longer applies fails too, rather than proving nothing.
 
+/** A plant's edit that removes the file rather than writing it. */
+const GONE = Symbol("the file removed");
 /** Replaces the one place `from` occurs; null when it occurs more often or not at all. */
 const swap = (from, to) => (text) => (text?.split(from).length === 2 ? text.replace(from, () => to) : null);
 const OWN_PLACE = '\n              { type: "command", command: script("own-place.sh") },';
@@ -183,6 +198,9 @@ const jpegHeader = (width, height) => {
   return Buffer.concat([Buffer.from([0xff, 0xd8]), app0, sof, Buffer.from([0xff, 0xd9])]);
 };
 const CLAUDE_ICON_FILE = "plugins/dazzer/.claude-plugin/icon.png";
+const STORE_OPEN = "store/dazzer";
+const STORE_CLAUDE = "store/claude";
+const STORE_ICON_FILE = `${STORE_CLAUDE}/.claude-plugin/icon.png`;
 const ISOLATION = "scripts/checks/check-connection-isolation.mjs";
 const RULEBOOK_COPY = "scripts/checks/check-rulebook-copy.mjs";
 const NOT_RESTATED = "scripts/checks/check-rules-not-restated.mjs";
@@ -190,6 +208,7 @@ const TRIGGER_PATHS = "scripts/checks/check-trigger-paths.mjs";
 const MODULE_SHAPE = "scripts/checks/check-module-shape.mjs";
 const README_DISCLOSES = "scripts/checks/check-readme-discloses.mjs";
 const SWEEP_SCRIPT = "plugins/dazzer/scripts/capture-sweep.sh";
+const STORE_COPY = "scripts/checks/check-store-copy.mjs";
 const PLANTS = [
   // [the fault, the file it is planted in, the edit (or the whole new file), words the refusal must
   // carry, and the check that must refuse it when it is not the generator's own --check]
@@ -307,6 +326,42 @@ const PLANTS = [
   ["the save reminder's script telling the tool by a folder variable", SWEEP_SCRIPT, swap('TOOL="${DAZZER_TOOL:-claude-code}"\n', 'TOOL="${DAZZER_TOOL:-claude-code}"\n[ -n "${CURSOR_PLUGIN_ROOT:-}" ] && TOOL="cursor"\n'), "${CURSOR_PLUGIN_ROOT:-} is read alone", TRIGGER_PATHS],
   ["the save reminder's script reading the plugin's folder alone", SWEEP_SCRIPT, swap('TOOL="${DAZZER_TOOL:-claude-code}"\n', 'TOOL="${DAZZER_TOOL:-claude-code}"\ncase "${CLAUDE_PLUGIN_ROOT}" in *gemini*) TOOL="antigravity" ;; esac\n'), "${CLAUDE_PLUGIN_ROOT} is read alone", TRIGGER_PATHS],
   ["Cursor's command naming no tool", "plugins/dazzer/hooks/cursor.json", swap("DAZZER_TOOL=cursor ", ""), "runs capture-sweep.sh without naming its tool as DAZZER_TOOL=<word>", TRIGGER_PATHS],
+  // The store copies: no reminders, Dazzer's one server in both folders, never in the Claude store.
+  ["a file in the store copy nobody writes", `${STORE_OPEN}/hooks/hooks.json`, '{ "hooks": {} }\n', `${STORE_OPEN}/hooks/hooks.json is not written by the generator`],
+  ["a hooks file in the open store copy", `${STORE_OPEN}/hooks/hooks.json`, '{ "hooks": {} }\n', "carries a hook or a script", STORE_COPY],
+  ["a hooks file in Anthropic's store copy", `${STORE_CLAUDE}/hooks/hooks.json`, '{ "hooks": {} }\n', "carries a hook or a script", STORE_COPY],
+  ["Anthropic's store copy naming hooks in its manifest", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, jsonDoc((doc) => void (doc.hooks = "./hooks/hooks.json")), "names hooks", STORE_COPY],
+  ["Anthropic's layout left in the open store copy", `${STORE_OPEN}/.mcp.json`, '{ "mcpServers": {} }\n', "Anthropic's layout belongs in store/claude", STORE_COPY],
+  ["a second server in the open store copy", `${STORE_OPEN}/mcp.json`, jsonDoc((doc) => (doc.mcpServers ? void (doc.mcpServers.quillpad = { type: "streamable-http", url: "https://quillpad.example/mcp" }) : false)), "declares 2 servers", STORE_COPY],
+  ["a server other than Dazzer's in Anthropic's store copy", `${STORE_CLAUDE}/.mcp.json`, swap('"url": "https://graph.dazzer.io/mcp"', '"url": "https://graph.dazzer.example/mcp"'), "declares https://graph.dazzer.example/mcp", STORE_COPY],
+  ["Anthropic's store copy giving its server the open layout's type", `${STORE_CLAUDE}/.mcp.json`, swap('"type": "http"', '"type": "streamable-http"'), "gives its server type", STORE_COPY],
+  ["an open store copy file missing", `${STORE_OPEN}/mcp.json`, GONE, "is missing, so the store that reads this layout cannot take the copy", STORE_COPY],
+  ["an Anthropic store copy file missing", `${STORE_CLAUDE}/.mcp.json`, GONE, "is missing, so the store that reads this layout cannot take the copy", STORE_COPY],
+  ["the two store copies on different versions", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, jsonDoc((doc) => void (doc.version = "9.9.9")), "disagree on version", STORE_COPY],
+  ["the two store copies on different names", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, jsonDoc((doc) => void (doc.name = "quillpad")), "disagree on name", STORE_COPY],
+  ["the two store copies on different servers", `${STORE_OPEN}/mcp.json`, swap('"url": "https://graph.dazzer.io/mcp"', '"url": "https://graph.dazzer.example/mcp"'), "the two copies disagree on the server", STORE_COPY],
+  ["Anthropic's store copy with no LICENSE", `${STORE_CLAUDE}/LICENSE`, GONE, "list no plugin without a licence", STORE_COPY],
+  ["the open store copy with no LICENSE", `${STORE_OPEN}/LICENSE`, GONE, "list no plugin without a licence", STORE_COPY],
+  ["Anthropic's store README under the word floor", `${STORE_CLAUDE}/README.md`, "# Dazzer\n\nA memory for your AI.\n", "a store listing needs a README of at least 40", STORE_COPY],
+  ["the open store README under the word floor", `${STORE_OPEN}/README.md`, GONE, "a store listing needs a README of at least 40", STORE_COPY],
+  ["Anthropic's layout with no icon file", STORE_ICON_FILE, GONE, "Anthropic's layout has no icon file", STORE_COPY],
+  ["Anthropic's layout naming no icon", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, jsonDoc((doc) => ("icon" in doc ? void delete doc.icon : false)), "Anthropic's layout names no icon", STORE_COPY],
+  ["Anthropic's layout with no privacy policy link", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, jsonDoc((doc) => ("privacyPolicyUrl" in doc ? void delete doc.privacyPolicyUrl : false)), "Anthropic's layout gives no https privacy policy link", STORE_COPY],
+  ["Anthropic's layout with a plain http privacy policy link", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, swap('"privacyPolicyUrl": "https://', '"privacyPolicyUrl": "http://'), "Anthropic's layout gives no https privacy policy link", STORE_COPY],
+  ["OpenAI's listing with no logo", `${STORE_OPEN}/plugin.json`, jsonDoc((doc) => { const ui = doc.extensions?.["com.openai"]?.interface; return ui && "logo" in ui ? void delete ui.logo : false; }), "OpenAI's listing has no logo", STORE_COPY],
+  ["OpenAI's listing with an empty composer icon", `${STORE_OPEN}/plugin.json`, jsonDoc((doc) => { const ui = doc.extensions?.["com.openai"]?.interface; return ui && "composerIcon" in ui ? void (ui.composerIcon = " ") : false; }), "OpenAI's listing has no composerIcon", STORE_COPY],
+  ["OpenAI's listing with no privacy policy link", `${STORE_OPEN}/plugin.json`, jsonDoc((doc) => { const ui = doc.extensions?.["com.openai"]?.interface; return ui && "privacyPolicyURL" in ui ? void delete ui.privacyPolicyURL : false; }), "OpenAI's listing has no privacyPolicyURL", STORE_COPY],
+  ["the main Claude icon missing", CLAUDE_ICON_FILE, GONE, `${CLAUDE_ICON_FILE} is missing: it is one of Dazzer's logo files`],
+  ["Anthropic's store copy offered in the Claude store", MARKET, jsonDoc((doc) => (Array.isArray(doc.plugins) ? void doc.plugins.push({ name: "dazzer-store", source: `./${STORE_CLAUDE}`, description: "x" }) : false)), "is offered in the Claude store", STORE_COPY],
+  ["the open store copy offered in the Claude store", MARKET, jsonDoc((doc) => (Array.isArray(doc.plugins) ? void doc.plugins.push({ name: "dazzer-open", source: `./${STORE_OPEN}`, description: "x" }) : false)), "is offered in the Claude store", STORE_COPY],
+  // What is written about a store copy contradicting the server it declares (follow-up review of #69).
+  ["the filing page saying the filed copy declares no server", "source/directory.json", first("so it is a plugin that references the connector", "so it is a plugin that references the connector, and it declares no server of its own"), "declares Dazzer's server", STORE_COPY],
+  ["Anthropic's store README saying it carries no connection", `${STORE_CLAUDE}/README.md`, (text) => (text ? `${text}\nIt carries no connection of its own.\n` : null), "declares Dazzer's server", STORE_COPY],
+  ["the open store listing saying it has no server", `${STORE_OPEN}/plugin.json`, jsonDoc((doc) => (typeof doc.description === "string" ? void (doc.description += " It has no server.") : false)), "declares Dazzer's server", STORE_COPY],
+  ["the front page saying no plugin here carries a connection", "README.md", (text) => (text ? `${text}\nNo plugin here carries a connection.\n` : null), "declares Dazzer's server", STORE_COPY],
+  ["no store folders in the manifest", "source/manifest.json", jsonDoc((doc) => (doc.store?.folders ? void delete doc.store.folders : false)), "names no store folders", STORE_COPY],
+  ["an open store skill that differs from its digest", `${STORE_OPEN}/skills/using-dazzer/SKILL.md`, (text) => (text ? `${text}\nOne more line.\n` : null), "differs from what source/rulebook/digest.json names", RULEBOOK_COPY],
+  ["an Anthropic store skill that differs from its digest", `${STORE_CLAUDE}/skills/using-dazzer/SKILL.md`, (text) => (text ? `${text}\nOne more line.\n` : null), "differs from what source/rulebook/digest.json names", RULEBOOK_COPY],
 ];
 if (process.argv.includes("--selftest")) {
   const scratch = mkdtempSync(join(tmpdir(), "dazzer-generate-selftest-"));
@@ -330,14 +385,17 @@ if (process.argv.includes("--selftest")) {
   const GENERATOR = "scripts/generate.mjs";
   const run = (name, plant, checker = GENERATOR) => {
     const copy = join(scratch, String((copies += 1)));
-    for (const part of ["source", "scripts", "plugins", ".claude-plugin", "tools.manifest.json", "docs/submission", "docs/install.md", "docs/how-it-works.md", "README.md"]) cpSync(join(ROOT, part), join(copy, part), { recursive: true });
+    for (const part of ["source", "scripts", "plugins", "store", ".claude-plugin", "tools.manifest.json", "docs/submission", "docs/install.md", "docs/how-it-works.md", "README.md", "LICENSE"]) cpSync(join(ROOT, part), join(copy, part), { recursive: true });
     if (plant) {
       const [file, edit] = plant;
       const before = existsSync(join(copy, file)) ? readFileSync(join(copy, file), "utf8") : undefined;
       const after = typeof edit === "function" ? edit(before ?? "", copy) : edit;
-      if (after === null || after === undefined || after === before) return `${name}: the plant no longer applies to ${file}, so it proves nothing`;
-      mkdirSync(dirname(join(copy, file)), { recursive: true });
-      writeFileSync(join(copy, file), after);
+      if (after === null || after === undefined || after === before || (after === GONE && before === undefined)) return `${name}: the plant no longer applies to ${file}, so it proves nothing`;
+      if (after === GONE) rmSync(join(copy, file));
+      else {
+        mkdirSync(dirname(join(copy, file)), { recursive: true });
+        writeFileSync(join(copy, file), after);
+      }
     }
     const args = checker === GENERATOR ? [join(copy, GENERATOR), "--check"] : [join(copy, checker)];
     const result = spawnSync(process.execPath, args, { cwd: copy, encoding: "utf8", env: { ...process.env, DAZZER_REPO_ROOT: copy, DAZZER_TOOL_WORDING: WORDING_FIXTURE } });
@@ -555,6 +613,14 @@ if (existsSync(join(ROOT, CORE_DIGEST))) {
 // A plugin's name becomes a folder under plugins/, so a "../" in one would write outside it.
 for (const plugin of manifest.plugins) {
   if (!/^[a-z0-9-]+$/.test(plugin.name)) refusals.push(`source/manifest.json: plugin name ${JSON.stringify(plugin.name)} must be lowercase letters, digits and dashes`);
+}
+// The store copies are one of the plugins, written to the two folders the checks and this generator
+// name, with OpenAI's listing beside them.
+if (!manifest.plugins.some((plugin) => plugin.name === manifest.store?.plugin) || typeof manifest.store?.openai !== "object") {
+  refusals.push(`source/manifest.json: store.plugin must name one of the plugins, and store.openai hold its listing`);
+}
+if (manifest.store?.folders?.open !== STORE_OPEN || manifest.store?.folders?.claude !== STORE_CLAUDE) {
+  refusals.push(`source/manifest.json: store.folders must be { "open": "${STORE_OPEN}", "claude": "${STORE_CLAUDE}" }, the folders the store listings are tied to`);
 }
 // The same shape the release step tags, so a version it would refuse never ships untagged.
 if (!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(manifest.version)) {
@@ -895,6 +961,83 @@ for (const plugin of manifest.plugins) {
 
 }
 
+// The store copies (THE STORE COPIES, above): the one plugin's name, version and skills, Dazzer's one
+// server, and no hooks or scripts, in the open Agent Plugins layout with OpenAI's listing (store/dazzer)
+// and in Anthropic's (store/claude). The open copy's listing links and prompts are OpenAI's fields (developers.openai.com/plugins/deploy/
+// submission, read 6 Dec 2026), which take the logo and composerIcon both. The server entry holds only
+// its type and address: Agent Plugins' mcp.schema.json allows nothing else on it, and a client drops an
+// invalid entry, so OpenAI's sign-in extension stays out; the server announces its OAuth sign-in itself
+// when it refuses an unsigned request. Anthropic's layout names the privacy policy (privacyPolicyUrl) and
+// the Claude icon at .claude-plugin/icon.png, as the one plugin does (code.claude.com/docs/en/plugins-reference).
+const STORE = manifest.store;
+const STORE_LOGO = "./assets/logo.png";
+const storePlugin = manifest.plugins.find((plugin) => plugin.name === STORE.plugin);
+const storeIdentity = { name: storePlugin.name, version: manifest.version, description: STORE.description, author: manifest.publisher, homepage: manifest.homepage, repository: manifest.repository, license: manifest.license, keywords: storePlugin.keywords };
+const storeShape = (may, home = STORE_OPEN) => ({ may, must: may.filter((key) => ["$schema", "name", "version", "mcpServers"].includes(key)), home });
+emit(
+  `${STORE_OPEN}/plugin.json`,
+  json({
+    $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+    ...storeIdentity,
+    extensions: {
+      "com.openai": {
+        interface: {
+          displayName: storePlugin.displayName,
+          shortDescription: STORE.openai.shortDescription,
+          longDescription: STORE.openai.longDescription,
+          developerName: manifest.publisher.name,
+          category: STORE.openai.category,
+          capabilities: STORE.openai.capabilities,
+          websiteURL: manifest.homepage,
+          supportURL: STORE.openai.supportURL,
+          privacyPolicyURL: STORE.openai.privacyPolicyURL,
+          termsOfServiceURL: STORE.openai.termsOfServiceURL,
+          defaultPrompt: STORE.openai.defaultPrompt,
+          composerIcon: STORE_LOGO,
+          logo: STORE_LOGO,
+        },
+      },
+    },
+  }),
+  storeShape(["$schema", ...Object.keys(storeIdentity), "extensions"]),
+);
+emit(
+  `${STORE_OPEN}/mcp.json`,
+  json({
+    $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+    mcpServers: { [manifest.connection.name]: { type: "streamable-http", url: manifest.connection.url } },
+  }),
+  storeShape(["$schema", "mcpServers"]),
+);
+emit(
+  `${STORE_CLAUDE}/.claude-plugin/plugin.json`,
+  json({ ...base(storePlugin), description: STORE.description, icon: "./.claude-plugin/icon.png", privacyPolicyUrl: STORE.openai.privacyPolicyURL }, { inline: MANIFESTS.claude.inline }),
+  storeShape([...BASE_KEYS, "icon", "privacyPolicyUrl"], STORE_CLAUDE),
+);
+emit(`${STORE_CLAUDE}/.mcp.json`, json({ mcpServers: { [manifest.connection.name]: { type: "http", url: manifest.connection.url } } }), storeShape(["mcpServers"], STORE_CLAUDE));
+// With the main icon gone, the logo-file check below says so plainly instead of a read crashing here.
+if (existsSync(join(ROOT, CLAUDE_ICON_FILE))) {
+  files.set(`${STORE_OPEN}/assets/logo.png`, readFileSync(join(ROOT, CLAUDE_ICON_FILE)));
+  files.set(STORE_ICON_FILE, readFileSync(join(ROOT, CLAUDE_ICON_FILE)));
+}
+const storeReadme = `${words.storeReadme
+  .join("\n")
+  .replace("${server}", () => manifest.connection.url)
+  .replace("${skills}", () => rulebook.skills.map((skill) => `  - \`${skill.name}\`: ${words.skillGlosses[skill.name]}`).join("\n"))
+  .replace("${privacy}", () => STORE.openai.privacyPolicyURL)
+  .replace("${support}", () => STORE.openai.supportURL)
+  .replace("${terms}", () => STORE.openai.termsOfServiceURL)}\n`;
+// A tree with no LICENSE writes the copies without one, which check-store-copy refuses; a copy of the
+// tree made only to generate the plugin (tests/core-in-plugin) has none and still generates.
+const LICENSE_TEXT = existsSync(join(ROOT, "LICENSE")) ? readFileSync(join(ROOT, "LICENSE"), "utf8") : undefined;
+for (const folder of [STORE_OPEN, STORE_CLAUDE]) {
+  if (LICENSE_TEXT !== undefined) files.set(`${folder}/LICENSE`, LICENSE_TEXT);
+  files.set(`${folder}/README.md`, storeReadme);
+  for (const skill of rulebook.skills) {
+    files.set(`${folder}/skills/${skill.name}/SKILL.md`, readFileSync(join(ROOT, "source", "rulebook", skill.name, "SKILL.md"), "utf8"));
+  }
+}
+
 // tools.manifest.json: only the facts held here are rewritten; the rest is kept as written.
 const toolsPath = "tools.manifest.json";
 const tools = readJson(toolsPath);
@@ -965,11 +1108,15 @@ const DESIGN_ASSETS = new Map([
   ["plugins/dazzer/assets/dazzer-icon.svg", "5450aa8a21a24909f0ec2c58f20e6e593e1192e8f3e5ee71ad7a6e4ae2c79fa6"],
   // The app icon's 1024 px square PNG render, the Claude icon (the design system file).
   ["plugins/dazzer/.claude-plugin/icon.png", "f4c5b5cfbe545cffbbb7a45020e620961c82e8261d3d65ff96226df093acd695"],
+  // The same render, as Anthropic's store copy's icon.
+  [STORE_ICON_FILE, "f4c5b5cfbe545cffbbb7a45020e620961c82e8261d3d65ff96226df093acd695"],
 ]);
 for (const [path, sha] of DESIGN_ASSETS) {
   const full = join(ROOT, path);
-  if (!existsSync(full)) problems.push(`${path} is missing: it is one of Dazzer's logo files the listings name`);
-  else if (createHash("sha256").update(readFileSync(full)).digest("hex") !== sha) {
+  // A copy this generator writes is read from what it writes, so its first run is not refused.
+  const bytes = existsSync(full) ? readFileSync(full) : files.get(path);
+  if (bytes === undefined) problems.push(`${path} is missing: it is one of Dazzer's logo files the listings name`);
+  else if (createHash("sha256").update(bytes).digest("hex") !== sha) {
     problems.push(`${path} differs from Dazzer's design system file pinned in scripts/generate.mjs: the star is never recoloured, outlined, rotated or redrawn, so copy it again byte for byte`);
   }
 }
@@ -998,7 +1145,7 @@ if (!check) {
     for (const one of folders.sort((a, b) => b.length - a.length)) if (readdirSync(one).length === 0) rmSync(one, { recursive: true });
   }
 }
-for (const entry of readdirSync(join(ROOT, "plugins"), { recursive: true, withFileTypes: true })) {
+for (const entry of ["plugins", "store"].flatMap((top) => (existsSync(join(ROOT, top)) ? readdirSync(join(ROOT, top), { recursive: true, withFileTypes: true }) : []))) {
   if (entry.isDirectory() || entry.name === ".DS_Store") continue;
   const path = relative(ROOT, join(entry.parentPath, entry.name)).split(sep).join("/");
   if (!files.has(path) && !HAND_WRITTEN.has(path) && !DESIGN_ASSETS.has(path)) {
@@ -1492,8 +1639,9 @@ files.set(SUBMISSION_PAGE, submissionPage(directory));
 
 for (const [path, text] of files) {
   const full = join(ROOT, path);
-  const current = existsSync(full) ? readFileSync(full, "utf8") : undefined;
-  if (current === text) continue;
+  // Compared as bytes: the store copy's logo is an image, every other file text.
+  const current = existsSync(full) ? readFileSync(full) : undefined;
+  if (current?.equals(Buffer.from(text))) continue;
   if (check) {
     problems.push(`${path} ${current === undefined ? "is missing" : "differs from what the generator writes"}`);
   } else {

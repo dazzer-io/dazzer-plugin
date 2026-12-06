@@ -11,7 +11,7 @@ There are two submissions, the connector first, then the plugin. Each section be
 - **One-liner**: What one sentence, up to 200 characters, says what Dazzer does for someone who adds it?
 - **Description**: What description, up to 2,000 characters, goes on the detail card? Anthropic can't edit it once written.
 - **Categories**: Which one to five of the portal's categories does Dazzer belong in? The portal shows the list.
-- **Icon**: Will you upload plugins/dazzer/.claude-plugin/icon.png, Dazzer's app icon as a 1024 px square PNG, as the icon here? The connector listing (https://claude.ai/directory/manage) takes it by upload, and the plugin listing takes the same file from the plugin's plugin.json, which names it; the plugin's first save or submission in the portal fixes its icon, and changing the file later does not change it.
+- **Icon**: Will you upload store/claude/.claude-plugin/icon.png, Dazzer's app icon as a 1024 px square PNG, as the icon here? The connector listing (https://claude.ai/directory/manage) takes it by upload, and the plugin listing takes the same file from store/claude/.claude-plugin/plugin.json, which names it; the plugin's first save or submission in the portal fixes its icon, and changing the file later does not change it.
 - **URL slug**: What is the listing page's slug? It is permanent once published.
 - **Primary use cases**: Which uses lead the listing (for example asking what is known before answering, saving what settles, tracking work)?
 - **Primary contact for review updates**: Who does Anthropic write to about the review, and at which address?
@@ -21,7 +21,7 @@ There are two submissions, the connector first, then the plugin. Each section be
 - **Sponsored content**: Does the connector carry sponsored content?
 - **Ran every tool yourself**: Have you run every tool in the Tools step, as a custom connector in Claude or through MCP Inspector? The portal asks you to confirm it.
 - **Seven acknowledgments**: Do you accept all seven acknowledgments as the portal words them? Only you can tick them.
-- **Reads or stores personal data**: Does the plugin read or store personal data? (Before each message it sends the message to Dazzer.)
+- **Reads or stores personal data**: Does the plugin read or store personal data? (It carries Dazzer's rulebook skills and adds Dazzer's server by its address, https://graph.dazzer.io/mcp; it runs nothing before each message.)
 - **Sends data to services other than its connectors**: Does the plugin send data anywhere other than Dazzer's connector?
 - **How long it keeps data**: How long is data kept?
 - **Intended for people under 18**: Is Dazzer intended for people under 18?
@@ -32,7 +32,7 @@ There are two submissions, the connector first, then the plugin. Each section be
 
 ## Before you submit
 
-- The plugin called dazzer declares no server of its own (docs/decisions/0002), so the portal may not count it as a plugin that references the connector when you pair the two listings.  
+- The plugin filed here, store/claude, declares one server in its .mcp.json: Dazzer's, at https://graph.dazzer.io/mcp, the address the connector submission gives, so it is a plugin that references the connector when you pair the two listings.  
   > **Pairing with your plugin**: when the connector and a plugin bundle that references it are submitted from the same organization, you can pair the two listings  
   _From: https://claude.com/docs/directory/publish.md_
 - Connect your GitHub account on claude.ai in the organization you submit from, with push access to dazzer-io/dazzer-plugin.  
@@ -119,7 +119,7 @@ These are the 41 tools a customer's AI sees, read from the server's own wording 
   _From: the live privacy page, https://dazzer.io/privacy, its section "AI apps and tools you connect", quoted as read on 5 Dec 2026_
 - **Support contact**: support@dazzer.io  
   _From: the contact address the live privacy page, https://dazzer.io/privacy, gives_
-- **Icon**: **Yours to give.** Will you upload plugins/dazzer/.claude-plugin/icon.png, Dazzer's app icon as a 1024 px square PNG, as the icon here? The connector listing (https://claude.ai/directory/manage) takes it by upload, and the plugin listing takes the same file from the plugin's plugin.json, which names it; the plugin's first save or submission in the portal fixes its icon, and changing the file later does not change it.
+- **Icon**: **Yours to give.** Will you upload store/claude/.claude-plugin/icon.png, Dazzer's app icon as a 1024 px square PNG, as the icon here? The connector listing (https://claude.ai/directory/manage) takes it by upload, and the plugin listing takes the same file from store/claude/.claude-plugin/plugin.json, which names it; the plugin's first save or submission in the portal fixes its icon, and changing the file later does not change it.
 - **URL slug**: **Yours to give.** What is the listing page's slug? It is permanent once published.
 
 ### 1.4 Use cases
@@ -188,8 +188,8 @@ The publish page: "then the plugin bundle whose skills teach Claude how to use i
 
 - **Repository**: dazzer-io/dazzer-plugin  
   _From: source/manifest.json repository_
-- **Plugin path**: plugins/dazzer  
-  _From: source/manifest.json, the plugin called dazzer_
+- **Plugin path**: store/claude  
+  _From: source/manifest.json store.folders.claude, the copy filed in Anthropic's directory_
 - **Branch or tag**: main  
   _From: the repository's default branch_
 
@@ -197,14 +197,14 @@ The publish page: "then the plugin bundle whose skills teach Claude how to use i
 
 > The **Listing details** step shows how the plugin appears in the directory, read from `plugin.json` and the README.
 
-- **Where the listing comes from**: plugins/dazzer/.claude-plugin/plugin.json and the README in plugins/dazzer; nothing is typed in the portal  
+- **Where the listing comes from**: store/claude/.claude-plugin/plugin.json and the README in store/claude; nothing is typed in the portal  
   _From: https://claude.com/docs/plugins/submit.md_
 
 ### 2.3 Data handling
 
 > On the **Data handling** step, answer each question: whether the plugin reads or stores personal data, whether it sends data to services other than its declared connectors, how long it keeps data, and whether it's intended for people under 18.
 
-- **Reads or stores personal data**: **Yours to give.** Does the plugin read or store personal data? (Before each message it sends the message to Dazzer.)
+- **Reads or stores personal data**: **Yours to give.** Does the plugin read or store personal data? (It carries Dazzer's rulebook skills and adds Dazzer's server by its address, https://graph.dazzer.io/mcp; it runs nothing before each message.)
 - **Sends data to services other than its connectors**: **Yours to give.** Does the plugin send data anywhere other than Dazzer's connector?
 - **How long it keeps data**: **Yours to give.** How long is data kept?
 - **Intended for people under 18**: **Yours to give.** Is Dazzer intended for people under 18?
