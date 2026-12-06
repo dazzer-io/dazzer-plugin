@@ -1,0 +1,193 @@
+// What a chat's first message says from the start (hooks/start.tsx, registered from hooks/recall.tsx):
+// the report of the chat's load goes with the first message, and the lines from Dazzer's answer join
+// that message; a Dazzer not listed once the wait ends gets one line saying it cannot be reached, its
+// showing reported once Dazzer answers; and an open of one of the person's own skills Dazzer served
+// is reported with its chat and no version.
+//
+// RUN FROM A COPY, as plate.test.ts says: scripts/baseline.mjs puts this file in the tests/ folder
+// of a copy of plugins/dazzer, so the plugin's own hooks are one folder up, and source/words.json
+// sits beside it as ./words.
+//
+// The world beneath the module is stood up by hand, as in report.test.ts: the chat's tools, the
+// session, the plugin's own files, the store, and what Dazzer answers. Every name and id is made up.
+
+import { describe, expect, mock, test } from 'claude-code/testing'
+import type { Engine, MockClock } from 'claude-code/testing'
+import type { On, PluginOptions, ToolInfo } from 'claude-code'
+
+import type { ReportEvent } from '../hooks/report'
+import words from './words'
+
+declare function setTimeout(run: () => void, ms: number): unknown
+
+/** What the proof says when the first message went on with no load reported. */
+const NO_LOAD = 'start: the first message carried no load report'
+/** What the rest of this file says when a line or a report is wrong. */
+const WRONG = 'start: what the first message says differs from what Dazzer answered'
+
+const W = words as unknown as Record<string, string>
+const NO_PLATE: PluginOptions = { startup_hold_seconds: 0, plate: 'off' }
+const CHAT_HASH = 'cd6d09b43f2fb1f08a92567877d0e8dfe9f5be09466950710c31247dd0556676'
+const RECALLED = 'Recorded: nothing new.'
+
+const tool = (name: string, mcp = true, description = name): ToolInfo => ({ name, description, mcp })
+const DAZZER = [tool('Read', false), tool('mcp__claude_ai_Dazzer__recall'), tool('mcp__claude_ai_Dazzer__computer_report')]
+const SEND_MAIL = tool('mcp__gmail__send_email', true, 'Send an email to the given recipients.')
+
+type Call = { tool: string; args: Record<string, unknown> }
+type World = { calls: Call[]; contexts: (readonly string[])[]; clock: MockClock; tools: ToolInfo[]; reply: Record<string, unknown>; held?: Promise<void>; release: () => void }
+
+function world(on: On, reply: Record<string, unknown> = {}, tools: ToolInfo[] = DAZZER): World {
+  const w: World = { calls: [], contexts: [], clock: mock.clock(on, { now: Date.parse('2026-12-05T09:00:00Z') }), tools, reply, release: () => {} }
+  on('tool.list', () => ({ value: w.tools }))
+  on('state.get', { plugin: 'engine', key: 'servers' }, () => ({
+    value: { value: [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }], version: 1 },
+  }))
+  on('session.id', () => ({ value: 'chat-7f3a' }))
+  on('session.version', () => ({ value: { version: '2.1.326', base: '2.1.326' } }))
+  on('session.info', () => ({ value: { transcriptPath: '', configRoot: '/home/ana/.claude', platform: 'linux' } }))
+  on('session.cwd', () => ({ value: '/work' }))
+  on('env.get', ($, e) => ({ value: e.name === 'HOME' ? '/home/ana' : undefined }))
+  on('fs.read', ($, e) =>
+    e.path.endsWith('/.claude-plugin/plugin.json') ? { value: JSON.stringify({ name: 'dazzer', version: '1.1.1' }) } : { deny: `no file ${e.path}` },
+  )
+  on('fs.list', () => ({ value: [] }))
+  const store = new Map<string, unknown>()
+  on('store.get', ($, e) => ({ value: store.get(e.key) }))
+  on('store.set', ($, e) => {
+    store.set(e.key, JSON.parse(JSON.stringify(e.value)))
+    return { value: undefined }
+  })
+  on('mcp.call', async ($, e) => {
+    w.calls.push({ tool: e.tool, args: e.args })
+    if (e.tool !== 'computer_report') return { value: { content: [{ type: 'text', text: RECALLED }], isError: false } }
+    // A Dazzer that has not answered by the time the message's wait ends.
+    if (w.held !== undefined) await w.held
+    const events = e.args.events as ReportEvent[]
+    const results = events.map(one => ({ event_key: one.event_key, outcome: 'kept' }))
+    return { value: { content: [{ type: 'text', text: JSON.stringify({ results, ...w.reply }) }], isError: false } }
+  })
+  on('session.start', ($, e) => ({ cwd: e.cwd }))
+  on('skill.prompt', ($, e) => ({ text: e.text }))
+  on('prompt.submit', ($, e) => {
+    w.contexts.push(e.context ?? [])
+    return { text: e.text, context: e.context }
+  })
+  on('tool.call', () => ({ result: { success: true }, text: 'done' }))
+  return w
+}
+
+/** Lets what the module scheduled after a message run: a timer due now, and the calls it started. */
+async function settle(w: World): Promise<void> {
+  await w.clock.advance(1)
+  for (let turn = 0; turn < 20; turn++) await new Promise<void>(resolve => setTimeout(resolve, 2))
+}
+
+/** The person typing a message and pressing Enter. */
+const send = ($: Engine, text: string) => $.prompt.submit({ text, origin: { kind: 'composer' }, wait: false } as never)
+/** Every event the module sent to Dazzer's computer_report. */
+const reported = (w: World) => w.calls.filter(call => call.tool === 'computer_report').flatMap(call => call.args.events as ReportEvent[])
+const named = (sentence: string, names: string) => sentence.replace('${names}', names)
+
+describe("the first message carries the chat's load", () => {
+  test("the load is reported before the message goes on, and Dazzer's lines join it; the rest waits until it has", { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { core: { on: 'on' }, rules: [], changed_since_last_chat: [{ key: 'weekly-review', from: '3', to: '4' }] })
+    await $.skill.prompt({ skill: 'using-dazzer', text: 'The skill.', pluginName: 'dazzer', source: 'plugin' })
+    await send($, 'Hello')
+    expect(reported(w).map(one => one.kind), NO_LOAD).toEqual(['chat_loaded'])
+    expect(reported(w)[0], NO_LOAD).toMatchObject({ session_hash: CHAT_HASH, parts: [{ name: 'plugin:dazzer', version: '1.1.1' }] })
+    expect(w.contexts[0], NO_LOAD).toEqual([RECALLED, named(W.startChanged!, 'weekly-review')])
+    await settle(w)
+    expect(reported(w).map(one => one.kind), `${WRONG}: what waited did not go once the message had gone on`).toEqual(['chat_loaded', 'skill_opened'])
+    // A later message gains no start line.
+    await send($, 'And then?')
+    expect(w.contexts[1], `${WRONG}: a later message gained a start line`).toEqual([RECALLED])
+  })
+
+  test('a Dazzer that has not answered the load when the wait ends: the message goes on, and the load goes with the next', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { core: { on: 'on' }, rules: [], own_served: false })
+    w.held = new Promise<void>(resolve => {
+      w.release = resolve
+    })
+    const first = send($, 'Hello')
+    for (let second = 0; second <= 30; second++) await settle(w).then(() => w.clock.advance(999))
+    await first
+    expect(w.contexts[0], `${WRONG}: a line came from an answer that never arrived`).toEqual([RECALLED])
+    w.held = undefined
+    w.release()
+    await settle(w)
+    const before = reported(w).length
+    await send($, 'And then?')
+    await settle(w)
+    expect(reported(w).slice(before).map(one => one.kind), `${WRONG}: the load was let go`).toEqual(['chat_loaded'])
+  })
+})
+
+describe("the lines from Dazzer's answer", () => {
+  const linesFor = async ($: Engine, on: On, reply: Record<string, unknown>) => {
+    const w = world(on, reply)
+    await send($, 'Hello')
+    return w.contexts[0]!.slice(1)
+  }
+
+  test('changes, own versions standing in and own skills not served: each a line, names shared in one', { options: NO_PLATE }, async ($, on) => {
+    const lines = await linesFor($, on, {
+      core: { on: 'on' },
+      changed_since_last_chat: [{ key: 'weekly-review', from: '3', to: '4' }, { key: 'meeting-notes', from: '1', to: '2' }],
+      own_shadowing_core: [{ key: 'voice' }, { key: 'proof' }],
+      own_served: false,
+    })
+    expect(lines, WRONG).toEqual([
+      named(W.startChanged!, 'weekly-review, meeting-notes'),
+      named(W.startShadowing!, 'voice, proof'),
+      W.startNotServed,
+    ])
+  })
+
+  test('rules that could not be read take the place of the changes, never beside them', { options: NO_PLATE }, async ($, on) => {
+    const lines = await linesFor($, on, { core: { on: 'could_not_check' }, changed_since_last_chat: [{ key: 'weekly-review', from: '3', to: '4' }], own_served: true })
+    expect(lines, WRONG).toEqual([W.startCouldNotCheck])
+  })
+
+  test('own skills served, or not known to be, and empty lists say nothing', { options: NO_PLATE }, async ($, on) => {
+    const lines = await linesFor($, on, { core: { on: 'on' }, changed_since_last_chat: [], own_shadowing_core: [], own_served: 'could_not_check' })
+    expect(lines, WRONG).toEqual([])
+  })
+})
+
+describe('Dazzer cannot be reached', () => {
+  test('the first message says so, and its showing is reported once, shared with the check on each act', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { core: { on: 'on' }, rules: [] }, [tool('Read', false), SEND_MAIL])
+    await send($, 'Hello')
+    expect(w.contexts[0], WRONG).toEqual([W.recallLine, W.startUnreached])
+    // The check on an act asks while Dazzer cannot be reached, and its notice is the same one.
+    await $.tool.call({ tool: SEND_MAIL.name, tool_use_id: 't1', to: ['dana@example.com'], subject: 'Plan', body: 'The plan.' } as never)
+    await send($, 'And then?')
+    expect(w.contexts[1]!.includes(W.startUnreached!), `${WRONG}: a later message said it again`).toBe(false)
+    expect(w.calls, `${WRONG}: something reached a Dazzer that is not listed`).toEqual([])
+
+    w.tools = [...DAZZER, SEND_MAIL]
+    await send($, 'Now?')
+    await settle(w)
+    const kinds = reported(w).map(one => one.kind)
+    expect(kinds[0], WRONG).toBe('chat_loaded')
+    expect(kinds.filter(kind => kind === 'notice_shown'), `${WRONG}: the notice was not reported once`).toHaveLength(1)
+    expect(reported(w).find(one => one.kind === 'notice_shown'), WRONG).toMatchObject({ notice: 'dazzer_unreachable', session_hash: CHAT_HASH })
+  })
+})
+
+describe("the person's own skills", () => {
+  test("an open of one Dazzer's answer names is reported with its chat and no version; any other is not", { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { core: { on: 'on' }, rules: [], own_ways: [{ name: 'weekly-review', key: 'way-41', version: 3 }] })
+    await send($, 'Hello')
+    await $.skill.prompt({ skill: 'weekly-review', text: 'The skill.', source: 'mcp' } as never)
+    await $.skill.prompt({ skill: 'someone-elses', text: 'The skill.', source: 'mcp' } as never)
+    const before = reported(w).length
+    await send($, 'And then?')
+    await settle(w)
+    const opens = reported(w).slice(before).filter(one => one.kind === 'skill_opened')
+    expect(opens, WRONG).toEqual([
+      { kind: 'skill_opened', event_key: opens[0]?.event_key, session_hash: CHAT_HASH, skill: 'weekly-review', source: 'own', way_key: 'way-41', route: 'unknown' },
+    ])
+  })
+})

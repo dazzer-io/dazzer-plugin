@@ -6,6 +6,22 @@
   "recallLine": "[Dazzer] If no answer from Dazzer recall for this message is already in front of you, call Dazzer recall with this message before you answer, to see what this person and their team have recorded that applies to it.",
   "connectLine": "[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat how to connect it: on their Claude account, Customize > Connectors > + Add > Add custom connector, named Dazzer, at https://graph.dazzer.io/mcp, then Connect and sign in, and start a new chat; on a Team or Enterprise plan an Owner adds it first, under Organization settings > Connectors, and they then click Connect. With no Claude account, they run claude mcp add --transport http dazzer --scope user https://graph.dazzer.io/mcp in a terminal, then sign in from /mcp.",
   "signInLine": "[Dazzer] Dazzer is added in this chat but not signed in, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat to sign in to it: from /mcp, or on their Claude account under Customize > Connectors, Dazzer, Connect.",
+  "reportRefusal": "Only Dazzer's plugin reports this.",
+  "guardCouldMatter": "This could send or read outside this computer, so it waits for your yes.",
+  "guardWaits": "This waits for your yes.",
+  "guardUnreached": "Dazzer cannot be reached, so your rule could not be read; say yes to go ahead once.",
+  "guardRulesUnread": "Your rules could not be read; say yes to go ahead once.",
+  "guardAsk": "Ask the person; their own next message decides.",
+  "guardStopped": "This is stopped by your rule.",
+  "launchUnknown": "This program's version is not known in this chat, so it was not run.",
+  "launchMismatch": "This program is not the version Dazzer served; it was not run.",
+  "launchNotPython": "Only Python programs run through the launcher in this release.",
+  "launchNoPython": "Python is not installed; install it from python.org, then try again.",
+  "startUnreached": "[Dazzer] Dazzer cannot be reached in this chat: your own skills are not here, and sends and first reads of your other tools will ask you first.",
+  "startChanged": "[Dazzer] Changed since your last chat: ${names}.",
+  "startShadowing": "[Dazzer] Your own version stands in for Dazzer's here; use yours: ${names}.",
+  "startNotServed": "[Dazzer] Your own skills are not served in this chat.",
+  "startCouldNotCheck": "[Dazzer] Your rules could not be read in this chat, so sends and reads of your other tools will ask you first.",
   "copilot": [
     "# Dazzer",
     "",
@@ -95,9 +111,25 @@
       "says": "it also asks Dazzer, once, for the place this chat saved, and hands your AI that answer too."
     }
   ],
+  "reports": [
+    {
+      "to": "dazzer",
+      "tool": "computer_report",
+      "when": [
+        "prompt.submit"
+      ],
+      "args": {
+        "events": {
+          "from": "events"
+        }
+      },
+      "says": "and Dazzer lists its computer_report, it reports what this chat loaded, each of this plugin's own skills opened since, each of your own skills Dazzer served that was opened, and each verdict of the check on your AI's tool calls: the call's kind, a fingerprint of it, its tool's name, the rule, whether it ran and, for an answer, yes, no or unclear and its language, never the call's input or your words. What this chat loaded goes with your first message, beside the question to recall and waiting no longer than it, so the lines from Dazzer's answer reach your AI with that message; everything else goes at most 50 at a time once your message has gone on, so it never holds the chat. Dazzer keeps each report once, and one it could not keep goes again with your next message; a Dazzer without computer_report, or one keeping nothing for your memory, gets nothing, and what waited is let go. Dazzer's answer to the report of a chat's load says whether your memory uses Dazzer's core and which computer rules are live, which the check reads, and which of your own skills this chat was given."
+    }
+  ],
   "sources": {
     "message": "your message",
-    "session": "this chat's session id"
+    "session": "this chat's session id",
+    "events": "the reports waiting in this chat: the plugin's version and the version of Dazzer's core it carries, whether it was installed or loaded from a folder, how it reached that version, the names of the skills it carries, each of Dazzer's core skills with its version and a digest of its files, Claude Code's version, when this chat started, each of the plugin's skills opened with how it was opened, each of your own skills Dazzer served that was opened, by its name and Dazzer's key for it, and that the line saying Dazzer cannot be reached was shown, each named with a hash of this chat's id and the load with a hash of a random key the plugin made on your computer, never a word of the chat"
   },
   "moments": {
     "prompt.submit": "you send a message",
@@ -106,7 +138,7 @@
   "hooks": [
     {
       "event": "prompt.submit",
-      "says": "sees each message you send, and adds Dazzer's answer, or one fixed line saying why there is none, beside it for your AI only. It never changes your words, and leaves slash commands, hidden prompts and messages a plugin sends alone."
+      "says": "sees each message you send, and adds Dazzer's answer, or one fixed line saying why there is none, beside it for your AI only. It never changes your words, and leaves slash commands, hidden prompts and messages a plugin sends alone. When a tool call waits for your yes, it reads your own typed message for yes or no, in any of seven languages; a slash command, a hidden prompt or a message a plugin sends as you answers nothing, and your words stay on your computer. On a chat's first message, it reports what the chat loaded beside the question to recall and adds, from Dazzer's answer, at most three lines: what changed since your last chat, or that your rules could not be read; your own versions standing in for Dazzer's; and that your own skills are not served. When Dazzer cannot be reached by the time the first message goes on, it adds one line saying so instead. Once the message has gone on, it sends Dazzer what else waits to be reported."
     },
     {
       "event": "session.compact",
@@ -115,6 +147,22 @@
     {
       "event": "tool.describe",
       "says": "reads, as Claude Code describes each tool to your AI, the address and connector id of the server the tool comes from, to tell which one is Dazzer. Every description passes unchanged."
+    },
+    {
+      "event": "session.start",
+      "says": "notes when this chat started, by your computer's clock, for the report of what it loaded."
+    },
+    {
+      "event": "tool.call",
+      "says": "sees each tool call your AI makes, a subagent's included, and checks it before it runs. It reads what the call does from the tool's own name, description and input, never its server's name, and where any file it writes really lands, links followed, and holds the call at the strength your live computer rules in Dazzer give it. A call that could send in your name, read another of your tools, or reach outside this computer is refused with the rule's words until you say yes; your own next typed message decides, for that one call, or for that tool's reads for the rest of this chat, and your yes stays in this chat. Until Dazzer has answered with your rules, such a call waits for your yes too. It runs the plugin's own skill folder program, way-files.sh, with the plugin's folder named. It answers your AI's own call to Dazzer's computer_report itself, saying only the plugin reports this, and sends it nowhere, and notes a Skill tool call while it runs, so the skill it opens says it was opened through the Skill tool. Every other call and its answer pass unchanged."
+    },
+    {
+      "event": "skill.prompt",
+      "says": "notes, when one of this plugin's own skills is opened, its name, its version and digest when it is one of Dazzer's core skills, and how it was opened: typed by you, through the Skill tool, before the chat's first message, or not known; and, when one of your own skills Dazzer served in this chat is opened, its name and Dazzer's key for it, with no version. The skill's text passes unchanged."
+    },
+    {
+      "event": "command.run",
+      "says": "notes when /plugin or /reload-plugins runs, so the next chat's report can say its plugin reached a newer version by a plugin command rather than Claude Code's own refresh. Every command passes unchanged."
     }
   ]
 }

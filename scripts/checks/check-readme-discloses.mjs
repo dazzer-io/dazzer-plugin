@@ -5,11 +5,12 @@
  * hook watching tool calls does with them (R1), what it submits as the person (R2), which tools it
  * calls without the model asking and when (R3), and what it sends and where (R4, R5), and notes what
  * its prompt.submit and tool.describe hooks do (N2, N3). The README renders source/words.json's
- * "sends" and "hooks" lists (scripts/generate.mjs); this reads the module's own source and compares
- * both ways: every Dazzer call, with each argument's fixed value or the named source of its value,
- * the hook that triggers each, and every event the module registers. Since 1.2 the module submits
- * nothing as the person, and a submission is refused outright. tests/dazzer-plate holds the same
- * list to the module as it runs.
+ * "sends", "reports" and "hooks" lists (scripts/generate.mjs); this reads the module's own source and
+ * compares both ways: every Dazzer call, with each argument's fixed value or the named source of its
+ * value, the hook that triggers each, and every event the module registers. Since 1.2 the module
+ * submits nothing as the person, and a submission is refused outright. tests/dazzer-plate holds the
+ * same lists to the module as it runs: plate.test.ts the sends, report.test.ts the reports, which go
+ * only to a Dazzer listing computer_report.
  *
  * It reads the code as this repository formats it: a top-level function ends at the first line that
  * is "}" alone, and comments and strings are blanked, offsets kept, to find the code's structure,
@@ -32,11 +33,12 @@ const FAILS =
 const SOURCES = {
   "e.text": "message",
   "await $.session.id()": "session",
+  batch: "events",
 };
 
 /** Anthropic's findings a Dazzer call answers (its check of 4 Dec 2026). */
 const FINDINGS = "R1, R3, R4, R5";
-const HOOK_FINDINGS = { "prompt.submit": "N2", "tool.describe": "N3" };
+const HOOK_FINDINGS = { "prompt.submit": "N2", "tool.describe": "N3", "tool.call": "R1" };
 
 // --- reading code ---------------------------------------------------------------------------
 
@@ -248,7 +250,7 @@ runGate({
     const words = readJson(WORDS, findings) ?? {};
     const readme = exists(README) ? read(README) : "";
     const { sends, events } = moduleSends(findings);
-    const listed = Array.isArray(words.sends) ? words.sends : [];
+    const listed = [...(Array.isArray(words.sends) ? words.sends : []), ...(Array.isArray(words.reports) ? words.reports : [])];
     const hooks = Array.isArray(words.hooks) ? words.hooks : [];
     if (!Array.isArray(words.sends)) fail(rel(WORDS), 'has no "sends" list, so the README cannot say what the module sends');
     if (!Array.isArray(words.hooks)) fail(rel(WORDS), 'has no "hooks" list, so the README cannot say what each hook sees and changes');

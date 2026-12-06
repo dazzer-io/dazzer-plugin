@@ -1,0 +1,99 @@
+// What a chat starts with: the lines its first message gains from Dazzer's answer to the report of
+// its load, the person's own skills that answer names, and what the plugin carries of Dazzer's core.
+// Pure: everything that reads or writes the session, the store or Dazzer is in hooks/recall.tsx, the
+// one module, which registers the hooks (a plugin lists one module, and only it may take $ or on).
+//
+// AT MOST THREE LINES, each only when Dazzer's answer says something: what changed since the last
+// chat, or, in its place, that the rules could not be read; the person's own versions standing in
+// for Dazzer's; and that the person's own skills are not served. When Dazzer cannot be reached at
+// all, the first message gets one line saying so instead. No line tells the AI to read a rule, a
+// method or a skill from Dazzer: the core's skills ride in the plugin (docs/decisions/0004).
+//
+// Every sentence here is written in source/words.json too; scripts/generate.mjs refuses this file
+// when one differs.
+
+import { CORE_CARRIED } from './core-carried'
+import { coreOf } from './guard'
+import { oneLine } from './plate'
+
+/** When Dazzer is not listed once the first message's wait ends: source/words.json's startUnreached. */
+export const START_UNREACHED =
+  '[Dazzer] Dazzer cannot be reached in this chat: your own skills are not here, and sends and first reads of your other tools will ask you first.'
+/** The skills changed since the last chat: source/words.json's startChanged, the names in place of ${names}. */
+const START_CHANGED = '[Dazzer] Changed since your last chat: ${names}.'
+/** The person's own versions standing in for Dazzer's: source/words.json's startShadowing. */
+const START_SHADOWING = "[Dazzer] Your own version stands in for Dazzer's here; use yours: ${names}."
+/** The person's own skills not served: source/words.json's startNotServed. */
+const START_NOT_SERVED = '[Dazzer] Your own skills are not served in this chat.'
+/** The rules could not be read: source/words.json's startCouldNotCheck. */
+const START_COULD_NOT_CHECK = '[Dazzer] Your rules could not be read in this chat, so sends and reads of your other tools will ask you first.'
+
+/** One of the person's own skills this chat's connection was listed, as Dazzer's answer names it. */
+export type OwnWay = { name: string; key: string }
+
+/** The first block of a reply that reads as a JSON object; undefined when none does. */
+function docOf(blocks: readonly string[]): Record<string, unknown> | undefined {
+  for (const block of blocks) {
+    try {
+      const doc = JSON.parse(block)
+      if (doc !== null && typeof doc === 'object' && !Array.isArray(doc)) return doc as Record<string, unknown>
+    } catch {
+      // The next block, then.
+    }
+  }
+  return undefined
+}
+
+/** The keys a list in the answer names, each on one line, each once. */
+function keysOf(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  const keys = value.map(one => (one as { key?: unknown } | null)?.key).filter((key): key is string => typeof key === 'string' && key.trim() !== '')
+  return [...new Set(keys.map(oneLine))]
+}
+
+/** The lines a chat's first message gains from Dazzer's answer to the report of its load: at most three. */
+export function startLines(blocks: readonly string[]): string[] {
+  const doc = docOf(blocks)
+  if (doc === undefined) return []
+  const named = (sentence: string, names: string[]) => sentence.replace('${names}', () => names.join(', '))
+  const lines: string[] = []
+  const core = coreOf(blocks)?.on
+  const changed = keysOf(doc.changed_since_last_chat)
+  // A change cannot be told from rules nobody could read, so that line stands in its place.
+  if (core === 'could_not_check') lines.push(START_COULD_NOT_CHECK)
+  else if (changed.length > 0) lines.push(named(START_CHANGED, changed))
+  const shadowing = keysOf(doc.own_shadowing_core)
+  if (shadowing.length > 0) lines.push(named(START_SHADOWING, shadowing))
+  if (doc.own_served === false) lines.push(START_NOT_SERVED)
+  return lines
+}
+
+/** The person's own skills Dazzer's answer says this chat's connection was listed; undefined when it names no list. */
+export function ownWaysOf(blocks: readonly string[]): OwnWay[] | undefined {
+  const ways = docOf(blocks)?.own_ways
+  if (!Array.isArray(ways)) return undefined
+  return ways.flatMap(one => {
+    const { name, key } = (one ?? {}) as { name?: unknown; key?: unknown }
+    return typeof name === 'string' && typeof key === 'string' ? [{ name, key }] : []
+  })
+}
+
+/** The own way an opened skill is, by the name the engine gives it, bare or after its server's. */
+export function ownWayOf(ways: readonly OwnWay[], skill: string): OwnWay | undefined {
+  return ways.find(way => skill === way.name || skill.endsWith(`:${way.name}`))
+}
+
+/** One of Dazzer's core skills as the generated record names it. */
+type CarriedWay = { key: string; version: string | number; manifest_digest: string }
+const CARRIED = CORE_CARRIED as unknown as { version: number; ways: readonly CarriedWay[] }
+
+/** The core this plugin carries, as a part of the chat's load; none while it carries no core. */
+export function coreParts(): { name: string; version: string }[] {
+  return CARRIED.version > 0 ? [{ name: 'core', version: String(CARRIED.version) }] : []
+}
+
+/** A core skill's version and manifest digest, from the generated record; nothing for any other skill. */
+export function carriedOf(skill: string): { version: string; manifest_digest: string } | Record<string, never> {
+  const way = CARRIED.ways.find(one => one.key === skill)
+  return way === undefined ? {} : { version: String(way.version), manifest_digest: way.manifest_digest }
+}
