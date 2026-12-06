@@ -1,6 +1,6 @@
 // The Dazzer plugin's hooks module: the check before each message and the pick-up after a
 // compaction. How it behaves, and why, is in docs/how-it-works.md and docs/decisions/:
-// 0003-one-way-in, 0004-four-things and 0004-the-core-rides-in-the-plugin.
+// 0003-one-way-in, 0004-four-things and 0005-the-core-rides-in-the-plugin.
 //
 // Written the way Anthropic's plugin directory reads a module: every function given $ or on is
 // declared at the top of this file, and each hook is registered as on('event', hook) on a line of its

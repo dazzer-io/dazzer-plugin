@@ -15,6 +15,13 @@
  * Engineer review required; a LICENSE without the company's copyright line; and a LICENSE or AGENTS.md
  * that is not a tracked file present in the working copy.
  *
+ * Two decision records once shared the number 0004, so a citation of decision 0004 named two records.
+ * Also refused: two decision records under docs/decisions/ whose names open with the same four digits;
+ * a path to a decision record under docs/decisions/, or a link between two records, naming none
+ * that is tracked; and a README of the installed plugin or a store copy that does not say the Dazzer
+ * name and logo are Dazzer Ltd.'s trademarks and not licensed under MIT, since each carries the icon
+ * and a copy taken from the bundle would otherwise read the logo as MIT like the code.
+ *
  * Each rule is first seen refusing a planted fault, on every run, so a rule gone blind fails rather
  * than passing by finding nothing. The plants are built from parts so this file holds none itself.
  */
@@ -33,7 +40,10 @@ const LINE_RULES = [
   { pattern: /(?:\bdazzer:|\bthe dazzer repository(?:'s)?,?)\s*`?[\w.-]+\/[\w./-]*/i, message: "names a path inside the private server, which nobody reading here can open" },
 ];
 // Each must be a tracked file present in the working copy: a rule reading a missing file finds nothing.
-const MUST_EXIST = ["LICENSE", "AGENTS.md"];
+const MUST_EXIST = ["LICENSE", "AGENTS.md", "plugins/dazzer/README.md", "store/claude/README.md", "store/dazzer/README.md"];
+const READMES = MUST_EXIST.slice(2);
+const TRADEMARK = ["trademarks of Dazzer Ltd.", "not licensed under MIT"];
+const DECISIONS = "docs/decisions/";
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 
@@ -43,13 +53,30 @@ function findingsOf(files) {
   for (const name of MUST_EXIST) {
     if (!files.some(([file]) => file === name)) findings.push({ file: name, message: `${name} is missing: it must be a tracked file present in the working copy` });
   }
+  const records = files.map(([file]) => file).filter((file) => file.startsWith(DECISIONS) && /^\d{4}-/.test(file.slice(DECISIONS.length)));
+  for (const file of records) {
+    const others = records.filter((other) => other !== file && other.slice(DECISIONS.length, DECISIONS.length + 4) === file.slice(DECISIONS.length, DECISIONS.length + 4));
+    if (others.length) findings.push({ file, message: `shares its number with another decision record: ${others.join(", ")}` });
+  }
   for (const [file, text] of files) {
     text.split("\n").forEach((line, i) => {
       for (const { pattern, message } of LINE_RULES) {
         const hit = line.match(pattern);
         if (hit) findings.push({ file, line: i + 1, message: `"${hit[0]}" ${message}` });
       }
+      // A path ending decisions/<record>, or a record's link to a sibling record.
+      const cited = [...line.matchAll(/(?<=\bdecisions\/)\d{4}-[\w-]+\.md/g)];
+      if (file.startsWith(DECISIONS)) cited.push(...line.matchAll(/(?<=\]\()\d{4}-[\w-]+\.md/g));
+      for (const [name] of cited) {
+        if (!records.includes(DECISIONS + name)) findings.push({ file, line: i + 1, message: `"${name}" names a decision record that does not exist` });
+      }
     });
+    if (READMES.includes(file)) {
+      const flat = text.replace(/\s+/g, " ");
+      if (!TRADEMARK.every((words) => flat.includes(words))) {
+        findings.push({ file, message: `carries no trademark note: it ships the Dazzer icon, so it must say the name and logo are "${TRADEMARK[0]}" and "${TRADEMARK[1]}"` });
+      }
+    }
     if (file === "AGENTS.md") {
       // Sentence by sentence, so a required check named across a line break is still read. A sentence
       // ends at a stop followed by a space, so a path such as .github/workflows/x.yml stays whole.
@@ -84,16 +111,25 @@ const PLANTS = [
   ["Engineer review called required", [["AGENTS.md", "**Engineer review** is required on every pull request."]], "Engineer review as required"],
   ["a missing LICENSE", [["AGENTS.md", "Nothing here."]], "LICENSE is missing"],
   ["a missing AGENTS.md", [["LICENSE", `MIT License\n\n${COPYRIGHT}\n`]], "AGENTS.md is missing"],
+  ["two decision records with one number", [[`${DECISIONS}0007-one.md`, "One."], [`${DECISIONS}0007-two.md`, "Two."]], "shares its number with another decision record"],
+  ["a path to no decision record", [[`${DECISIONS}0007-one.md`, "One."], ["scripts/x.mjs", `// as docs/${"decisions"}/0007-gone.md says`]], "names a decision record that does not exist"],
+  ["a link between records to no record", [[`${DECISIONS}0007-one.md`, "See [decision 0006](0006-gone.md)."]], "names a decision record that does not exist"],
+  ["a README with no trademark note", [["store/claude/README.md", "# Dazzer\n\nMIT licence."]], "carries no trademark note"],
 ];
+const NOTE = "## Trademark\n\nThe Dazzer name and logo are trademarks of Dazzer Ltd. and are not licensed under MIT.\n";
 const CLEAN = [
   ["docs/x.md", "As decision 0003 says, read scripts/checks/x.mjs, tests/x.test.sh, docs/x.md, source/x.json and plugins/dazzer/x. 2D shapes, abc1234 and https://github.com/apps/x stay. Dazzer: see the guide. A URL-encoded letter, %D7%93, stays."],
   ["AGENTS.md", "It all runs in the one job named **Gates**. GitHub's rules on `main` require the status check **Gates**, the required workflow `.github/workflows/security-scan.yml` (the organisation's security scan) and code scanning by **CodeQL**. **Engineer review** is a status set on every pull request, and `main` does not require it."],
   ["LICENSE", `MIT License\n\n${COPYRIGHT}\n`],
+  [`${DECISIONS}0006-one.md`, "One."],
+  [`${DECISIONS}0007-two.md`, "Read [decision 0006](0006-one.md)."],
+  ["scripts/x.mjs", `// as docs/${"decisions"}/0007-two.md and docs/${"decisions"}/0006 say`],
+  ...READMES.map((file) => [file, `# Dazzer\n\n${NOTE}`]),
 ];
 
 runGate({
   id: "public-text",
-  rule: "public text carries an internal reference (a decision number, a person or a private server path), AGENTS.md misstates the checks main requires, or LICENSE names no Dazzer Ltd., or either is missing",
+  rule: "public text carries an internal reference (a decision number, a person or a private server path), AGENTS.md misstates the checks main requires, or LICENSE names no Dazzer Ltd., or either is missing, or two decision records share a number, or a path names no decision record, or a README carries no trademark note",
   assert(findings) {
     for (const [name, files, expect] of PLANTS) {
       const said = findingsOf(files).map((f) => f.message).join("\n");

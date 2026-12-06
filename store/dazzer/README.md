@@ -25,3 +25,7 @@ What your AI reads from Dazzer and saves to it goes to Dazzer, and nowhere else.
 - Privacy policy: https://dazzer.io/privacy
 - Support: https://dazzer.io/support
 - Terms: https://dazzer.io/customer-terms
+
+## Trademark
+
+The Dazzer name and logo, including the icon this plugin carries, are trademarks of Dazzer Ltd. and are not licensed under MIT. You are welcome to use the name to refer to this plugin, but not in a way that suggests Dazzer endorses you, your product or your service.

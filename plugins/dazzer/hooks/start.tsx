@@ -7,7 +7,7 @@
 // chat, or, in its place, that the rules could not be read; the person's own versions standing in
 // for Dazzer's; and that the person's own skills are not served. When Dazzer cannot be reached at
 // all, the first message gets one line saying so instead. No line tells the AI to read a rule, a
-// method or a skill from Dazzer: the core's skills ride in the plugin (docs/decisions/0004).
+// method or a skill from Dazzer: the core's skills ride in the plugin (docs/decisions/0005).
 //
 // Every sentence here is written in source/words.json too; scripts/generate.mjs refuses this file
 // when one differs.
