@@ -25,16 +25,18 @@
  * pluginPath) the filing page and its source, never say it declares, carries or has no server or
  * connection. The filing page once said the plugin declared no server of its own while store/claude's
  * .mcp.json declared Dazzer's (follow-up review of #69). Nor, while either copy declares it, do
- * README.md and the guides it links (docs/install.md, docs/how-it-works.md) say no plugin here carries
- * a connection: they name the plugin that carries none. The decision records keep the words of their
- * day and are not read.
+ * README.md and the guides it links (docs/install.md, docs/how-it-works.md), nor any string in
+ * tools.manifest.json (the install facts the web app reads), say no plugin here carries a connection:
+ * they name the plugin that carries none. Each claim is read a paragraph at a time, so one wrapped
+ * across lines is seen and reported at the line it starts on. The decision records keep the words of
+ * their day and are not read.
  *
  * Held elsewhere, not here: their skills are the rulebook's bytes (check-rulebook-copy.mjs), and every
  * file in them is one the generator writes (node scripts/generate.mjs --check).
  */
 
 import { join } from "node:path";
-import { REPO_ROOT, exists, lines, read, readJson, rel, runGate, walk } from "./lib/gate.mjs";
+import { REPO_ROOT, exists, read, readJson, rel, runGate, walk } from "./lib/gate.mjs";
 
 /** A path that runs something: a hooks file or folder, a scripts folder, or a file a tool executes. */
 const RUNS = /(^|\/)(hooks|scripts)\/|(^|\/)hooks\.json$|\.(sh|bash|zsh|js|mjs|cjs|ts|tsx|py)$/;
@@ -55,17 +57,37 @@ const ICON = "./.claude-plugin/icon.png";
 const HTTPS = /^https:\/\/\S+$/;
 /** A sentence saying a plugin has no server or connection of its own. */
 const DENIES_SERVER =
-  /\b(?:declares|carries|contains|has|holds|adds|opens|ships|includes)\s+no\s+(?:(?:MCP|remote|connector)\s+)?(?:server|connection|connector)s?\b|\bno\s+(?:server|connection|connector)\s+of\s+its\s+own\b|\bwithout\s+(?:a|any|its\s+own)\s+(?:MCP\s+)?(?:server|connection|connector)\b/i;
+  /\b(?:declares|carries|contains|has|holds|adds|opens|ships|includes)\s+no\s+(?:(?:MCP|remote|connector)\s+)?(?:server|connection|connector)s?\b|\b(?:does\s+not|doesn['’]t)\s+(?:declare|carry|have|include|add)\s+(?:a|any)\s+(?:(?:MCP|remote|connector)\s+)?(?:server|connection|connector)s?\b|\bno\s+(?:server|connection|connector)\s+of\s+its\s+own\b|\bwithout\s+(?:a|any|its\s+own)\s+(?:MCP\s+)?(?:server|connection|connector)\b/i;
 
 /** An unqualified claim that no plugin in this repository has a server or connection. */
 const NO_PLUGIN_SERVER = /\bno\s+plugins?(?:\s+here)?\s+(?:carries|carry|declares|declare|touches|touch|has|have|holds|adds|opens|ships)\s+(?:a|any)\s+(?:MCP\s+)?(?:server|connection|connector)s?\b/i;
 /** README.md and the guides it links, which speak of every plugin here. */
 const GUIDES = ["README.md", "docs/install.md", "docs/how-it-works.md"];
+/** The install facts the web app reads. */
+const INSTALL_FACTS = "tools.manifest.json";
+
+/** Each place this claim is made, read a paragraph at a time so one wrapped across lines is still
+ * seen, with the line it starts on. */
+const claims = (text, claim) => {
+  const found = [];
+  const anywhere = new RegExp(claim.source, `${claim.flags}g`);
+  let at = 0;
+  // Split keeps the blank-line separators, so `at` stays the paragraph's offset in the whole text.
+  for (const part of text.split(/(\n[ \t]*\n)/)) {
+    for (const match of part.matchAll(anywhere)) found.push({ n: text.slice(0, at + match.index).split("\n").length, said: match[0].replace(/\s+/g, " ") });
+    at += part.length;
+  }
+  return found;
+};
+
+/** Every string in this JSON, with the path of keys that holds it. */
+const strings = (value, at = "") =>
+  typeof value === "string" ? [[at, value]] : value !== null && typeof value === "object" ? Object.entries(value).flatMap(([key, child]) => strings(child, at ? `${at}.${key}` : key)) : [];
 
 runGate({
   id: "store-copy",
   purpose: "The store copies carry no reminders today, each holds its layout with Dazzer's one server, what is written about each says so, and neither is in the Claude store list.",
-  rule: "store/dazzer holds plugin.json and mcp.json, store/claude holds .claude-plugin/plugin.json, its icon and .mcp.json, both name the same plugin, version and one Dazzer server, each names its directory's listing icon and https privacy link, neither holds a hook or script, no listing, filing page, README or guide says a copy, or every plugin here, has no server while one declares it, and .claude-plugin/marketplace.json offers neither",
+  rule: "store/dazzer holds plugin.json and mcp.json, store/claude holds .claude-plugin/plugin.json, its icon and .mcp.json, both name the same plugin, version and one Dazzer server, each names its directory's listing icon and https privacy link, neither holds a hook or script, no listing, filing page, README, guide or install fact says a copy, or every plugin here, has no server while one declares it, and .claude-plugin/marketplace.json offers neither",
   assert(findings) {
     const manifest = readJson(join(REPO_ROOT, "source", "manifest.json"), findings);
     if (manifest === undefined) return;
@@ -158,11 +180,8 @@ runGate({
     if (filed) writings.push([filed, directory], [filed, join(REPO_ROOT, "docs", "submission", "anthropic.md")]);
     for (const [copy, file] of writings) {
       if (copy.server === undefined || !exists(file)) continue;
-      for (const { n, text } of lines(read(file))) {
-        const denial = text.match(DENIES_SERVER)?.[0];
-        if (denial) {
-          findings.push({ file: rel(file), line: n, message: `says "${denial}" of the plugin, and ${rel(copy.at(copy.servers))} declares Dazzer's server (${copy.server}): say what the copy declares` });
-        }
+      for (const { n, said } of claims(read(file), DENIES_SERVER)) {
+        findings.push({ file: rel(file), line: n, message: `says "${said}" of the plugin, and ${rel(copy.at(copy.servers))} declares Dazzer's server (${copy.server}): say what the copy declares` });
       }
     }
 
@@ -171,11 +190,14 @@ runGate({
     for (const path of declaring ? GUIDES : []) {
       const file = join(REPO_ROOT, path);
       if (!exists(file)) continue;
-      for (const { n, text } of lines(read(file))) {
-        const claim = text.match(NO_PLUGIN_SERVER)?.[0];
-        if (claim) {
-          findings.push({ file: path, line: n, message: `says "${claim}", and ${rel(declaring.at(declaring.servers))} declares Dazzer's server (${declaring.server}): name the plugin that carries none` });
-        }
+      for (const { n, said } of claims(read(file), NO_PLUGIN_SERVER)) {
+        findings.push({ file: path, line: n, message: `says "${said}", and ${rel(declaring.at(declaring.servers))} declares Dazzer's server (${declaring.server}): name the plugin that carries none` });
+      }
+    }
+    const facts = join(REPO_ROOT, INSTALL_FACTS);
+    for (const [key, text] of declaring && exists(facts) ? strings(readJson(facts, findings)) : []) {
+      for (const { said } of claims(text, NO_PLUGIN_SERVER)) {
+        findings.push({ file: INSTALL_FACTS, message: `${key} says "${said}", and ${rel(declaring.at(declaring.servers))} declares Dazzer's server (${declaring.server}): name the plugin that carries none` });
       }
     }
 

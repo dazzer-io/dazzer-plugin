@@ -352,7 +352,7 @@
     "askFirst": "Nothing — run it whether or not you already have Dazzer.",
     "skipWhen": "Never.",
     "warning": "Adding the connection does not sign you in by itself: each tool's sign-in below says when and how.",
-    "note": "Everything above adds Dazzer's rules and reminders. They do not reach your Brain by themselves, and no plugin carries a connection: on a Claude account you add the Dazzer connector, and every other tool adds Dazzer by its address, https://graph.dazzer.io/mcp, in the tool itself. One step per tool below, in that tool's own wording, from that tool's own page.",
+    "note": "Everything above adds Dazzer's rules and reminders. They do not reach your Brain by themselves, and the main Dazzer plugin carries no connection of its own: on a Claude account you add the Dazzer connector, and every other tool adds Dazzer by its address, https://graph.dazzer.io/mcp, in the tool itself. One step per tool below, in that tool's own wording, from that tool's own page.",
     "byTool": {
       "claude-code": {
         "kind": "choose",
