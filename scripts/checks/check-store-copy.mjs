@@ -24,7 +24,10 @@
  * README and manifest, and for the copy filed in Anthropic's directory (source/directory.json's
  * pluginPath) the filing page and its source, never say it declares, carries or has no server or
  * connection. The filing page once said the plugin declared no server of its own while store/claude's
- * .mcp.json declared Dazzer's (follow-up review of #69).
+ * .mcp.json declared Dazzer's (follow-up review of #69). Nor, while either copy declares it, do
+ * README.md and the guides it links (docs/install.md, docs/how-it-works.md) say no plugin here carries
+ * a connection: they name the plugin that carries none. The decision records keep the words of their
+ * day and are not read.
  *
  * Held elsewhere, not here: their skills are the rulebook's bytes (check-rulebook-copy.mjs), and every
  * file in them is one the generator writes (node scripts/generate.mjs --check).
@@ -54,10 +57,15 @@ const HTTPS = /^https:\/\/\S+$/;
 const DENIES_SERVER =
   /\b(?:declares|carries|contains|has|holds|adds|opens|ships|includes)\s+no\s+(?:(?:MCP|remote|connector)\s+)?(?:server|connection|connector)s?\b|\bno\s+(?:server|connection|connector)\s+of\s+its\s+own\b|\bwithout\s+(?:a|any|its\s+own)\s+(?:MCP\s+)?(?:server|connection|connector)\b/i;
 
+/** An unqualified claim that no plugin in this repository has a server or connection. */
+const NO_PLUGIN_SERVER = /\bno\s+plugins?(?:\s+here)?\s+(?:carries|carry|declares|declare|touches|touch|has|have|holds|adds|opens|ships)\s+(?:a|any)\s+(?:MCP\s+)?(?:server|connection|connector)s?\b/i;
+/** README.md and the guides it links, which speak of every plugin here. */
+const GUIDES = ["README.md", "docs/install.md", "docs/how-it-works.md"];
+
 runGate({
   id: "store-copy",
   purpose: "The store copies carry no reminders today, each holds its layout with Dazzer's one server, what is written about each says so, and neither is in the Claude store list.",
-  rule: "store/dazzer holds plugin.json and mcp.json, store/claude holds .claude-plugin/plugin.json, its icon and .mcp.json, both name the same plugin, version and one Dazzer server, each names its directory's listing icon and https privacy link, neither holds a hook or script, no listing or filing page says a copy has no server while it declares one, and .claude-plugin/marketplace.json offers neither",
+  rule: "store/dazzer holds plugin.json and mcp.json, store/claude holds .claude-plugin/plugin.json, its icon and .mcp.json, both name the same plugin, version and one Dazzer server, each names its directory's listing icon and https privacy link, neither holds a hook or script, no listing, filing page, README or guide says a copy, or every plugin here, has no server while one declares it, and .claude-plugin/marketplace.json offers neither",
   assert(findings) {
     const manifest = readJson(join(REPO_ROOT, "source", "manifest.json"), findings);
     if (manifest === undefined) return;
@@ -154,6 +162,19 @@ runGate({
         const denial = text.match(DENIES_SERVER)?.[0];
         if (denial) {
           findings.push({ file: rel(file), line: n, message: `says "${denial}" of the plugin, and ${rel(copy.at(copy.servers))} declares Dazzer's server (${copy.server}): say what the copy declares` });
+        }
+      }
+    }
+
+    // The front page and its guides never say no plugin here has a connection while a copy declares one.
+    const declaring = copies.find((copy) => copy.server !== undefined);
+    for (const path of declaring ? GUIDES : []) {
+      const file = join(REPO_ROOT, path);
+      if (!exists(file)) continue;
+      for (const { n, text } of lines(read(file))) {
+        const claim = text.match(NO_PLUGIN_SERVER)?.[0];
+        if (claim) {
+          findings.push({ file: path, line: n, message: `says "${claim}", and ${rel(declaring.at(declaring.servers))} declares Dazzer's server (${declaring.server}): name the plugin that carries none` });
         }
       }
     }
