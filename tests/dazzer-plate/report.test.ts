@@ -344,7 +344,7 @@ describe('sending the reports', () => {
 })
 
 describe("a skill folder's digest", () => {
-  // The same input through Dazzer's folderDigestOf (packages/graph/src/mcp/tools/computer-report.ts)
+  // The same input through Dazzer's folderDigestOf (in the server's computer-report tool)
   // gives this value; a path beyond U+FFFF and one in U+E000 sort apart by bytes and by UTF-16.
   const MANIFEST = [
     { path: 'SKILL.md', hash: '59221d332361f1e4568d9f27ef9b516155d4013b11122e3137af9a4464ed07a3' },

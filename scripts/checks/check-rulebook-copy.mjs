@@ -3,7 +3,7 @@
  * @purpose Keeps the rulebook's skills this package ships the same bytes Dazzer serves, because a
  * rule shipped as a file and the same rule served by the connection must never read differently.
  *
- * Dazzer's export (packages/graph/scripts/rulebook-skills-export.ts in the product) writes one
+ * Dazzer's export (the rulebook skills export in the product) writes one
  * `<name>/SKILL.md` per rulebook skill and `digest.json` beside them: the pin, each skill's name, its
  * record and the SHA-256 of its bytes, and a SHA-256 over the pin and that list. That folder is
  * source/rulebook/; the generator copies each file to plugins/dazzer/skills/<name>/SKILL.md.

@@ -19,9 +19,8 @@
  * AND NOW IT ALSO READS WORDS. The package ships the rulebook itself, as skills copied byte for
  * byte from Dazzer's export (source/rulebook/, held by check-rulebook-copy.mjs). Those copies are
  * the rules; every other file under plugins/ is a trigger, and none may repeat seven words in a row
- * of a rulebook skill: the server's own measure (packages/graph/src/mcp/__tests__/no-rule-said-
- * outside-the-rulebook.test.ts in the product): case, punctuation, markdown and backticks taken
- * away, a run is seven words both carry.
+ * of a rulebook skill: the server's own measure (its no-rule-said-outside-the-rulebook test in the
+ * product): case, punctuation, markdown and backticks taken away, a run is seven words both carry.
  *
  * THE CORE'S SKILLS ARE READ TOO. The plugin also carries Dazzer's core skills, generated from
  * source/core/ (docs/decisions/0004). They are methods, not the rulebook, so they are no copies: every
@@ -74,7 +73,7 @@ const SKILLS = join(REPO_ROOT, "plugins", "dazzer", "skills");
 /**
  * Text as a sequence of words: lower-cased, split on whatever is not a letter or a number of any
  * script, nothing dropped, so a run copied in Hebrew or Arabic is found. Dazzer's own reading
- * (wordsOf, packages/graph/src/lib/tokenize-wording.ts) by the same rule; WORDS_OF holds both to
+ * (its wordsOf, in the server's tokenising code) by the same rule; WORDS_OF holds both to
  * one fixture, kept in both repositories.
  */
 const wordsOf = (text) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);

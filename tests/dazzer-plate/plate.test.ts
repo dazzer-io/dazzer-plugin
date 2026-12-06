@@ -93,9 +93,9 @@ const DESKTOP_DAZZER_TOOLS = [...WHOLE_SET, ...DAZZER_OWN] as const
 const ONE_OFF = [...WHOLE_SET.filter(name => name !== 'hand_over'), ...DAZZER_OWN] as const
 /** A desktop account connector's tools as Claude Code lists them, beside a built-in. */
 const desktopTools = (id: string, names: readonly string[]): ToolInfo[] => [tool('Read', false), ...names.map(name => tool(`mcp__${id}__${name}`))]
-/** What a proof of the desktop app's Dazzer says when it fails (D122). */
+/** What a proof of the desktop app's Dazzer says when it fails. */
 const DESKTOP_MISSED = "the desktop app's Dazzer connector is taken for no Dazzer"
-/** What a proof that a working Dazzer is found says when it fails (D129). */
+/** What a proof that a working Dazzer is found says when it fails. */
 const MISSES = 'the reminders miss a Dazzer that works'
 /** What a proof of a fix the review of PR 59 asked for says when it fails. */
 const REVIEW_FIX = 'a fix the review of 1.1.2 asked for is missing'
@@ -308,8 +308,9 @@ describe('the reminders module', () => {
     expect(r.sent[1]!.context[0]!.startsWith(CONNECT_START), `not the connect line: ${r.sent[1]!.context[0]}`).toBe(true)
   })
 
-  // D129 asked such a server directly before any description; D131 dropped that: the plugin calls
-  // only a server it positively knows is Dazzer, and before a description the AI calls Dazzer itself.
+  // An earlier fix asked such a server directly before any description; docs/decisions/0004 dropped
+  // that: the plugin calls only a server it positively knows is Dazzer, and before a description the
+  // AI calls Dazzer itself.
   test("in the desktop app, Dazzer's connector named by its id is sent nothing before its description, gets the fixed line, and is asked once described", { options: NO_HOLD }, async ($, on) => {
     const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), () => said('Recorded: nothing yet.'))
     await send($, 'Hello')
@@ -538,7 +539,7 @@ describe('the reminders module', () => {
     ])
   })
 
-  // FOUR THINGS (D130, D131). The desktop app names each account connector by its id and never
+  // FOUR THINGS (docs/decisions/0004). The desktop app names each account connector by its id and never
   // describes a deferred tool, so its Dazzer may be listed with only recall loaded, or none of its
   // tools at all: such a connector may be Dazzer, so no message is told Dazzer is not connected, and
   // the plugin sends it nothing itself. The plate panel is gone, and a pick-up waits for Dazzer.

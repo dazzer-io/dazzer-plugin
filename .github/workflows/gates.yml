@@ -3,9 +3,9 @@
 #
 # The checks are plain Node scripts and shell suites. The one dependency is the Claude Code
 # that runs the hooks module's tests, pinned with its hash in package-lock.json and installed
-# with its install scripts off. Everything runs in the one job named Gates, because that is
-# the only check the main branch's rules require; the launcher's suite also runs on Windows,
-# in a job of its own, since Gates runs on Linux.
+# with its install scripts off. Everything runs in the one job named Gates, the status check
+# the main branch's rules require beside the organisation's security scan workflow and CodeQL;
+# the launcher's suite also runs on Windows, in a job of its own, since Gates runs on Linux.
 
 name: Gates
 
@@ -104,7 +104,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: dazzer-io/.github
-          ref: e3a419d50cd4dc87adfd75ba6ee823232f4aa8f3
+          ref: 4fb7be104b0792ae457587e21cd293014590efac
           path: .shared-lint
           persist-credentials: false
 
@@ -118,10 +118,15 @@ jobs:
 
       # Reads every tracked file and the tip of every branch, tag and pull request ref for private
       # names, held only as one-way hashes, and refuses a change that adds one. Last, because it
-      # sets up its own Node. It needs only the contents: read this job already grants.
+      # sets up its own Node. It needs only the contents: read this job already grants, and the
+      # organisation's key its hash list is made with: LEAK_CHECK_KEY, set here both as an Actions
+      # and a Dependabot secret, since Dependabot's pull requests are handed only Dependabot secrets.
+      # GitHub hands no secret to a pull request from a fork, so there it stops red and says why.
       - name: Leak check
         if: ${{ !cancelled() }}
-        uses: dazzer-io/.github/leak-check@e3a419d50cd4dc87adfd75ba6ee823232f4aa8f3 # dazzer-io/.github main, 19 Nov 2026
+        uses: dazzer-io/.github/leak-check@4fb7be104b0792ae457587e21cd293014590efac # dazzer-io/.github main, 5 Dec 2026
+        with:
+          key: ${{ secrets.LEAK_CHECK_KEY }}
 
   # The launcher (plugins/dazzer/scripts/launch.sh) on Windows, under Git Bash: there python3 can be
   # the store's stand-in that answers nothing, and Python is often py -3.

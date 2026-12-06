@@ -63,6 +63,7 @@ const GATES = [
 
   // What a stranger can read: Gates runs the shared leak check, pinned, on every change.
   { id: "leak-gate", name: "Gates runs the pinned leak check", ...CHECK("check-leak-gate") },
+  { id: "public-text", name: "public text names no internal decision, person or private path", ...CHECK("check-public-text") },
 ];
 
 /**

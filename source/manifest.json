@@ -64,12 +64,12 @@
     {
       "name": "dazzer-connect",
       "on": "2026-12-02",
-      "why": "A second connection to Dazzer beside the account connector (D113, D114): Claude users add the Dazzer connector on their Claude account, and every other tool adds Dazzer by its address in the tool itself."
+      "why": "A second connection to Dazzer beside the account connector (docs/decisions/0003): Claude users add the Dazzer connector on their Claude account, and every other tool adds Dazzer by its address in the tool itself."
     },
     {
       "name": "dazzer-plate",
       "on": "2026-12-02",
-      "why": "The plate pane folded into the dazzer plugin (D113): one plugin per person."
+      "why": "The plate pane folded into the dazzer plugin (docs/decisions/0003): one plugin per person."
     }
   ]
 }

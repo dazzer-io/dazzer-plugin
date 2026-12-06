@@ -1,6 +1,6 @@
 // The one reader of a rule's matcher on the computer: what a rule catches is data, a matcher in
 // its row in Dazzer's record, and this decides whether it catches one act. Nothing here names a
-// rule. Dazzer's packages/graph/src/lib/guardrails/matcher.ts holds the same kinds as a schema; a
+// rule. Dazzer's server holds the same kinds as a schema in its guardrail matcher; a
 // kind added there is added here in the same release, the plugin's first, and a kind this reader
 // does not know answers `unknown`, which the guard asks on, so a newer rule never passes silently.
 //
