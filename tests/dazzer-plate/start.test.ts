@@ -1,7 +1,8 @@
 // What a chat's first message says from the start (hooks/start.tsx, registered from hooks/recall.tsx):
 // the report of the chat's load goes with the first message, and the lines from Dazzer's answer join
-// that message; a Dazzer not listed once the wait ends gets one line saying it cannot be reached, its
-// showing reported once Dazzer answers; and an open of one of the person's own skills Dazzer served
+// that message; a server offering recall that may be Dazzer, listed but not yet confirmed once the
+// wait ends, gets one line saying Dazzer is not confirmed yet and nothing reported; with no such
+// server, one line saying it cannot be reached, its showing reported once Dazzer answers; and an open of one of the person's own skills Dazzer served
 // is reported with its chat and no version.
 //
 // RUN FROM A COPY, as plate.test.ts says: scripts/baseline.mjs puts this file in the tests/ folder
@@ -35,14 +36,17 @@ const DAZZER = [tool('Read', false), tool('mcp__claude_ai_Dazzer__recall'), tool
 const SEND_MAIL = tool('mcp__gmail__send_email', true, 'Send an email to the given recipients.')
 
 type Call = { tool: string; args: Record<string, unknown> }
-type World = { calls: Call[]; contexts: (readonly string[])[]; clock: MockClock; tools: ToolInfo[]; reply: Record<string, unknown>; held?: Promise<void>; release: () => void }
+/** A server as the engine lists it, and how its connection stands. */
+type Server = { name: string; scope: string; state: string }
+/** The account's Dazzer connector, connected: the engine's list unless a test says otherwise. */
+const ACCOUNT_CONNECTED: Server[] = [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }]
 
-function world(on: On, reply: Record<string, unknown> = {}, tools: ToolInfo[] = DAZZER): World {
-  const w: World = { calls: [], contexts: [], clock: mock.clock(on, { now: Date.parse('2026-12-05T09:00:00Z') }), tools, reply, release: () => {} }
+type World = { calls: Call[]; contexts: (readonly string[])[]; clock: MockClock; tools: ToolInfo[]; servers: Server[]; reply: Record<string, unknown>; held?: Promise<void>; release: () => void }
+
+function world(on: On, reply: Record<string, unknown> = {}, tools: ToolInfo[] = DAZZER, servers: Server[] = ACCOUNT_CONNECTED): World {
+  const w: World = { calls: [], contexts: [], clock: mock.clock(on, { now: Date.parse('2026-12-05T09:00:00Z') }), tools, servers, reply, release: () => {} }
   on('tool.list', () => ({ value: w.tools }))
-  on('state.get', { plugin: 'engine', key: 'servers' }, () => ({
-    value: { value: [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }], version: 1 },
-  }))
+  on('state.get', { plugin: 'engine', key: 'servers' }, () => ({ value: { value: w.servers, version: 1 } }))
   on('session.id', () => ({ value: 'chat-7f3a' }))
   on('session.version', () => ({ value: { version: '2.1.326', base: '2.1.326' } }))
   on('session.info', () => ({ value: { transcriptPath: '', configRoot: '/home/ana/.claude', platform: 'linux' } }))
@@ -179,10 +183,11 @@ describe("the lines from Dazzer's answer", () => {
 })
 
 describe('Dazzer cannot be reached', () => {
-  test('the first message says so, and its showing is reported once', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { core: { on: 'on' }, rules: [] }, [tool('Read', false), SEND_MAIL])
+  test('with nothing in the tools or the engine list that is or may be Dazzer, the first message says so, and its showing is reported once', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { core: { on: 'on' }, rules: [] }, [tool('Read', false), SEND_MAIL], [{ name: 'gmail', scope: 'user', state: 'connected' }])
     await send($, 'Hello')
-    expect(w.contexts[0], WRONG).toEqual([W.recallLine, W.startUnreached])
+    // Alone: beside it, the line asking the AI to call recall would say the opposite.
+    expect(w.contexts[0], `${WRONG}: ${JSON.stringify(w.contexts[0])}`).toEqual([W.startUnreached])
     // A send while Dazzer cannot be reached is not held: no rules were read to check it against.
     await $.tool.call({ tool: SEND_MAIL.name, tool_use_id: 't1', to: ['dana@example.com'], subject: 'Plan', body: 'The plan.' } as never)
     await send($, 'And then?')
@@ -196,6 +201,63 @@ describe('Dazzer cannot be reached', () => {
     expect(kinds[0], WRONG).toBe('chat_loaded')
     expect(kinds.filter(kind => kind === 'notice_shown'), `${WRONG}: the notice was not reported once`).toHaveLength(1)
     expect(reported(w).find(one => one.kind === 'notice_shown'), WRONG).toMatchObject({ notice: 'dazzer_unreachable', session_hash: CHAT_HASH })
+  })
+})
+
+describe('Dazzer not yet confirmed', () => {
+  /** What the proof says when a Dazzer still waiting for its description was told unreachable. */
+  const UNCONFIRMED = 'unconfirmed start: a Dazzer not yet confirmed was called unreachable'
+  /** Dazzer added in a terminal: named dazzer, its address described only after the first message is handled. */
+  const TERMINAL = [tool('Read', false), tool('mcp__dazzer__recall'), tool('mcp__dazzer__computer_report')]
+
+  test('the first message is told Dazzer is not confirmed yet, nothing is reported unreachable, and the load goes once it is', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { core: { on: 'on' }, rules: [] }, TERMINAL, [{ name: 'dazzer', scope: 'local', state: 'connected' }])
+    on('tool.describe', ($, e) => ({ description: e.description }))
+    await send($, 'Hello')
+    const first = JSON.stringify(w.contexts[0])
+    expect(w.contexts[0]!.includes(W.startUnreached!), `${UNCONFIRMED}: ${first}`).toBe(false)
+    expect(w.contexts[0], `${UNCONFIRMED}: ${first}`).toEqual([W.recallLine, W.startUnconfirmed])
+    // Its name alone never makes it Dazzer: nothing is sent before its address is described.
+    expect(w.calls, `${WRONG}: a server only named dazzer was sent something`).toEqual([])
+
+    for (const name of ['recall', 'computer_report']) {
+      await $.tool.describe({
+        tool: `mcp__dazzer__${name}`,
+        description: name,
+        provider: { plugin: 'mcp:dazzer', tier: 'user' },
+        mcpServer: { type: 'http', origin: 'https://graph.dazzer.io' },
+      } as never)
+    }
+    await send($, 'And then?')
+    await settle(w)
+    expect(w.contexts[1], `${WRONG}: the confirmed Dazzer was not asked`).toEqual([RECALLED])
+    const kinds = reported(w).map(one => one.kind)
+    expect(kinds.includes('notice_shown'), `${UNCONFIRMED}: ${JSON.stringify(kinds)}`).toBe(false)
+    expect(kinds, `${WRONG}: the load did not go once Dazzer was confirmed`).toContain('chat_loaded')
+  })
+})
+
+describe('Dazzer present but not ready', () => {
+  /** What the proof says when a Dazzer present but not ready was told unreachable. */
+  const UNREADY = 'unconfirmed start: a Dazzer present but not ready was called unreachable'
+  /** The desktop app's Dazzer connector: named by its connector's id, connected, its tools not loaded yet. */
+  const DESKTOP: Server[] = [{ name: '5b0c7e12-8d4f-4a6e-9f21-3c7a0d9e4b18', scope: 'claudeai', state: 'connected' }]
+
+  test('a desktop connector connected with none of its tools loaded keeps the recall line, and nothing is reported', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { core: { on: 'on' }, rules: [] }, [tool('Read', false)], DESKTOP)
+    await send($, 'Hello')
+    const first = JSON.stringify(w.contexts[0])
+    expect(w.contexts[0]!.includes(W.recallLine!), `${UNREADY}: ${first}`).toBe(true)
+    expect(w.contexts[0]!.includes(W.startUnreached!), `${UNREADY}: ${first}`).toBe(false)
+    expect(w.calls, `${WRONG}: a server not known to be Dazzer was sent something`).toEqual([])
+
+    // Once Dazzer is found, what waited goes: the load, and no showing of a line never shown.
+    w.tools = DAZZER
+    await send($, 'And then?')
+    await settle(w)
+    const kinds = reported(w).map(one => one.kind)
+    expect(kinds.includes('notice_shown'), `${UNREADY}: ${JSON.stringify(kinds)}`).toBe(false)
+    expect(kinds, `${WRONG}: the load did not go once Dazzer was found`).toContain('chat_loaded')
   })
 })
 

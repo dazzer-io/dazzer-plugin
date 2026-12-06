@@ -57,6 +57,8 @@ type Setting = {
   store?: Map<string, unknown> | 'throws'
   /** What Dazzer answers each event, by its key; kept when not given. */
   outcome?: (key: string, kind: string) => string
+  /** The servers the engine lists; the account's Dazzer connector, connected, when not given. */
+  servers?: { name: string; scope: string; state: string }[]
 }
 type World = { calls: Call[]; clock: MockClock; tools: ToolInfo[]; finishCall: () => void }
 
@@ -66,7 +68,7 @@ function world(on: On, setting: Setting = {}): World {
   let root = ''
   on('tool.list', () => ({ value: w.tools }))
   on('state.get', { plugin: 'engine', key: 'servers' }, () => ({
-    value: { value: [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }], version: 1 },
+    value: { value: setting.servers ?? [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }], version: 1 },
   }))
   on('session.id', () => ({ value: chat }))
   on('session.version', () => ({ value: { version: '2.1.326', base: '2.1.326' } }))
@@ -288,13 +290,22 @@ describe('sending the reports', () => {
     expect(calls.map(call => call.server), WRONG).toEqual(['claude_ai_Dazzer'])
   })
 
-  test('Dazzer not listed: the reports wait, and go once it is', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { tools: [tool('Read', false)] })
+  test('no Dazzer at all: the reports wait, and go once it is', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { tools: [tool('Read', false)], servers: [] })
     await send($, 'Hello')
     await settle(w)
     expect(w.calls, WRONG).toEqual([])
     w.tools = DAZZER
     expect((await waiting($, w)).map(one => one.kind), `${WRONG}: the reports were let go`).toEqual(['chat_loaded', 'notice_shown'])
+  })
+
+  test('the account connector connected with no tools loaded: the load waits and goes once it is listed, and no showing of a line never shown', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { tools: [tool('Read', false)] })
+    await send($, 'Hello')
+    await settle(w)
+    expect(w.calls, WRONG).toEqual([])
+    w.tools = DAZZER
+    expect((await waiting($, w)).map(one => one.kind), `${WRONG}: the load was let go, or a Dazzer present was reported unreachable`).toEqual(['chat_loaded'])
   })
 
   test('a Dazzer without computer_report gets nothing, and what waited is let go', { options: NO_PLATE }, async ($, on) => {
