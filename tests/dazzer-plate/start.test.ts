@@ -149,13 +149,27 @@ describe("the lines from Dazzer's answer", () => {
     expect(lines, WRONG).toEqual([W.startCouldNotCheck])
   })
 
-  test('with no rules read, the line says they are not checked and only a skill program still asks', () => {
-    // With no rules read the guard holds nothing but a launcher run, so neither line may promise
-    // that sends or reads of the person's other tools ask first.
+  test('with no rules read, the line says they are not checked and promises no ask the guard does not make', () => {
+    // With no rules read the guard holds nothing but a launcher run of a program Dazzer served, so
+    // neither line may promise that sends or reads of the person's other tools ask first. Unreached,
+    // nothing is served and every launcher run is refused, so that line promises no ask at all.
     for (const line of [W.startUnreached!, W.startCouldNotCheck!]) {
       expect(/\bsends\b|\breads of\b|\bwill ask you first\b/i.test(line), 'start line: a chat with no rules was told its tools will ask first').toBe(false)
-      expect(line.includes('not checked') && line.includes("a skill's program still asks"), `${WRONG}: ${line}`).toBe(true)
+      expect(line.includes('not checked'), `${WRONG}: ${line}`).toBe(true)
     }
+    expect(/\bask/i.test(W.startUnreached!), `start line: a chat that cannot reach Dazzer was promised an ask: ${W.startUnreached}`).toBe(false)
+    const unread = W.startCouldNotCheck!
+    expect(!/\bask/i.test(unread) || (unread.includes('Dazzer served') && unread.includes('launcher')), `start line: an ask was promised beyond a launcher run of a program Dazzer served: ${unread}`).toBe(true)
+  })
+
+  test('the README says what tool.call does before the rules are read', () => {
+    // What the README says of tool.call, from source/words.json: a sentence about the time before
+    // the person's rules are read may name a wait for a yes only for the launcher's runs, since
+    // with no rules read the guard asks nothing else (hooks/recall.tsx returns before judgeAct).
+    const says = (words as unknown as { hooks: { event: string; says: string }[] }).hooks.find(one => one.event === 'tool.call')!.says
+    const unread = says.split(/(?<=\.)\s+/).filter(sentence => /until dazzer has answered|no rules|rules[^.]*not read|cannot be reached|could not be read/i.test(sentence))
+    const promised = unread.filter(sentence => /\byes\b|\bwaits?\b|\bask/i.test(sentence) && !/launcher/.test(sentence))
+    expect(promised.length === 0 && unread.some(sentence => /checks nothing/.test(sentence)), `plugin words: the README promises a yes before calls while no rules are read: ${JSON.stringify(promised)}`).toBe(true)
   })
 
   test('own skills served, or not known to be, and empty lists say nothing', { options: NO_PLATE }, async ($, on) => {

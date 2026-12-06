@@ -12,6 +12,8 @@ import { answerOf } from '../hooks/answer'
 const WRONG = 'answer: a message is read as another answer than it gives'
 /** What this file says when a question or a condition lets an act through. */
 const NOT_YES = 'answer: a question or a condition was read as a yes'
+/** What this file says when a reply holding more than a yes lets an act through. */
+const MORE = 'answer: a reply holding more than a yes was read as one'
 
 describe('the answer lists', () => {
   test('a no wins, in every language', () => {
@@ -36,9 +38,28 @@ describe('the answer lists', () => {
       ['sí', 'es'],
       ['ja', 'de'],
       ['si', 'es'],
+      ['Yes!', 'en'],
+      ['ok', 'en'],
+      ['yes please', 'en'],
       ['ok, go ahead', 'en'],
+      ['sí, por favor 👍', 'es'],
+      ["d'accord", 'fr'],
+      ['כן בבקשה', 'he'],
     ] as const) {
       expect(answerOf(text), `${WRONG}: ${text}`).toEqual({ answer: 'yes', language })
+    }
+  })
+
+  test('a yes with anything more is no yes', () => {
+    for (const text of [
+      'ok what will it send',
+      "yes when you're done",
+      'sure, provided it doesnt send',
+      'pode explicar primeiro',
+      'ok, what does it do first?',
+      'yes and also delete the old ones',
+    ]) {
+      expect(answerOf(text), `${MORE}: ${text}`).toEqual({ answer: 'unclear' })
     }
   })
 

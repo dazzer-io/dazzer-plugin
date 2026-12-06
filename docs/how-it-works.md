@@ -156,13 +156,13 @@ may be Dazzer waits the whole hold on its first message. The hold only waits; it
 [Settings](#settings).
 
 That first message also says, in one line, that Dazzer cannot be reached in this chat: your own
-skills are not here, and your rules are not checked; a skill's program still asks you before it
-runs. The plugin
+skills are not here, and your rules are not checked. The plugin
 notes that the line was shown and tells Dazzer once it answers, once a chat. When Dazzer is listed,
 the report of what the chat loaded goes with the first message, beside the question to recall and
 waiting no longer than it, and Dazzer's answer adds at most three lines: the skills changed since
 your last chat, or, in place of that line, that your rules could not be read, so they are not checked
-in that chat while a skill's program still asks you before it runs; where your own version
+in that chat and only a program of a skill Dazzer served, run through the plugin's launcher, still
+asks you before it runs; where your own version
 of one of Dazzer's skills stands in for Dazzer's; and that your own skills are not served in this
 chat. A chat already open never gets a change, so a change is named in your next chat. No line asks
 your AI to read a rule or a skill from Dazzer: Dazzer's core skills ride in the plugin.
@@ -241,8 +241,10 @@ recognise. So each tool reads its own file, with the same words:
   `computer_report`, or keeping nothing for your memory, gets nothing. Your AI cannot report in the
   plugin's place: its own call to `computer_report` is answered on your computer and sent nowhere.
   The same reports carry each verdict of the check on your AI's tool calls, never the call's input,
-  and, as `program_ran`, what each run of the plugin's launcher came to: a program of one of your
-  skills runs only as the version Dazzer served, and only after your yes for that run.
+  and, as `program_ran`, what each run of the plugin's launcher came to: run through it, a program
+  of one of your skills runs only as the version Dazzer served, and only after your yes for that
+  run. With no rules of yours read, that yes is the only one the check asks for, and nothing else is
+  checked.
 - **Everywhere else, the reminders and the prompt to save send nothing over the network.** They
   run on your machine and only add notes to the chat.
 - **The connection** is how your tool talks to your Brain at `https://graph.dazzer.io/mcp`, signed
