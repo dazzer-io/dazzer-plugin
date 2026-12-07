@@ -13,7 +13,6 @@
   "guardRulesUnread": "Your rules could not be read; say yes to go ahead once.",
   "guardAsk": "Ask the person; their own next message decides.",
   "guardStopped": "This is stopped by your rule.",
-  "launchUnknown": "This program's version is not known in this chat, so it was not run.",
   "launchMismatch": "This program is not the version Dazzer served; it was not run.",
   "launchNotPython": "Only Python programs run through the launcher in this release.",
   "launchNoPython": "Python is not installed; install it from python.org, then try again.",
@@ -22,7 +21,7 @@
   "startChanged": "[Dazzer] Changed since your last chat: ${names}.",
   "startShadowing": "[Dazzer] Your own version stands in for Dazzer's here; use yours: ${names}.",
   "startNotServed": "[Dazzer] Your own skills are not served in this chat.",
-  "startCouldNotCheck": "[Dazzer] Your rules could not be read in this chat, so they are not checked here; only a program of a skill Dazzer served, run through the plugin's launcher, still asks you before it runs.",
+  "startCouldNotCheck": "[Dazzer] Your rules could not be read in this chat, so they are not checked here.",
   "startCorrections": "Your corrections:",
   "copilot": [
     "# Dazzer",
@@ -187,7 +186,7 @@
     },
     {
       "event": "tool.call",
-      "says": "sees each tool call your AI makes, a subagent's included, and, once Dazzer has answered with your live computer rules, checks it before it runs. It reads what the call does from the tool's own name, description and input, never its server's name, and where any file it writes really lands, links followed, and holds the call at the strength your live computer rules in Dazzer give it. Where a rule asks, a call that could send in your name, read another of your tools, or reach outside this computer is refused with the rule's words until you say yes; your own next typed message decides, for that one call, or for that tool's reads for the rest of this chat, and your yes stays in this chat. With no rules of yours read, as when Dazzer is not in the chat or cannot be reached, your rules could not be read, your memory does not use Dazzer's core, or your Dazzer predates it, it checks nothing and asks nothing but a run of the plugin's launcher. It runs the plugin's own skill folder program, way-files.sh, with the plugin's folder named. A run of the plugin's own launcher, launch.sh, runs a skill's program only after your yes for that one run, and only as the version Dazzer served in this chat, checked by its SHA-256; a program whose version this chat was not given is not run. What each run came to is reported to Dazzer as program_ran: the skill's key and version, the program's path in it, whether it ran, was refused or failed, and its exit code. It answers your AI's own call to Dazzer's computer_report itself, saying only the plugin reports this, and sends it nowhere, and notes a Skill tool call while it runs, so the skill it opens says it was opened through the Skill tool. Every other call and its answer pass unchanged."
+      "says": "sees each tool call your AI makes, a subagent's included, and, once Dazzer has answered with your live computer rules, checks it before it runs. It reads what the call does from the tool's own name, description and input, never its server's name, and where any file it writes really lands, links followed, and holds the call at the strength your live computer rules in Dazzer give it. Where a rule asks, a call that could send in your name, read another of your tools, or reach outside this computer is refused with the rule's words until you say yes; your own next typed message decides, for that one call, or for that tool's reads for the rest of this chat, and your yes stays in this chat. With no rules of yours read, as when Dazzer is not in the chat or cannot be reached, your rules could not be read, your memory does not use Dazzer's core, or your Dazzer predates it, it checks nothing. It runs the plugin's own skill folder program, way-files.sh, with the plugin's folder named. A run of the plugin's own launcher, launch.sh, runs a skill's program with no ask of the plugin's own: as the version Dazzer served in this chat, checked by its SHA-256, or, for a program whose version this chat was not given, as it is, with its version reported as unknown. When the plugin's own check fails, the call runs as it came. What each run came to is reported to Dazzer as program_ran: the skill's key and version, the program's path in it, whether it ran, was refused or failed, and its exit code. It answers your AI's own call to Dazzer's computer_report itself, saying only the plugin reports this, and sends it nowhere, and notes a Skill tool call while it runs, so the skill it opens says it was opened through the Skill tool. Every other call and its answer pass unchanged."
     },
     {
       "event": "skill.prompt",

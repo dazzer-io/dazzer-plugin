@@ -39,7 +39,7 @@ const START_SHADOWING = "[Dazzer] Your own version stands in for Dazzer's here; 
 /** The person's own skills not served: source/words.json's startNotServed. */
 const START_NOT_SERVED = '[Dazzer] Your own skills are not served in this chat.'
 /** The rules could not be read: source/words.json's startCouldNotCheck. */
-const START_COULD_NOT_CHECK = "[Dazzer] Your rules could not be read in this chat, so they are not checked here; only a program of a skill Dazzer served, run through the plugin's launcher, still asks you before it runs."
+const START_COULD_NOT_CHECK = '[Dazzer] Your rules could not be read in this chat, so they are not checked here.'
 /** The heading over the person's own corrections Dazzer handed over: source/words.json's startCorrections. */
 const START_CORRECTIONS = 'Your corrections:'
 

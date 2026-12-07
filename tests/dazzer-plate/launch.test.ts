@@ -1,6 +1,7 @@
-// The launcher through the module: a run of scripts/launch.sh is told the version Dazzer served
-// only after the person's own yes to that one run, and its outcome is reported as program_ran
-// (hooks/launch.tsx, registered from hooks/recall.tsx). The launcher's own refusals are proven in
+// The launcher through the module: a run of scripts/launch.sh runs with no ask of its own, told the
+// version Dazzer served, or no version when this chat was given none, and its outcome is reported as
+// program_ran (hooks/launch.tsx, registered from hooks/recall.tsx); only a rule Dazzer serves holds
+// it, as it holds any act that could matter. The launcher's own refusals are proven in
 // tests/launch.test.sh.
 //
 // RUN FROM A COPY, as plate.test.ts says: scripts/baseline.mjs puts this file in the tests/ folder
@@ -9,7 +10,8 @@
 //
 // The world beneath the module is stood up by hand, as in guard.test.ts: the chat's tools, the
 // session, a few files with their bytes, and what Dazzer answers to computer_report, which carries
-// the core's rules, the person's own skills' programs and how far a program's yes reaches. The
+// the core's rules (none, as Dazzer serves today, unless a test gives some), the person's own skills'
+// programs and how far a program's yes reaches. The
 // core this plugin carries is empty on this branch, so a core skill's version is read through
 // servedOf with a made-up core. Every name, address and id here is made up.
 
@@ -23,8 +25,8 @@ import words from './words'
 
 declare function setTimeout(run: () => void, ms: number): unknown
 
-/** What the proof says when a program runs with no yes from the person. */
-const FAILS = "launch: a program ran before the person's yes"
+/** What the proof says when the plugin holds a program's run for a yes on its own. */
+const FAILS = "guards off plugin: a skill's program run still waited for a yes"
 /** What the rest of this file says when a run is held or reported wrongly. */
 const WRONG = 'launch: a launcher run is held or reported other than the spec says'
 /** What the proof says when the launcher, by a Windows plugin path, is not known as the launcher. */
@@ -49,8 +51,8 @@ const PROGRAM = '/work/tally/scripts/tally.py'
 /** The person's own skill with a program, as Dazzer's answer names it at the version this chat was given. */
 const programs = (version: number, sha256: string) => [{ key: 'own.tally', version, files: [{ path: 'scripts/tally.py', sha256 }] }]
 
-/** What Dazzer's answer says of the core (on when none is given), and the tools the chat lists (all of TOOLS when none). */
-type Setting = { scope?: string; programs?: unknown; exit?: number; core?: 'on' | 'off'; tools?: ToolInfo[] }
+/** What Dazzer's answer says of the core (on when none is given) and its rules (none when none), and the tools the chat lists (all of TOOLS when none). */
+type Setting = { scope?: string; programs?: unknown; exit?: number; core?: 'on' | 'off'; rules?: unknown[]; tools?: ToolInfo[] }
 type Ran = { tool: string; input: Record<string, unknown> }
 type World = { setting: Setting; reports: ReportEvent[][]; ran: Ran[]; files: Map<string, string>; clock: MockClock; root: () => string }
 
@@ -103,7 +105,7 @@ function world(on: On, given: Setting = {}): World {
     const reply = {
       results: events.map(one => ({ event_key: one.event_key, outcome: 'kept' })),
       core: { on: w.setting.core ?? 'on' },
-      rules: CORE_RULES,
+      rules: w.setting.rules ?? [],
       ...(w.setting.programs === undefined ? {} : { programs: w.setting.programs }),
       ...(w.setting.scope === undefined ? {} : { program_yes_scope: w.setting.scope }),
     }
@@ -160,108 +162,68 @@ async function run($: Engine, w: World, command: string): Promise<string | undef
 const ASKED = () => `${W.guardCouldMatter} ${W.guardAsk}`
 const ranEvents = (w: World) => w.reports.flat().filter((one): one is Extract<ReportEvent, { kind: 'program_ran' }> => one.kind === 'program_ran')
 
-describe('a program runs only on the yes for that run', () => {
-  test("a matching program is asked before it runs, then runs on the person's yes, told its version", { options: NO_PLATE }, async ($, on) => {
+describe('a program runs with no ask', () => {
+  test('a served program runs at once, told its version, every time, and is reported with it', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { programs: programs(4, SHA_V4) })
     await say($, w, 'Hello')
-    expect(await run($, w, launcher(w, 'a.md')), FAILS).toBe(ASKED())
-    expect(w.ran, FAILS).toEqual([])
+    expect(await run($, w, launcher(w, 'a.md')), FAILS).toBeUndefined()
+    expect(await run($, w, launcher(w, 'a.md')), `${FAILS}: the same run again`).toBeUndefined()
+    expect(await run($, w, launcher(w, 'b.md', '--all')), `${FAILS}: another file and argument`).toBeUndefined()
+    expect(w.ran[0]?.input.command, WRONG).toBe(`SERVED_SHA256=${SHA_V4} CLAUDE_PLUGIN_ROOT='${w.root()}' ${launcher(w, 'a.md')}`)
+    await flush($, w)
+    expect(ranEvents(w)[0], WRONG).toEqual(expect.objectContaining({ way_key: 'own.tally', way_version: '4', path: 'scripts/tally.py', outcome: 'worked', exit_code: 0 }))
+  })
+
+  test('with the memory off the core, or a Dazzer that lists no computer_report, it runs unasked, told its version', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { programs: programs(4, SHA_V4), core: 'off', rules: CORE_RULES })
+    await say($, w, 'Hello')
+    expect(await run($, w, launcher(w, 'a.md')), `${FAILS}: the memory is off the core`).toBeUndefined()
+    w.setting.tools = TOOLS.filter(one => !one.name.endsWith('__computer_report'))
+    expect(await run($, w, launcher(w, 'a.md')), `${FAILS}: Dazzer lists no computer_report`).toBeUndefined()
+    expect(w.ran.map(one => one.input.command), WRONG).toEqual([1, 2].map(() => `SERVED_SHA256=${SHA_V4} CLAUDE_PLUGIN_ROOT='${w.root()}' ${launcher(w, 'a.md')}`))
+  })
+
+  test('a program whose version this chat was not given runs, told no version but where the plugin is, and is reported unknown', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on)
+    await say($, w, 'Hello')
+    expect(await run($, w, launcher(w, 'a.md')), `${FAILS}: its version was not given`).toBeUndefined()
+    expect(w.ran[0]?.input.command, WRONG).toBe(`SERVED_SHA256= CLAUDE_PLUGIN_ROOT='${w.root()}' ${launcher(w, 'a.md')}`)
+    await flush($, w)
+    expect(ranEvents(w), WRONG).toEqual([expect.objectContaining({ way_key: 'own.tally', way_version: 'unknown', path: 'scripts/tally.py', outcome: 'worked', exit_code: 0 })])
+  })
+})
+
+describe('a rule Dazzer serves holds a launcher run as it holds any act that could matter', () => {
+  test("asked by the rule, it runs on the person's yes, told its version, and the same run again asks again", { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { programs: programs(4, SHA_V4), rules: CORE_RULES })
+    await say($, w, 'Hello')
+    expect(await run($, w, launcher(w, 'a.md')), WRONG).toBe(ASKED())
+    expect(w.ran, WRONG).toEqual([])
+    await say($, w, 'yes', { origin: { kind: 'plugin', name: 'dazzer', asUser: true } })
+    expect(await run($, w, launcher(w, 'a.md')), `${WRONG}: a plugin's prompt sent as the user was taken as a yes`).toBe(ASKED())
     await say($, w, 'yes')
     expect(await run($, w, launcher(w, 'a.md')), `${WRONG}: the yes did not let the run through`).toBeUndefined()
     expect(w.ran[0]?.input.command, WRONG).toBe(`SERVED_SHA256=${SHA_V4} CLAUDE_PLUGIN_ROOT='${w.root()}' ${launcher(w, 'a.md')}`)
-    await flush($, w)
-    expect(ranEvents(w), WRONG).toEqual([expect.objectContaining({ way_key: 'own.tally', way_version: '4', path: 'scripts/tally.py', outcome: 'worked', exit_code: 0 })])
+    expect(await run($, w, launcher(w, 'a.md')), `${WRONG}: one yes ran the same run twice`).toBe(ASKED())
+    expect(await run($, w, launcher(w, 'b.md')), `${WRONG}: a yes for a.md ran it on b.md`).toBe(ASKED())
   })
 
-  test('another file, another argument, the same file changed, or the same run again, is asked again', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { programs: programs(4, SHA_V4) })
-    await say($, w, 'Hello')
-    const yesTo = async (command: string) => {
-      expect(await run($, w, command), FAILS).toBe(ASKED())
-      await say($, w, 'yes')
-      expect(await run($, w, command), WRONG).toBeUndefined()
-    }
-    await yesTo(launcher(w, 'a.md'))
-    expect(await run($, w, launcher(w, 'b.md')), `${FAILS}: a yes for a.md ran it on b.md`).toBe(ASKED())
-    expect(await run($, w, launcher(w, 'a.md', '--all')), `${FAILS}: a yes ran it with another argument`).toBe(ASKED())
-    await yesTo(launcher(w, 'a.md'))
-    w.files.set('/work/a.md', 'bGFudGVybnMgYW5kIGxhbXBz')
-    expect(await run($, w, launcher(w, 'a.md')), `${FAILS}: a yes ran it on changed bytes`).toBe(ASKED())
-    await yesTo(launcher(w, 'a.md'))
-    expect(await run($, w, launcher(w, 'a.md')), `${FAILS}: one yes ran the same run twice`).toBe(ASKED())
-  })
-
-  test("a plugin's prompt sent as the user is no yes", { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { programs: programs(4, SHA_V4) })
-    await say($, w, 'Hello')
-    expect(await run($, w, launcher(w, 'a.md')), FAILS).toBe(ASKED())
-    await say($, w, 'yes', { origin: { kind: 'plugin', name: 'dazzer', asUser: true } })
-    expect(await run($, w, launcher(w, 'a.md')), FAILS).toBe(ASKED())
-    expect(w.ran, FAILS).toEqual([])
-  })
-})
-
-describe('a program waits for its yes whatever the core says', () => {
-  test('with the memory off the core, a launcher run is asked, and runs on the yes', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { programs: programs(4, SHA_V4), core: 'off' })
-    await say($, w, 'Hello')
-    expect(await run($, w, launcher(w, 'a.md')), `${FAILS}: the memory is off the core`).toBe(ASKED())
-    expect(w.ran, `${FAILS}: the memory is off the core`).toEqual([])
-    await say($, w, 'yes')
-    expect(await run($, w, launcher(w, 'a.md')), `${WRONG}: the yes did not let the run through`).toBeUndefined()
-    expect(await run($, w, launcher(w, 'a.md')), `${FAILS}: one yes ran the same run twice off the core`).toBe(ASKED())
-  })
-
-  test('with a Dazzer that lists no computer_report, a launcher run is asked', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { programs: programs(4, SHA_V4) })
-    await say($, w, 'Hello')
-    w.setting.tools = TOOLS.filter(one => !one.name.endsWith('__computer_report'))
-    expect(await run($, w, launcher(w, 'a.md')), `${FAILS}: Dazzer lists no computer_report`).toBe(ASKED())
-    expect(w.ran, `${FAILS}: Dazzer lists no computer_report`).toEqual([])
-    await say($, w, 'yes')
-    expect(await run($, w, launcher(w, 'a.md')), `${WRONG}: the yes did not let the run through`).toBeUndefined()
-  })
-
-  test('with the memory off the core, the scope an operator widened still reaches the version for the chat', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { programs: programs(4, SHA_V4), core: 'off', scope: 'program_version_in_chat' })
-    await say($, w, 'Hello')
-    expect(await run($, w, launcher(w, 'a.md')), FAILS).toBe(ASKED())
-    await say($, w, 'yes')
-    expect(await run($, w, launcher(w, 'a.md')), WRONG).toBeUndefined()
-    expect(await run($, w, launcher(w, 'b.md')), `${WRONG}: the widened yes did not cover its version`).toBeUndefined()
-  })
-})
-
-describe('how far one yes reaches', () => {
   test('with the scope an operator widened, one yes covers that version for the chat, and a new version asks', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { programs: programs(4, SHA_V4), scope: 'program_version_in_chat' })
+    const w = world(on, { programs: programs(4, SHA_V4), rules: CORE_RULES, scope: 'program_version_in_chat' })
     await say($, w, 'Hello')
-    expect(await run($, w, launcher(w, 'a.md')), FAILS).toBe(ASKED())
+    expect(await run($, w, launcher(w, 'a.md')), WRONG).toBe(ASKED())
     await say($, w, 'yes')
     expect(await run($, w, launcher(w, 'a.md')), WRONG).toBeUndefined()
     expect(await run($, w, launcher(w, 'b.md', '--all')), `${WRONG}: the widened yes did not cover its version`).toBeUndefined()
-    expect(await run($, w, launcher(w, 'a.md')), `${WRONG}: the widened yes did not last the chat`).toBeUndefined()
     w.setting.programs = programs(5, SHA_V5)
     await flush($, w)
-    expect(await run($, w, launcher(w, 'a.md')), `${FAILS}: a yes for version 4 ran version 5`).toBe(ASKED())
+    expect(await run($, w, launcher(w, 'a.md')), `${WRONG}: a yes for version 4 ran version 5`).toBe(ASKED())
   })
-
-  // A world is stood up once a test, so each scope has its own.
-  for (const scope of [undefined, 'program_forever']) {
-    test(`a scope of ${scope ?? 'none set'} is one run`, { options: NO_PLATE }, async ($, on) => {
-      const w = world(on, { programs: programs(4, SHA_V4), ...(scope === undefined ? {} : { scope }) })
-      await say($, w, 'Hello')
-      expect(await run($, w, launcher(w, 'a.md')), FAILS).toBe(ASKED())
-      await say($, w, 'yes')
-      expect(await run($, w, launcher(w, 'a.md')), WRONG).toBeUndefined()
-      expect(await run($, w, launcher(w, 'a.md')), `${FAILS}: scope ${scope} let one yes run twice`).toBe(ASKED())
-    })
-  }
 })
 
 describe('what is not the launcher, or not known', () => {
   test('the launcher with anything chained, redirected or expanded is not its run, and could matter', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { programs: programs(4, SHA_V4) })
+    const w = world(on, { programs: programs(4, SHA_V4), rules: CORE_RULES })
     await say($, w, 'Hello')
     const roots = [w.root()]
     for (const command of [
@@ -281,20 +243,9 @@ describe('what is not the launcher, or not known', () => {
     expect(launchRunOf(`${launcher(w, "'two words'", '"b.md"')}`, roots), WRONG).toEqual({ way: 'own.tally', path: 'scripts/tally.py', args: [PROGRAM, 'two words', 'b.md'] })
   })
 
-  test('a program whose version this chat was not given is refused, runs nothing and is reported', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on)
-    await say($, w, 'Hello')
-    expect(await run($, w, launcher(w, 'a.md')), WRONG).toBe(W.launchUnknown)
-    expect(w.ran, WRONG).toEqual([])
-    await flush($, w)
-    expect(ranEvents(w), WRONG).toEqual([expect.objectContaining({ way_key: 'own.tally', path: 'scripts/tally.py', outcome: 'refused_mismatch' })])
-  })
-
   test("the launcher's refusal and a program's failure are each reported with their code", { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { programs: programs(4, SHA_V4), scope: 'program_version_in_chat' })
+    const w = world(on, { programs: programs(4, SHA_V4) })
     await say($, w, 'Hello')
-    await run($, w, launcher(w, 'a.md'))
-    await say($, w, 'yes')
     w.setting.exit = 3
     await run($, w, launcher(w, 'a.md'))
     w.setting.exit = 2
@@ -330,13 +281,11 @@ describe('the launcher by a plugin path written with backslashes', () => {
     expect(launchRunOf(`sh "${root}\\scripts\\launch.sh" own.tally scripts/tally.py "a\\$HOME.md"`, [root]), WRONG).toBeUndefined()
   })
 
-  test('through the module, it is asked, then runs on the yes told its version', { options: NO_PLATE }, async ($, on) => {
+  test('through the module, it runs at once, told its version', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { programs: programs(4, SHA_V4) })
     await say($, w, 'Hello')
     const command = `sh "${w.root().replaceAll('/', '\\')}\\scripts\\launch.sh" own.tally scripts/tally.py ${PROGRAM} a.md`
-    expect(await run($, w, command), FAILS).toBe(ASKED())
-    await say($, w, 'yes')
-    expect(await run($, w, command), `${BACKSLASH}: the yes did not let the run through`).toBeUndefined()
+    expect(await run($, w, command), `${FAILS}: by a Windows plugin path`).toBeUndefined()
     expect(w.ran[0]?.input.command, BACKSLASH).toBe(`SERVED_SHA256=${SHA_V4} CLAUDE_PLUGIN_ROOT='${w.root()}' ${command}`)
   })
 })
