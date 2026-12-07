@@ -8,9 +8,15 @@
  *   SHELL_UNDER_TEST=bash node scripts/baseline.mjs --shell-suites
  *                                                the shell suites only, under a second shell
  *   node scripts/baseline.mjs --reports <folder>   also writes, into that emptied folder, JUnit XML
- *                                                for every test gate it runs, and for each node --test
- *                                                folder node's own lcov coverage, so a check can read
- *                                                which test files ran; a gate it did not run writes nothing
+ *                                                for every test gate it runs, so a check can read which
+ *                                                test files ran (a mod test file with no test that passed
+ *                                                or failed is written skipped, never run); and, for each
+ *                                                node --test folder, the lcov report of what that suite's
+ *                                                own process ran. A gate it did not run writes nothing.
+ *
+ * No runner here writes coverage for plugins/dazzer's hooks module or for the shell and Python
+ * scripts (claude plugin test wrote none on 7 Dec 2026; sh writes none), so the checklist's CL6 reads
+ * unknown for them until one does (m8-github-readers-ci).
  *
  * Tests are found, so a new file in tests/ cannot sit unrun, and the known suites are also named,
  * so deleting one fails rather than leaving everything green:
@@ -30,12 +36,14 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+/** Run, not imported: an import (to check modCases alone) empties no folder and runs no gate. */
+const RUN_DIRECTLY = Boolean(process.argv[1]) && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
 const TESTS = join(ROOT, "tests");
 const CHECK = (name) => ({ cmd: "node", args: [`scripts/checks/${name}.mjs`] });
 const SHELL_ONLY = process.argv.includes("--shell-suites");
@@ -45,7 +53,7 @@ const MAX_OUTPUT = 64 * 1024 * 1024;
 /** Where the test reports go, emptied first, so a report left from an earlier run never reads as this one's. */
 const REPORTS_AT = process.argv.indexOf("--reports");
 const REPORTS = REPORTS_AT === -1 ? null : resolve(process.argv[REPORTS_AT + 1] ?? "");
-if (REPORTS_AT !== -1) {
+if (RUN_DIRECTLY && REPORTS_AT !== -1) {
   if (!process.argv[REPORTS_AT + 1] || process.argv[REPORTS_AT + 1].startsWith("--")) {
     process.stderr.write("--reports needs the folder to write the test reports into\n");
     process.exit(2);
@@ -66,38 +74,47 @@ const xml = (text) =>
     .join("")
     .replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
 
-/** One JUnit file for a gate: a testcase per test file it ran, a failure carrying what it printed. */
+/**
+ * One JUnit file for a gate: a testcase per test file it ran, a failure carrying what it printed, a
+ * file none of whose tests ran carrying <skipped/>, as node's own junit reporter marks a skipped test.
+ */
 function writeJunit(name, suite, cases) {
   const failures = cases.filter((c) => c.failure !== undefined).length;
-  const body = cases.map((c) =>
-    c.failure === undefined
-      ? `    <testcase name="${xml(c.file)}" classname="${xml(suite)}" file="${xml(c.file)}"/>`
-      : `    <testcase name="${xml(c.file)}" classname="${xml(suite)}" file="${xml(c.file)}">\n      <failure message="${xml(c.message)}">${xml(c.failure)}</failure>\n    </testcase>`,
-  );
-  const text = `<?xml version="1.0" encoding="utf-8"?>\n<testsuites>\n  <testsuite name="${xml(suite)}" tests="${cases.length}" failures="${failures}">\n${body.join("\n")}\n  </testsuite>\n</testsuites>\n`;
+  const skipped = cases.filter((c) => c.failure === undefined && c.skipped).length;
+  const body = cases.map((c) => {
+    const open = `    <testcase name="${xml(c.file)}" classname="${xml(suite)}" file="${xml(c.file)}"`;
+    if (c.failure !== undefined) return `${open}>\n      <failure message="${xml(c.message)}">${xml(c.failure)}</failure>\n    </testcase>`;
+    if (c.skipped) return `${open}>\n      <skipped message="no test in it passed or failed"/>\n    </testcase>`;
+    return `${open}/>`;
+  });
+  const text = `<?xml version="1.0" encoding="utf-8"?>\n<testsuites>\n  <testsuite name="${xml(suite)}" tests="${cases.length}" failures="${failures}" skipped="${skipped}">\n${body.join("\n")}\n  </testsuite>\n</testsuites>\n`;
   writeFileSync(join(REPORTS, name), text);
 }
 
 /**
  * The files the mod runner printed as run (its "tests/<file>:" lines, which name the copy's tests/
  * folder), mapped back to tests/<suite>/<file>, each failed when a "(fail)" line follows it. A run
- * that failed with no file's failure printed fails every file, since it cannot say which.
+ * that failed with no file's failure printed fails every file, since it cannot say which. A file
+ * with neither a "(pass)" nor a "(fail)" line under it ran no test, so it is skipped, never run.
  */
-function modCases(suite, run) {
+export function modCases(suite, run) {
   const printed = `${run.stdout ?? ""}${run.stderr ?? ""}`;
   const cases = [];
   for (const line of printed.split("\n")) {
     const file = line.match(/^tests\/(\S+):\s*$/)?.[1];
-    if (file) cases.push({ file: `tests/${suite}/${file}`, fails: [] });
+    if (file) cases.push({ file: `tests/${suite}/${file}`, fails: [], passed: false });
     else if (cases.length > 0 && line.startsWith("(fail)")) cases.at(-1).fails.push(line);
+    else if (cases.length > 0 && line.startsWith("(pass)")) cases.at(-1).passed = true;
   }
   const anyNamed = cases.some((c) => c.fails.length > 0);
-  return cases.map(({ file, fails }) =>
+  return cases.map(({ file, fails, passed }) =>
     fails.length > 0
       ? { file, message: `${fails.length} failed`, failure: fails.join("\n") }
       : run.status !== 0 && !anyNamed
         ? { file, message: "the run failed without naming a file", failure: printed.trimEnd() }
-        : { file },
+        : passed
+          ? { file }
+          : { file, skipped: true },
   );
 }
 
@@ -259,48 +276,50 @@ function runMod(suite) {
   }
 }
 
-const failed = [];
-for (const gate of [...(SHELL_ONLY ? [] : GATES), ...testGates()]) {
-  let run;
-  if (gate.missing) {
-    run = { status: 1, stdout: "", stderr: "is missing: it is one of the suites this run requires, so deleting it fails rather than going quiet" };
-  } else if (gate.unrunnable) {
-    run = { status: 1, stdout: "", stderr: "nothing runs this: a shell suite is named tests/<name>.test.sh, and a folder runs only as the tests of a mod named in plugins/ (today, tests/dazzer-plate on plugins/dazzer) or as the *.test.mjs files it holds" };
-  } else if (gate.broken?.length > 0) {
-    run = { status: 1, stdout: "", stderr: gate.broken.join("\n") };
-  } else if (gate.mod) {
-    run = runMod(gate.mod);
-  } else {
-    run = spawnSync(gate.cmd, gate.args, { cwd: ROOT, encoding: "utf8", env: { ...process.env, DAZZER_REPO_ROOT: ROOT }, maxBuffer: MAX_OUTPUT });
-  }
-  // Only a suite that started counts as run: a missing, unrunnable or broken one never did.
-  const ran = !gate.missing && !gate.unrunnable && !(gate.broken?.length > 0) && (!run.error || run.error.code === "ENOBUFS");
-  if (run.error?.code === "ENOBUFS") {
-    run = { status: 1, stdout: "", stderr: `printed more than ${MAX_OUTPUT / 1024 / 1024} MB, so its output was cut off there` };
-  } else if (run.error) {
-    run = { status: 1, stdout: "", stderr: `could not start ${gate.mod ? "claude plugin test" : gate.cmd}: ${run.error.message}` };
-  }
-  // A gate that never ran writes nothing, so a reader names it as not run.
-  if (REPORTS && ran && gate.cmd === "sh") {
-    const ended = run.status === 0 ? {} : { message: `exited ${run.status ?? run.signal}`, failure: `${run.stdout ?? ""}${run.stderr ?? ""}`.trimEnd() };
-    writeJunit(`sh-${gate.id}.xml`, gate.id, [{ file: gate.name, ...ended }]);
-  } else if (REPORTS && ran && gate.mod) {
-    const cases = modCases(gate.mod, run);
-    if (cases.length > 0) writeJunit(`mod-${gate.id}.xml`, gate.id, cases);
+if (RUN_DIRECTLY) {
+  const failed = [];
+  for (const gate of [...(SHELL_ONLY ? [] : GATES), ...testGates()]) {
+    let run;
+    if (gate.missing) {
+      run = { status: 1, stdout: "", stderr: "is missing: it is one of the suites this run requires, so deleting it fails rather than going quiet" };
+    } else if (gate.unrunnable) {
+      run = { status: 1, stdout: "", stderr: "nothing runs this: a shell suite is named tests/<name>.test.sh, and a folder runs only as the tests of a mod named in plugins/ (today, tests/dazzer-plate on plugins/dazzer) or as the *.test.mjs files it holds" };
+    } else if (gate.broken?.length > 0) {
+      run = { status: 1, stdout: "", stderr: gate.broken.join("\n") };
+    } else if (gate.mod) {
+      run = runMod(gate.mod);
+    } else {
+      run = spawnSync(gate.cmd, gate.args, { cwd: ROOT, encoding: "utf8", env: { ...process.env, DAZZER_REPO_ROOT: ROOT }, maxBuffer: MAX_OUTPUT });
+    }
+    // Only a suite that started counts as run: a missing, unrunnable or broken one never did.
+    const ran = !gate.missing && !gate.unrunnable && !(gate.broken?.length > 0) && (!run.error || run.error.code === "ENOBUFS");
+    if (run.error?.code === "ENOBUFS") {
+      run = { status: 1, stdout: "", stderr: `printed more than ${MAX_OUTPUT / 1024 / 1024} MB, so its output was cut off there` };
+    } else if (run.error) {
+      run = { status: 1, stdout: "", stderr: `could not start ${gate.mod ? "claude plugin test" : gate.cmd}: ${run.error.message}` };
+    }
+    // A gate that never ran writes nothing, so a reader names it as not run.
+    if (REPORTS && ran && gate.cmd === "sh") {
+      const ended = run.status === 0 ? {} : { message: `exited ${run.status ?? run.signal}`, failure: `${run.stdout ?? ""}${run.stderr ?? ""}`.trimEnd() };
+      writeJunit(`sh-${gate.id}.xml`, gate.id, [{ file: gate.name, ...ended }]);
+    } else if (REPORTS && ran && gate.mod) {
+      const cases = modCases(gate.mod, run);
+      if (cases.length > 0) writeJunit(`mod-${gate.id}.xml`, gate.id, cases);
+    }
+
+    if (run.status === 0) {
+      process.stdout.write(`ok   ${gate.id.padEnd(20)} ${gate.name}\n`);
+      continue;
+    }
+    failed.push(gate.id);
+    process.stdout.write(`FAIL ${gate.id.padEnd(20)} ${gate.name}\n`);
+    const body = `${run.stdout ?? ""}${run.stderr ?? ""}`.trimEnd();
+    if (body) process.stdout.write(`${body.replace(/^/gm, "     ")}\n`);
   }
 
-  if (run.status === 0) {
-    process.stdout.write(`ok   ${gate.id.padEnd(20)} ${gate.name}\n`);
-    continue;
+  if (failed.length > 0) {
+    process.stdout.write(`\n${failed.length} failed: ${failed.join(", ")}\n`);
+    process.exit(1);
   }
-  failed.push(gate.id);
-  process.stdout.write(`FAIL ${gate.id.padEnd(20)} ${gate.name}\n`);
-  const body = `${run.stdout ?? ""}${run.stderr ?? ""}`.trimEnd();
-  if (body) process.stdout.write(`${body.replace(/^/gm, "     ")}\n`);
+  process.stdout.write(`\nall ${SHELL_ONLY ? "shell suites" : "gates"} green\n`);
 }
-
-if (failed.length > 0) {
-  process.stdout.write(`\n${failed.length} failed: ${failed.join(", ")}\n`);
-  process.exit(1);
-}
-process.stdout.write(`\nall ${SHELL_ONLY ? "shell suites" : "gates"} green\n`);
