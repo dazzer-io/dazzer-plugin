@@ -95,8 +95,14 @@ More checks, every other tool, updates and removal: [docs/install.md](docs/insta
   message and, after compaction, the chat's saved progress, or, with no Dazzer connection in the
   chat, one line saying how you connect it; elsewhere, short notes that start with `[Dazzer]`. A new
   Claude Code chat's first message waits a moment for the connector, at most the time set in
-  `/config`; when your memory uses Dazzer's core, that message may also carry your own saved
-  corrections, handed over by Dazzer under `Your corrections:`, and nothing else. A note starting
+  `/config`; when your memory uses Dazzer's core, that message, or the next one when Dazzer answers
+  late, may also carry your own saved corrections, handed over by Dazzer under `Your corrections:`,
+  each after a fixed `- ` with no other words of Dazzer's added to them, and they come again after
+  compaction. Line breaks and other control characters in them become spaces; direction controls
+  and marks, zero-width spaces and joiners, the soft hyphen, hidden tag characters and supplementary
+  variation selectors are taken out, except a joiner that a word or an emoji needs, as in a Persian
+  half-space or a family emoji, which stays so the words mean what you wrote; a backtick becomes an
+  apostrophe and half of a broken character the replacement character. A note starting
   `Dazzer checkpoint` asks it to save what was decided; in Claude Code it carries a label for the
   chat, made from the id your tool already gives it.
 - **Over the network:** what your AI looks up in or saves to your Brain goes to Dazzer's servers.

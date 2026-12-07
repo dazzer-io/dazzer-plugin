@@ -6,8 +6,8 @@
 // AT MOST THREE LINES, each only when Dazzer's answer says something: what changed since the last
 // chat, or, in its place, that the rules could not be read; the person's own versions standing in
 // for Dazzer's; and that the person's own skills are not served. Beside them, the person's own
-// corrections Dazzer handed over, under one heading, each as handed over and in its order, and again
-// on the first message after a compaction. Dazzer sizes that list, so the plugin trims and adds
+// corrections Dazzer handed over, under one heading, each on a line of its own and in its order, and
+// again on the first message after a compaction. Dazzer sizes that list, so the plugin trims and adds
 // nothing, and no word around it asks the AI to do anything. When no Dazzer is found once the
 // first message's wait ends, only a chat where nothing in the tools or the engine's list is or may be
 // Dazzer gets one line saying Dazzer cannot be reached; one where a Dazzer is present but not ready
@@ -21,7 +21,7 @@
 
 import { CORE_CARRIED } from './core-carried'
 import { coreOf } from './guard'
-import { oneLine } from './plate'
+import { oneLine, plain } from './plate'
 
 /** When nothing in the tools or the engine's list is or may be Dazzer once the first message's wait ends: source/words.json's startUnreached. */
 export const START_UNREACHED =
@@ -96,10 +96,21 @@ export function correctionsOf(blocks: readonly string[]): Correction[] | undefin
   })
 }
 
-/** The corrections as the AI reads them: the heading, then each one's name and summary on its own line; nothing when there are none. */
+/**
+ * The corrections as the AI reads them: the heading, then each one's name and summary on its own
+ * line after "- ", its spaces kept; a correction with no name is its summary alone, one with no
+ * summary is left out, and nothing comes when none is left.
+ */
 export function correctionLines(corrections: readonly Correction[]): string[] {
-  if (corrections.length === 0) return []
-  return [[START_CORRECTIONS, ...corrections.map(one => (one.name === null ? one.summary : `${one.name}: ${one.summary}`))].join('\n')]
+  // Every line starts with the fixed "- ", so no word handed over, "[Dazzer]" included, starts a
+  // line where the plugin's own words go; the plain pass keeps each on the line it was put on.
+  const lines = corrections.flatMap(one => {
+    const summary = plain(one.summary)
+    const name = plain(one.name ?? '')
+    if (summary.trim() === '') return []
+    return [`- ${name.trim() === '' ? summary : `${name}: ${summary}`}`]
+  })
+  return lines.length === 0 ? [] : [[START_CORRECTIONS, ...lines].join('\n')]
 }
 
 /** The person's own skills Dazzer's answer says this chat's connection was listed; undefined when it names no list. */

@@ -194,12 +194,25 @@ of one of Dazzer's skills stands in for Dazzer's; and that your own skills are n
 chat. A chat already open never gets a change, so a change is named in your next chat. No line asks
 your AI to read a rule or a skill from Dazzer: Dazzer's core skills ride in the plugin.
 
-When your memory uses Dazzer's core and Dazzer's answer hands over your own saved corrections, the
-first message also carries them under the heading `Your corrections:`, one to a line, each with its
-name and summary exactly as Dazzer handed it over and in its order, and nothing else: Dazzer chooses
-and sizes the list, and the plugin trims and adds nothing and tells your AI nothing about them. With
-none, or from a Dazzer that hands over none, nothing is added. A later message carries them again
-only after compaction, with the first message that finds Dazzer.
+When Dazzer's answer says your memory uses Dazzer's core and hands over your own saved corrections,
+the first message also carries them under the heading `Your corrections:`, one to a line, each after
+a fixed `- ` and with its name and summary as Dazzer handed it over and in its order: Dazzer chooses
+and sizes the list, and the plugin trims nothing, adds no other words of Dazzer's to them and tells
+your AI nothing about them. The `- ` means no word handed over starts a line, where the plugin's own
+words go. Line breaks and other control characters become spaces, so each stays on its own line;
+direction controls (U+202A-U+202E, U+2066-U+2069) and marks (U+200E, U+200F, U+061C), zero-width
+characters (U+200B-U+200D, U+2060, U+FEFF), the soft hyphen (U+00AD), hidden tag characters and
+supplementary variation selectors (U+E0000-U+E007F, U+E0100-U+E01EF) are taken out, save a joiner
+(U+200C, U+200D) a word or an emoji needs: one between two letters or marks, as in a Persian
+half-space or a Devanagari half-form, or inside an emoji sequence, as in a family or a flag, stays,
+so the words mean what you wrote. A backtick becomes an apostrophe, and half of a broken character
+the replacement character (U+FFFD). Nothing else changes. One with no name is its summary alone,
+and one with no summary is left out. With none, from a Dazzer that hands over none, or from an
+answer that does not say your memory uses the core, nothing is added. When that answer comes only
+after the first message, the next message that finds Dazzer carries them, once. A later message
+carries them again only after compaction, with the first message that finds Dazzer, unless a later
+answer has said your memory is off the core or that it could not be checked: such an answer clears
+them, while one that says nothing of the core, or says it is on with no list, keeps them.
 
 ### A chat an agent starts
 

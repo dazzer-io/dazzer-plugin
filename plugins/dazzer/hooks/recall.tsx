@@ -31,7 +31,9 @@
 // its first message, beside the recall and bounded as it is, so the lines from Dazzer's answer join
 // that message: what changed since the last chat, or that the rules could not be read, the person's
 // own versions standing in for Dazzer's, their own skills not served, and their own corrections
-// Dazzer handed over, which come again with the first message after a compaction that finds Dazzer.
+// Dazzer handed over when the same answer says the memory is on the core. An answer that misses the
+// first message brings them with the next message that finds Dazzer, once, and they come again with
+// the first message after a compaction that finds Dazzer.
 // A server offering recall that may be Dazzer, listed but not yet confirmed when the wait ends, gets
 // one line saying Dazzer is not confirmed yet and is asked from the next message. Only with no such server does it get one line
 // saying Dazzer cannot be reached, in place of the line asking the AI to call recall, and that
@@ -443,11 +445,15 @@ async function beside(
   const query = RECALL_HOOK.replace('${prompt}', () => text)
   const answer = await askDazzer($, server, 'recall', { query, view: 'answer', limit: 10, reply_as: 'text' })
   added.push(answer ?? RECALL_LINE)
-  // A compaction drops the first message's lines, so the person's corrections come again; the first
-  // message itself has them from its own start.
-  if (wasCompacted && !isFirst) added.push(...correctionLines(await read($, corrections)))
   const start = await starting
-  return { added: [...added, ...start.lines], pickedUp: true, tools, sent: start.sent }
+  // The person's corrections go once, with the first message whose answer to the load has come,
+  // which a late answer makes a later one, and again after a compaction, which drops them.
+  let handed: string[] = []
+  if ((wasCompacted && !isFirst) || !(await read($, correctionsShown))) {
+    handed = correctionLines(await read($, corrections))
+    if (handed.length > 0) await update($, correctionsShown, () => true)
+  }
+  return { added: [...added, ...start.lines, ...handed], pickedUp: true, tools, sent: start.sent }
 }
 
 /**
@@ -479,8 +485,8 @@ async function startOfChat(
     const load = (await read($, reports)).events.filter(one => one.kind === 'chat_loaded')
     if (reporter === undefined || load.length === 0) return { lines: [], sent: [] }
     const answered = await sendBatch($, reporter, load)
-    const lines = answered === undefined ? [] : [...startLines(answered.blocks), ...correctionLines(correctionsOf(answered.blocks) ?? [])]
-    return { lines, sent: load.map(one => one.event_key) }
+    // The corrections the same answer handed over are kept by sendBatch, and beside adds them.
+    return { lines: answered === undefined ? [] : startLines(answered.blocks), sent: load.map(one => one.event_key) }
   } catch {
     return { lines: [], sent: [] }
   }
@@ -501,8 +507,10 @@ const startedAt = atom({ plugin: 'dazzer', key: 'startedAt' } as const, null as 
 const ownWays = atom({ plugin: 'dazzer', key: 'ownWays' } as const, [] as OwnWay[])
 /** The programs of the person's own skills, at the versions this chat was given, from Dazzer's last answer. */
 const programs = atom({ plugin: 'dazzer', key: 'programs' } as const, [] as Program[])
-/** The person's own corrections Dazzer handed over in its answer to this chat's load, for the first message after a compaction. */
+/** The person's own corrections Dazzer handed over in its answer to this chat's load, when it says the memory is on the core; emptied by any later answer saying it is not. */
 const corrections = atom({ plugin: 'dazzer', key: 'corrections' } as const, [] as Correction[])
+/** Whether the corrections have gone with a message in this chat; a compaction brings them again whatever this says. */
+const correctionsShown = atom({ plugin: 'dazzer', key: 'correctionsShown' } as const, false as boolean)
 
 /** The store's record of the last chat on this computer, kept apart per provenance. */
 const LAST_CHAT = 'last_chat'
@@ -709,8 +717,11 @@ async function keepRules($: EngineInterface, blocks: string[], loaded: boolean):
   if (listed !== undefined || loaded) await update($, programs, (): Program[] => listed ?? [])
   const ways = ownWaysOf(blocks)
   if (ways !== undefined || loaded) await update($, ownWays, (): OwnWay[] => ways ?? [])
-  const handed = correctionsOf(blocks)
-  if (handed !== undefined || loaded) await update($, corrections, (): Correction[] => handed ?? [])
+  // Corrections are the core's: an answer that does not say the memory is on it hands over none,
+  // and any answer saying it is off or could not be checked clears those kept, so a compaction
+  // never brings them back.
+  const handed = core?.on === 'on' ? correctionsOf(blocks) : undefined
+  if (handed !== undefined || loaded || (core !== undefined && core.on !== 'on')) await update($, corrections, (): Correction[] => handed ?? [])
 }
 
 /**
