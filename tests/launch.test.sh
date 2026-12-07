@@ -1,6 +1,7 @@
 #!/bin/sh
-# launch.test.sh - tests of the launcher, launch.sh, which runs a skill's program only when its
-# bytes are the version Dazzer served, with the Python the plugin's finder finds.
+# launch.test.sh - tests of the launcher, launch.sh, which runs a skill's program with the Python the
+# plugin's finder finds: when given the fingerprint of the version Dazzer served, only when its bytes
+# are that version; when given none, as it is.
 #
 # It writes invented programs in a temp place and runs the launcher as the plugin's module would,
 # with the fingerprint worked out here from the bytes the test wrote. The shell comes from outside
@@ -90,8 +91,6 @@ printf '# a line added on this computer\n' >> "$ROOT/changed.py"
 launch "$SHA" lantern-check "scripts/count lanterns.py" "$ROOT/changed.py" 0
 refused "a-program-changed-on-this-computer-is-exit-3" 3 "$MISMATCH"
 
-launch "" lantern-check "scripts/count lanterns.py" "$PROGRAM" 0
-refused "no-fingerprint-given-is-exit-3" 3 "$MISMATCH"
 
 launch "$SHA" lantern-check "scripts/count lanterns.py" "$ROOT/not-there.py" 0
 refused "a-missing-file-is-exit-3" 3 "$MISMATCH"
@@ -99,6 +98,17 @@ refused "a-missing-file-is-exit-3" 3 "$MISMATCH"
 printf 'echo ran\n' > "$ROOT/way/scripts/count.sh"
 launch "$(sha "$ROOT/way/scripts/count.sh")" lantern-check scripts/count.sh "$ROOT/way/scripts/count.sh"
 refused "a-program-that-is-not-python-is-exit-5" 5 "$NOT_PYTHON"
+
+# --- with no fingerprint given, as for a program whose version the chat was not given -------------
+
+launch "" lantern-check "scripts/count lanterns.py" "$ROOT/changed.py" 0 "two words"
+problems=""
+[ "$STATUS" -eq 0 ] || problems="$problems; exited $STATUS, expected 0: $(tr '\n' ' ' < "$ROOT/.err" | cut -c1-160)"
+[ "$(tr -d '\r' < "$ROOT/.out")" = "$(printf '0\ntwo words')" ] || problems="$problems; printed $(tr '\n' '|' < "$ROOT/.out" | cut -c1-200)"
+verdict "no-fingerprint-given-runs-the-program-as-it-is" "$problems"
+
+launch "" lantern-check scripts/count.sh "$ROOT/way/scripts/count.sh"
+refused "no-fingerprint-a-program-that-is-not-python-is-still-exit-5" 5 "$NOT_PYTHON"
 
 # --- which Python ------------------------------------------------------------------------------
 
@@ -129,6 +139,10 @@ chmod +x "$ROOT/no-python/python3" "$ROOT/no-python/${HASHER##*/}"
 PATH="$ROOT/no-python" SERVED_SHA256="$SHA" CLAUDE_PLUGIN_ROOT="$PLUGIN" "$SHELL_UNDER_TEST" "$SUBJECT" lantern-check "scripts/count lanterns.py" "$PROGRAM" 0 > "$ROOT/.out" 2> "$ROOT/.err"
 STATUS=$?
 refused "no-python-found-is-exit-4-and-says-how-to-install-it" 4 "$NO_PYTHON"
+
+PATH="$ROOT/no-python" SERVED_SHA256="" CLAUDE_PLUGIN_ROOT="$PLUGIN" "$SHELL_UNDER_TEST" "$SUBJECT" lantern-check "scripts/count lanterns.py" "$PROGRAM" 0 > "$ROOT/.out" 2> "$ROOT/.err"
+STATUS=$?
+refused "no-fingerprint-no-python-found-is-still-exit-4" 4 "$NO_PYTHON"
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

@@ -1,15 +1,15 @@
 #!/bin/sh
-# launch.sh - runs one program of a skill Dazzer served, only when its bytes are the version Dazzer
-# served. Run as: sh <the plugin's folder>/scripts/launch.sh <skill key> <path in the skill> <file> [arguments]
+# launch.sh - runs one program of a skill, only as the version Dazzer served when it is given one.
+# Run as: sh <the plugin's folder>/scripts/launch.sh <skill key> <path in the skill> <file> [arguments]
 # The plugin's module sets SERVED_SHA256 to the SHA-256 of that version, from the core the
 # plugin carries or from Dazzer's answer for the person's own skill, and names the plugin's folder;
-# with no fingerprint given nothing matches, so nothing runs. It proves which bytes run, never what they
-# do: whether the run may go at all is the module's question to the person, asked before this.
-# It exits 3 when the bytes differ, 4 when no Python 3 is installed, 5 for a file that is not a
-# Python program, and otherwise as the program exits.
+# for a program whose version the chat was not given it sets SERVED_SHA256 empty, and the bytes are
+# not checked. It proves which bytes run, never what they do, and asks nothing.
+# It exits 3 when a fingerprint is given and the bytes differ, 4 when no Python 3 is installed, 5 for
+# a file that is not a Python program, and otherwise as the program exits.
 file="${3:-}"
 got=""
-if [ -f "$file" ]; then
+if [ -n "${SERVED_SHA256:-}" ] && [ -f "$file" ]; then
   # Read on standard input, so no file name reaches the tool's own output to be escaped.
   if command -v sha256sum >/dev/null 2>&1; then
     got="$(sha256sum < "$file")"
@@ -22,7 +22,7 @@ if [ -f "$file" ]; then
     got="${got##* }"
   fi
 fi
-if [ -z "$got" ] || [ "$got" != "${SERVED_SHA256:-}" ]; then
+if [ -n "${SERVED_SHA256:-}" ] && { [ -z "$got" ] || [ "$got" != "$SERVED_SHA256" ]; }; then
   echo "This program is not the version Dazzer served; it was not run." >&2
   exit 3
 fi

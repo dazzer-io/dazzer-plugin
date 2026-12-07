@@ -10,8 +10,8 @@
  * value, the hook that triggers each, and every event the module registers. Since 1.2 the module
  * submits nothing as the person, and a submission is refused outright. A module that reports a run
  * of the plugin's launcher (program_ran) must have the README say, in what its tool.call hook does,
- * that the launcher runs a program only after the person's yes and that each run is reported to
- * Dazzer as program_ran. tests/dazzer-plate holds the same lists to the module as it runs:
+ * that the launcher runs a program checked by its SHA-256 and that each run is reported to Dazzer
+ * as program_ran. tests/dazzer-plate holds the same lists to the module as it runs:
  * plate.test.ts the sends, report.test.ts the reports, which go only to a Dazzer listing
  * computer_report.
  *
@@ -30,7 +30,7 @@ const README = join(PLUGIN, "README.md");
 const WORDS = join(REPO_ROOT, "source", "words.json");
 
 const FAILS =
-  "a call, argument value, value source or trigger the module makes differs from what the README says, the README names one the module does not make, the module submits a sentence as the person, or the README does not say the launcher runs a program only after the person's yes and reports program_ran to Dazzer";
+  "a call, argument value, value source or trigger the module makes differs from what the README says, the README names one the module does not make, the module submits a sentence as the person, or the README does not say the launcher runs a program checked by its SHA-256 and reports program_ran to Dazzer";
 
 /** The code that gives a value from outside the code, and that source's name in the list. */
 const SOURCES = {
@@ -307,12 +307,12 @@ runGate({
     for (const hook of hooks) if (typeof hook?.event === "string" && !events.includes(hook.event)) fail(rel(README), `says what a ${hook.event} hook does, and the module registers none`);
 
     // The launcher runs programs on the person's computer: what the tool.call hook says of it names
-    // the launcher and the yes in one sentence, and program_ran and Dazzer in one sentence.
+    // the launcher and the SHA-256 it checks in one sentence, and program_ran and Dazzer in one sentence.
     if (launches) {
       const sentences = (hooks.find((hook) => hook?.event === "tool.call")?.says ?? "").split(/(?<=\.) /);
       const says = (...all) => sentences.some((sentence) => all.every((one) => sentence.includes(one)));
-      if (!says(LAUNCHER, "yes") || !says(LAUNCH_REPORT, "Dazzer")) {
-        fail(rel(WORDS), `R1, R4: the module runs programs through the launcher and reports each run as ${LAUNCH_REPORT}, and what "hooks" says of tool.call does not say, a sentence each, that ${LAUNCHER} runs a program only after your yes and that each run is reported to Dazzer as ${LAUNCH_REPORT}`);
+      if (!says(LAUNCHER, "SHA-256") || !says(LAUNCH_REPORT, "Dazzer")) {
+        fail(rel(WORDS), `R1, R4: the module runs programs through the launcher and reports each run as ${LAUNCH_REPORT}, and what "hooks" says of tool.call does not say, a sentence each, that ${LAUNCHER} runs a program checked by its SHA-256 and that each run is reported to Dazzer as ${LAUNCH_REPORT}`);
       }
     }
   },
