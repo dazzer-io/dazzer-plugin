@@ -658,7 +658,7 @@ async function installFacts($: EngineInterface, provenance: Provenance, version:
   }
 }
 
-/** The old Dazzer folder's marker files, as brain-builder made them (creator/folder.mjs). */
+/** The old Dazzer folder's marker files, as Dazzer's folder builder made them. */
 const OLD_MARKERS = ['version.json', 'skills-in-dazzer', 'this-computer-only'] as const
 
 /**
