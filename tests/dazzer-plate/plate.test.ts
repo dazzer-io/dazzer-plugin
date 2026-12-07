@@ -205,9 +205,19 @@ describe('the reminders module', () => {
     await send($, 'What is our project called?')
 
     expect(r.calls).toEqual([
-      { server: 'claude_ai_Dazzer', tool: 'recall', args: { query: ASKED('What is our project called?'), view: 'answer', limit: 10, reply_as: 'text' } },
+      { server: 'claude_ai_Dazzer', tool: 'recall', args: { query: ASKED('What is our project called?'), view: 'answer', limit: 10, reply_as: 'hook' } },
     ])
     expect(r.sent).toEqual([{ text: 'What is our project called?', context: ['Recorded: the project is called Lumen.'] }])
+  })
+
+  test("recall asked as a hook: the AI reads the hook's context as the plain answer would read, and any other reply passes as it came", { options: NO_HOLD }, async ($, on) => {
+    // Dazzer's hook reply: the same words as its plain one, place line included, as the one object a hook adds.
+    const hook = (context: string) => said(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: context } }))
+    let n = 0
+    const r = reminders(on, () => ACCOUNT_TOOLS, () => ((n += 1) === 1 ? hook('Recorded: the project is called Lumen.\nThis acted on: Lumen.\n') : said('{"rows":[]}')))
+    await send($, 'What is our project called?')
+    await send($, 'Show the board')
+    expect(r.sent.map(one => one.context), 'the words the AI reads changed with the reply form').toEqual([['Recorded: the project is called Lumen.\nThis acted on: Lumen.'], ['{"rows":[]}']])
   })
 
   test('with no Dazzer server at all, a later message carries one line on how to connect, asks nothing and goes on', { options: NO_HOLD }, async ($, on) => {

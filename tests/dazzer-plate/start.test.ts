@@ -60,6 +60,8 @@ type World = {
   store: Map<string, unknown>
   held?: Promise<void>
   release: () => void
+  /** Whether `reply` answers only a batch holding the load, as Dazzer does; every batch when not set. */
+  loadOnly?: boolean
 }
 
 function world(on: On, reply: Record<string, unknown> = {}, tools: ToolInfo[] = DAZZER, servers: Server[] = ACCOUNT_CONNECTED, store = new Map<string, unknown>()): World {
@@ -87,7 +89,7 @@ function world(on: On, reply: Record<string, unknown> = {}, tools: ToolInfo[] = 
     if (w.held !== undefined) await w.held
     const events = e.args.events as ReportEvent[]
     const results = events.map(one => ({ event_key: one.event_key, outcome: 'kept' }))
-    const reply = Object.hasOwn(w.byServer, e.server) ? w.byServer[e.server] : w.reply
+    const reply = w.loadOnly === true && !events.some(one => one.kind === 'chat_loaded') ? {} : Object.hasOwn(w.byServer, e.server) ? w.byServer[e.server] : w.reply
     return { value: { content: [{ type: 'text', text: JSON.stringify({ results, ...reply }) }], isError: false } }
   })
   on('session.start', ($, e) => ({ cwd: e.cwd }))
@@ -133,7 +135,8 @@ describe("the first message carries the chat's load", () => {
     expect(reported(w)[0], NO_LOAD).toMatchObject({ session_hash: CHAT_HASH, parts: [{ name: 'plugin:dazzer', version: '1.1.1' }] })
     expect(w.contexts[0], NO_LOAD).toEqual([RECALLED, named(W.startChanged!, 'weekly-review')])
     await settle(w)
-    expect(reported(w).map(one => one.kind), `${WRONG}: what waited did not go once the message had gone on`).toEqual(['chat_loaded', 'skill_opened'])
+    // What waited: the skill opened and its body, and what the message was given.
+    expect(reported(w).map(one => one.kind), `${WRONG}: what waited did not go once the message had gone on`).toEqual(['chat_loaded', 'skill_opened', 'chat_added', 'chat_added'])
     // A later message gains no start line.
     await send($, 'And then?')
     expect(w.contexts[1], `${WRONG}: a later message gained a start line`).toEqual([RECALLED])
@@ -154,7 +157,7 @@ describe("the first message carries the chat's load", () => {
     const before = reported(w).length
     await send($, 'And then?')
     await settle(w)
-    expect(reported(w).slice(before).map(one => one.kind), `${WRONG}: the load was let go`).toEqual(['chat_loaded'])
+    expect(reported(w).slice(before).map(one => one.kind), `${WRONG}: the load was let go`).toEqual(['chat_loaded', 'chat_added'])
   })
 })
 
@@ -288,7 +291,7 @@ describe("the person's own corrections", () => {
       await $.skill.prompt({ skill: 'using-dazzer', text: 'The skill.', pluginName: 'dazzer', source: 'plugin' })
       await send($, 'And then?')
       await settle(w)
-      expect(reported(w).map(one => one.kind), `${WRONG}: the later batch never went`).toEqual(['chat_loaded', 'skill_opened'])
+      expect(reported(w).map(one => one.kind), `${WRONG}: the later batch never went`).toEqual(['chat_loaded', 'chat_added', 'skill_opened', 'chat_added', 'chat_added'])
       await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
       await send($, 'Where were we?')
       expect(carrying(w), `plugin corrections close: a later answer ${later}, but they did not: ${JSON.stringify(w.contexts)}`).toEqual([...carried])
@@ -356,6 +359,9 @@ describe("the person's own corrections", () => {
 
   test('an answer that misses the first message brings them with the next message, once', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { core: { on: 'on' }, rules: [], corrections: HANDED })
+    // As Dazzer does, only a batch holding the load is told the core and the corrections: the record
+    // of what the first message was given, sent once it has gone on, is answered with its results alone.
+    w.loadOnly = true
     w.held = new Promise<void>(resolve => {
       w.release = resolve
     })
@@ -503,7 +509,7 @@ describe('a chat an agent starts, on a computer whose Dazzer the plugin has conf
     expect(w.contexts[0], `${AGENT}: what the AI reads changed`).toEqual([W.recallLine, W.startUnconfirmed])
     expect(w.calls, `${AGENT}: the message waited on Dazzer`).toEqual([])
     await settle(w)
-    expect(reported(w).map(one => one.kind), AGENT).toEqual(['chat_loaded'])
+    expect(reported(w).map(one => one.kind), AGENT).toEqual(['chat_loaded', 'chat_added'])
     expect(w.calls.map(call => call.tool), `${AGENT}: a connection only matched was asked about the message`).toEqual(['computer_report'])
   })
 
@@ -511,7 +517,7 @@ describe('a chat an agent starts, on a computer whose Dazzer the plugin has conf
     const w = await chat(on)
     await send($, 'Send Dana the plan', 'sdk')
     await settle(w)
-    expect(reported(w).map(one => one.kind), AGENT).toEqual(['chat_loaded'])
+    expect(reported(w).map(one => one.kind), AGENT).toEqual(['chat_loaded', 'chat_added'])
     // No rules are read before Claude Code describes Dazzer, so a send is not held.
     expect((await sendMail($, 't1'))?.deny, `${AGENT}: the guard held an act the first message lets through without a kept Dazzer`).toBeUndefined()
 
@@ -598,12 +604,15 @@ describe('a chat an agent starts, on a computer whose Dazzer the plugin has conf
     w.byServer = { dazzer: { results: [{ event_key: 'any', outcome: 'not_recorded' }] } }
     await send($, 'Send Dana the plan', 'sdk')
     await settle(w)
-    for (let at = 0; at < 250; at++) await $.skill.prompt({ skill: `step-${at}`, text: 'The skill.', pluginName: 'dazzer', source: 'plugin' })
+    // Each open queues two events, its own and its body's, so 125 of them pass 200 waiting.
+    for (let at = 0; at < 125; at++) await $.skill.prompt({ skill: `step-${at}`, text: 'The skill.', pluginName: 'dazzer', source: 'plugin' })
     listAccount(w)
     await send($, 'And then?', 'sdk')
     for (let turn = 0; turn < 5; turn++) await settle(w)
-    const sent = toAccount(w)
-    const steps = Array.from({ length: 199 }, (_, at) => `step-${at + 51}`)
+    const sent = toAccount(w).filter(one => one.kind !== 'chat_added')
+    // The 200 kept are the last 100 opens with their bodies; the next message's own record and the
+    // load put back ahead each push out the oldest, the open of step-25 and then its body.
+    const steps = Array.from({ length: 99 }, (_, at) => `step-${at + 26}`)
     expect(sent[0]?.kind, `${PUT_BACK}: ${sent[0]?.kind}`).toBe('chat_loaded')
     expect(sent.slice(1).map(one => (one as { skill?: string }).skill), `${PUT_BACK}: ${sent.length} went`).toEqual(steps)
   })
