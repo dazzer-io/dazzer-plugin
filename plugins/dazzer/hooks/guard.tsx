@@ -11,8 +11,8 @@
 //
 // NO RULES READ HOLDS NOTHING. With the memory off the core, a Dazzer before the core, no Dazzer,
 // no answer yet, or rules Dazzer could not read, nothing is held or recorded, as before 1.3.0: an
-// ask there fell on every command of every chat without Dazzer. The one exception is a run of the
-// plugin's launcher, which waits for the person's yes for that run whatever the rules say.
+// ask there fell on every command of every chat without Dazzer. A run of the plugin's launcher is
+// no exception: the plugin holds nothing on its own, and only a rule Dazzer serves asks.
 //
 // A YES IS THE PERSON'S, HELD IN THE CHAT. judgeAct passes an act asked about only on a yes this
 // chat holds: for a read, that server's, for the rest of the chat; for anything else, that act's
@@ -31,8 +31,8 @@ export type Rule = { key: string; matcher: unknown; strength: string; words?: st
 /** What Dazzer's last answer said: whether the memory is on the core, its live computer rules, and how far a program's yes reaches. */
 export type GuardRead = { on: 'on' | 'off' | 'could_not_check'; rules: Rule[]; programYesScope?: string }
 
-/** One act as the guard judges it; `program` for a run of the plugin's launcher. */
-export type Act = { kind: ActKind; server?: string; text: string; program?: boolean }
+/** One act as the guard judges it. */
+export type Act = { kind: ActKind; server?: string; text: string }
 /** What this chat holds: Dazzer's last answer (null for none yet), and the yeses the person gave. */
 export type GuardChat = { read: GuardRead | null; yes: { acts: readonly string[]; servers: readonly string[] } }
 
@@ -140,10 +140,7 @@ export function ruleForClass(read: GuardRead, kind: string): string | undefined 
 export function judgeAct(act: Act, key: string, chat: GuardChat): Held {
   const none: Held = { strength: 'none', rule: null, checks: [] }
   if (act.kind === 'dazzer') return none
-  const held = chat.read?.on === 'on' ? byRules(act, key, chat.read.rules, chat) : none
-  // A launcher run waits for the person's yes for that run whatever the rules say; only a stop holds it harder.
-  if (act.program !== true || ORDER[held.strength] >= ORDER.ask) return held
-  return { ...held, strength: 'ask', ...(chat.yes.acts.includes(key) ? { byYes: 'act' as const } : {}) }
+  return chat.read?.on === 'on' ? byRules(act, key, chat.read.rules, chat) : none
 }
 
 /** How one act is held by live rules read from Dazzer's answer. */

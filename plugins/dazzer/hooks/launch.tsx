@@ -3,9 +3,12 @@
 // Pure: everything that reads the session, a file or Dazzer is in hooks/recall.tsx, the one module,
 // which registers the hooks (a plugin lists one module, and only it may take $ or on).
 //
-// IDENTITY IS NOT PERMISSION. scripts/launch.sh proves which bytes run, never what they do, so every
-// launcher run, of one of Dazzer's core skills or the person's own, is held by the guard (judgeAct)
-// as an act that could matter. Its key is the run itself: the skill, its version, the program's
+// NO ASK OF ITS OWN. scripts/launch.sh proves which bytes run, never what they do. A launcher run is
+// told the version Dazzer served of its program and runs only as those bytes; one whose version
+// this chat was not given runs told no version, as it is, and is reported with its version unknown.
+// The plugin holds neither for a yes: only a rule Dazzer serves does, judging the run (judgeAct) as
+// an act that could matter, of one of Dazzer's core skills or the person's own. Its key is then the
+// run itself: the skill, its version, the program's
 // path, every argument as given and the bytes of each argument that names a file, so a yes lets
 // that one run through once, and another file, another argument, changed bytes or the same run
 // again ask again. Only an operator's guardrails.program_yes_scope of program_version_in_chat
@@ -13,17 +16,14 @@
 //
 // ONLY THE LAUNCHER'S OWN COMMAND. A call is a launcher run only when every word of it is plain or
 // wholly quoted, with nothing the shell would expand, chain or redirect; anything else is read by
-// shellKind (hooks/act-kind.ts) as any other command, and runs, if at all, with no version given,
-// which the launcher refuses.
+// shellKind (hooks/act-kind.ts) as any other command, and runs as it came, told no version and not
+// where the plugin is.
 //
 // Every sentence here is written in source/words.json too; scripts/generate.mjs refuses this file
 // when one differs.
 
 import { CORE_CARRIED } from './core-carried'
 import { sha256Hex } from './report'
-
-/** A program whose version this chat was not given: source/words.json's launchUnknown. */
-export const LAUNCH_UNKNOWN = "This program's version is not known in this chat, so it was not run."
 
 /** The one wider reach of a program's yes, an operator's choice; any other value is one run. */
 export const VERSION_IN_CHAT = 'program_version_in_chat'
@@ -123,7 +123,7 @@ export function launchKey(run: LaunchRun, version: string, wide: boolean, bytes:
   return sha256Hex(JSON.stringify(wide ? ['launch', run.way, version, run.path] : ['launch', run.way, version, run.path, run.args, bytes]))
 }
 
-/** The launcher's command, told the version served and where the plugin is. */
+/** The launcher's command, told the version served, empty for none, and where the plugin is. */
 export function launchCommand(command: string, sha256: string, root: string): string {
   return `SERVED_SHA256=${sha256} CLAUDE_PLUGIN_ROOT='${root.replaceAll("'", "'\\''")}' ${command}`
 }

@@ -1,7 +1,7 @@
 {
   "name": "dazzer",
   "displayName": "Dazzer",
-  "version": "1.3.7",
+  "version": "1.3.8",
   "description": "Dazzer for your AI: a memory you and your team's AI tools read from and save to. It connects your AI to Dazzer at https://graph.dazzer.io/mcp, where you sign in with your Dazzer account, and adds Dazzer's rules for using it as skills. It runs no hooks or scripts on your computer.",
   "author": {
     "name": "Dazzer",

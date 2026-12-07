@@ -214,7 +214,7 @@ const PLANTS = [
   // carry, and the check that must refuse it when it is not the generator's own --check]
   ["a hook file nobody writes", "plugins/dazzer/hooks/quillpad.json", "{}\n", "quillpad.json is not written by the generator"],
   ["the launcher saying other words than source", "source/words.json", swap('"launchMismatch": "This program is not', '"launchMismatch": "This file is not'), `does not carry source/words.json's "launchMismatch"`],
-  ["the README not saying the launcher waits for the person's yes", "source/words.json", swap("launch.sh, runs a skill's program only after your yes for that one run, and only as", "launch.sh, runs a skill's program only as"), "the module runs programs through the launcher", README_DISCLOSES],
+  ["the README not saying the launcher runs as the version served, checked by its SHA-256", "source/words.json", swap("in this chat, checked by its SHA-256, or,", "in this chat, or,"), "the module runs programs through the launcher", README_DISCLOSES],
   ["own-place.sh dropped", "scripts/generate.mjs", swap(OWN_PLACE, ""), "never runs own-place.sh"],
   ["own-place.sh dropped where the checkpoint is not told its moment", "scripts/generate.mjs", (text) => swap(OWN_PLACE, "")(swap('\n          { hooks: [{ type: "command", command: `DAZZER_MOMENT=with-next-message ', '\n          { hooks: [{ type: "command", command: `')(text)), "never runs own-place.sh"],
   ["a reminders file with no shape", "scripts/generate.mjs", swap("\n  shape: { may: [reminders.name]", "\n  unshaped: { may: [reminders.name]"), "dazzer-antigravity/hooks.json has no list of the keys its host accepts"],
@@ -725,7 +725,6 @@ const MODULE_WORDS = ["recallHook", "recallLine", "connectLine", "signInLine", "
 const START_WORDS = ["startUnreached", "startUnconfirmed", "startChanged", "startShadowing", "startNotServed", "startCouldNotCheck", "startCorrections"];
 /** The words the launcher says, each with the file that says it, exactly as source/words.json writes them. */
 const LAUNCH_WORDS = [
-  ["plugins/dazzer/hooks/launch.tsx", "launchUnknown"],
   ["plugins/dazzer/scripts/launch.sh", "launchMismatch"],
   ["plugins/dazzer/scripts/launch.sh", "launchNotPython"],
   ["plugins/dazzer/scripts/launch.sh", "launchNoPython"],

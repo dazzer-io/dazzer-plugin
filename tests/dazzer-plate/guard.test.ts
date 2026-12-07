@@ -69,6 +69,8 @@ type Setting = {
   tools?: ToolInfo[]
   /** The connections Claude Code knows of; one Dazzer, connected, when none is given. */
   servers?: unknown[]
+  /** The chat's record of Dazzer's last answer cannot be read, so the plugin's own check throws. */
+  unreadable?: boolean
 }
 type Ran = { tool: string; input: Record<string, unknown> }
 type World = { setting: Setting; reports: ReportEvent[][]; ran: Ran[]; clock: MockClock; root: () => string }
@@ -77,6 +79,7 @@ function world(on: On, given: Setting = {}): World {
   const w: World = { setting: given, reports: [], ran: [], clock: mock.clock(on, { now: Date.parse('2026-12-05T09:00:00Z') }), root: () => root }
   let root = ''
   on('tool.list', () => ({ value: w.setting.tools ?? TOOLS }))
+  on('state.get', ($, e, next) => (w.setting.unreadable && (e as { plugin?: string }).plugin === 'dazzer' && (e as { key?: string }).key === 'guardRead' ? { deny: 'the store is unavailable' } : next(e)))
   on('state.get', { plugin: 'engine', key: 'servers' }, () => ({
     value: { value: w.setting.servers ?? [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }], version: 1 },
   }))
@@ -308,6 +311,16 @@ describe('sad flow 7: the classifier throws', () => {
     expect(await call($, w, 'mcp__notes__save', { title: 'x' }), WRONG).toBe(`${W.guardCouldMatter} ${W.guardAsk}`)
     await flush($, w)
     expect(sent(w).find(one => one.kind === 'check_could_not_run'), WRONG).toMatchObject({ why: 'classifier_failed' })
+  })
+})
+
+describe("the plugin's own failure holds nothing", () => {
+  test('a check that throws lets the call through as it came', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on)
+    await opened($, w)
+    w.setting.unreadable = true
+    expect(await send($, w), "guards off plugin: the plugin's own failure held a call").toBeUndefined()
+    expect(w.ran.at(-1), WRONG).toEqual({ tool: 'mcp__gmail__send_email', input: MAIL })
   })
 })
 

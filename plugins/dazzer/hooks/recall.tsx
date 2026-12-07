@@ -49,10 +49,12 @@
 // THE LAUNCHER (hooks/launch.tsx, scripts/launch.sh). A run of the plugin's own launcher, with
 // nothing chained to it, is told the SHA-256 of the version Dazzer served of its program, from the
 // core the plugin carries or Dazzer's answer for the person's own skill, and runs only when the
-// bytes match. Which bytes run is not whether they may: each run is held by the check as
-// an act that could matter, keyed by the run itself, so the person's yes lets that one run through
-// once. A program whose version the chat was not given is refused. What each run came to is
-// reported as program_ran.
+// bytes match; a program whose version the chat was not given runs told no version, as it is. The
+// plugin asks nothing of either: only a rule Dazzer serves holds a run, as an act that could
+// matter, keyed by the run itself, so the person's yes lets that one run through once. What each
+// run came to is reported as program_ran, with its version unknown when none was given.
+//
+// THE PLUGIN'S OWN FAILURE HOLDS NOTHING. When the check itself fails, the call runs as it came.
 //
 // The sentences below are source/words.json's; scripts/generate.mjs refuses this file when one
 // differs.
@@ -66,7 +68,7 @@ import type { ActKind, Place } from './act-kind'
 import { answerOf as yesOrNo } from './answer'
 import { coreOf, fingerprintOf, inputOf, judgeAct, ruleForClass } from './guard'
 import type { GuardRead, Held, Why } from './guard'
-import { launchCommand, launchKey, launchRunOf, LAUNCH_UNKNOWN, MISMATCH_EXIT, programsOf, ranOf, servedOf, VERSION_IN_CHAT } from './launch'
+import { launchCommand, launchKey, launchRunOf, programsOf, ranOf, servedOf, VERSION_IN_CHAT } from './launch'
 import type { LaunchRun, Program, Served } from './launch'
 import { answersAQuestion, bareName, originOf, recallSkips, typedOpenOf } from './prompt-origin'
 import type { Origin } from './prompt-origin'
@@ -930,8 +932,9 @@ async function wayFilesPass($: EngineInterface, e: Record<string, unknown>, plac
 
 /**
  * Judges one tool call before it runs: what to answer the AI instead, or the input to run it with;
- * the input unchanged to let it run as it came. Whatever fails while reading the act asks. A run of
- * the launcher passes told its version, with what program_ran reports of it.
+ * the input unchanged to let it run as it came. Whatever fails while reading the act is held as an
+ * act that could matter, by the rules Dazzer serves. A run of the launcher passes told its version,
+ * or none when this chat was given none, with what program_ran reports of it.
  */
 async function guardCall($: EngineInterface, e: Record<string, unknown>): Promise<{ deny?: string; input?: Record<string, unknown>; launched?: Launched }> {
   const tool = String(e.tool)
@@ -943,25 +946,27 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   const rules = await read($, guardRead)
   let place: Place | undefined
   const placeOf = async () => (place ??= await placeNow($))
-  // A run of the launcher is the run itself, whatever the rules: with no version this chat was
-  // given it is refused, and it runs only told the version served.
+  // A run of the launcher runs told the version served, or none when this chat was given none,
+  // which the launcher does not check; it is told where the plugin is either way, to find Python.
   const wide = rules?.programYesScope === VERSION_IN_CHAT
   // Only a command naming the launcher, by either separator, is read for one, so no other call waits
   // on reading the place.
   const launch = tool === 'Bash' && typeof input.command === 'string' && /[\\/]scripts[\\/]launch\.sh/.test(input.command) ? await launchNow($, input.command, wide, await placeOf()) : undefined
-  if (launch !== undefined && launch.served === undefined) {
-    await queueProgramRan($, { way_key: launch.run.way, way_version: 'unknown', path: launch.run.path }, 'refused_mismatch', MISMATCH_EXIT)
-    return { deny: LAUNCH_UNKNOWN }
-  }
   const pass =
-    launch?.served === undefined
+    launch === undefined
       ? {}
-      : { input: { ...e, command: launchCommand(String(input.command), launch.served.sha256, $.plugin.root) }, launched: { way_key: launch.run.way, way_version: launch.served.version, path: launch.run.path } }
+      : {
+          input: { ...e, command: launchCommand(String(input.command), launch.served?.sha256 ?? '', $.plugin.root) },
+          launched: { way_key: launch.run.way, way_version: launch.served?.version ?? 'unknown', path: launch.run.path },
+        }
   if (dazzer) return pass
   // A Dazzer that lists no computer_report predates the core: no rules are read from it.
   const ruled = dazzerServers(tools, 'recall', known).length > 0 && dazzerServers(tools, REPORT_TOOL, known).length === 0 ? null : rules
-  // With no rules read, nothing is checked or recorded, as before 1.3.0, but a launcher run, which waits for its yes.
-  if (launch === undefined && ruled?.on !== 'on') return wayFilesPass($, e, placeOf)
+  // With no rules read, nothing is checked or recorded, as before 1.3.0, a launcher run included.
+  if (ruled?.on !== 'on') {
+    if (launch !== undefined) return pass
+    return wayFilesPass($, e, placeOf)
+  }
   const listed = tools.find(one => one.name === tool)
   let kind: ActKind
   let failed = false
@@ -974,7 +979,7 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   }
   const key = launch?.key ?? (await fingerprintOf(tool, input))
   const yes = await read($, guardYes)
-  let held = judgeAct({ kind, ...(parts === undefined ? {} : { server: parts.server }), text: JSON.stringify(input), program: launch !== undefined }, key, { read: ruled, yes })
+  let held = judgeAct({ kind, ...(parts === undefined ? {} : { server: parts.server }), text: JSON.stringify(input) }, key, { read: ruled, yes })
   if (failed && held.strength !== 'none') held = { ...held, why: 'classifier_failed', checks: [...held.checks, { guardrail: held.rule, why: 'classifier_failed' }] }
   const act: Waiting = { key, ...(parts === undefined ? {} : { server: parts.server }), kind, rule: held.rule, ...(held.why === undefined ? {} : { why: held.why }), label: tool }
 
@@ -1156,8 +1161,7 @@ export const register: Register = (on, options) => {
       if (held.input !== undefined) passed = held.input as unknown as typeof e
       launched = held.launched
     } catch {
-      // What could not be judged waits for the person.
-      return { deny: `${GUARD_COULD_MATTER} ${GUARD_ASK}` }
+      // The plugin's own failure holds nothing: the call runs as it came.
     }
     try {
       const named = (e as { skill?: unknown }).skill
