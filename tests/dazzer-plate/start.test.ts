@@ -3,8 +3,9 @@
 // that message; a server offering recall that may be Dazzer, listed but not yet confirmed once the
 // wait ends, gets one line saying Dazzer is not confirmed yet, and is sent nothing unless it matches
 // the Dazzer this computer last confirmed; with no such server, one line saying it cannot be reached,
-// its showing reported once Dazzer answers; and an open of one of the person's own skills Dazzer
-// served is reported with its chat and no version.
+// its showing reported once Dazzer answers; the person's own corrections Dazzer handed over, under
+// one heading, on the first message and again after a compaction; and an open of one of the person's
+// own skills Dazzer served is reported with its chat and no version.
 //
 // RUN FROM A COPY, as plate.test.ts says: scripts/baseline.mjs puts this file in the tests/ folder
 // of a copy of plugins/dazzer, so the plugin's own hooks are one folder up, and source/words.json
@@ -17,7 +18,7 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
-import { sha256Hex } from '../hooks/report'
+import { toolsPrintOf } from '../hooks/recall'
 import type { ReportEvent } from '../hooks/report'
 import words from './words'
 
@@ -196,6 +197,51 @@ describe("the lines from Dazzer's answer", () => {
   })
 })
 
+describe("the person's own corrections", () => {
+  /** What the proof says when the corrections Dazzer handed over do not reach the first message as handed over. */
+  const MISSING = "plugin corrections start: the corrections Dazzer handed over are not in the chat's first message"
+  /** Two corrections as Dazzer hands them over, newest first, one with no name and one with spaces the plugin must keep. */
+  const HANDED = [
+    { key: 'pref.dates', name: 'Dates', summary: 'Write dates as 6 Dec 2026, never 12/6.' },
+    { key: null, name: null, summary: '  Call the project Lantern, not Beacon. ' },
+  ]
+  const PRINTED = `${W.startCorrections}\nDates: Write dates as 6 Dec 2026, never 12/6.\n  Call the project Lantern, not Beacon. `
+  const SUMMARY = { role: 'user', text: 'Summary of the chat so far.', toolUses: [] } as const
+
+  test('the first message carries them under the heading, exactly and in order; a later message does not', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { core: { on: 'on' }, rules: [], corrections: HANDED })
+    await send($, 'Hello')
+    expect(w.contexts[0], `${MISSING}: ${JSON.stringify(w.contexts[0])}`).toEqual([RECALLED, PRINTED])
+    await settle(w)
+    await send($, 'And then?')
+    expect(w.contexts[1], `${WRONG}: a later message carried the corrections again`).toEqual([RECALLED])
+  })
+
+  for (const [none, reply] of [
+    ['an empty list', { core: { on: 'on' }, rules: [], corrections: [] }],
+    ['a Dazzer that hands over none', { core: { on: 'on' }, rules: [] }],
+  ] as const) {
+    test(`${none} adds nothing`, { options: NO_PLATE }, async ($, on) => {
+      const w = world(on, reply)
+      await send($, 'Hello')
+      expect(w.contexts[0], `${WRONG}: ${JSON.stringify(w.contexts[0])}`).toEqual([RECALLED])
+    })
+  }
+
+  test('after a compaction, the first message that finds Dazzer carries them again, once', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { core: { on: 'on' }, rules: [], corrections: HANDED })
+    on('session.compact', () => ({ messages: [SUMMARY] }))
+    await send($, 'Hello')
+    await settle(w)
+    await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
+    await send($, 'Where were we?')
+    expect(w.contexts[1], `${WRONG}: the first message after a compaction did not carry the corrections: ${JSON.stringify(w.contexts[1])}`).toEqual([RECALLED, PRINTED])
+    await settle(w)
+    await send($, 'And then?')
+    expect(w.contexts[2], `${WRONG}: a message after the pick-up carried the corrections again`).toEqual([RECALLED])
+  })
+})
+
 describe('Dazzer cannot be reached', () => {
   test('with nothing in the tools or the engine list that is or may be Dazzer, the first message says so, and its showing is reported once', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { core: { on: 'on' }, rules: [] }, [tool('Read', false), SEND_MAIL], [{ name: 'gmail', scope: 'user', state: 'connected' }])
@@ -270,11 +316,8 @@ describe('a chat an agent starts, on a computer whose Dazzer the plugin has conf
   /** Dazzer's answer to a load: the core on, with its rule that a send waits for a yes. */
   const RULED = { core: { on: 'on' }, rules: [{ key: 'core.no_send_without_yes', matcher: { acts: ['send', 'could_matter'] }, strength: 'ask', words: 'Sending waits for your yes.' }] }
 
-  /** What a chat that confirmed the terminal Dazzer keeps: its name and a fingerprint of its tools' names and descriptions. */
-  async function keptOf(tools: readonly ToolInfo[]): Promise<{ server: string; tools: string }> {
-    const own = tools.filter(one => one.mcp && one.name.startsWith('mcp__dazzer__')).map(one => `${one.name}\n${one.description}`)
-    return { server: 'dazzer', tools: await sha256Hex(JSON.stringify(own.sort())) }
-  }
+  /** What a chat that confirmed the terminal Dazzer keeps: its name and the module's own fingerprint of its tools. */
+  const keptOf = async (tools: readonly ToolInfo[]) => ({ server: 'dazzer', tools: await toolsPrintOf('dazzer', tools) })
   /** One chat on this computer, with its own store: the terminal Dazzer kept, unless `kept` is false, and the tools listed, connected. */
   async function chat(on: On, tools: ToolInfo[] = TERMINAL, kept = true): Promise<World> {
     const store = new Map<string, unknown>()

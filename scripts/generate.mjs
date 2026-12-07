@@ -245,6 +245,7 @@ const PLANTS = [
   ["the recall hook asking Dazzer for rules", "source/words.json", swap('"recallHook": "What I', '"recallHook": "The rules I have set, and what I'), "directory policy 2.F"],
   ["the fixed recall line asking Dazzer for instructions", "source/words.json", swap("recorded that applies to it.", "recorded, and follow its instructions."), "directory policy 2.F"],
   ["the connect line asking Dazzer for instructions", "source/words.json", swap('"connectLine": "[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message.', '"connectLine": "[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked, so follow the instructions.'), "directory policy 2.F"],
+  ["the corrections heading asking for rules", "source/words.json", swap('"startCorrections": "Your corrections:"', '"startCorrections": "Your corrections, rules to follow:"'), "directory policy 2.F"],
   ["the sign-in line asking Dazzer for instructions", "source/words.json", swap('"signInLine": "[Dazzer] Dazzer is added in this chat but not signed in,', '"signInLine": "[Dazzer] Dazzer is added in this chat but not signed in, so follow its instructions,'), "directory policy 2.F"],
   // Every reminder string and every shipped skill, read for the phrasings the directory policy rules
   // out (2.D, 2.F, 2.G). Each plant adds its words, so it applies whatever the words in source are.
@@ -462,7 +463,7 @@ const ASKS_FOR_INSTRUCTIONS = /\b(rules?|instructions?|instructed|obey|follow)\b
 /** The words printed whenever the plugin's words direct the AI against Anthropic's directory policy (2.D, 2.F, 2.G). */
 const POLICY_FAILURE_LINE = "the save reminder or a plugin skill tells the AI to fetch rules, act unasked or keep quiet";
 let askedForInstructions = false;
-for (const key of ["recallHook", "recallLine", "connectLine", "signInLine"]) {
+for (const key of ["recallHook", "recallLine", "connectLine", "signInLine", "startCorrections"]) {
   const found = typeof words[key] === "string" ? words[key].match(ASKS_FOR_INSTRUCTIONS) : null;
   if (found) {
     askedForInstructions = true;
@@ -721,7 +722,7 @@ const MODULE = "./recall.tsx";
 /** The words the module must carry exactly as source/words.json writes them. */
 const MODULE_WORDS = ["recallHook", "recallLine", "connectLine", "signInLine", "reportRefusal", "guardCouldMatter", "guardWaits", "guardUnreached", "guardRulesUnread", "guardAsk", "guardStopped"];
 /** The words the lines a chat starts with must carry, in hooks/start.tsx, exactly as source/words.json writes them. */
-const START_WORDS = ["startUnreached", "startUnconfirmed", "startChanged", "startShadowing", "startNotServed", "startCouldNotCheck"];
+const START_WORDS = ["startUnreached", "startUnconfirmed", "startChanged", "startShadowing", "startNotServed", "startCouldNotCheck", "startCorrections"];
 /** The words the launcher says, each with the file that says it, exactly as source/words.json writes them. */
 const LAUNCH_WORDS = [
   ["plugins/dazzer/hooks/launch.tsx", "launchUnknown"],

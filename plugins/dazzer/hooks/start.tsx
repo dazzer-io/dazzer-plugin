@@ -5,7 +5,10 @@
 //
 // AT MOST THREE LINES, each only when Dazzer's answer says something: what changed since the last
 // chat, or, in its place, that the rules could not be read; the person's own versions standing in
-// for Dazzer's; and that the person's own skills are not served. When no Dazzer is found once the
+// for Dazzer's; and that the person's own skills are not served. Beside them, the person's own
+// corrections Dazzer handed over, under one heading, each as handed over and in its order, and again
+// on the first message after a compaction. Dazzer sizes that list, so the plugin trims and adds
+// nothing, and no word around it asks the AI to do anything. When no Dazzer is found once the
 // first message's wait ends, only a chat where nothing in the tools or the engine's list is or may be
 // Dazzer gets one line saying Dazzer cannot be reached; one where a Dazzer is present but not ready
 // (still connecting, not yet confirmed, or its tools not loaded) gets one line saying Dazzer is not
@@ -37,6 +40,8 @@ const START_SHADOWING = "[Dazzer] Your own version stands in for Dazzer's here; 
 const START_NOT_SERVED = '[Dazzer] Your own skills are not served in this chat.'
 /** The rules could not be read: source/words.json's startCouldNotCheck. */
 const START_COULD_NOT_CHECK = "[Dazzer] Your rules could not be read in this chat, so they are not checked here; only a program of a skill Dazzer served, run through the plugin's launcher, still asks you before it runs."
+/** The heading over the person's own corrections Dazzer handed over: source/words.json's startCorrections. */
+const START_CORRECTIONS = 'Your corrections:'
 
 /** One of the person's own skills this chat's connection was listed, as Dazzer's answer names it. */
 export type OwnWay = { name: string; key: string }
@@ -76,6 +81,25 @@ export function startLines(blocks: readonly string[]): string[] {
   if (shadowing.length > 0) lines.push(named(START_SHADOWING, shadowing))
   if (doc.own_served === false) lines.push(START_NOT_SERVED)
   return lines
+}
+
+/** One of the person's own corrections, as Dazzer's answer hands it over. */
+export type Correction = { name: string | null; summary: string }
+
+/** The person's own corrections Dazzer's answer hands over, in its order; undefined when it names no list, as an older Dazzer's. */
+export function correctionsOf(blocks: readonly string[]): Correction[] | undefined {
+  const handed = docOf(blocks)?.corrections
+  if (!Array.isArray(handed)) return undefined
+  return handed.flatMap(one => {
+    const { name, summary } = (one ?? {}) as { name?: unknown; summary?: unknown }
+    return typeof summary === 'string' ? [{ name: typeof name === 'string' ? name : null, summary }] : []
+  })
+}
+
+/** The corrections as the AI reads them: the heading, then each one's name and summary on its own line; nothing when there are none. */
+export function correctionLines(corrections: readonly Correction[]): string[] {
+  if (corrections.length === 0) return []
+  return [[START_CORRECTIONS, ...corrections.map(one => (one.name === null ? one.summary : `${one.name}: ${one.summary}`))].join('\n')]
 }
 
 /** The person's own skills Dazzer's answer says this chat's connection was listed; undefined when it names no list. */
