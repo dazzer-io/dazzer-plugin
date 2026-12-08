@@ -3,7 +3,7 @@ name: "saving-and-correcting"
 description: "How a record is saved and changed: one live answer per claim, a correction that replaces rather than duplicates, and subjects that only gather. Every fact carries a quoted source and its connections. It applies to every save and every correction."
 metadata:
   dazzer-rulebook: "brain.write.protocol"
-  dazzer-pin: "837d190d90ee01c4901b0bdf0526f876153d77e5"
+  dazzer-pin: "8bce3c1dbb06ba70924f57d0395d1a94df18cf41"
 ---
 
 # Saving and changing records
