@@ -45,7 +45,7 @@ const REVIEW_CALL = `${SHARED}/.github/workflows/engineer-review.yml`;
 const CODEQL_CALL = `${SHARED}/.github/workflows/codeql.yml`;
 const GATE = `${SHARED}/scorecard-gate`;
 /** The shared .github's commit every pin here names. */
-const PIN = "fe134f0326e0c5c433efb5751be9c48290dc9fc4";
+const PIN = "5eec6917429260957213c1c4d16052ba70fc8a8d";
 const MISSING = "no pinned leak check in Gates";
 const NO_LINT = "no pinned workflow lint in Gates";
 const UNCANCELLED = /^\s*if:\s*\$\{\{\s*!cancelled\(\)\s*\}\}\s*$/;
