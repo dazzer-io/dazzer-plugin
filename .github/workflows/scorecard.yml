@@ -8,8 +8,8 @@
 # (scripts/checks/check-leak-gate.mjs holds it).
 #
 # It runs on main's changes and by hand. A weekly reading is a timed job, and timed jobs that read
-# and report run in the organisation's scheduler, not in this repository. Results stay in this
-# repository's code scanning; nothing is published elsewhere.
+# and report run among the organisation's scheduled readings, not in this repository. Results
+# stay in this repository's code scanning; nothing is published elsewhere.
 
 name: Scorecard
 
@@ -54,6 +54,6 @@ jobs:
           publish_results: false
 
       - name: Fail on the four checks every public repository is held to
-        uses: dazzer-io/.github/scorecard-gate@5eec6917429260957213c1c4d16052ba70fc8a8d # dazzer-io/.github main, 8 Dec 2026
+        uses: dazzer-io/.github/scorecard-gate@9d02fe29a862d9b9481aff8c0c3bd3eda1221efa # dazzer-io/.github main, 8 Dec 2026
         with:
           json: results.json

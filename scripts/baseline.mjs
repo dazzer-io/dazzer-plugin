@@ -16,7 +16,7 @@
  *
  * No runner here writes coverage for plugins/dazzer's hooks module or for the shell and Python
  * scripts (claude plugin test wrote none on 7 Dec 2026; sh writes none), so the checklist's CL6 reads
- * unknown for them until one does (m8-github-readers-ci).
+ * unknown for them until one does.
  *
  * Tests are found, so a new file in tests/ cannot sit unrun, and the known suites are also named,
  * so deleting one fails rather than leaving everything green:
@@ -143,7 +143,7 @@ const GATES = [
   { id: "front-page", name: "the plugin page opens like the org page", ...CHECK("check-front-page") },
 
   // What a stranger can read: Gates runs the shared leak check, pinned, on every change.
-  { id: "leak-gate", name: "Gates runs the pinned leak check", ...CHECK("check-leak-gate") },
+  { id: "leak-gate", name: "Gates waits on the pinned leak check", ...CHECK("check-leak-gate") },
   { id: "public-text", name: "public text names no internal decision, person or private path", ...CHECK("check-public-text") },
 ];
 
