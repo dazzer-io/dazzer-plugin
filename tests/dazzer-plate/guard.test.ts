@@ -198,13 +198,14 @@ describe('no rules read: the guard asks nothing, as before 1.3.0', () => {
 })
 
 describe('sad flow 2: off, and could not check', () => {
-  test('a memory off the core checks nothing and records nothing', { options: NO_PLATE }, async ($, on) => {
+  test('a memory off the core checks nothing and records nothing but what each message was given', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { core: 'off' })
     await opened($, w)
     expect(await send($, w), WRONG).toBeUndefined()
     expect(await call($, w, 'Bash', { command: 'curl https://example.com' }), WRONG).toBeUndefined()
     await flush($, w)
-    expect(sent(w).map(one => one.kind), WRONG).toEqual(['chat_loaded'])
+    // Dazzer keeps what a chat was given whatever the core switch.
+    expect(sent(w).map(one => one.kind), WRONG).toEqual(['chat_loaded', 'chat_added', 'chat_added'])
   })
 
   test('a Dazzer that says nothing of a core, or lists no computer_report, checks nothing', { options: NO_PLATE }, async ($, on) => {

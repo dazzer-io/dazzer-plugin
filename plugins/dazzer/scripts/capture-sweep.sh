@@ -1,7 +1,8 @@
 #!/bin/sh
 # capture-sweep.sh - the save reminder. Once enough new work has built up in a chat, it asks the
 # model to save what settled to Dazzer, through the connection the model already has. It never calls
-# Dazzer and never judges what is worth saving. How and why: docs/how-it-works.md.
+# Dazzer and never judges what is worth saving. How and why: docs/how-it-works.md. What it adds to a
+# chat, and what fails, it counts in a spool on this computer, which Claude Code's module reports.
 #
 # Fail-open: the decision starts at "stay quiet" and only a comparison that succeeded turns it on.
 # Two guards: never fire inside its own continuation, and never twice for the same work.
@@ -46,6 +47,22 @@ receipt() { # status, reason
     "$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)" "$TOOL" "$VERSION" "$1" "$2" >> "$RECEIPTS" 2>/dev/null
   return 0
 }
+
+# What a run added to the chat and what failed there, for Claude Code's module to report to Dazzer
+# with the next message: one line of whole numbers (characters, lines, failures), never a word of the
+# chat. Only with the person's next message, the one moment Claude Code taps; the line is added by
+# writing the spool whole beside it and moving it into place, so the module never reads half of one.
+spool() { # chars, lines, failures
+  [ "$MOMENT" = "with-next-message" ] && [ -n "$SPOOL" ] || return 0
+  whole="$SPOOL.$$"
+  ( : > "$whole" ) 2>/dev/null || return 0
+  cat "$SPOOL" > "$whole" 2>/dev/null
+  printf '%s %s %s\n' "$1" "$2" "$3" >> "$whole" 2>/dev/null
+  mv -f "$whole" "$SPOOL" 2>/dev/null
+  rm -f "$whole" 2>/dev/null
+  return 0
+}
+SPOOL=""
 
 INPUT="$(cat 2>/dev/null | head -c "$MAX_INPUT_BYTES")"
 [ -z "$INPUT" ] && exit 0
@@ -113,6 +130,7 @@ CURRENT="$(whole_number "$(wc -l < "$TRANSCRIPT" 2>/dev/null | tr -d ' ')" '')"
 
 mkdir -p "$STATE_DIR" 2>/dev/null || exit 0
 MARK="$STATE_DIR/$(fence_name "$SESSION").last"
+SPOOL="$STATE_DIR/$(fence_name "$SESSION").added"
 
 # The note our own tap left: obeyed once at the end of a reply, cleared at the next message.
 TAP_NOTE="$MARK.tap"
@@ -148,6 +166,7 @@ fi
 TMP="$MARK.$$"
 if ! ( : > "$TMP" ) 2>/dev/null; then
   receipt quiet "cannot-record"
+  spool 0 0 1
   exit 0
 fi
 printf '%s' "$CURRENT" > "$TMP" 2>/dev/null
@@ -157,11 +176,12 @@ mv -f "$TMP" "$MARK" 2>/dev/null
 if [ ! -f "$MARK" ] || [ "$(cat "$MARK" 2>/dev/null)" != "$CURRENT" ]; then
   rm -f "$TMP" 2>/dev/null
   receipt quiet "cannot-record"
+  spool 0 0 1
   exit 0
 fi
 
-# Marks from long-finished chats. Ours only, never a recursive delete.
-find "$STATE_DIR" -maxdepth 1 -name '*.last' -mtime "+$STATE_TTL_DAYS" -exec rm -f {} + 2>/dev/null
+# Marks and spools from long-finished chats. Ours only, never a recursive delete.
+find "$STATE_DIR" -maxdepth 1 \( -name '*.last' -o -name '*.added' \) -mtime "+$STATE_TTL_DAYS" -exec rm -f {} + 2>/dev/null
 
 # The note for the hosts that will not say a reply is our own continuation: end of a reply only.
 [ "$MOMENT" = "end-of-reply" ] && : > "$TAP_NOTE" 2>/dev/null
@@ -174,12 +194,19 @@ receipt fired "threshold-reached"
 # whole answer is the word Done. Nothing in it is hidden from the person (directory policy 2.D, 2.G;
 # scripts/generate.mjs refuses the old phrasings).
 MESSAGE="$(tr -d '\n' < "${CLAUDE_PLUGIN_ROOT}/prompts/capture-tap.txt" 2>/dev/null)"
-[ -z "$MESSAGE" ] && exit 0
+if [ -z "$MESSAGE" ]; then
+  spool 0 0 1
+  exit 0
+fi
 
 # The checkpoint names this chat's own thread, the host's id for the chat flattened, which own-place.sh
 # names the same way, so no two chats share one saved place.
 if [ "$MOMENT" = "with-next-message" ]; then
-  printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s If nothing settled, just carry on. If the work moved on, you can also save your place with checkpoint under thread \\"%s\\". Then answer what was asked."}}' "$MESSAGE" "$(fence_name "$SESSION")"
+  TAP="$(printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s If nothing settled, just carry on. If the work moved on, you can also save your place with checkpoint under thread \\"%s\\". Then answer what was asked."}}' "$MESSAGE" "$(fence_name "$SESSION")")"
+  printf '%s' "$TAP"
+  # The words the AI reads: the envelope's text, each escaped quote one character.
+  ADDED="$(printf '%s' "$TAP" | sed 's/^.*"additionalContext":"//; s/"}}$//; s/\\"/"/g')"
+  spool "${#ADDED}" 1 0
   exit 0
 fi
 

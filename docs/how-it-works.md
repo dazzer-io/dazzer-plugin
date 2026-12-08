@@ -124,7 +124,10 @@ to it either, but in the one exception: it matches the Dazzer this computer last
 ready on the first message (see below).
 
 Found, it sends your message to Dazzer inside one question, waits up to 30 seconds for the answer,
-and puts the answer beside your message for your AI only. If the ask fails, it adds one fixed line
+and puts the answer beside your message for your AI only. It asks for the reply a hook adds
+(`reply_as: "hook"`), so Dazzer can tell the plugin's question from your AI's own, and puts that
+reply's context beside your message: the same words Dazzer's plain reply holds, trimmed as before.
+Any other reply, as one Dazzer gives as data, goes as it came. If the ask fails, it adds one fixed line
 asking your AI to call Dazzer recall itself.
 
 Not listed is not the same as not there. When Dazzer's `recall` is not listed, the module reads
@@ -319,11 +322,25 @@ recognise. So each tool reads its own file, with the same words:
   opened: typed by you, through the Skill tool, before the chat's first message, or not known. An
   open of one of your own skills Dazzer served in the chat says its name and Dazzer's key for it,
   with no version: Dazzer reads the version from what it served on that chat's connection. When the
-  first message said Dazzer cannot be reached, that the line was shown is reported too. A chat is named only by a
+  first message said Dazzer cannot be reached, that the line was shown is reported too. A chat's
+  first report also says whether the folder the chat runs in holds the old Dazzer folder's marker
+  files (`.dazzer/version.json`, `.dazzer/skills-in-dazzer` or `.dazzer/this-computer-only`) and
+  the template version `version.json` names, read from that file alone; when the plugin cannot
+  look, it says nothing, which Dazzer reads as not known, never as absent. What the plugin added to
+  the chat is reported as `chat_added`, in counts: one for each message the module adds to, one for
+  the saved place a compaction brings, one for each skill body opened and one for each run of the
+  prompt to save, each with the characters and lines it added, whether the question to recall (or,
+  for the saved place, its question) failed or ran out of its 30 seconds, how many of the hook's own
+  steps failed, how many waiting reports were let go since the last such report, the plugin's
+  version and, once the plugin carries Dazzer's core, its version. The prompt to save leaves its
+  counts on your computer (see [What is stored on your machine](#what-is-stored-on-your-machine))
+  and the module reads them with your next message, since no hook calls a server. Dazzer keeps
+  these whatever your memory uses. A chat is named only by a
   hash of its id, and your computer only by a hash of a random key the plugin made there. No words
-  of a chat cross. Reports wait in the chat, at most 200, the oldest let go past that; Dazzer keeps
-  each once, one it could not keep goes again with the next message, and a Dazzer without
-  `computer_report`, or keeping nothing for your memory, gets nothing. Your AI cannot report in the
+  of a chat cross. Reports wait in the chat, at most 200, the oldest let go past that and counted;
+  Dazzer keeps each once, one it could not keep goes again with the next message, a Dazzer without
+  `computer_report` gets nothing, and one keeping nothing for your memory keeps only what the plugin
+  added. Your AI cannot report in the
   plugin's place: its own call to `computer_report` is answered on your computer and sent nowhere.
   The same reports carry each verdict of the check on your AI's tool calls, never the call's input,
   and, as `program_ran`, what each run of the plugin's launcher came to: run through it, a program
@@ -361,6 +378,12 @@ In it:
   `receipts.jsonl.1`, replacing the previous one, and a new log starts.
 - **One counter file per chat**, named after the chat's id, holding the line count at the last
   prompt. Files untouched for 30 days are deleted the next time a prompt goes out.
+- **One spool per chat** (`<chat id>.added`), written when the prompt to save runs with your next
+  message and either prompts or fails: one line per run with three whole numbers, the characters
+  and lines it added and how many of its steps failed, never what was said. In Claude Code the
+  plugin's module reads it with your next message, from the folder Claude Code gives the plugin,
+  and reports each line once as `chat_added`; it keeps the file, and like the counter files it is
+  deleted once untouched for 30 days.
 - **A one-time note per chat** in Cursor and Antigravity, deleted by the next reply.
 
 Elsewhere:
@@ -395,7 +418,7 @@ default is used instead.
 | Variable | Default | Effect |
 | --- | --- | --- |
 | `DAZZER_CAPTURE_THRESHOLD` | `250` | How many new lines of the chat record build up before the prompt to save. Raise it for fewer prompts, lower it to save more eagerly. |
-| `DAZZER_CAPTURE_STATE_TTL_DAYS` | `30` | How many days an untouched counter file is kept before it is deleted. |
+| `DAZZER_CAPTURE_STATE_TTL_DAYS` | `30` | How many days an untouched counter file or spool is kept before it is deleted. |
 | `DAZZER_CAPTURE_RECEIPTS_MAX_BYTES` | `262144` | How large the run log may grow, in bytes, before it is renamed and a new one started. |
 | `DAZZER_CAPTURE_MAX_INPUT_BYTES` | `100000` | The most the plugin reads of what your tool hands it at once. A guard, not a tuning dial. |
 | `DAZZER_TOOL` | `claude-code` | Which tool this is running inside. Cursor's and Antigravity's own hook commands set it to their names. Besides the label in the run log, it decides the prompt to save at the end of a reply, where a tool runs it there: `claude-code` and `codex` skip it, since they get it with your next message; `cursor` and `antigravity` get it in their own reply shape; any other value gets it in Claude Code's. |

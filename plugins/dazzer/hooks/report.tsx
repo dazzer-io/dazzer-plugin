@@ -5,8 +5,11 @@
 //
 // WHAT IS REPORTED. Each kind in exactly the shape Dazzer's computer_report keeps (a field it does
 // not name refuses the whole call): chat_loaded, with a chat's first message once it has waited its
-// bounded wait; skill_opened, for each of this plugin's own skills the engine expands, and each of
-// the person's own skills Dazzer served; and the guard's
+// bounded wait, and whether the person's old folder was found there; skill_opened, for each of this
+// plugin's own skills the engine expands, and each of the person's own skills Dazzer served;
+// chat_added, what the plugin added to the chat and what failed there, in counts, for each message
+// the module adds to, a resume after a compaction, a skill body opened and each run of the save
+// reminder, kept by Dazzer whatever the core switch; and the guard's
 // (hooks/guard.tsx): verdict, each act it held or noted, with the act's class and whether it ran;
 // check_could_not_run; notice_shown; and program_ran, the launcher's. Every event names its chat
 // only by a hash of the session id, and a computer only by a hash of a random key the plugin made
@@ -48,6 +51,7 @@ export type ChatLoaded = Keyed & {
   parts: { name: string; version: string }[]
   /** Each skill the plugin carries; a core skill with its version and manifest digest. */
   skills_carried: { name: string; version?: string; manifest_digest?: string }[]
+  old_folder?: OldFolder
 }
 
 /**
@@ -59,6 +63,28 @@ export type SkillOpened = Keyed & { kind: 'skill_opened'; skill: string; route: 
     | { plugin: 'dazzer'; version?: string; manifest_digest?: string }
     | { source: 'own'; way_key: string }
   )
+
+/** Whether the old Dazzer folder's marker files were found in the chat's folder, and its template's version. */
+export type OldFolder = { present: boolean; template_version?: string | number }
+
+/**
+ * What the plugin added to one message, or at one boundary, and what failed there: counts, fixed
+ * words and versions, never a word of the chat.
+ */
+export type ChatAdded = Keyed & {
+  kind: 'chat_added'
+  source: 'module' | 'capture_sweep' | 'resume' | 'skill_body'
+  chars_added: number
+  lines_added: number
+  recall_failed: number
+  recall_timed_out: number
+  hook_errors: number
+  /** Events the queue let go past QUEUE_MOST since the last chat_added. */
+  queue_dropped?: number
+  speaking: 'quiet' | 'full'
+  plugin_version: string
+  core_set_version?: number
+}
 
 /** One act the guard held or noted. guardrail is null while no rule could be read. */
 export type Verdict = Keyed & {
@@ -85,12 +111,12 @@ export type NoticeShown = Keyed & { kind: 'notice_shown'; notice: 'dazzer_unreac
 /** A program the launcher ran, or refused. */
 export type ProgramRan = Keyed & { kind: 'program_ran'; way_key: string; way_version: string; path: string; outcome: 'worked' | 'refused_mismatch' | 'failed'; exit_code: number }
 
-export type ReportEvent = ChatLoaded | SkillOpened | Verdict | CheckCouldNotRun | NoticeShown | ProgramRan
+export type ReportEvent = ChatLoaded | SkillOpened | ChatAdded | Verdict | CheckCouldNotRun | NoticeShown | ProgramRan
 /** An event before it is keyed to its chat. */
 export type Unkeyed = ReportEvent extends infer E ? (E extends ReportEvent ? Omit<E, 'event_key' | 'session_hash'> : never) : never
 
-/** The chat's queue: the events waiting, and how many it has made, for each event's key. */
-export type Queue = { events: ReportEvent[]; made: number }
+/** The chat's queue: the events waiting, how many it has made, for each event's key, and how many it let go since the last chat_added took the count. */
+export type Queue = { events: ReportEvent[]; made: number; dropped?: number }
 
 /** The last chat on this computer for one provenance, and whether a plugin command ran since. */
 export type LastChat = { plugin_version: string; session_hash: string; plugin_command_since_last_chat?: boolean }
@@ -186,16 +212,56 @@ export function routeOf(skill: string, inFlight: readonly string[], typed: boole
   return hadPrompt ? 'unknown' : 'preload'
 }
 
-/** The queue with one event added at its end; past QUEUE_MOST the oldest goes. */
+/** The queue with one event added at its end; past QUEUE_MOST the oldest goes, counted. */
 export function withQueued(queue: Queue, event: ReportEvent): Queue {
-  return { events: [...queue.events, event].slice(-QUEUE_MOST), made: queue.made }
+  const events = [...queue.events, event]
+  return { ...queue, events: events.slice(-QUEUE_MOST), dropped: (queue.dropped ?? 0) + Math.max(0, events.length - QUEUE_MOST) }
+}
+
+/** What lines of text add to a chat: their characters, as code points, and their lines. */
+export function sizeOf(lines: readonly string[]): { chars_added: number; lines_added: number } {
+  return { chars_added: lines.reduce((sum, one) => sum + [...one].length, 0), lines_added: lines.reduce((sum, one) => sum + one.split('\n').length, 0) }
+}
+
+/** A version as Dazzer reads a template's (A_VERSION_TEXT), or a whole number; any other value would refuse the whole call. */
+const VERSION_TEXT = /^[0-9]{1,9}(\.[0-9]{1,9}){0,3}(-[0-9A-Za-z][0-9A-Za-z.]{0,31})?$/
+
+/** The template version an old folder's .dazzer/version.json names; undefined when it names none Dazzer can keep. */
+export function templateVersionOf(text: string): string | number | undefined {
+  let version: unknown
+  try {
+    version = (JSON.parse(text) as { version?: unknown } | null)?.version
+  } catch {
+    return undefined
+  }
+  if (typeof version === 'number') return Number.isSafeInteger(version) && version >= 0 ? version : undefined
+  return typeof version === 'string' && VERSION_TEXT.test(version) ? version : undefined
+}
+
+/**
+ * The save reminder's spool lines, one run each: characters added, lines added and failures, as
+ * whole numbers. A line of any other shape is passed over.
+ */
+export function spoolLinesOf(text: string): { chars_added: number; lines_added: number; hook_errors: number }[] {
+  return text.split('\n').flatMap(line => {
+    const counts = /^(\d{1,9}) (\d{1,9}) (\d{1,9})$/.exec(line)
+    return counts === null ? [] : [{ chars_added: Number(counts[1]), lines_added: Number(counts[2]), hook_errors: Number(counts[3]) }]
+  })
+}
+
+/**
+ * The name the save reminder gives a chat's files (hook-input.sh's fence_name): every byte of the
+ * id but a letter, digit, dot, underscore or hyphen made an underscore, at most 64.
+ */
+export function fencedName(id: string): string {
+  return [...new TextEncoder().encode(id)].map(byte => (/[A-Za-z0-9._-]/.test(String.fromCharCode(byte)) ? String.fromCharCode(byte) : '_')).join('').slice(0, 64)
 }
 
 /**
  * What Dazzer answered for a batch: the keys it is done with (kept, already kept, not on its shelf,
- * version unknown), and whether it keeps nothing for this memory (not_recorded); a key answered
- * not_kept is in neither, so it stays queued and goes again with the same key. Undefined when the
- * answer says nothing readable.
+ * version unknown, not recorded), and whether it keeps nothing else for this memory (not_recorded);
+ * a key answered not_kept is in neither, so it stays queued and goes again with the same key.
+ * Undefined when the answer says nothing readable.
  */
 export function answerOf(blocks: readonly string[]): { done: Set<string>; notRecorded: boolean } | undefined {
   for (const block of blocks) {
@@ -213,7 +279,7 @@ export function answerOf(blocks: readonly string[]): { done: Set<string>; notRec
       const { event_key: key, outcome } = (one ?? {}) as { event_key?: unknown; outcome?: unknown }
       if (typeof key !== 'string' || typeof outcome !== 'string') continue
       if (outcome === 'not_recorded') notRecorded = true
-      else if (outcome !== 'not_kept') done.add(key)
+      if (outcome !== 'not_kept') done.add(key)
     }
     return { done, notRecorded }
   }

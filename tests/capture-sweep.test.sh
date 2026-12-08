@@ -89,13 +89,20 @@ is_valid_tap() {
 # EXPECT_ENVELOPE / FORBID_ENVELOPE to pin which words a fired prompt carries, for the
 # cases whose whole point is which envelope a tool receives. Set EXPECT_EXACT to pin every
 # byte a fired prompt prints, for the cases that hold each host's words. Set EXPECT_RECEIPT to
-# name words the run log must carry, for a quiet case whose only trace is that line.
+# name words the run log must carry, for a quiet case whose only trace is that line. Set SPOOL_OF
+# to the chat whose spool is the point, and EXPECT_SPOOL to every line it must hold, or to "none"
+# for no spool at all.
 GROUP=""
 EXPECT_STATE=""
 EXPECT_RECEIPT=""
+SPOOL_OF=""
+EXPECT_SPOOL=""
 EXPECT_ENVELOPE=""
 FORBID_ENVELOPE=""
 EXPECT_EXACT=""
+# The line the task names for a save reminder that added to a chat, or failed, and left no count for
+# Claude Code's module to report.
+SPOOL_RECORD_LINE="chat record: the save reminder added to a chat or failed and spooled no count"
 # The line the task names for a reminder that tells the AI to do what nobody asked for: a
 # case pinning a host's exact words prints it when that host is sent anything else.
 POLICY_FAILURE_LINE="the save reminder or a plugin skill tells the AI to fetch rules, act unasked or keep quiet"
@@ -156,6 +163,16 @@ case_run() {
   # 6. said why in the run log, where that is the point
   if [ -n "$EXPECT_RECEIPT" ] && ! grep -qF "$EXPECT_RECEIPT" "$sandbox/data/capture/receipts.jsonl" 2>/dev/null; then
     problems="$problems; the run log has no line carrying $EXPECT_RECEIPT"
+  fi
+
+  # 7. counted what it added and what failed for Claude Code's module, where that is the point
+  if [ -n "$SPOOL_OF" ]; then
+    spooled="$sandbox/data/capture/$SPOOL_OF.added"
+    if [ "$EXPECT_SPOOL" = none ]; then
+      [ ! -e "$spooled" ] || problems="$problems; $SPOOL_RECORD_LINE: spooled $(tr '\n' '|' < "$spooled") where nothing was added or failed"
+    elif [ "$(cat "$spooled" 2>/dev/null)" != "$EXPECT_SPOOL" ]; then
+      problems="$problems; $SPOOL_RECORD_LINE: expected the spool to hold $(printf '%s' "$EXPECT_SPOOL" | tr '\n' '|'), it holds $(tr '\n' '|' < "$spooled" 2>/dev/null)"
+    fi
   fi
 
   if [ -z "$problems" ]; then
@@ -371,6 +388,28 @@ case_run "words:cursor-is-never-told-to-carry-on" fire "$(stop_payload w6 "$BIG"
 case_run "words:antigravity-is-never-told-to-carry-on" fire "$(agy_payload w7 "$BIG")" DAZZER_TOOL=antigravity
 case_run "words:an-unmet-tool-is-never-told-to-carry-on" fire "$(stop_payload w8 "$BIG")" DAZZER_TOOL="$UNMOVED"
 FORBID_ENVELOPE=""
+
+# --- what the reminder added, counted for Claude Code's module ------------------
+# Each run that tapped, or failed once the chat was known, leaves one line in that chat's spool:
+# the characters and lines the AI read, and the failures, as whole numbers and nothing else. The
+# module reads it with the person's next message and reports it to Dazzer; the script never does.
+# Only the next-message moment spools: Claude Code's module is the one reader, and Claude Code taps
+# there alone.
+ADDED_TEXT="$REMINDER If nothing settled, just carry on. If the work moved on, you can also save your place with checkpoint under thread \"sp1\". Then answer what was asked."
+SPOOL_OF=sp1 EXPECT_SPOOL="${#ADDED_TEXT} 1 0"
+GROUP="one-session-spooling"
+case_run "spool:a-tap-is-counted" fire "$(payload sp1 "$BIG")" DAZZER_TOOL=claude-code
+SPOOL_OF=sp1 EXPECT_SPOOL="$(printf '%s 1 0\n%s 1 0' "${#ADDED_TEXT}" "${#ADDED_TEXT}")"
+case_run "spool:a-later-tap-adds-its-own-line" fire "$(payload sp1 "$(transcript $((DEFAULT_THRESHOLD * 8)))")" DAZZER_TOOL=claude-code
+GROUP=""
+SPOOL_OF=sp2 EXPECT_SPOOL=none
+case_run "spool:nothing-added-nothing-counted" silent "$(payload sp2 "$SMALL")" DAZZER_TOOL=claude-code
+SPOOL_OF=sp3 EXPECT_SPOOL=none
+case_run "spool:the-end-of-a-reply-is-not-counted" fire "$(stop_payload sp3 "$BIG")" DAZZER_TOOL=cursor
+mkdir -p "$ROOT/case-spool:a-failure-is-counted/data/capture/sp4.last"
+SPOOL_OF=sp4 EXPECT_SPOOL="0 0 1"
+case_run "spool:a-failure-is-counted" silent "$(payload sp4 "$BIG")" DAZZER_TOOL=claude-code
+SPOOL_OF="" EXPECT_SPOOL=""
 
 # --- fail-open: none of these may print, fail, or trap anything --------------
 
