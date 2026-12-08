@@ -1,0 +1,13 @@
+[
+  {"id": "SP3", "owner": "the server", "reason": "docs/decisions/0003-one-way-in.md lines 111 and 131 and docs/how-it-works.md line 152 each cite a commit by its id; the server owns those docs and changes them in its next plugin change"},
+  {"id": "R3", "owner": "the server", "reason": "README.md carries no badge, and the README is the server's to change"},
+  {"id": "R4", "owner": "the server", "reason": "README.md holds no shell block of quick-start commands in its first 100 lines (its Quick start in Claude section opens at line 63), and the README is the server's to change"},
+  {"id": "R10", "owner": "the server", "reason": "README.md lines 92, 125, 137 and 153 open what sections after the how section at line 63, and the README is the server's to change"},
+  {"id": "BR3", "owner": "the server", "reason": "the product is named a second way at source/words.json line 29, plugins/dazzer/instructions/copilot.md line 3 (generated from it) and docs/decisions/0003-one-way-in.md line 96, and at line 3 of the rulebook's skill copies source/rulebook/using-dazzer/SKILL.md, plugins/dazzer/skills/using-dazzer/SKILL.md, store/claude/skills/using-dazzer/SKILL.md and store/dazzer/skills/using-dazzer/SKILL.md, which are fixed at the rulebook's record by its owner; all are the server's"},
+  {"id": "CL1", "owner": "the server", "reason": "README.md has no install section between generated markers, and docs/install.md is written by hand, not named by scripts/generate.mjs --check; both are the server's"},
+  {"id": "DP14", "owner": "the server", "reason": "no tool has a guide of its own under docs/install/ (claude-code, codex, copilot, antigravity, cursor, devin and claude-chat each lack docs/install/<tool>.md); docs/install.md and tools.manifest.json are the server's"},
+  {"id": "IN3", "owner": "the server", "reason": "tools.manifest.json gives every tool an install route of more than one step, and claude-chat none, and no docs/install/<tool>.md holds one; both are the server's"},
+  {"id": "IN5", "owner": "the server", "reason": "no docs/install/<tool>.md guide exists to say whether updates arrive on their own; docs/install.md and tools.manifest.json are the server's"},
+  {"id": "DA4", "owner": "the server", "reason": "docs/decisions/0004-four-things.md has no Considered Options and no Decision Outcome section (its sections open at lines 8, 29, 56 and 70), and the decision records are the server's"},
+  {"id": "IN6", "owner": "the server", "reason": "docs/install.md line 196 has the Copilot install copy a file by hand with cp, and docs/install.md is the server's"}
+]
