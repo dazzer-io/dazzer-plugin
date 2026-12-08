@@ -1,6 +1,11 @@
 # @purpose: Reads the repository against the OpenSSF Scorecard after every change to main, so a
 # step back in how the repository is protected (a token grant, an unpinned action, a dangerous
-# trigger) shows up as a code scanning alert. It is a regression detector, not a score to chase.
+# trigger) shows up as a code scanning alert. It is a regression detector, not a score to chase:
+# the organisation's Scorecard gate then fails the run only on the four checks every public
+# repository is held to (Security-Policy, Token-Permissions, Pinned-Dependencies and
+# Dangerous-Workflow), read from a second Scorecard run's JSON, since SARIF cannot say a check was
+# not read. It is pinned to the same commit as every other shared pin here
+# (scripts/checks/check-leak-gate.mjs holds it).
 #
 # It runs on main's changes and by hand. A weekly reading is a timed job, and timed jobs that read
 # and report run in the organisation's scheduler, not in this repository. Results stay in this
@@ -40,3 +45,15 @@ jobs:
       - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: results.sarif
+
+      - name: Run Scorecard for the gate
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.json
+          results_format: json
+          publish_results: false
+
+      - name: Fail on the four checks every public repository is held to
+        uses: dazzer-io/.github/scorecard-gate@5eec6917429260957213c1c4d16052ba70fc8a8d # dazzer-io/.github main, 8 Dec 2026
+        with:
+          json: results.json
