@@ -22,9 +22,9 @@
  *
  * moves PIN and all six places in one change, and refuses a commit dazzer-io/.github main does not
  * hold. Dependabot must not offer that repository's commits, since a bump of one pin alone fails Gates
- * and holds back the rest of its group: .github/dependabot.yml ignores it. The organisation
- * scheduler's weekly reading of the public repositories raises an issue here when PIN falls behind
- * dazzer-io/.github main, naming the command above.
+ * and holds back the rest of its group: .github/dependabot.yml ignores it. A weekly reading of the
+ * public repositories raises an issue when PIN falls behind dazzer-io/.github main, naming the
+ * command above.
  */
 
 import { spawnSync } from "node:child_process";
