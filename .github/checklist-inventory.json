@@ -1,0 +1,13 @@
+{
+  "tests": ["tests/*.test.sh", "tests/dazzer-plate/*.test.ts", "tests/dazzer-plate/*.test.tsx", "tests/core-in-plugin/*.test.mjs"],
+  "runtime": [
+    {"glob": "plugins/dazzer/hooks/*.ts", "report": null, "runner": "claude plugin test"},
+    {"glob": "plugins/dazzer/hooks/*.tsx", "report": null, "runner": "claude plugin test"},
+    {"glob": "plugins/dazzer/scripts/*.sh", "report": null, "runner": "sh"},
+    {"glob": "plugins/dazzer/scripts/*.py", "report": null, "runner": "python"}
+  ],
+  "outside": [
+    {"glob": "plugins/dazzer/types/*.d.ts", "reason": "type declarations, never run"},
+    {"glob": "scripts/**/*.mjs", "reason": "the repository's own check machinery, run in CI and never installed on a user's machine"}
+  ]
+}
