@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 /**
- * @purpose Keeps the shared leak check inside Gates, which main requires beside the security scan and CodeQL, so no change
- * reaches this public repository carrying a private name. A test file once carried a private work
- * list here in public for six weeks, because nothing read the files for private names.
+ * @purpose Keeps the shared leak check in the job Keyed reads, which Gates (required by main beside
+ * the security scan and CodeQL) waits on, so no change reaches this public repository carrying a
+ * private name. A test file once carried a private work list here in public for six weeks, because
+ * nothing read the files for private names.
  *
  * The leak check and the checklist's keyed mode are the only steps handed the organisation's key, so
- * they run in Gates' job keyed, which runs nothing else: any code in a job can read every secret the
- * job holds. Its steps call dazzer-io/.github/leak-check and dazzer-io/.github/checklist pinned to a
- * full commit (so a moved tag cannot change what runs), after a checkout that fetches every ref, and
- * the job grants no more than contents: read. The job gates names no secret, waits on keyed and
- * always runs, and its first step fails unless keyed passed, so Gates is never green without the leak
- * check.
+ * they run in the workflow's job keyed, which runs nothing else: any code in a job can read every
+ * secret the job holds. Its steps call dazzer-io/.github/leak-check and dazzer-io/.github/checklist
+ * pinned to a full commit (so a moved tag cannot change what runs), after a checkout that fetches
+ * every ref, and the job grants no more than contents: read. No line outside that job, the
+ * workflow's own env included, names the secrets context in any form, and the job itself names no
+ * secret but LEAK_CHECK_KEY. The job gates waits on keyed and always runs, and its first step tests
+ * keyed's result and exits 1 unless keyed passed, so Gates is never green without the leak check.
+ * Each of those rules is first seen refusing a fault planted in a sample workflow, on every run.
  *
  * Everything this repository takes from the shared dazzer-io/.github sits at one commit, PIN below,
  * in six places: the leak check step, the workflow lint Gates runs (that repository's
@@ -45,7 +48,7 @@ const REVIEW_CALL = `${SHARED}/.github/workflows/engineer-review.yml`;
 const CODEQL_CALL = `${SHARED}/.github/workflows/codeql.yml`;
 const GATE = `${SHARED}/scorecard-gate`;
 /** The shared .github's commit every pin here names. */
-const PIN = "5eec6917429260957213c1c4d16052ba70fc8a8d";
+const PIN = "9d02fe29a862d9b9481aff8c0c3bd3eda1221efa";
 const MISSING = "no pinned leak check in Gates";
 const NO_LINT = "no pinned workflow lint in Gates";
 const UNCANCELLED = /^\s*if:\s*\$\{\{\s*!cancelled\(\)\s*\}\}\s*$/;
@@ -118,10 +121,73 @@ function grantsOf(job) {
   return grants.join(", ");
 }
 
+/** A YAML comment opens at a # at the line's start or after a space, and names nothing. */
+const uncommented = (text) => text.replace(/(^|\s)#.*$/, "");
+
+/**
+ * The secrets and the first gates step, read from the workflow's lines. Any code in a job can read
+ * every secret the job was handed, and every job reads the workflow's own env, so outside the keyed
+ * job no line names the secrets context in any form (secrets.NAME, secrets['NAME'], or the whole
+ * context, as toJSON(secrets) or secrets: inherit), and inside it only secrets.LEAK_CHECK_KEY. The
+ * gates job is never green, nor skipped (a skipped required check reads as passed), without the
+ * keyed job passing: its first step tests the keyed result and exits 1.
+ */
+function wiringOf(all) {
+  const findings = [];
+  const keyed = new Set(jobBlock(all, "keyed").map((l) => l.n));
+  for (const l of all) {
+    const text = uncommented(l.text);
+    if (!keyed.has(l.n) && /\bsecrets\b/.test(text)) {
+      findings.push({ line: l.n, message: "names the secrets context outside the keyed job: any code in a job reads every secret it is handed, and every job reads the workflow's env, so only the keyed job holds the key" });
+    } else if (keyed.has(l.n) && /\bsecrets\b(?!\.LEAK_CHECK_KEY\b)/.test(text)) {
+      findings.push({ line: l.n, message: "the keyed job names a secret other than secrets.LEAK_CHECK_KEY, the one key its two readers need" });
+    }
+  }
+  const first = stepsOf(jobBlock(all, "gates"))[0];
+  if (!first?.some((l) => /^\s*(?:- )?if:\s*needs\.keyed\.result\s*!=\s*'success'\s*$/.test(l.text))) {
+    findings.push({ line: first?.[0]?.n, message: "the gates job's first step does not test the keyed job's result (if: needs.keyed.result != 'success'), so Gates could pass without the leak check" });
+  }
+  if (!first?.some((l) => /^\s*(?:run:\s*)?exit 1\s*$/.test(l.text))) {
+    findings.push({ line: first?.[0]?.n, message: "the gates job's first step does not exit 1, so it cannot fail when the keyed job did not pass, and Gates could pass without the leak check" });
+  }
+  return findings;
+}
+
+/** The smallest workflow wiringOf passes, and [the fault, the text it replaces, its replacement, words the refusal must carry]. */
+const SAMPLE = [
+  "jobs:",
+  "  keyed:",
+  "    steps:",
+  "      - uses: dazzer-io/.github/leak-check@main",
+  "        with:",
+  "          key: ${{ secrets.LEAK_CHECK_KEY }}",
+  "  gates:",
+  "    env:",
+  "      MODE: plain",
+  "    steps:",
+  "      - name: Fail unless the keyed reads passed",
+  "        if: needs.keyed.result != 'success'",
+  "        run: exit 1",
+  "  other:",
+  "    steps:",
+  "      - run: echo the other job",
+  "",
+].join("\n");
+const OUTSIDE = "names the secrets context outside the keyed job";
+const PLANTS = [
+  ["a secret by name in the gates job", "      MODE: plain\n", "      MODE: plain\n      PLANTED: ${{ secrets.ANOTHER_KEY }}\n", OUTSIDE],
+  ["a secret by index in another job", "      - run: echo the other job", "      - run: echo ${{ secrets['ANOTHER_KEY'] }}", OUTSIDE],
+  ["the whole secrets context in the gates job", "      MODE: plain\n", "      MODE: plain\n      PLANTED: ${{ toJSON(secrets) }}\n", OUTSIDE],
+  ["a secret in the workflow's env", "jobs:\n", "env:\n  PLANTED: ${{ secrets.ANOTHER_KEY }}\n\njobs:\n", OUTSIDE],
+  ["another secret in the keyed job", "secrets.LEAK_CHECK_KEY", "secrets.ANOTHER_KEY", "a secret other than secrets.LEAK_CHECK_KEY"],
+  ["a first gates step that does not test the keyed result", "        if: needs.keyed.result != 'success'\n", "", "does not test the keyed job's result"],
+  ["a first gates step that does not exit 1", "        run: exit 1", "        run: echo the keyed reads did not pass", "does not exit 1"],
+];
+
 runGate({
   id: "leak-gate",
-  purpose: "Gates runs the shared leak check in a job of its own holding the key, and every shared pin names one commit.",
-  rule: `dependabot.yml ignores ${SHARED}; Gates' job keyed alone holds the key, calling ${ACTION}@${PIN} and ${CHECKLIST}@${PIN} in mode keyed after a checkout that fetches every ref, granting only contents: read; the job gates names no secret, needs keyed, always runs and fails first unless keyed passed; the leak check, the workflow lint checkout, the checklist, the engineer review, the CodeQL caller and the Scorecard gate all name ${PIN}`,
+  purpose: "The shared leak check runs in the job Keyed reads, the one job holding the key, Gates waits on it, and every shared pin names one commit.",
+  rule: `dependabot.yml ignores ${SHARED}; the job keyed alone names a secret, LEAK_CHECK_KEY and no other, calling ${ACTION}@${PIN} and ${CHECKLIST}@${PIN} in mode keyed after a checkout that fetches every ref, granting only contents: read; no line outside it, the workflow's env included, names the secrets context in any form; the job gates needs keyed, always runs, and its first step tests keyed's result and exits 1; the leak check, the workflow lint checkout, the checklist, the engineer review, the CodeQL caller and the Scorecard gate all name ${PIN}`,
   assert(findings) {
     const path = join(REPO_ROOT, WORKFLOW);
     if (!exists(path)) {
@@ -155,18 +221,17 @@ runGate({
       findings.push({ file: WORKFLOW, message: `the keyed job grants "${grantsOf(keyed) || "nothing named"}"; the leak check needs contents: read and nothing more` });
     }
 
-    // The job gates installs and runs the repository's code, so it holds no secret, and it is never
-    // green, nor skipped (a skipped required check reads as passed), without the keyed job passing.
-    for (const l of gates) {
-      if (/\bsecrets\./.test(l.text.replace(/#.*$/, ""))) {
-        findings.push({ file: WORKFLOW, line: l.n, message: "the gates job names a secret: it runs this repository's code, so only the keyed job holds the key" });
-      }
+    // Where the secrets are and whether Gates can pass without the keyed job, each rule first seen
+    // refusing its planted fault, so a rule gone blind fails rather than passing by finding nothing.
+    for (const [name, from, to, expect] of PLANTS) {
+      const planted = SAMPLE.replace(from, to);
+      const said = wiringOf(lines(planted)).map((f) => f.message).join("\n");
+      if (planted === SAMPLE || !said.includes(expect)) findings.push({ file: "scripts/checks/check-leak-gate.mjs", message: `the planted fault "${name}" was not refused with "${expect}", so that rule is blind` });
     }
+    for (const f of wiringOf(lines(SAMPLE))) findings.push({ file: "scripts/checks/check-leak-gate.mjs", message: `the clean sample was refused: ${f.message}` });
+    findings.push(...wiringOf(all).map((f) => ({ file: WORKFLOW, ...f })));
     if (value(gates, "needs") !== "keyed" || !gates.some((l) => /^ {4}if:\s*\$\{\{\s*always\(\)\s*\}\}\s*$/.test(l.text))) {
       findings.push({ file: WORKFLOW, message: "the gates job does not wait on the keyed job and always run (needs: keyed, if: ${{ always() }})" });
-    }
-    if (!steps[0]?.some((l) => /^\s*(?:- )?if:\s*needs\.keyed\.result\s*!=\s*'success'\s*$/.test(l.text))) {
-      findings.push({ file: WORKFLOW, line: steps[0]?.[0]?.n, message: "the gates job's first step does not fail unless the keyed job passed (if: needs.keyed.result != 'success'), so Gates could pass without the leak check" });
     }
     const gatesCheckout = steps.find((s) => uses(s)?.startsWith("actions/checkout@") && !value(s, "repository"));
     if (gatesCheckout && !gatesCheckout.some((l) => /^\s*fetch-depth:\s*0\s*$/.test(l.text))) {

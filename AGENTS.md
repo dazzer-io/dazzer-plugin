@@ -58,8 +58,10 @@ message. Everything under `plugins/` ships to every user, and this repository is
 
 ## How a change ships
 
-1. Open a pull request. CI runs the three lines above, shell lint, a workflow audit, the shared
-   workflow lint and the shared leak check, all in the one job named **Gates**. GitHub's rules on
+1. Open a pull request. CI runs the three lines above, shell lint, a workflow audit and the shared
+   workflow lint in the job named **Gates**. The shared leak check and the checklist's keyed mode,
+   the only steps handed the organisation's key, run in the job **Keyed reads**, and Gates waits on
+   it and fails unless it passed. GitHub's rules on
    `main` require the status check **Gates**, the required workflow
    `.github/workflows/security-scan.yml` (the organisation's security scan) and code scanning by
    **CodeQL**, where errors and security alerts of high or higher block a merge.
