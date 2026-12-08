@@ -18,7 +18,7 @@ This repository is public. Every file, commit message and branch name is public.
 | `store/dazzer/`, `store/claude/` | The two store copies, for the stores that review plugins by hand, generated in full from `source/manifest.json`'s `store`. Both carry the one plugin's name, version and rulebook skills, Dazzer's one server, a README and the licence, and neither is ever in the Claude store list, `.claude-plugin/marketplace.json`. `store/dazzer/` is the open layout for OpenAI's plugin directory, VS Code's default list and Kiro's registry: `plugin.json` with OpenAI's listing, `mcp.json`, the Claude icon as `assets/logo.png`. It never carries hooks or scripts. `store/claude/` is Anthropic's layout: `.claude-plugin/plugin.json` naming `.claude-plugin/icon.png`, and `.mcp.json`. Anthropic ties a listing to its folder for good, so it has its own folder: filed without the reminders now, it may gain them after Verified, as an ordinary update in the same folder; until then `scripts/checks/check-store-copy.mjs` refuses hooks and scripts there too. |
 | `.claude-plugin/` | The marketplace listing tools install from. Generated. A plugin retired from it stays in `source/manifest.json`'s `retired` list, which writes it into `renames` as removed with `forceRemoveDeletedPlugins`, so Claude Code takes it off people's machines; the generator refuses a retired plugin still offered or still in `plugins/`. |
 | `tools.manifest.json` | The install facts in a form a screen can render. The generator rewrites four things in it: the connection's address and name, the text of each reminder sentence, and how often the check-before-answering note arrives in each tool. Everything else is written by hand, including the tool list, what reaches each tool, and the install, sign-in, update and run-log commands, which must match `docs/install.md`. |
-| `scripts/baseline.mjs`, `scripts/checks/` | The check runner and the checks it runs. Plain Node, no dependencies. |
+| `scripts/baseline.mjs`, `scripts/checks/` | The check script and the checks it runs. Plain Node, no dependencies. |
 | `tests/` | Every test. Nothing here installs. |
 | `package.json`, `package-lock.json` | For working here only: they pin the Claude Code that runs the module's tests. Nothing in them installs with a plugin. |
 | `docs/` | The install guide, how it works, and the decision records. |
@@ -28,7 +28,7 @@ This repository is public. Every file, commit message and branch name is public.
 
 Change `source/`, run `node scripts/generate.mjs`, and commit both. `node scripts/generate.mjs
 --check` writes nothing and names any file that differs from what the generator would write; the
-check runner runs it first. Every sentence the plugins say lives in `source/words.json`. Dazzer's
+check script runs it first. Every sentence the plugins say lives in `source/words.json`. Dazzer's
 onboarding confirms an install by finding one of them in what the AI could see, so reword one only
 on purpose.
 
@@ -41,8 +41,8 @@ SHELL_UNDER_TEST=bash node scripts/baseline.mjs --shell-suites
 ```
 
 - The first line installs the pinned Claude Code the module's tests (`tests/dazzer-plate/`) run
-  with. Without it, the check runner falls back to `claude` on your PATH and says so.
-- The second line is the check runner: every check and every test, in one command.
+  with. Without it, the check script falls back to `claude` on your PATH and says so.
+- The second line is the check script: every check and every test, in one command.
 - The third runs the shell tests again under bash. The shipped scripts are POSIX shell and run
   under whatever the person's system shell is: bash in POSIX mode on a Mac, dash on Linux, and the
   two disagree on comparisons a past defect lived on. Never name a shell inside a test; tests take
