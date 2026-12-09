@@ -22,6 +22,7 @@ import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 import { toolsPrintOf } from '../hooks/recall'
+import { CORE_CARRIED } from '../hooks/core-carried'
 import { correctionLines } from '../hooks/start'
 import type { ReportEvent } from '../hooks/report'
 import words from './words'
@@ -32,6 +33,12 @@ declare function setTimeout(run: () => void, ms: number): unknown
 const NO_LOAD = 'start: the first message carried no load report'
 /** What the rest of this file says when a line or a report is wrong. */
 const WRONG = 'start: what the first message says differs from what Dazzer answered'
+/** What the proof says when the load names other parts than the plugin and the core it carries. */
+const PARTS = 'start: the load names other parts than the plugin and the core it carries'
+/** The core part a chat's load names, read from the generated record itself rather than from start's
+ * coreParts(): none while the plugin carries no core. */
+const CARRIED = CORE_CARRIED as unknown as { version: number }
+const CORE_PART = CARRIED.version > 0 ? [{ name: 'core', version: String(CARRIED.version) }] : []
 
 const W = words as unknown as Record<string, string>
 const NO_PLATE: PluginOptions = { startup_hold_seconds: 0, plate: 'off' }
@@ -132,7 +139,8 @@ describe("the first message carries the chat's load", () => {
     await $.skill.prompt({ skill: 'using-dazzer', text: 'The skill.', pluginName: 'dazzer', source: 'plugin' })
     await send($, 'Hello')
     expect(reported(w).map(one => one.kind), NO_LOAD).toEqual(['chat_loaded'])
-    expect(reported(w)[0], NO_LOAD).toMatchObject({ session_hash: CHAT_HASH, parts: [{ name: 'plugin:dazzer', version: '1.1.1' }] })
+    expect(reported(w)[0], NO_LOAD).toMatchObject({ session_hash: CHAT_HASH })
+    expect((reported(w)[0] as { parts?: unknown }).parts, PARTS).toEqual([{ name: 'plugin:dazzer', version: '1.1.1' }, ...CORE_PART])
     expect(w.contexts[0], NO_LOAD).toEqual([RECALLED, named(W.startChanged!, 'weekly-review')])
     await settle(w)
     // What waited: the skill opened and its body, and what the message was given.
