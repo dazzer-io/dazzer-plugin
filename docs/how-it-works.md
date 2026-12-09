@@ -192,9 +192,11 @@ the report of what the chat loaded goes with the first message, beside the quest
 waiting no longer than it, and Dazzer's answer adds at most three lines: the skills changed since
 your last chat, or, in place of that line, that your rules could not be read, so they are not checked
 in that chat; where your own version
-of one of Dazzer's skills stands in for Dazzer's; and that your own skills are not served in this
-chat. A chat already open never gets a change, so a change is named in your next chat. No line asks
-your AI to read a rule or a skill from Dazzer: Dazzer's core skills ride in the plugin.
+of one of Dazzer's skills stands in for Dazzer's; and either that your own skills are kept in
+Dazzer, so when a task comes up your AI checks Dazzer for one that fits and follows it, or that your
+own skills are not served in this chat. A chat already open never gets a change, so a change is
+named in your next chat. No line asks your AI to read a rule or one of Dazzer's core skills from
+Dazzer: the core's skills ride in the plugin, and only your own skills are kept in Dazzer.
 
 When Dazzer's answer says your memory uses Dazzer's core and hands over your own saved corrections,
 the first message also carries them under the heading `Your corrections:`, one to a line, each after
