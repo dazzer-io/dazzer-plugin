@@ -36,7 +36,10 @@ On a Claude account, two adds and one sign-in, and no terminal:
 - **`dazzer`, the Dazzer plugin**, added on the same account. It carries Dazzer's rules as skills,
   and hooks: small commands your AI tool runs at set points in a chat. In Claude Code they ask
   Dazzer what applies before each message, prompt your AI to save what settles, and put it back on
-  track after compaction. It adds no connection of its own: it uses the connector.
+  track after compaction. On quiet, a setting you keep in Dazzer, the check before each message adds
+  only your own corrections and what Dazzer found that applies
+  ([how much it says](docs/how-it-works.md#how-much-it-says-in-claude-code)).
+  It adds no connection of its own: it uses the connector.
 
 Every other tool uses `dazzer` and adds Dazzer by its address, `https://graph.dazzer.io/mcp`, in the
 tool itself, in place of the connector: one way in per tool. Antigravity needs one more piece,

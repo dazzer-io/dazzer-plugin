@@ -391,7 +391,9 @@ describe('what a chat was given', () => {
   const core = coreParts()[0]
   const CARRIES = { speaking: 'full', plugin_version: '1.1.1', ...(core === undefined ? {} : { core_set_version: Number(core.version) }) }
   const NOTHING_FAILED = { recall_failed: 0, recall_timed_out: 0, hook_errors: 0 }
-  const sized = (text: string) => ({ chars_added: [...text].length, lines_added: text.split('\n').length })
+  const sized = (...texts: string[]) => ({ chars_added: texts.reduce((sum, text) => sum + [...text].length, 0), lines_added: texts.reduce((sum, text) => sum + text.split('\n').length, 0) })
+  /** On full, the line telling the AI this chat's thread, with its first message and the first after a compaction. */
+  const THREAD = (words as unknown as { threadLine: string }).threadLine.replace('${thread}', 'chat-7f3a')
   const from = (w: World, source: string) => added(w).filter(one => one.source === source)
 
   test('each message the module adds to queues one chat_added with what it added, the mode and the versions', { options: NO_PLATE }, async ($, on) => {
@@ -402,7 +404,7 @@ describe('what a chat was given', () => {
     await settle(w)
     const module = from(w, 'module')
     expect(module, NO_RECORD).toHaveLength(2)
-    expect(module[0], WRONG).toEqual({ kind: 'chat_added', event_key: module[0]!.event_key, session_hash: HASH['chat-7f3a'], source: 'module', ...sized(RECALLED), ...NOTHING_FAILED, ...CARRIES })
+    expect(module[0], WRONG).toEqual({ kind: 'chat_added', event_key: module[0]!.event_key, session_hash: HASH['chat-7f3a'], source: 'module', ...sized(RECALLED, THREAD), ...NOTHING_FAILED, ...CARRIES })
     expect(new Set(added(w).map(one => one.event_key)).size, `${WRONG}: two records share a key`).toBe(added(w).length)
   })
 
@@ -432,7 +434,7 @@ describe('what a chat was given', () => {
     await settle(w)
     expect(from(w, 'resume'), NO_RECORD).toEqual([expect.objectContaining({ source: 'resume', ...sized(RECALLED), ...NOTHING_FAILED, ...CARRIES })])
     expect(from(w, 'module'), `${WRONG}: the resume was counted with the module's own lines`).toHaveLength(2)
-    expect(from(w, 'module')[1], WRONG).toMatchObject(sized(RECALLED))
+    expect(from(w, 'module')[1], WRONG).toMatchObject(sized(RECALLED, THREAD))
   })
 
   test("a skill body opened is a chat_added of its own; another plugin's skill is not", { options: NO_PLATE }, async ($, on) => {

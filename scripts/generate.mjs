@@ -128,7 +128,8 @@ const readJson = (path) => JSON.parse(readFileSync(join(ROOT, path), "utf8"));
 const GONE = Symbol("the file removed");
 /** Replaces the one place `from` occurs; null when it occurs more often or not at all. */
 const swap = (from, to) => (text) => (text?.split(from).length === 2 ? text.replace(from, () => to) : null);
-const OWN_PLACE = '\n              { type: "command", command: script("own-place.sh") },';
+/** The next-message checkpoint's hook in the hooks file the module rides with, where a plant puts own-place.sh back. */
+const NEXT_CHECKPOINT = '\n        UserPromptSubmit: [\n          { hooks: [{ type: "command", command: `DAZZER_MOMENT=with-next-message ';
 const MODULE_LINE = "\n      modules: [MODULE],";
 const RECALL = "plugins/dazzer/hooks/recall.tsx";
 const HOOKS = "plugins/dazzer/hooks/hooks.json";
@@ -215,8 +216,9 @@ const PLANTS = [
   ["a hook file nobody writes", "plugins/dazzer/hooks/quillpad.json", "{}\n", "quillpad.json is not written by the generator"],
   ["the launcher saying other words than source", "source/words.json", swap('"launchMismatch": "This program is not', '"launchMismatch": "This file is not'), `does not carry source/words.json's "launchMismatch"`],
   ["the README not saying the launcher runs as the version served, checked by its SHA-256", "source/words.json", swap("in this chat, checked by its SHA-256, or,", "in this chat, or,"), "the module runs programs through the launcher", README_DISCLOSES],
-  ["own-place.sh dropped", "scripts/generate.mjs", swap(OWN_PLACE, ""), "never runs own-place.sh"],
-  ["own-place.sh dropped where the checkpoint is not told its moment", "scripts/generate.mjs", (text) => swap(OWN_PLACE, "")(swap('\n          { hooks: [{ type: "command", command: `DAZZER_MOMENT=with-next-message ', '\n          { hooks: [{ type: "command", command: `')(text)), "never runs own-place.sh"],
+  ["own-place.sh run again beside the module", "scripts/generate.mjs", swap(NEXT_CHECKPOINT, `\n        SessionStart: [{ hooks: [{ type: "command", command: script("own-place.sh") }] }],${NEXT_CHECKPOINT}`), "runs own-place.sh beside the module"],
+  ["the module dropped where the checkpoint names the thread", "scripts/generate.mjs", swap(MODULE_LINE, ""), "no module there tells the model that thread"],
+  ["the thread line not word for word in the module", RECALL, swap("pass that thread to every checkpoint, and to resume after a reset.'", "pass that thread to every checkpoint.'"), `does not carry source/words.json's "threadLine"`],
   ["a reminders file with no shape", "scripts/generate.mjs", swap("\n  shape: { may: [reminders.name]", "\n  unshaped: { may: [reminders.name]"), "dazzer-antigravity/hooks.json has no list of the keys its host accepts"],
   ["a key the hooks file may not hold", "scripts/generate.mjs", swap(MODULE_LINE, `\n      version: 1,${MODULE_LINE}`), 'hooks/hooks.json holds "version"'],
   ["a key a listing may not hold, through source/", "source/manifest.json", swap('"types": "./types/index.d.ts",', '"types": "./types/index.d.ts", "hooks": "./hooks/hooks.json",'), 'plugin.json holds "hooks"'],
@@ -463,7 +465,7 @@ const ASKS_FOR_INSTRUCTIONS = /\b(rules?|instructions?|instructed|obey|follow)\b
 /** The words printed whenever the plugin's words direct the AI against Anthropic's directory policy (2.D, 2.F, 2.G). */
 const POLICY_FAILURE_LINE = "the save reminder or a plugin skill tells the AI to fetch rules, act unasked or keep quiet";
 let askedForInstructions = false;
-for (const key of ["recallHook", "recallLine", "connectLine", "signInLine", "startCorrections"]) {
+for (const key of ["recallHook", "recallLine", "connectLine", "signInLine", "threadLine", "startCorrections"]) {
   const found = typeof words[key] === "string" ? words[key].match(ASKS_FOR_INSTRUCTIONS) : null;
   if (found) {
     askedForInstructions = true;
@@ -720,7 +722,7 @@ const mcpToolHooks = (node) =>
  */
 const MODULE = "./recall.tsx";
 /** The words the module must carry exactly as source/words.json writes them. */
-const MODULE_WORDS = ["recallHook", "recallLine", "connectLine", "signInLine", "reportRefusal", "guardCouldMatter", "guardWaits", "guardUnreached", "guardRulesUnread", "guardAsk", "guardStopped"];
+const MODULE_WORDS = ["recallHook", "recallLine", "connectLine", "signInLine", "threadLine", "reportRefusal", "guardCouldMatter", "guardWaits", "guardUnreached", "guardRulesUnread", "guardAsk", "guardStopped"];
 /** The words the lines a chat starts with must carry, in hooks/start.tsx, exactly as source/words.json writes them. */
 const START_WORDS = ["startUnreached", "startUnconfirmed", "startChanged", "startShadowing", "startNotServed", "startCouldNotCheck", "startCorrections"];
 /** The words the launcher says, each with the file that says it, exactly as source/words.json writes them. */
@@ -769,13 +771,6 @@ const REMINDER_FILES = [
       hooks: {
         UserPromptSubmit: [
           { hooks: [{ type: "command", command: `DAZZER_MOMENT=with-next-message ${script("capture-sweep.sh")}` }] },
-        ],
-        SessionStart: [
-          {
-            hooks: [
-              { type: "command", command: script("own-place.sh") },
-            ],
-          },
         ],
       },
     },
@@ -1314,13 +1309,14 @@ for (const [path, shape] of shapes) {
       if (/\$\{?HOME\b|(^|[\s"'=:])~\//.test(command)) problems.push(`${path}: a hook command reaches outside the plugin folder through $HOME: ${command.slice(0, 80)}`);
     }
   }
-  // A checkpoint at the next message names the chat's thread, and only own-place.sh tells the model
-  // that thread: at the start of a chat, in the group with no matcher, which also runs after a reset.
+  // A checkpoint at the next message names the chat's thread, and only the module tells the model
+  // that thread (its thread line, word for word by MODULE_WORDS), and only on full: own-place.sh
+  // beside it would tell it on quiet too, and twice on full.
   const nextMessage = Object.entries(moments).some(([moment, groups]) =>
     valuesIn(groups, "command").some((c) => /\bcapture-sweep\.sh\b/.test(c) && (NEXT_MESSAGE.includes(moment) || /DAZZER_MOMENT=["']?with-next-message/.test(c))),
   );
-  const start = Object.entries(moments).find(([moment]) => moment.toLowerCase() === "sessionstart")?.[1];
-  if (nextMessage && !valuesIn(unmatched(start), "command").some((c) => /\bown-place\.sh\b/.test(c))) problems.push(`${path} names the chat's thread at each checkpoint and never runs own-place.sh when a chat starts`);
+  if (nextMessage && !(shape.module && byModule)) problems.push(`${path} names the chat's thread at each checkpoint, and no module there tells the model that thread`);
+  if (shape.module && valuesIn(doc, "command").some((c) => /\bown-place\.sh\b/.test(c))) problems.push(`${path} runs own-place.sh beside the module, which tells the chat's thread itself, and only on full`);
 }
 
 // The reminders module: it carries every sentence source/words.json gives it, word for word, and its
@@ -1477,7 +1473,7 @@ for (const key of ["recall", "resume", "checkpoint"]) {
   const found = typeof words[key] === "string" ? words[key].match(ASKS_FOR_INSTRUCTIONS) : null;
   if (found) policyProblems.push(`source/words.json "${key}" asks for ${JSON.stringify(found[0])}, and Anthropic's directory policy 2.F refuses a plugin that directs Claude to pull behavioral instructions from an outside source`);
 }
-for (const key of ["recall", "resume", "checkpoint", "recallHook", "recallLine", "connectLine", "signInLine"]) {
+for (const key of ["recall", "resume", "checkpoint", "recallHook", "recallLine", "connectLine", "signInLine", "threadLine"]) {
   policyProblems.push(...judgeWords(`source/words.json "${key}"`, words[key], [FORBIDDEN_PHRASINGS, FORBIDDEN_IN_REMINDERS]));
 }
 policyProblems.push(...judgeWords('source/words.json "copilot"', words.copilot.join("\n"), [FORBIDDEN_PHRASINGS, FORBIDDEN_IN_REMINDERS]));

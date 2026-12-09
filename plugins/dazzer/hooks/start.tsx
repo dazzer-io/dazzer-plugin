@@ -22,6 +22,7 @@
 import { CORE_CARRIED } from './core-carried'
 import { coreOf } from './guard'
 import { oneLine, plain } from './plate'
+import type { Speaking } from './report'
 
 /** When nothing in the tools or the engine's list is or may be Dazzer once the first message's wait ends: source/words.json's startUnreached. */
 export const START_UNREACHED =
@@ -111,6 +112,18 @@ export function correctionLines(corrections: readonly Correction[]): string[] {
     return [`- ${name.trim() === '' ? summary : `${name}: ${summary}`}`]
   })
   return lines.length === 0 ? [] : [[START_CORRECTIONS, ...lines].join('\n')]
+}
+
+/**
+ * How much Dazzer says, as its answer to a chat's load names it: the person's mode and the default for
+ * everyone in the memory, each only where Dazzer has a value stored.
+ */
+export function speakingOf(blocks: readonly string[]): { person?: Speaking; everyone?: Speaking } {
+  const doc = docOf(blocks)
+  const mode = (value: unknown): Speaking | undefined => (value === 'quiet' || value === 'full' ? value : undefined)
+  const person = mode(doc?.speaking)
+  const everyone = mode(doc?.speaking_default)
+  return { ...(person === undefined ? {} : { person }), ...(everyone === undefined ? {} : { everyone }) }
 }
 
 /** The person's own skills Dazzer's answer says this chat's connection was listed; undefined when it names no list. */

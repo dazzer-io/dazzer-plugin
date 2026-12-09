@@ -149,6 +149,38 @@ Until 2 Dec 2026 this was a hook that called the connector by its name. A hook l
 first, and Claude Code shows a hook error whenever the server it names is not connected, so everyone
 without that exact connector saw an error on every message. That is why it moved into the module.
 
+### How much it says, in Claude Code
+
+Dazzer keeps, for each person, how much it says in a chat: **quiet** or **full**. Each answer
+Dazzer gives the module's question before a message says which, and that message obeys it, so a
+change reaches your next message either way. An answer that says neither is full, which is how
+Dazzer speaks until you or your memory choose quiet. The module keeps the last mode Dazzer said in
+the plugin's store on your computer. When the question fails, runs out of its 30 seconds or is not
+asked, the module goes by that one; on a computer Dazzer never told, by the default for everyone in
+your memory that Dazzer's answer at the chat's start named; and with neither, full.
+
+**Full** is everything this page describes. On a chat's first message, and on the first after the
+chat starts again or is compacted, it also adds one line telling your AI the thread this chat keeps
+its place under, made from the chat's id, so your AI saves under it and restores from it. Until
+1.4.0, `own-place.sh` said that line when the chat started.
+
+**Quiet** adds only your own corrections Dazzer handed over and an answer from Dazzer that found
+something:
+
+- an answer saying no record came back adds nothing, and a question that failed or ran out of time
+  adds nothing, not even the fixed line; what failed is still counted in `chat_added`;
+- no line from the chat's start: no changes since your last chat, no line on rules, your own
+  versions or skills, and no line saying Dazzer is not confirmed or cannot be reached;
+- after compaction, your saved place only when the chat has one;
+- the line on connecting Dazzer, or on signing in, once a chat;
+- no line on the chat's thread: the prompt to save names it when it runs.
+
+The prompt to save rides as before. What a release may add to a chat that has nothing to do with
+your records is held by two checks: `check-quiet-cap.mjs` keeps the prompt to save no longer than
+the one main carries, and `check-quiet-run.mjs`, one of the checks every change must pass, refuses a
+change to anything the plugin can add to a chat until a quiet test run on real Claude Code chats,
+bound to that change, reads green (`tests/quiet/runs.jsonl`).
+
 ### The first message of a chat
 
 Claude Code lists the connector on your Claude account only after a new chat opens. In the timing
@@ -273,9 +305,10 @@ with your own corrections Dazzer handed over at the chat's start;
 until one does, it keeps the compaction in mind rather than dropping it. Once Dazzer is found it
 asks only that once, whatever Dazzer answers; a compaction that lands while that message is handled
 is kept for the next. Where an organization manages Claude
-Code, Claude Code passes a user's hooks on a compaction over, so there it does not arrive. The note
-at the start of the chat and the prompt to save use a label for the chat made from the same id, so
-your AI saves under it and restores from it, never another chat's work.
+Code, Claude Code passes a user's hooks on a compaction over, so there it does not arrive. The line
+naming the chat's thread, on full, and the prompt to save use a label for the chat made from the same
+id, so your AI saves under it and restores from it, never another chat's work. On quiet the saved
+place comes only when the chat has one.
 In Devin the note carries no label, so if several chats have saved progress your AI may be shown a
 list to choose from.
 
@@ -331,8 +364,9 @@ recognise. So each tool reads its own file, with the same words:
   the saved place a compaction brings, one for each skill body opened and one for each run of the
   prompt to save, each with the characters and lines it added, whether the question to recall (or,
   for the saved place, its question) failed or ran out of its 30 seconds, how many of the hook's own
-  steps failed, how many waiting reports were let go since the last such report, the plugin's
-  version and, once the plugin carries Dazzer's core, its version. The prompt to save leaves its
+  steps failed, how many waiting reports were let go since the last such report, whether the chat
+  was on quiet or full, the plugin's version and, once the plugin carries Dazzer's core, its
+  version. The prompt to save leaves its
   counts on your computer (see [What is stored on your machine](#what-is-stored-on-your-machine))
   and the module reads them with your next message, since no hook calls a server. Dazzer keeps
   these whatever your memory uses. A chat is named only by a
@@ -392,8 +426,10 @@ Elsewhere:
 - **In Claude Code, the plugin's own store** (Claude Code keeps it in your Claude Code folder):
   a random key made once on your computer, sent only as its hash, and, for installed and
   folder-loaded copies apart, the version and the hashed chat id of the last chat, with whether
-  `/plugin` or `/reload-plugins` ran since; and the name of the Dazzer this computer last
-  confirmed, with a fingerprint of its tools ([A chat an agent starts](#a-chat-an-agent-starts)). The reports waiting in a chat are kept in that chat's
+  `/plugin` or `/reload-plugins` ran since; the name of the Dazzer this computer last
+  confirmed, with a fingerprint of its tools ([A chat an agent starts](#a-chat-an-agent-starts));
+  and the last mode Dazzer said, quiet or full
+  ([How much it says](#how-much-it-says-in-claude-code)). The reports waiting in a chat are kept in that chat's
   own state, never on disk.
 - **In Copilot**, the instruction file you copy in, at
   `~/.copilot/instructions/dazzer.instructions.md`. It stays after you remove the plugins, until you

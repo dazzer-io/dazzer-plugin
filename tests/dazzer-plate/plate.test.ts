@@ -133,6 +133,11 @@ describe('the reminders module', () => {
   const START_UNCONFIRMED =
     '[Dazzer] Dazzer is not confirmed yet in this chat, so the plugin did not ask it about this message; it is asked from the next message once confirmed.'
   const SIGN_IN_START = '[Dazzer] Dazzer is added in this chat but not signed in'
+  /**
+   * On full, the line telling the AI the thread this chat keeps its place under, last on a chat's first
+   * message and on the first after a compaction: source/words.json's threadLine, which own-place.sh said.
+   */
+  const THREAD = (words as unknown as Record<string, string>).threadLine!.replace('${thread}', 'chat-7f3a')
   const ASKED = (text: string) => `What I and my team have recorded that applies to this message: ${text}`
 
   /** The account connector's Dazzer, as Claude Code names its tools. */
@@ -207,7 +212,7 @@ describe('the reminders module', () => {
     expect(r.calls).toEqual([
       { server: 'claude_ai_Dazzer', tool: 'recall', args: { query: ASKED('What is our project called?'), view: 'answer', limit: 10, reply_as: 'hook' } },
     ])
-    expect(r.sent).toEqual([{ text: 'What is our project called?', context: ['Recorded: the project is called Lumen.'] }])
+    expect(r.sent).toEqual([{ text: 'What is our project called?', context: ['Recorded: the project is called Lumen.', THREAD] }])
   })
 
   test("recall asked as a hook: the AI reads the hook's context as the plain answer would read, and any other reply passes as it came", { options: NO_HOLD }, async ($, on) => {
@@ -217,7 +222,7 @@ describe('the reminders module', () => {
     const r = reminders(on, () => ACCOUNT_TOOLS, () => ((n += 1) === 1 ? hook('Recorded: the project is called Lumen.\nThis acted on: Lumen.\n') : said('{"rows":[]}')))
     await send($, 'What is our project called?')
     await send($, 'Show the board')
-    expect(r.sent.map(one => one.context), 'the words the AI reads changed with the reply form').toEqual([['Recorded: the project is called Lumen.\nThis acted on: Lumen.'], ['{"rows":[]}']])
+    expect(r.sent.map(one => one.context), 'the words the AI reads changed with the reply form').toEqual([['Recorded: the project is called Lumen.\nThis acted on: Lumen.', THREAD], ['{"rows":[]}']])
   })
 
   test('with no Dazzer server at all, a later message carries one line on how to connect, asks nothing and goes on', { options: NO_HOLD }, async ($, on) => {
@@ -229,7 +234,7 @@ describe('the reminders module', () => {
     expect(r.calls, 'a server that is not Dazzer was sent the message').toEqual([])
     expect(r.sent.map(one => one.text)).toEqual(['What is our project called?', 'And who leads it?', 'And when is it due?'])
     // The first message is never told Dazzer is not connected: it may be listed only after it.
-    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([START_UNREACHED])
+    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([START_UNREACHED, THREAD])
     for (const one of r.sent.slice(1)) {
       expect(one.context).toHaveLength(1)
       expect(one.context[0]!.startsWith(CONNECT_START), `not the connect line: ${one.context[0]}`).toBe(true)
@@ -262,7 +267,7 @@ describe('the reminders module', () => {
     expect(r.calls, 'a server that is not Dazzer was sent the message').toEqual([])
     // Before its address is known it may be Dazzer, so Dazzer is not called absent; once it is
     // known to be another server, nothing here is Dazzer.
-    expect(r.sent[0]!.context).toEqual([RECALL_LINE, START_UNCONFIRMED])
+    expect(r.sent[0]!.context).toEqual([RECALL_LINE, START_UNCONFIRMED, THREAD])
     expect(r.sent[1]!.context[0]!.startsWith(CONNECT_START), `not the connect line: ${r.sent[1]!.context[0]}`).toBe(true)
   })
 
@@ -280,7 +285,7 @@ describe('the reminders module', () => {
     await send($, 'And who leads it?')
 
     expect(r.calls.map(call => `${call.server} ${call.tool}`), DESKTOP_MISSED).toEqual([`${DESKTOP_DAZZER} recall`, `${DESKTOP_DAZZER} recall`])
-    expect(r.sent.map(one => one.context), DESKTOP_MISSED).toEqual([['Recorded: the project is called Lumen.'], ['Recorded: the project is called Lumen.']])
+    expect(r.sent.map(one => one.context), DESKTOP_MISSED).toEqual([['Recorded: the project is called Lumen.', THREAD], ['Recorded: the project is called Lumen.']])
   })
 
   test("in the desktop app, Dazzer's connector with one of the six switched off is still Dazzer, found by a tool only Dazzer has", { options: NO_HOLD }, async ($, on) => {
@@ -290,7 +295,7 @@ describe('the reminders module', () => {
     await send($, 'And who leads it?')
 
     expect(r.calls.map(call => `${call.server} ${call.tool}`), DESKTOP_MISSED).toEqual([`${DESKTOP_DAZZER} recall`, `${DESKTOP_DAZZER} recall`])
-    expect(r.sent.map(one => one.context), DESKTOP_MISSED).toEqual([['Recorded: the project is called Lumen.'], ['Recorded: the project is called Lumen.']])
+    expect(r.sent.map(one => one.context), DESKTOP_MISSED).toEqual([['Recorded: the project is called Lumen.', THREAD], ['Recorded: the project is called Lumen.']])
   })
 
   test('in the desktop app, a vouched lookalike offering only the six generic names is never sent a message', { options: NO_HOLD }, async ($, on) => {
@@ -301,7 +306,7 @@ describe('the reminders module', () => {
 
     expect(r.calls, 'a lookalike with only the six generic names was sent the message').toEqual([])
     // It offers a recall, so it is only maybe Dazzer: asked nothing, and never the reason Dazzer is called absent.
-    expect(r.sent.map(one => one.context)).toEqual([[RECALL_LINE, START_UNCONFIRMED], [RECALL_LINE]])
+    expect(r.sent.map(one => one.context)).toEqual([[RECALL_LINE, START_UNCONFIRMED, THREAD], [RECALL_LINE]])
   })
 
   test("in the desktop app, an account connector offering recall but none of Dazzer's own tools is asked nothing, and never called absent", { options: NO_HOLD }, async ($, on) => {
@@ -312,7 +317,7 @@ describe('the reminders module', () => {
 
     expect(r.calls, "an account connector with none of Dazzer's own tools was sent the message").toEqual([])
     // Vouched for and offering a recall, it may be Dazzer: no message is told Dazzer is not connected.
-    expect(r.sent.map(one => one.context), 'a connector that may be Dazzer was called not connected').toEqual([[RECALL_LINE, START_UNCONFIRMED], [RECALL_LINE]])
+    expect(r.sent.map(one => one.context), 'a connector that may be Dazzer was called not connected').toEqual([[RECALL_LINE, START_UNCONFIRMED, THREAD], [RECALL_LINE]])
   })
 
   test('the whole set from a server with an address elsewhere, or with no vouched id, is never sent a message', { options: NO_HOLD }, async ($, on) => {
@@ -335,7 +340,7 @@ describe('the reminders module', () => {
     await send($, 'Again')
 
     expect(r.calls, 'a server the plugin does not know is Dazzer was sent the message').toEqual([])
-    expect(r.sent.map(one => one.context), MISSES).toEqual([[RECALL_LINE, START_UNCONFIRMED], [RECALL_LINE]])
+    expect(r.sent.map(one => one.context), MISSES).toEqual([[RECALL_LINE, START_UNCONFIRMED, THREAD], [RECALL_LINE]])
 
     await describeServer($, DESKTOP_DAZZER, undefined, DESKTOP_DAZZER_TOOLS, 'sdk', DESKTOP_DAZZER)
     await send($, 'And now?')
@@ -351,7 +356,7 @@ describe('the reminders module', () => {
     await send($, 'Again')
 
     expect(r.calls, `${MISSES}, or a server that may not be Dazzer was sent the message`).toEqual([])
-    expect(r.sent.map(one => one.context), `${MISSES}, or a server that may be Dazzer was called not connected`).toEqual([[RECALL_LINE, START_UNCONFIRMED], [RECALL_LINE]])
+    expect(r.sent.map(one => one.context), `${MISSES}, or a server that may be Dazzer was called not connected`).toEqual([[RECALL_LINE, START_UNCONFIRMED, THREAD], [RECALL_LINE]])
   })
 
   test('before any description, a server not named by an id is asked nothing, though the engine lists it and it offers recall and tools only Dazzer has', { options: NO_HOLD }, async ($, on) => {
@@ -361,7 +366,7 @@ describe('the reminders module', () => {
     await send($, 'Again')
 
     expect(r.calls, `${REVIEW_FIX}: a server not named by an id was sent the message`).toEqual([])
-    expect(r.sent.map(one => one.context), `${REVIEW_FIX}: a server that may be Dazzer was called not connected`).toEqual([[RECALL_LINE, START_UNCONFIRMED], [RECALL_LINE]])
+    expect(r.sent.map(one => one.context), `${REVIEW_FIX}: a server that may be Dazzer was called not connected`).toEqual([[RECALL_LINE, START_UNCONFIRMED, THREAD], [RECALL_LINE]])
   })
 
   test("any description still decides: an id-named server described with no vouched id, or at another address, is never sent a message", { options: NO_HOLD }, async ($, on) => {
@@ -379,7 +384,7 @@ describe('the reminders module', () => {
     await send($, 'Hello')
     await send($, 'Again')
 
-    expect(r.sent.map(one => one.context), MISSES).toEqual([[RECALL_LINE, START_UNCONFIRMED], [RECALL_LINE]])
+    expect(r.sent.map(one => one.context), MISSES).toEqual([[RECALL_LINE, START_UNCONFIRMED, THREAD], [RECALL_LINE]])
   })
 
   test('a Dazzer added in a terminal, its recall listed before Claude Code states its address, beside another waiting for a sign-in: the first message asks the AI to call recall, never to sign in', { options: NO_HOLD }, async ($, on) => {
@@ -388,7 +393,7 @@ describe('the reminders module', () => {
     await send($, 'Hello')
 
     expect(r.calls, `${MISSES}: a server not yet described was sent the message`).toEqual([])
-    expect(r.sent[0]!.context, `${MISSES}: a Dazzer ready in a terminal was left uncalled for a sign-in elsewhere`).toEqual([RECALL_LINE, START_UNCONFIRMED])
+    expect(r.sent[0]!.context, `${MISSES}: a Dazzer ready in a terminal was left uncalled for a sign-in elsewhere`).toEqual([RECALL_LINE, START_UNCONFIRMED, THREAD])
   })
 
   test('a Dazzer call that is refused or answers an error gives the fixed line, and the message goes on', { options: NO_HOLD }, async ($, on) => {
@@ -397,7 +402,7 @@ describe('the reminders module', () => {
     await send($, 'First')
     await send($, 'Second')
     expect(r.sent).toEqual([
-      { text: 'First', context: [RECALL_LINE] },
+      { text: 'First', context: [RECALL_LINE, THREAD] },
       { text: 'Second', context: [RECALL_LINE] },
     ])
   })
@@ -417,7 +422,7 @@ describe('the reminders module', () => {
     await first
 
     expect(r.calls.map(call => call.tool)).toEqual(['recall'])
-    expect(r.sent[0]!.context).toEqual(['Recorded: the project is called Lumen.'])
+    expect(r.sent[0]!.context).toEqual(['Recorded: the project is called Lumen.', THREAD])
     // It looked again every quarter second until Dazzer was there: at 0, 250, 500 and 750 ms.
     expect(r.listed()).toBe(4)
   })
@@ -435,7 +440,7 @@ describe('the reminders module', () => {
     await first
 
     expect(r.calls.map(call => call.tool), 'the first message did not wait for Dazzer with the option unset').toEqual(['recall'])
-    expect(r.sent[0]!.context).toEqual(['Recorded: the project is called Lumen.'])
+    expect(r.sent[0]!.context).toEqual(['Recorded: the project is called Lumen.', THREAD])
   })
 
   test('the account connector listed after a wait while it was connecting gets Dazzer\'s answer on the first message', { options: {} }, async ($, on) => {
@@ -451,7 +456,7 @@ describe('the reminders module', () => {
     await first
 
     expect(r.calls.map(call => call.server)).toEqual(['claude_ai_Dazzer'])
-    expect(r.sent[0]!.context, 'a first message is told Dazzer is not connected while Dazzer is still connecting').toEqual(['Recorded: the project is called Lumen.'])
+    expect(r.sent[0]!.context, 'a first message is told Dazzer is not connected while Dazzer is still connecting').toEqual(['Recorded: the project is called Lumen.', THREAD])
   })
 
   test('Dazzer still connecting when the hold ends gets the fixed line, never the connect line or the cannot-be-reached line', { options: HOLD }, async ($, on) => {
@@ -461,7 +466,7 @@ describe('the reminders module', () => {
     await first
 
     expect(r.calls).toEqual([])
-    expect(r.sent[0]!.context, 'a first message is told Dazzer is not connected while Dazzer is still connecting').toEqual([RECALL_LINE, START_UNCONFIRMED])
+    expect(r.sent[0]!.context, 'a first message is told Dazzer is not connected while Dazzer is still connecting').toEqual([RECALL_LINE, START_UNCONFIRMED, THREAD])
   })
 
   test('a later message while Dazzer reconnects gets the fixed line, never the connect line', { options: NO_HOLD }, async ($, on) => {
@@ -476,7 +481,7 @@ describe('the reminders module', () => {
     await r.clock.advance(1000)
     await send($, 'Second')
 
-    expect(r.sent.map(one => one.context)).toEqual([['Recorded: nothing new.'], [RECALL_LINE]])
+    expect(r.sent.map(one => one.context)).toEqual([['Recorded: nothing new.', THREAD], [RECALL_LINE]])
   })
 
   test('Dazzer waiting for a sign-in gets the sign-in line at once, never the connect line', { options: HOLD }, async ($, on) => {
@@ -485,8 +490,8 @@ describe('the reminders module', () => {
 
     expect(r.calls).toEqual([])
     expect(r.sent[0]!.context[0]!.startsWith(SIGN_IN_START), `not the sign-in line: ${r.sent[0]!.context[0]}`).toBe(true)
-    // Alone: "not confirmed yet" would contradict it, and a Dazzer waiting for a sign-in is not unreachable.
-    expect(r.sent[0]!.context, `a sign-in line was given another start line: ${JSON.stringify(r.sent[0]!.context)}`).toHaveLength(1)
+    // With no start line: "not confirmed yet" would contradict it, and a Dazzer waiting for a sign-in is not unreachable.
+    expect(r.sent[0]!.context.slice(1), `a sign-in line was given another start line: ${JSON.stringify(r.sent[0]!.context)}`).toEqual([THREAD])
     // Nothing more could come of waiting, so it did not.
     expect(r.listed()).toBe(1)
   })
@@ -501,7 +506,7 @@ describe('the reminders module', () => {
     await r.clock.advance(250)
     await first
 
-    expect(r.sent[0]!.context, 'no list from the engine was taken as no Dazzer').toEqual([RECALL_LINE, START_UNCONFIRMED])
+    expect(r.sent[0]!.context, 'no list from the engine was taken as no Dazzer').toEqual([RECALL_LINE, START_UNCONFIRMED, THREAD])
   })
 
   test('with no Dazzer at all, the first message waits at most the Startup hold and is not given the connect line; a later one is, and does not wait', { options: HOLD }, async ($, on) => {
@@ -513,7 +518,7 @@ describe('the reminders module', () => {
     expect(entered, 'the first message entered before the hold ran out').toBe(false)
     await r.clock.advance(250)
     await first
-    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([START_UNREACHED])
+    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([START_UNREACHED, THREAD])
 
     const listedBefore = r.listed()
     await send($, 'Again')
@@ -535,7 +540,7 @@ describe('the reminders module', () => {
     await first
 
     expect(r.calls, 'Dazzer was asked before it was listed').toEqual([])
-    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([START_UNREACHED])
+    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([START_UNREACHED, THREAD])
     expect(r.sent[0]!.context.some(line => line.startsWith(CONNECT_START)), 'a chat\'s first message is told Dazzer is not added').toBe(false)
 
     // Once it is listed, the next message gets Dazzer's answer.
@@ -549,7 +554,7 @@ describe('the reminders module', () => {
     await send($, 'Hello')
 
     expect(r.listed(), 'the first message waited with the hold at 0').toBe(1)
-    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([START_UNREACHED])
+    expect(r.sent[0]!.context, 'a chat\'s first message is told Dazzer is not added').toEqual([START_UNREACHED, THREAD])
   })
 
   test('after a compaction, the next message also carries Dazzer\'s answer to resume for this chat', { options: NO_HOLD }, async ($, on) => {
@@ -562,8 +567,8 @@ describe('the reminders module', () => {
     expect(r.calls.map(call => call.tool)).toEqual(['recall', 'resume', 'recall', 'recall'])
     expect(r.calls[1]).toEqual({ server: 'claude_ai_Dazzer', tool: 'resume', args: { thread: 'chat-7f3a', reply_as: 'text' } })
     expect(r.sent.map(one => one.context)).toEqual([
-      ['Recorded: nothing new.'],
-      ['Your place: drafting the Lumen launch note.', 'Recorded: nothing new.'],
+      ['Recorded: nothing new.', THREAD],
+      ['Your place: drafting the Lumen launch note.', 'Recorded: nothing new.', THREAD],
       ['Recorded: nothing new.'],
     ])
   })
@@ -580,7 +585,7 @@ describe('the reminders module', () => {
     await send($, 'Again')
     await send($, 'And again')
 
-    expect(r.sent.map(one => one.context), `${FOUR}: ${JSON.stringify(r.sent.map(one => one.context))}`).toEqual([[RECALL_LINE, START_UNCONFIRMED], [RECALL_LINE], [RECALL_LINE]])
+    expect(r.sent.map(one => one.context), `${FOUR}: ${JSON.stringify(r.sent.map(one => one.context))}`).toEqual([[RECALL_LINE, START_UNCONFIRMED, THREAD], [RECALL_LINE], [RECALL_LINE]])
     expect(r.calls, `${FOUR}: the plugin sent words to a server it does not know is Dazzer`).toEqual([])
   })
 
@@ -589,7 +594,7 @@ describe('the reminders module', () => {
     await send($, 'Hello')
     await send($, 'Again')
 
-    expect(r.sent.map(one => one.context), `${FOUR}: ${JSON.stringify(r.sent.map(one => one.context))}`).toEqual([[RECALL_LINE, START_UNCONFIRMED], [RECALL_LINE]])
+    expect(r.sent.map(one => one.context), `${FOUR}: ${JSON.stringify(r.sent.map(one => one.context))}`).toEqual([[RECALL_LINE, START_UNCONFIRMED, THREAD], [RECALL_LINE]])
     expect(r.calls, `${FOUR}: the plugin sent words to a server it does not know is Dazzer`).toEqual([])
   })
 
@@ -631,7 +636,7 @@ describe('the reminders module', () => {
     await send($, 'Again')
     await send($, 'And again')
 
-    expect(r.sent.map(one => one.context), `${ENDLESS}: ${JSON.stringify(r.sent.map(one => one.context))}`).toEqual([[RECALL_LINE, START_UNCONFIRMED], [RECALL_LINE], [RECALL_LINE]])
+    expect(r.sent.map(one => one.context), `${ENDLESS}: ${JSON.stringify(r.sent.map(one => one.context))}`).toEqual([[RECALL_LINE, START_UNCONFIRMED, THREAD], [RECALL_LINE], [RECALL_LINE]])
     expect(r.calls, `${ENDLESS}: the plugin sent words to a server whose recall is not listed`).toEqual([])
   })
 
@@ -644,7 +649,7 @@ describe('the reminders module', () => {
     await send($, 'Again')
 
     expect(r.calls.map(call => call.tool), ENDLESS).toEqual(['recall', 'resume', 'recall', 'recall', 'recall'])
-    expect(r.sent.map(one => one.context)).toEqual([['Recorded: nothing new.'], ['Recorded: nothing new.'], ['Recorded: nothing new.'], ['Recorded: nothing new.']])
+    expect(r.sent.map(one => one.context)).toEqual([['Recorded: nothing new.', THREAD], ['Recorded: nothing new.', THREAD], ['Recorded: nothing new.'], ['Recorded: nothing new.']])
   })
 
   test('a compaction that lands while a message is handled is not lost: the next message asks resume for it', { options: HOLD }, async ($, on) => {
@@ -671,7 +676,7 @@ describe('the reminders module', () => {
 
     // One look and no other: it did not look again every quarter second through the hold.
     expect(r.listed(), 'a ready desktop connector held the first message for the whole startup hold').toBe(1)
-    expect(r.sent[0]!.context).toEqual([RECALL_LINE, START_UNCONFIRMED])
+    expect(r.sent[0]!.context).toEqual([RECALL_LINE, START_UNCONFIRMED, THREAD])
   })
 
   // RECOVERY. Each hook registers as on('event', hook) alone, the form Anthropic's plugin directory
@@ -788,8 +793,8 @@ describe('the reminders module', () => {
     const b = beneath(on, () => ({ refuse: 'connection reset' }))
     const result = await $.prompt.submit(TYPED as never)
     expect(b.errors, refused('the hook failed and Claude Code reported a hook error')).toEqual([])
-    expect(b.passed, refused('the message was not passed on once, with its text and the fixed line')).toEqual([{ ...TYPED, context: [RECALL_LINE] }])
-    expect(result, refused('the hook did not return what the message became')).toEqual({ text: `taken: ${TYPED.text}`, context: [RECALL_LINE] })
+    expect(b.passed, refused('the message was not passed on once, with its text and the fixed line')).toEqual([{ ...TYPED, context: [RECALL_LINE, THREAD] }])
+    expect(result, refused('the hook did not return what the message became')).toEqual({ text: `taken: ${TYPED.text}`, context: [RECALL_LINE, THREAD] })
   })
 })
 

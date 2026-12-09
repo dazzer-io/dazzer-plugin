@@ -145,6 +145,9 @@ const GATES = [
   // What a stranger can read: Gates runs the shared leak check, pinned, on every change.
   { id: "leak-gate", name: "Gates runs the pinned leak check", ...CHECK("check-leak-gate") },
   { id: "public-text", name: "public text names no internal decision, person or private path", ...CHECK("check-public-text") },
+
+  // What the plugin adds to a chat: a change to it ships only with a green quiet run bound to it.
+  { id: "quiet-run", name: "a change to what the plugin adds has a green quiet run", ...CHECK("check-quiet-run") },
 ];
 
 /**

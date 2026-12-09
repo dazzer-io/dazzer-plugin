@@ -71,6 +71,9 @@ export type OldFolder = { present: boolean; template_version?: string | number }
  * What the plugin added to one message, or at one boundary, and what failed there: counts, fixed
  * words and versions, never a word of the chat.
  */
+/** How much Dazzer says in a chat, as Dazzer tells it. */
+export type Speaking = 'quiet' | 'full'
+
 export type ChatAdded = Keyed & {
   kind: 'chat_added'
   source: 'module' | 'capture_sweep' | 'resume' | 'skill_body'
@@ -81,7 +84,8 @@ export type ChatAdded = Keyed & {
   hook_errors: number
   /** Events the queue let go past QUEUE_MOST since the last chat_added. */
   queue_dropped?: number
-  speaking: 'quiet' | 'full'
+  /** The mode the boundary obeyed: quiet adds only the person's corrections and a recall that found something. */
+  speaking: Speaking
   plugin_version: string
   core_set_version?: number
 }
