@@ -22,6 +22,7 @@ import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 import { folderDigestOf, provenanceOf, QUEUE_MOST, withQueued } from '../hooks/report'
 import type { Queue, ReportEvent } from '../hooks/report'
+import { CORE_CARRIED } from '../hooks/core-carried'
 import { coreParts } from '../hooks/start'
 import words from './words'
 
@@ -33,6 +34,12 @@ const NOT_QUEUED = 'open report: a skill opened and nothing was queued'
 const WRONG = 'open report: what the plugin reports differs from what the computer saw'
 /** What the proof says while a message the module added to is not recorded. */
 const NO_RECORD = 'chat record: a message the module added text to queued no chat_added'
+/** What the proof says when the load names other parts than the plugin and the core it carries. */
+const PARTS = 'open report: the load names other parts than the plugin and the core it carries'
+/** The core part a chat's load names, read from the generated record itself rather than from start's
+ * coreParts(): none while the plugin carries no core. */
+const CARRIED = CORE_CARRIED as unknown as { version: number }
+const CORE_PART = CARRIED.version > 0 ? [{ name: 'core', version: String(CARRIED.version) }] : []
 
 const NO_PLATE: PluginOptions = { startup_hold_seconds: 0, plate: 'off' }
 const SKILL = 'using-dazzer'
@@ -240,7 +247,8 @@ describe('what a chat loaded', () => {
     expect(sent.map(one => one.kind), NOT_QUEUED).toEqual(['chat_loaded', 'skill_opened'])
     for (const one of sent) expect(one.session_hash, `${WRONG}: an event without its chat`).toBe(HASH['chat-7f3a'])
     expect(new Set(sent.map(one => one.event_key)).size, `${WRONG}: two events share a key`).toBe(2)
-    const load = sent[0]!
+    const { parts, ...load } = sent[0] as ReportEvent & { parts?: unknown }
+    expect(parts, PARTS).toEqual([{ name: 'plugin:dazzer', version: '1.1.1' }, ...CORE_PART])
     expect(load, WRONG).toEqual({
       kind: 'chat_loaded',
       event_key: load.event_key,
@@ -250,7 +258,6 @@ describe('what a chat loaded', () => {
       update_path: 'first',
       install_hash: (load as { install_hash?: string }).install_hash,
       started_at: started,
-      parts: [{ name: 'plugin:dazzer', version: '1.1.1' }],
       skills_carried: [{ name: SKILL }, { name: 'keeping-your-place' }],
     })
     expect((load as { install_hash?: string }).install_hash, `${WRONG}: the computer is not named by a hash`).toMatch(/^[0-9a-f]{64}$/)
