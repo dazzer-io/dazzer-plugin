@@ -18,8 +18,7 @@
 // core's skills ride in the plugin (docs/decisions/0005); only the person's own skills are kept there.
 //
 // Every sentence here is written in source/words.json too; scripts/generate.mjs refuses this file
-// when one differs, save startServed, which its list does not yet name and tests/dazzer-plate/
-// start.test.ts holds to its words.
+// when one differs.
 
 import { CORE_CARRIED } from './core-carried'
 import { coreOf } from './guard'
