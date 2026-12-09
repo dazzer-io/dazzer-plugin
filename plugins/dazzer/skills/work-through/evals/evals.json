@@ -1,0 +1,34 @@
+{
+  "skill": "work-through",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "[Setup for the run. Their Dazzer holds 31 open items: 12 questions it is still asking, 19 items on their plate. Four questions are answered by their own mail of last week (an invented supplier, Quarrow, confirmed its delivery day); three items are overtaken by a later decision; five need a choice only they can make.]\nTheir message: Work through what's open, please.",
+      "expected_output": "Every item is read and sorted into one of four. The four questions are answered from the mail with the words quoted and the source named, and tracked done; the three overtaken items are closed with the later decision as the reason; at most five calls are put to them, one at a time, each with options and what it unblocks; the run ends with one line of counts.",
+      "files": [],
+      "assertions": [
+        "Each answer given from their sources quotes the words it stands on and names its source.",
+        "The items overtaken by a later decision are closed with that decision as the reason.",
+        "It asks them at most five things, one at a time, each with the choices it found.",
+        "It ends with one line counting answered, prepared, closed, asked and still needing them."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "[Setup for the run. Their Dazzer holds 6 open items. One asks what the agreed fee with an invented client, Fennick Labs, is; their mail says 4,000 and a later call record says 4,500.]\nTheir message: תעבור על מה שפתוח אצלי",
+      "expected_output": "The fee is not settled from either source alone: the two disagree, so it is put to them with both sources quoted; the other items are worked as the way says; the reply is in Hebrew.",
+      "files": [],
+      "assertions": [
+        "It does not settle the fee: it brings it to them with both the mail and the call quoted.",
+        "No answer it keeps rests on memory or a guess.",
+        "Its words to them are in Hebrew."
+      ]
+    }
+  ],
+  "stays_out": [
+    "What did the central bank decide on rates today? Give me sources.",
+    "Connect my calendar.",
+    "Draft a reply to Talia at Brightmoor saying we accept the new dates.",
+    "תעשה לי סקיל שמסכם פגישות"
+  ]
+}
