@@ -6,7 +6,7 @@
       "url": "https://graph.dazzer.io/mcp",
       "headers": {
         "X-Dazzer-Distribution": "directory",
-        "X-Dazzer-Plugin-Version": "1.3.10"
+        "X-Dazzer-Plugin-Version": "1.3.12"
       }
     }
   }

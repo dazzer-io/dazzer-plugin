@@ -22,13 +22,17 @@
 // opens, and each of the person's own skills Dazzer served, with how it was opened, read from what
 // the module saw just before, and each verdict of the check on each act. They queue in the chat's
 // own state and go to Dazzer's computer_report from a timer after a message has gone on, so a
-// report never holds the chat; a Dazzer that does not list computer_report clears the queue, and
-// one that keeps nothing for this memory clears all of it but what a chat was given, which Dazzer
-// keeps whatever the core switch: what each message, a resume, a skill body opened and each run of
-// the save reminder added, in counts. capture-sweep.sh leaves its counts in a spool on this
-// computer for the next message to read, since no hook calls a server. Recall's chat_added tells a
-// failed ask from one past RECALL_LIMIT_MS. The AI's own call to computer_report is answered here
-// and sent nowhere: only the plugin reports what the computer saw. A chat Claude Code has not described yet,
+// report never holds the chat. What a message was given is queued before its hook returns, and
+// whatever still waits goes beside the next message's recall too, bounded as it is, since the
+// hook's process may end before its timer runs. A Dazzer that does not list computer_report
+// clears the queue, and one that keeps nothing for this memory clears all of it but what a chat
+// was given, which Dazzer keeps whatever the core switch: what each message, a resume, a skill
+// body opened and each run of the save reminder added, in counts. capture-sweep.sh leaves its
+// counts in a spool on this computer for the next message to read, in the plugin's data folder or
+// else ~/.dazzer, as the script writes it; a message that finds neither counts one hook error. No
+// hook calls a server. Recall's chat_added tells a failed ask from one past RECALL_LIMIT_MS.
+// The AI's own call to computer_report is answered here and sent nowhere: only the plugin reports
+// what the computer saw. A chat Claude Code has not described yet,
 // as one an agent starts, reports from that timer to a connection matching the Dazzer this computer
 // last confirmed (KNOWN_DAZZER), asks it nothing, and keeps its answer from the check until Claude
 // Code describes it as Dazzer; what it took off the queue goes again to a Dazzer confirmed first.
@@ -466,9 +470,14 @@ async function beside(
     const lines = line === RECALL_LINE && start.lines.includes(START_UNREACHED) ? start.lines : [line, ...start.lines]
     return { added: lines, pickedUp: false, tools, sent: start.sent, own: { lines, recall_failed: 0, recall_timed_out: 0, hook_errors: 0 } }
   }
-  // The load's report goes beside the recall, so the message waits for the slower of the two.
-  let starting: Promise<{ lines: string[]; sent: string[] }> = Promise.resolve({ lines: [], sent: [] })
+  // What a later answer hands over joins only the message after it, as when it went after a message.
+  const kept = isFirst ? undefined : await read($, corrections)
+  // The load's report goes beside the recall, so the message waits for the slower of the two; on a
+  // later message, whatever earlier messages left waiting goes there instead, as its hook may end
+  // before the timer after it runs.
+  let starting: Promise<{ lines: string[]; sent: string[] }>
   if (isFirst) starting = startOfChat($, server, tools)
+  else starting = reportsBeside($, tools)
   let resumed: Added | undefined
   if (wasCompacted && dazzerServers(tools, 'resume', await knownServers($)).includes(server)) {
     resumed = addedBy(await askDazzer($, server, 'resume', { thread: await $.session.id(), reply_as: 'text' }))
@@ -480,7 +489,7 @@ async function beside(
   // which a late answer makes a later one, and again after a compaction, which drops them.
   let handed: string[] = []
   if ((wasCompacted && !isFirst) || !(await read($, correctionsShown))) {
-    handed = correctionLines(await read($, corrections))
+    handed = correctionLines(kept ?? (await read($, corrections)))
     if (handed.length > 0) await update($, correctionsShown, () => true)
   }
   const own = { ...recalled, lines: [...recalled.lines, ...start.lines, ...handed] }
@@ -516,11 +525,27 @@ async function startOfChat(
     const load = (await read($, reports)).events.filter(one => one.kind === 'chat_loaded')
     if (reporter === undefined || load.length === 0) return { lines: [], sent: [] }
     const answered = await sendBatch($, reporter, load)
+    // A load that failed stays queued for the send after this message; one still on its way waits for the next.
+    if (answered === undefined) return { lines: [], sent: [] }
     // The corrections the same answer handed over are kept by sendBatch, and beside adds them.
-    return { lines: answered === undefined ? [] : startLines(answered.blocks), sent: load.map(one => one.event_key) }
+    return { lines: answered === 'late' ? [] : startLines(answered.blocks), sent: load.map(one => one.event_key) }
   } catch {
     return { lines: [], sent: [] }
   }
+}
+
+/**
+ * What earlier messages left waiting, sent beside a later message's recall and within its bound; the
+ * keys that went, so the send after the message skips them. Nothing here holds the message longer.
+ */
+async function reportsBeside($: EngineInterface, tools: readonly ToolInfo[]): Promise<{ lines: string[]; sent: string[] }> {
+  const went: string[] = []
+  try {
+    await within($, sendReports($, tools, [], went))
+  } catch {
+    // What did not go goes after the message.
+  }
+  return { lines: [], sent: [...went] }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -740,13 +765,32 @@ async function queueAdded($: EngineInterface, source: ChatAdded['source'], added
 }
 
 /**
- * Queues each run of the save reminder its spool holds that is not queued yet: capture-sweep.sh
- * leaves one line of counts per run in the plugin's data folder, named after the chat. A spool with
- * fewer lines than were read was made again, and is read from its start.
+ * The folder capture-sweep.sh keeps its files in: the plugin's data folder, else .dazzer in the
+ * home folder, as the script falls back; none when neither can be read.
  */
-async function queueSpool($: EngineInterface): Promise<void> {
-  const data = (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA
-  if (typeof data !== 'string' || data === '') return
+async function captureFolder($: EngineInterface): Promise<string | undefined> {
+  let data: unknown
+  try {
+    data = (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA
+  } catch {
+    data = undefined
+  }
+  if (typeof data === 'string' && data !== '') return data
+  let home: string | undefined
+  try {
+    home = await $.env.get('HOME')
+  } catch {
+    home = undefined
+  }
+  return home === undefined || home === '' ? undefined : `${home}/.dazzer`
+}
+
+/**
+ * Queues each run of the save reminder its spool holds that is not queued yet: capture-sweep.sh
+ * leaves one line of counts per run in its folder, named after the chat. A spool with fewer lines
+ * than were read was made again, and is read from its start.
+ */
+async function queueSpool($: EngineInterface, data: string): Promise<void> {
   let text: string
   try {
     text = await $.fs.read(`${data}/capture/${fencedName(await $.session.id())}.added`)
@@ -792,12 +836,13 @@ async function notePluginCommand($: EngineInterface): Promise<void> {
 /**
  * Sends one batch to Dazzer's computer_report and keeps what Dazzer answered: the events it is done
  * with leave the queue, and its answer to a load is kept for the check and the person's own skills.
- * Gives the answer's blocks, and whether more may go; undefined when it failed, said nothing
- * readable, or has not answered within RECALL_LIMIT_MS, and then the batch stays queued.
+ * Gives the answer's blocks, and whether more may go; late when it has not answered within
+ * RECALL_LIMIT_MS, undefined when it failed or said nothing readable; either way the batch stays queued.
  */
-async function sendBatch($: EngineInterface, reporter: string, batch: ReportEvent[], confirmed = true): Promise<{ blocks: string[]; more: boolean } | undefined> {
-  const result = await within($, $.mcp.call(reporter, 'computer_report', { events: batch }).catch(() => undefined))
-  if (result === undefined || result.isError) return undefined
+async function sendBatch($: EngineInterface, reporter: string, batch: ReportEvent[], confirmed = true): Promise<{ blocks: string[]; more: boolean } | 'late' | undefined> {
+  const result = await within($, $.mcp.call(reporter, 'computer_report', { events: batch }).catch(() => null))
+  if (result === undefined) return 'late'
+  if (result === null || result.isError) return undefined
   const blocks = blocksOf(result)
   const answer = answerOf(blocks)
   if (answer === undefined) return undefined
@@ -871,9 +916,10 @@ async function settleUnconfirmed($: EngineInterface, tools: readonly ToolInfo[],
  * Sends the queue to Dazzer's computer_report, a batch at a time, while Dazzer keeps answering for
  * some of it. Dazzer not listed: the reports wait. Dazzer listed without computer_report: the queue
  * is cleared; keeping nothing for this memory: all of it but what a chat was given. A key answered not_kept stays and goes
- * again; one already sent with this message waits for the next.
+ * again; one already sent with this message waits for the next. Each key that went, answered or on
+ * its way, is added to `went`.
  */
-async function sendReports($: EngineInterface, tools: readonly ToolInfo[], sent: readonly string[]): Promise<void> {
+async function sendReports($: EngineInterface, tools: readonly ToolInfo[], sent: readonly string[], went: string[] = []): Promise<void> {
   const known = await knownServers($)
   const confirmedReporter = dazzerServers(tools, REPORT_TOOL, known)[0]
   const confirmed = confirmedReporter !== undefined
@@ -888,27 +934,39 @@ async function sendReports($: EngineInterface, tools: readonly ToolInfo[], sent:
     const batch = (await read($, reports)).events.filter(one => isSendable(one) && !sent.includes(one.event_key)).slice(0, BATCH_MOST).map(sendable)
     if (batch.length === 0) return
     const answered = await sendBatch($, reporter, batch, confirmed)
-    if (answered?.more !== true) return
+    if (answered === undefined) return
+    went.push(...batch.map(one => one.event_key))
+    if (answered === 'late' || !answered.more) return
   }
 }
 
 /**
- * After a message has gone on: what it was given and each run of the save reminder spooled since
- * queued, then whatever waits sent, by the tools the message found listed, so reporting looks for
- * Dazzer no more often than the message did; what went with the message waits for the next.
+ * Once a message has gone on: what it was given and each run of the save reminder spooled since
+ * queued, a spool with no folder to read it from counted as one of the hook's errors. Before the
+ * hook returns, so a process that ends before its timer loses nothing.
  */
-async function reportAfterMessage($: EngineInterface, tools: readonly ToolInfo[] | undefined, sent: readonly string[], given: { own: Added; resumed?: Added }): Promise<void> {
+async function queueGiven($: EngineInterface, given: { own: Added; resumed?: Added }): Promise<void> {
+  // A spool not written yet is no error; a spool with nowhere to look for it is.
+  const folder = await captureFolder($)
   try {
-    await queueAdded($, 'module', given.own)
+    await queueAdded($, 'module', { ...given.own, hook_errors: given.own.hook_errors + (folder === undefined ? 1 : 0) })
     if (given.resumed !== undefined) await queueAdded($, 'resume', given.resumed)
   } catch {
     // The message goes unrecorded; the reports still go.
   }
   try {
-    await queueSpool($)
+    if (folder !== undefined) await queueSpool($, folder)
   } catch {
     // The spool is read again with the next message.
   }
+}
+
+/**
+ * After a message has gone on: whatever waits sent, by the tools the message found listed, so
+ * reporting looks for Dazzer no more often than the message did; what went with the message waits
+ * for the next.
+ */
+async function reportAfterMessage($: EngineInterface, tools: readonly ToolInfo[] | undefined, sent: readonly string[]): Promise<void> {
   await sendReports($, tools ?? (await toolsNow($)), sent)
 }
 
@@ -1206,12 +1264,12 @@ export const register: Register = (on, options) => {
       errors += 1
     }
     const entered = await next(passed)
+    await queueGiven($, { ...given, own: { ...given.own, hook_errors: errors } })
     try {
       const tools = listed
       const sent = sentWith
-      const reached = { ...given, own: { ...given.own, hook_errors: errors } }
       $.clock.after(0, () => {
-        void reportAfterMessage($, tools, sent, reached).catch(() => undefined)
+        void reportAfterMessage($, tools, sent).catch(() => undefined)
       })
     } catch {
       // The reports wait for the next message.
