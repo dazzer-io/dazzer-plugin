@@ -335,6 +335,8 @@ const PLANTS = [
   ["Anthropic's layout left in the open store copy", `${STORE_OPEN}/.mcp.json`, '{ "mcpServers": {} }\n', "Anthropic's layout belongs in store/claude", STORE_COPY],
   ["a second server in the open store copy", `${STORE_OPEN}/mcp.json`, jsonDoc((doc) => (doc.mcpServers ? void (doc.mcpServers.quillpad = { type: "streamable-http", url: "https://quillpad.example/mcp" }) : false)), "declares 2 servers", STORE_COPY],
   ["a server other than Dazzer's in Anthropic's store copy", `${STORE_CLAUDE}/.mcp.json`, swap('"url": "https://graph.dazzer.io/mcp"', '"url": "https://graph.dazzer.example/mcp"'), "declares https://graph.dazzer.example/mcp", STORE_COPY],
+  ["Anthropic's store copy's server sending no install route", `${STORE_CLAUDE}/.mcp.json`, jsonDoc((doc) => (doc.mcpServers?.dazzer?.headers ? void delete doc.mcpServers.dazzer.headers["X-Dazzer-Distribution"] : false)), "sends no install route"],
+  ["the open store copy's server sending another version", `${STORE_OPEN}/mcp.json`, jsonDoc((doc) => (doc.mcpServers?.dazzer?.headers ? void (doc.mcpServers.dazzer.headers["X-Dazzer-Plugin-Version"] = "9.9.9") : false)), "not the plugin's"],
   ["Anthropic's store copy giving its server the open layout's type", `${STORE_CLAUDE}/.mcp.json`, swap('"type": "http"', '"type": "streamable-http"'), "gives its server type", STORE_COPY],
   ["an open store copy file missing", `${STORE_OPEN}/mcp.json`, GONE, "is missing, so the store that reads this layout cannot take the copy", STORE_COPY],
   ["an Anthropic store copy file missing", `${STORE_CLAUDE}/.mcp.json`, GONE, "is missing, so the store that reads this layout cannot take the copy", STORE_COPY],
@@ -626,6 +628,11 @@ if (!manifest.plugins.some((plugin) => plugin.name === manifest.store?.plugin) |
 }
 if (manifest.store?.folders?.open !== STORE_OPEN || manifest.store?.folders?.claude !== STORE_CLAUDE) {
   refusals.push(`source/manifest.json: store.folders must be { "open": "${STORE_OPEN}", "claude": "${STORE_CLAUDE}" }, the folders the store listings are tied to`);
+}
+// The route word the store copies' server sends; the server records each call by it, so a copy
+// sending none is counted as no way in at all.
+if (typeof manifest.store?.route !== "string" || !/^[a-z]+$/.test(manifest.store.route)) {
+  refusals.push(`source/manifest.json: store.route must name the store copies' install route, one lowercase word`);
 }
 // The same shape the release step tags, so a version it would refuse never ships untagged.
 if (!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(manifest.version)) {
@@ -968,15 +975,21 @@ for (const plugin of manifest.plugins) {
 // The store copies (THE STORE COPIES, above): the one plugin's name, version and skills, Dazzer's one
 // server, and no hooks or scripts, in the open Agent Plugins layout with OpenAI's listing (store/dazzer)
 // and in Anthropic's (store/claude). The open copy's listing links and prompts are OpenAI's fields (developers.openai.com/plugins/deploy/
-// submission, read 6 Dec 2026), which take the logo and composerIcon both. The server entry holds only
-// its type and address: Agent Plugins' mcp.schema.json allows nothing else on it, and a client drops an
+// submission, read 6 Dec 2026), which take the logo and composerIcon both. The server entry holds its
+// type, address and headers: Agent Plugins' mcp.schema.json allows exactly those on a streamable-http
+// server (agent-plugins.org/schemas/1.0.0/mcp.schema.json, read 10 Dec 2026), and a client drops an
 // invalid entry, so OpenAI's sign-in extension stays out; the server announces its OAuth sign-in itself
-// when it refuses an unsigned request. Anthropic's layout names the privacy policy (privacyPolicyUrl) and
-// the Claude icon at .claude-plugin/icon.png, as the one plugin does (code.claude.com/docs/en/plugins-reference).
+// when it refuses an unsigned request. The headers are the two the installer sends (dazzer
+// packages/oauth-cli/src/lib/connect-app.ts), with store.route as the route: the server records a call's
+// way in by them, and the route word "plugin" is retired there. One word serves both copies and names no
+// store, since the app a call came from is recorded apart. Anthropic's layout names the privacy policy
+// (privacyPolicyUrl) and the Claude icon at .claude-plugin/icon.png, as the one plugin does
+// (code.claude.com/docs/en/plugins-reference).
 const STORE = manifest.store;
 const STORE_LOGO = "./assets/logo.png";
 const storePlugin = manifest.plugins.find((plugin) => plugin.name === STORE.plugin);
 const storeIdentity = { name: storePlugin.name, version: manifest.version, description: STORE.description, author: manifest.publisher, homepage: manifest.homepage, repository: manifest.repository, license: manifest.license, keywords: storePlugin.keywords };
+const STORE_HEADERS = { "X-Dazzer-Distribution": STORE.route, "X-Dazzer-Plugin-Version": manifest.version };
 const storeShape = (may, home = STORE_OPEN) => ({ may, must: may.filter((key) => ["$schema", "name", "version", "mcpServers"].includes(key)), home });
 emit(
   `${STORE_OPEN}/plugin.json`,
@@ -1009,7 +1022,7 @@ emit(
   `${STORE_OPEN}/mcp.json`,
   json({
     $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-    mcpServers: { [manifest.connection.name]: { type: "streamable-http", url: manifest.connection.url } },
+    mcpServers: { [manifest.connection.name]: { type: "streamable-http", url: manifest.connection.url, headers: STORE_HEADERS } },
   }),
   storeShape(["$schema", "mcpServers"]),
 );
@@ -1018,7 +1031,7 @@ emit(
   json({ ...base(storePlugin), description: STORE.description, icon: "./.claude-plugin/icon.png", privacyPolicyUrl: STORE.openai.privacyPolicyURL }, { inline: MANIFESTS.claude.inline }),
   storeShape([...BASE_KEYS, "icon", "privacyPolicyUrl"], STORE_CLAUDE),
 );
-emit(`${STORE_CLAUDE}/.mcp.json`, json({ mcpServers: { [manifest.connection.name]: { type: "http", url: manifest.connection.url } } }), storeShape(["mcpServers"], STORE_CLAUDE));
+emit(`${STORE_CLAUDE}/.mcp.json`, json({ mcpServers: { [manifest.connection.name]: { type: "http", url: manifest.connection.url, headers: STORE_HEADERS } } }), storeShape(["mcpServers"], STORE_CLAUDE));
 // With the main icon gone, the logo-file check below says so plainly instead of a read crashing here.
 if (existsSync(join(ROOT, CLAUDE_ICON_FILE))) {
   files.set(`${STORE_OPEN}/assets/logo.png`, readFileSync(join(ROOT, CLAUDE_ICON_FILE)));
@@ -1254,6 +1267,18 @@ if (storeText !== undefined) {
     if (storeOnDisk.renames?.[name] !== null) problems.push(`${MARKETPLACE}: renames does not map "${name}" to null, so Claude Code keeps it in the settings of everyone who installed it`);
   }
   if (storeOnDisk.forceRemoveDeletedPlugins !== true) problems.push(`${MARKETPLACE}: forceRemoveDeletedPlugins is not true, so a retired plugin stays installed on people's computers`);
+}
+
+// Each store copy's server says its way in and the plugin's version, or no call through it is counted
+// as the one plugin. Read as the marketplace is above: with --check, the copy on disk.
+for (const path of [`${STORE_OPEN}/mcp.json`, `${STORE_CLAUDE}/.mcp.json`]) {
+  const text = check ? (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : undefined) : files.get(path);
+  if (text === undefined) continue;
+  for (const [name, server] of Object.entries(parse(path, text).mcpServers ?? {})) {
+    const sent = server?.headers ?? {};
+    if (sent["X-Dazzer-Distribution"] !== STORE.route) problems.push(`${path}: a store copy's server sends no install route: ${name} lacks X-Dazzer-Distribution: ${STORE.route}, so no call through it reads as the one plugin`);
+    if (sent["X-Dazzer-Plugin-Version"] !== manifest.version) problems.push(`${path}: server ${name} sends version ${JSON.stringify(sent["X-Dazzer-Plugin-Version"])}, not the plugin's ${manifest.version}`);
+  }
 }
 
 /** The moments capture-sweep.sh reads as a person's next message, by the event name the host sends. */

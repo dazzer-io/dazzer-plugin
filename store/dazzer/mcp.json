@@ -3,7 +3,11 @@
   "mcpServers": {
     "dazzer": {
       "type": "streamable-http",
-      "url": "https://graph.dazzer.io/mcp"
+      "url": "https://graph.dazzer.io/mcp",
+      "headers": {
+        "X-Dazzer-Distribution": "directory",
+        "X-Dazzer-Plugin-Version": "1.3.10"
+      }
     }
   }
 }
