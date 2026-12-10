@@ -979,8 +979,8 @@ for (const plugin of manifest.plugins) {
 // type, address and headers: Agent Plugins' mcp.schema.json allows exactly those on a streamable-http
 // server (agent-plugins.org/schemas/1.0.0/mcp.schema.json, read 10 Dec 2026), and a client drops an
 // invalid entry, so OpenAI's sign-in extension stays out; the server announces its OAuth sign-in itself
-// when it refuses an unsigned request. The headers are the two the installer sends (dazzer
-// packages/oauth-cli/src/lib/connect-app.ts), with store.route as the route: the server records a call's
+// when it refuses an unsigned request. The headers are the two the Dazzer installer sends, with
+// store.route as the route: the server records a call's
 // way in by them, and the route word "plugin" is retired there. One word serves both copies and names no
 // store, since the app a call came from is recorded apart. Anthropic's layout names the privacy policy
 // (privacyPolicyUrl) and the Claude icon at .claude-plugin/icon.png, as the one plugin does
