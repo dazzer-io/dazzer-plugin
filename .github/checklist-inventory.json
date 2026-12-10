@@ -10,6 +10,7 @@
   "outside": [
     {"glob": "plugins/dazzer/types/*.d.ts", "reason": "type declarations, never run"},
     {"glob": "scripts/**/*.mjs", "reason": "the repository's own check machinery, run in CI and never installed on a user's machine"},
+    {"glob": "tests/dazzer-plate/sent-to-dazzer.ts", "reason": "the hooks tests' own reader of every event a fake of computer_report receives, imported by the tests and never installed on a user's machine"},
     {"glob": "source/core/**", "reason": "the source copy of Dazzer's core skills, which scripts/generate.mjs mirrors into plugins/dazzer/skills; never run from here"}
   ]
 }
