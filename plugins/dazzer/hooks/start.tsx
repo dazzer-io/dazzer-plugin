@@ -5,16 +5,17 @@
 //
 // AT MOST THREE LINES, each only when Dazzer's answer says something: what changed since the last
 // chat, or, in its place, that the rules could not be read; the person's own versions standing in
-// for Dazzer's; and that the person's own skills are not served. Beside them, the person's own
-// corrections Dazzer handed over, under one heading, each on a line of its own and in its order, and
-// again on the first message after a compaction. Dazzer sizes that list, so the plugin trims and adds
+// for Dazzer's; and either that the person's own skills are kept in Dazzer, to be checked for one
+// that fits a task, or that they are not served. Beside them, the person's own corrections Dazzer
+// handed over, under one heading, each on a line of its own and in its order, and again on the first
+// message after a compaction. Dazzer sizes that list, so the plugin trims and adds
 // nothing, and no word around it asks the AI to do anything. When no Dazzer is found once the
 // first message's wait ends, only a chat where nothing in the tools or the engine's list is or may be
 // Dazzer gets one line saying Dazzer cannot be reached; one where a Dazzer is present but not ready
 // (still connecting, not yet confirmed, or its tools not loaded) gets one line saying Dazzer is not
 // confirmed yet and is asked from the next message, unless it waits for a sign-in, which its own line
-// says. No line tells the AI to read a rule, a method or a skill from Dazzer: the core's skills ride
-// in the plugin (docs/decisions/0005).
+// says. No line tells the AI to read a rule, a method or one of the core's skills from Dazzer: the
+// core's skills ride in the plugin (docs/decisions/0005); only the person's own skills are kept there.
 //
 // Every sentence here is written in source/words.json too; scripts/generate.mjs refuses this file
 // when one differs.
@@ -36,6 +37,8 @@ export const START_UNCONFIRMED =
 const START_CHANGED = '[Dazzer] Changed since your last chat: ${names}.'
 /** The person's own versions standing in for Dazzer's: source/words.json's startShadowing. */
 const START_SHADOWING = "[Dazzer] Your own version stands in for Dazzer's here; use yours: ${names}."
+/** The person's own skills served: source/words.json's startServed. */
+const START_SERVED = '[Dazzer] Your own skills are kept in Dazzer. When a task comes up, check Dazzer for one that fits and follow it.'
 /** The person's own skills not served: source/words.json's startNotServed. */
 const START_NOT_SERVED = '[Dazzer] Your own skills are not served in this chat.'
 /** The rules could not be read: source/words.json's startCouldNotCheck. */
@@ -79,7 +82,8 @@ export function startLines(blocks: readonly string[]): string[] {
   else if (changed.length > 0) lines.push(named(START_CHANGED, changed))
   const shadowing = keysOf(doc.own_shadowing_core)
   if (shadowing.length > 0) lines.push(named(START_SHADOWING, shadowing))
-  if (doc.own_served === false) lines.push(START_NOT_SERVED)
+  if (doc.own_served === true) lines.push(START_SERVED)
+  else if (doc.own_served === false) lines.push(START_NOT_SERVED)
   return lines
 }
 
