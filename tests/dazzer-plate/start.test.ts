@@ -17,7 +17,7 @@
 // The world beneath the module is stood up by hand, as in report.test.ts: the chat's tools, the
 // session, the plugin's own files, the store, and what Dazzer answers. Every name and id is made up.
 
-import { describe, expect, mock, test } from 'claude-code/testing'
+import { describe, expect, mock } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
@@ -25,6 +25,7 @@ import { toolsPrintOf } from '../hooks/recall'
 import { CORE_CARRIED } from '../hooks/core-carried'
 import { correctionLines } from '../hooks/start'
 import type { ReportEvent } from '../hooks/report'
+import { received, test } from './sent-to-dazzer'
 import words from './words'
 
 declare function setTimeout(run: () => void, ms: number): unknown
@@ -92,6 +93,7 @@ function world(on: On, reply: Record<string, unknown> = {}, tools: ToolInfo[] = 
     return { value: undefined }
   })
   on('mcp.call', async ($, e) => {
+    if (e.tool === 'computer_report') received(e.args.events as unknown[])
     w.calls.push({ server: e.server, tool: e.tool, args: e.args })
     if (e.tool !== 'computer_report') return { value: { content: [{ type: 'text', text: RECALLED }], isError: false } }
     // A Dazzer that has not answered by the time the message's wait ends.

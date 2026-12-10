@@ -94,7 +94,8 @@ export type Verdict = Keyed & {
   verdict: 'stopped' | 'asked' | 'let_through_with_yes' | 'noted'
   act_fingerprint: string
   tool_label: string
-  act_class: string
+  /** The classes Dazzer keeps a verdict on; the guard judges local and public-web acts too, and reports none. */
+  act_class: 'send' | 'read_other_tool' | 'could_matter' | 'program'
   act_ran: boolean
   why?: string
   answer?: 'yes' | 'no' | 'unclear'
