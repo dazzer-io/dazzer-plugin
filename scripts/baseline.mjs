@@ -7,6 +7,11 @@
  *   node scripts/baseline.mjs                    every check and every test
  *   SHELL_UNDER_TEST=bash node scripts/baseline.mjs --shell-suites
  *                                                the shell suites only, under a second shell
+ *   DAZZER_SENT_EVENTS=<file> node scripts/baseline.mjs
+ *                                                also appends to that file every event the hooks tests'
+ *                                                fakes of computer_report received, one JSON line each,
+ *                                                and prints "sent events recorded: <n>", for Dazzer's
+ *                                                own parser to read
  *   node scripts/baseline.mjs --reports <folder>   also writes, into that emptied folder, JUnit XML
  *                                                for every test gate it runs, so a check can read which
  *                                                test files ran (a mod test file with no test that passed
@@ -36,7 +41,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,6 +52,9 @@ const RUN_DIRECTLY = Boolean(process.argv[1]) && existsSync(process.argv[1]) && 
 const TESTS = join(ROOT, "tests");
 const CHECK = (name) => ({ cmd: "node", args: [`scripts/checks/${name}.mjs`] });
 const SHELL_ONLY = process.argv.includes("--shell-suites");
+/** Where the events the hooks tests sent are appended, when asked; tests/dazzer-plate/sent-to-dazzer.ts prints each behind MARK. */
+const SENT_EVENTS = process.env.DAZZER_SENT_EVENTS ? resolve(process.env.DAZZER_SENT_EVENTS) : null;
+const SENT_MARK = /^dazzer-sent-event (.*)$/gm;
 /** Room for a long test log, so an overflow is reported as one rather than as a failed start. */
 const MAX_OUTPUT = 64 * 1024 * 1024;
 
@@ -263,6 +271,10 @@ function runMod(suite) {
     // The test runner loads only code and gives a test no file system, so the words the README is
     // written from reach the tests as a module: the module's suite holds its sends to them.
     writeFileSync(join(copy, "tests", "words.ts"), `export default ${readFileSync(join(ROOT, "source", "words.json"), "utf8").trim()}\n`);
+    // So, too, what Dazzer keeps, which the fakes of computer_report read every event against, and
+    // whether this run records what they received.
+    writeFileSync(join(copy, "tests", "report-shapes.ts"), `export default ${readFileSync(join(ROOT, "source", "report-shapes.json"), "utf8").trim()}\n`);
+    writeFileSync(join(copy, "tests", "sent-events.ts"), `export default ${SENT_EVENTS !== null}\n`);
     const { cmd, args } = claudeCode();
     // The runner is a whole Claude Code: kept from updating itself or reporting home mid-test.
     const env = { ...process.env, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" };
@@ -278,6 +290,7 @@ function runMod(suite) {
 
 if (RUN_DIRECTLY) {
   const failed = [];
+  let recorded = 0;
   for (const gate of [...(SHELL_ONLY ? [] : GATES), ...testGates()]) {
     let run;
     if (gate.missing) {
@@ -288,6 +301,11 @@ if (RUN_DIRECTLY) {
       run = { status: 1, stdout: "", stderr: gate.broken.join("\n") };
     } else if (gate.mod) {
       run = runMod(gate.mod);
+      if (SENT_EVENTS !== null) {
+        const events = [...`${run.stdout ?? ""}\n${run.stderr ?? ""}`.matchAll(SENT_MARK)].map((line) => line[1]);
+        if (events.length > 0) appendFileSync(SENT_EVENTS, `${events.join("\n")}\n`);
+        recorded += events.length;
+      }
     } else {
       run = spawnSync(gate.cmd, gate.args, { cwd: ROOT, encoding: "utf8", env: { ...process.env, DAZZER_REPO_ROOT: ROOT }, maxBuffer: MAX_OUTPUT });
     }
@@ -313,10 +331,11 @@ if (RUN_DIRECTLY) {
     }
     failed.push(gate.id);
     process.stdout.write(`FAIL ${gate.id.padEnd(20)} ${gate.name}\n`);
-    const body = `${run.stdout ?? ""}${run.stderr ?? ""}`.trimEnd();
+    const body = `${run.stdout ?? ""}${run.stderr ?? ""}`.replace(/^dazzer-sent-event .*\n?/gm, "").trimEnd();
     if (body) process.stdout.write(`${body.replace(/^/gm, "     ")}\n`);
   }
 
+  if (SENT_EVENTS !== null && !SHELL_ONLY) process.stdout.write(`sent events recorded: ${recorded}\n`);
   if (failed.length > 0) {
     process.stdout.write(`\n${failed.length} failed: ${failed.join(", ")}\n`);
     process.exit(1);

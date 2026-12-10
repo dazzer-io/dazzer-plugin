@@ -16,7 +16,7 @@
 // body opened and each run of the save reminder queue a chat_added of their own; the tests of the
 // other kinds read past it (`reported`), and its own describe reads it (`added`).
 
-import { describe, expect, mock, test } from 'claude-code/testing'
+import { describe, expect, mock } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
@@ -24,6 +24,7 @@ import { folderDigestOf, provenanceOf, QUEUE_MOST, withQueued } from '../hooks/r
 import type { Queue, ReportEvent } from '../hooks/report'
 import { CORE_CARRIED } from '../hooks/core-carried'
 import { coreParts } from '../hooks/start'
+import { received, refusalOf, SENT, test } from './sent-to-dazzer'
 import words from './words'
 
 declare function setTimeout(run: () => void, ms: number): unknown
@@ -40,6 +41,11 @@ const PARTS = 'open report: the load names other parts than the plugin and the c
  * coreParts(): none while the plugin carries no core. */
 const CARRIED = CORE_CARRIED as unknown as { version: number }
 const CORE_PART = CARRIED.version > 0 ? [{ name: 'core', version: String(CARRIED.version) }] : []
+/** What the proof says when a core skill's version goes in a shape Dazzer's A_VERSION refuses. */
+const CARRIED_TEXT = "carried version: a core skill's version was sent as text, which Dazzer refuses"
+/** A core skill the plugin carries, read from the generated record, whose key is its folder's name
+ * under skills/; none while the plugin carries no core. */
+const CORE_KEY = (CORE_CARRIED as unknown as { ways: readonly { key: string }[] }).ways[0]?.key
 
 const NO_PLATE: PluginOptions = { startup_hold_seconds: 0, plate: 'off' }
 const SKILL = 'using-dazzer'
@@ -79,6 +85,8 @@ type Setting = {
   data?: string
   /** The chat's folder and the files in it the module may look for; no look can be made when not given. */
   files?: Map<string, string>
+  /** The folders under the plugin's skills/; using-dazzer and keeping-your-place when not given. */
+  skills?: string[]
 }
 type World = { calls: Call[]; clock: MockClock; tools: ToolInfo[]; finishCall: () => void; files: Map<string, string> }
 
@@ -113,7 +121,7 @@ function world(on: On, setting: Setting = {}): World {
   })
   on('fs.list', ($, e) =>
     e.path.endsWith('/skills')
-      ? { value: [SKILL, 'keeping-your-place'].map(name => ({ name, kind: 'dir', size: 0, mtimeMs: 0, isLink: false })) }
+      ? { value: (setting.skills ?? [SKILL, 'keeping-your-place']).map(name => ({ name, kind: 'dir', size: 0, mtimeMs: 0, isLink: false })) }
       : { deny: `no folder ${e.path}` },
   )
   const store = setting.store ?? new Map<string, unknown>()
@@ -124,6 +132,7 @@ function world(on: On, setting: Setting = {}): World {
     return { value: undefined }
   })
   on('mcp.call', async ($, e) => {
+    if (e.tool === 'computer_report') received(e.args.events as unknown[])
     w.calls.push({ server: e.server, tool: e.tool, args: e.args })
     const recall = e.tool === 'recall' ? (setting.recall?.((recalls += 1)) ?? 'answers') : 'answers'
     if (recall === 'refused') return { deny: 'MCP server not connected' }
@@ -262,6 +271,24 @@ describe('what a chat loaded', () => {
     })
     expect((load as { install_hash?: string }).install_hash, `${WRONG}: the computer is not named by a hash`).toMatch(/^[0-9a-f]{64}$/)
     expect(await waiting($, w), `${WRONG}: what Dazzer kept still waits`).toEqual([])
+  })
+
+  test("a core skill's version goes as a positive whole number, in the load and in its open", { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { skills: [SKILL, ...(CORE_KEY === undefined ? [] : [CORE_KEY])] })
+    await send($, 'Hello')
+    await settle(w)
+    const load = reported(w).find(one => one.kind === 'chat_loaded') as { skills_carried?: { name: string; version?: unknown }[] } | undefined
+    expect(load, NOT_QUEUED).toBeDefined()
+    // With no core carried there is no core skill to name, so no skill carries a version at all.
+    if (CORE_KEY === undefined) {
+      expect(load!.skills_carried?.filter(one => 'version' in one), `${WRONG}: a version for a skill no core carries`).toEqual([])
+      return
+    }
+    await expand($, CORE_KEY)
+    const open = (opensIn(await waiting($, w)) as { skill?: string; version?: unknown }[]).find(one => one.skill === CORE_KEY)
+    expect(open, `${NOT_QUEUED}: ${CORE_KEY}`).toBeDefined()
+    const versions = [load!.skills_carried?.find(one => one.name === CORE_KEY)?.version, open!.version]
+    for (const version of versions) expect(typeof version === 'number' && Number.isInteger(version) && version > 0, `${CARRIED_TEXT}: ${JSON.stringify(version)}`).toBe(true)
   })
 
   test('a plugin no installed copy is, as with --plugin-dir, says where it came from is not known', { options: NO_PLATE }, async ($, on) => {
@@ -525,5 +552,37 @@ describe("a skill folder's digest", () => {
   test("is Dazzer's, byte for byte, in any order", async () => {
     expect(await folderDigestOf(MANIFEST), `${WRONG}: the folder digest is not Dazzer's`).toBe(PINNED)
     expect(await folderDigestOf([...MANIFEST].reverse()), `${WRONG}: the folder digest depends on the files' order`).toBe(PINNED)
+  })
+})
+
+describe("the copy of Dazzer's shapes, read as Dazzer reads an event", () => {
+  /** What this describe says when the reader keeps or refuses an event other than Dazzer would. */
+  const READS = `${SENT}: the copy's reader reads an event other than Dazzer does`
+  const CHAT = '7f3a'.repeat(16)
+  const loaded = { kind: 'chat_loaded', event_key: 'event-1', session_hash: CHAT, plugin_provenance: 'installed', update_path: 'none', parts: [{ name: 'plugin:dazzer', version: '1.1.1' }], skills_carried: [{ name: 'dazzer-remember', version: 2 }] }
+  const own = { kind: 'skill_opened', event_key: 'event-2', session_hash: CHAT, skill: 'weekly-plan', source: 'own', way_key: 'way-weekly-plan', route: 'typed' }
+  const verdict = { kind: 'verdict', event_key: 'event-3', session_hash: CHAT, guardrail: 'core.no_send_without_yes', strength: 'ask', verdict: 'let_through_with_yes', act_fingerprint: 'a1'.repeat(32), tool_label: 'mcp__mail__send_email', act_class: 'send', act_ran: true, occurred_at: '2026-12-05T09:00:00.000Z' }
+  const notice = { kind: 'notice_shown', event_key: 'event-4', session_hash: CHAT, notice: 'dazzer_unreachable' }
+
+  test('keeps an event in its shape, and names the kind and the field of one it refuses', () => {
+    for (const one of [loaded, own, verdict, notice]) expect(refusalOf(one), `${READS}: ${one.kind}`).toBeUndefined()
+    const asText = { ...loaded, skills_carried: [{ name: 'dazzer-remember', version: 2 }, { name: 'dazzer-start', version: '1' }] }
+    expect(refusalOf(asText), READS).toBe('chat_loaded.skills_carried.1.version: "1" is not integer')
+    expect(refusalOf({ ...verdict, act_class: 'public_web' }), READS).toBe('verdict.act_class: "public_web" is not one of send, read_other_tool, could_matter, program')
+  })
+
+  test('reads the rules beside the fields: an if and then, and a dependentRequired', () => {
+    expect(refusalOf({ ...own, version: 3 }), `${READS}: an open of a person's own way with a version`).toBe('skill_opened.version: is not kept at all')
+    const { way_key: _gone, ...unnamed } = own
+    expect(refusalOf(unnamed), `${READS}: an open of a person's own way with no way_key`).toBe('skill_opened.way_key: is required and missing')
+    expect(refusalOf({ ...own, source: 'plugin', version: 3 }), `${READS}: the rule held an open that is not a person's own`).toBeUndefined()
+    expect(refusalOf({ ...verdict, answer_language: 'en' }), READS).toBe('verdict.answer_language: is sent without answer')
+    expect(refusalOf({ ...verdict, answer: 'yes', answer_language: 'en' }), READS).toBeUndefined()
+  })
+
+  test('refuses rather than passes a keyword it cannot read, or a kind the copy does not name', () => {
+    const unread = { notice_shown: { type: 'object', properties: { notice: { type: 'string', enum: ['dazzer_unreachable'] } }, minProperties: 1 } }
+    expect(refusalOf(notice, unread), READS).toBe('notice_shown: refused unread, since notice_shown has the keyword minProperties, which this reader cannot read')
+    expect(refusalOf({ ...notice, kind: 'allowance_given' }), READS).toBe(`"allowance_given": is no kind the copy of Dazzer's shapes names`)
   })
 })

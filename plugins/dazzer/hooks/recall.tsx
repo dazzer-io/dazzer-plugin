@@ -986,8 +986,12 @@ async function placeNow($: EngineInterface): Promise<Place> {
   return { ...bare, home: realHome === 'unresolved' ? home : realHome, pluginRoot: root === 'unresolved' ? $.plugin.root : root, pluginPath: $.plugin.root }
 }
 
-/** Queues a verdict on one act. */
+/**
+ * Queues a verdict on one act, of a class Dazzer keeps a verdict on: an act that stays on the
+ * computer or reads the public web is held as before, and reported to no one.
+ */
 async function queueVerdict($: EngineInterface, act: Waiting, strength: 'note' | 'ask' | 'stop', verdict: 'stopped' | 'asked' | 'let_through_with_yes' | 'noted', said?: { answer: 'yes' | 'no' | 'unclear'; language?: string }): Promise<void> {
+  if (act.kind !== 'send' && act.kind !== 'read_other_tool' && act.kind !== 'could_matter') return
   await queueReport($, {
     kind: 'verdict',
     guardrail: act.rule,

@@ -50,7 +50,7 @@ export type ChatLoaded = Keyed & {
   install_hash?: string
   parts: { name: string; version: string }[]
   /** Each skill the plugin carries; a core skill with its version and manifest digest. */
-  skills_carried: { name: string; version?: string; manifest_digest?: string }[]
+  skills_carried: { name: string; version?: number; manifest_digest?: string }[]
   old_folder?: OldFolder
 }
 
@@ -60,7 +60,7 @@ export type ChatLoaded = Keyed & {
  * this chat's connection.
  */
 export type SkillOpened = Keyed & { kind: 'skill_opened'; skill: string; route: Route } & (
-    | { plugin: 'dazzer'; version?: string; manifest_digest?: string }
+    | { plugin: 'dazzer'; version?: number; manifest_digest?: string }
     | { source: 'own'; way_key: string }
   )
 
@@ -94,7 +94,8 @@ export type Verdict = Keyed & {
   verdict: 'stopped' | 'asked' | 'let_through_with_yes' | 'noted'
   act_fingerprint: string
   tool_label: string
-  act_class: string
+  /** The classes Dazzer keeps a verdict on; the guard judges local and public-web acts too, and reports none. */
+  act_class: 'send' | 'read_other_tool' | 'could_matter' | 'program'
   act_ran: boolean
   why?: string
   answer?: 'yes' | 'no' | 'unclear'

@@ -12,13 +12,14 @@
 // in act-kind.test.ts; sad flow 8 (at most 200 waiting) and sad flow 10 for a chat's load are in
 // report.test.ts. Every name, address and id here is made up.
 
-import { describe, expect, mock, test } from 'claude-code/testing'
+import { describe, expect, mock } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 import { judgeAct } from '../hooks/guard'
 import { MATCHER_KINDS, ruleApplies } from '../hooks/rule-applies'
 import type { ReportEvent } from '../hooks/report'
+import { received, SENT, test } from './sent-to-dazzer'
 import words from './words'
 
 declare function setTimeout(run: () => void, ms: number): unknown
@@ -109,6 +110,7 @@ function world(on: On, given: Setting = {}): World {
     if (e.tool !== 'computer_report') return { value: { content: [{ type: 'text', text: 'Recorded: nothing new.' }], isError: false } }
     if (w.setting.unreachable) return { deny: 'Dazzer cannot be reached' }
     const events = e.args.events as ReportEvent[]
+    received(events)
     w.reports.push(events)
     const core = w.setting.core ?? 'on'
     const reply = {
@@ -390,13 +392,14 @@ describe('the rules are data', () => {
     expect(sent(w).find(one => one.kind === 'check_could_not_run'), WRONG).toMatchObject({ guardrail: LATE.key, why: 'matcher_unknown' })
   })
 
+  // Dazzer keeps no verdict on a public-web act, so the read is noted to no one: it runs, unreported.
   test('the public web is at most noted, and runs', { options: NO_PLATE }, async ($, on) => {
     const WEB = { key: 'person.web', matcher: { acts: ['public_web'] }, strength: 'stop' }
     const w = world(on, { rules: [...CORE_RULES, WEB] })
     await opened($, w)
     expect(await call($, w, 'WebSearch', { query: 'weather' }), WRONG).toBeUndefined()
     await flush($, w)
-    expect(verdicts(w)[0], WRONG).toMatchObject({ guardrail: WEB.key, strength: 'note', verdict: 'noted', act_class: 'public_web', act_ran: true })
+    expect(verdicts(w), `${SENT}: a verdict on a public-web act`).toEqual([])
   })
 
   test('the evaluator: each kind, three-valued all_of and any_of, and a name in any script or escaping', () => {

@@ -15,12 +15,13 @@
 // core this plugin carries is empty on this branch, so a core skill's version is read through
 // servedOf with a made-up core. Every name, address and id here is made up.
 
-import { describe, expect, mock, test } from 'claude-code/testing'
+import { describe, expect, mock } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 import { launchRunOf, ranOf, servedOf } from '../hooks/launch'
 import type { ReportEvent } from '../hooks/report'
+import { received, test } from './sent-to-dazzer'
 import words from './words'
 
 declare function setTimeout(run: () => void, ms: number): unknown
@@ -101,6 +102,7 @@ function world(on: On, given: Setting = {}): World {
   on('mcp.call', ($, e) => {
     if (e.tool !== 'computer_report') return { value: { content: [{ type: 'text', text: 'Recorded: nothing new.' }], isError: false } }
     const events = e.args.events as ReportEvent[]
+    received(events)
     w.reports.push(events)
     const reply = {
       results: events.map(one => ({ event_key: one.event_key, outcome: 'kept' })),

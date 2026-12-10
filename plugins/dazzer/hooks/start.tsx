@@ -133,7 +133,7 @@ export function ownWayOf(ways: readonly OwnWay[], skill: string): OwnWay | undef
 }
 
 /** One of Dazzer's core skills as the generated record names it. */
-type CarriedWay = { key: string; version: string | number; manifest_digest: string }
+type CarriedWay = { key: string; version: number; manifest_digest: string }
 const CARRIED = CORE_CARRIED as unknown as { version: number; ways: readonly CarriedWay[] }
 
 /** The core this plugin carries, as a part of the chat's load; none while it carries no core. */
@@ -141,8 +141,11 @@ export function coreParts(): { name: string; version: string }[] {
   return CARRIED.version > 0 ? [{ name: 'core', version: String(CARRIED.version) }] : []
 }
 
-/** A core skill's version and manifest digest, from the generated record; nothing for any other skill. */
-export function carriedOf(skill: string): { version: string; manifest_digest: string } | Record<string, never> {
+/**
+ * A core skill's version and manifest digest, from the generated record; nothing for any other skill.
+ * The version stays the record's whole number: Dazzer's A_VERSION refuses text, and the whole event with it.
+ */
+export function carriedOf(skill: string): { version: number; manifest_digest: string } | Record<string, never> {
   const way = CARRIED.ways.find(one => one.key === skill)
-  return way === undefined ? {} : { version: String(way.version), manifest_digest: way.manifest_digest }
+  return way === undefined ? {} : { version: way.version, manifest_digest: way.manifest_digest }
 }
