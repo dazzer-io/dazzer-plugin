@@ -33,6 +33,8 @@ declare function setTimeout(run: () => void, ms: number): unknown
 const NO_LOAD = 'start: the first message carried no load report'
 /** What the rest of this file says when a line or a report is wrong. */
 const WRONG = 'start: what the first message says differs from what Dazzer answered'
+/** What the proof says when Dazzer answers that the person's own skills are served and the first message does not say where they are. */
+const SERVED = 'own skills line: a chat whose own skills are served was not told to look in Dazzer'
 /** What the proof says when the load names other parts than the plugin and the core it carries. */
 const PARTS = 'start: the load names other parts than the plugin and the core it carries'
 /** The core part a chat's load names, read from the generated record itself rather than from start's
@@ -190,9 +192,14 @@ describe("the lines from Dazzer's answer", () => {
     ])
   })
 
+  test('own skills served: one line saying they are kept in Dazzer, and none saying they are not served', { options: NO_PLATE }, async ($, on) => {
+    const lines = await linesFor($, on, { core: { on: 'on' }, changed_since_last_chat: [], own_shadowing_core: [], own_served: true })
+    expect(lines, `${SERVED}: ${JSON.stringify(lines)}`).toEqual([W.startServed])
+  })
+
   test('rules that could not be read take the place of the changes, never beside them', { options: NO_PLATE }, async ($, on) => {
     const lines = await linesFor($, on, { core: { on: 'could_not_check' }, changed_since_last_chat: [{ key: 'weekly-review', from: '3', to: '4' }], own_served: true })
-    expect(lines, WRONG).toEqual([W.startCouldNotCheck])
+    expect(lines, WRONG).toEqual([W.startCouldNotCheck, W.startServed])
   })
 
   test('with no rules read, the line says they are not checked and promises no ask', () => {
@@ -214,7 +221,7 @@ describe("the lines from Dazzer's answer", () => {
     expect(promised.length === 0 && unread.some(sentence => /checks nothing/.test(sentence)), `plugin words: the README promises a yes before calls while no rules are read: ${JSON.stringify(promised)}`).toBe(true)
   })
 
-  test('own skills served, or not known to be, and empty lists say nothing', { options: NO_PLATE }, async ($, on) => {
+  test('own skills not known to be served, and empty lists, say nothing', { options: NO_PLATE }, async ($, on) => {
     const lines = await linesFor($, on, { core: { on: 'on' }, changed_since_last_chat: [], own_shadowing_core: [], own_served: 'could_not_check' })
     expect(lines, WRONG).toEqual([])
   })
