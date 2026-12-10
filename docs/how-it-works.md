@@ -311,7 +311,10 @@ recognise. So each tool reads its own file, with the same words:
   ([A chat an agent starts](#a-chat-an-agent-starts)). What a chat loaded
   goes with its first message, beside the question to recall and waiting no longer than it, so the
   lines from Dazzer's answer reach your AI with that message; every other report goes from a timer
-  once a message has gone on, so it never holds the chat. A chat's report says the plugin's
+  once a message has gone on, so it never holds the chat. What a message was given is queued before
+  the plugin's step for that message ends, and whatever still waits from earlier messages also goes
+  with your next message, beside its question to recall and waiting no longer than it, so a report
+  whose timer never ran is not lost. A chat's report says the plugin's
   version, the version of Dazzer's core it carries, whether it was installed or loaded from a folder (`unknown` when Claude Code's own record
   of installed plugins does not name the folder it runs from), how it reached that version (the
   first chat here, the same version, Claude Code's own refresh, after `/plugin` or
@@ -334,7 +337,9 @@ recognise. So each tool reads its own file, with the same words:
   steps failed, how many waiting reports were let go since the last such report, the plugin's
   version and, once the plugin carries Dazzer's core, its version. The prompt to save leaves its
   counts on your computer (see [What is stored on your machine](#what-is-stored-on-your-machine))
-  and the module reads them with your next message, since no hook calls a server. Dazzer keeps
+  and the module reads them with your next message, since no hook calls a server; when it can find
+  neither the folder Claude Code gives the plugin nor your home folder, it counts that as one of the
+  hook's failed steps for that message. Dazzer keeps
   these whatever your memory uses. A chat is named only by a
   hash of its id, and your computer only by a hash of a random key the plugin made there. No words
   of a chat cross. Reports wait in the chat, at most 200, the oldest let go past that and counted;
@@ -381,8 +386,9 @@ In it:
 - **One spool per chat** (`<chat id>.added`), written when the prompt to save runs with your next
   message and either prompts or fails: one line per run with three whole numbers, the characters
   and lines it added and how many of its steps failed, never what was said. In Claude Code the
-  plugin's module reads it with your next message, from the folder Claude Code gives the plugin,
-  and reports each line once as `chat_added`; it keeps the file, and like the counter files it is
+  plugin's module reads it with your next message, from the folder Claude Code gives the plugin or,
+  when it gives none, from `~/.dazzer/capture/`, where the prompt to save then writes it, and
+  reports each line once as `chat_added`; it keeps the file, and like the counter files it is
   deleted once untouched for 30 days.
 - **A one-time note per chat** in Cursor and Antigravity, deleted by the next reply.
 
