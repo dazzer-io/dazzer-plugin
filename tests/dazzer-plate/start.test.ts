@@ -35,6 +35,8 @@ const NO_LOAD = 'start: the first message carried no load report'
 const WRONG = 'start: what the first message says differs from what Dazzer answered'
 /** What the proof says when Dazzer answers that the person's own skills are served and the first message does not say where they are. */
 const SERVED = 'own skills line: a chat whose own skills are served was not told to look in Dazzer'
+/** What the proof says when the start lines of an answer that missed the first message never reach a later one, or reach two. */
+const LATE_START = 'late start lines: a chat whose first answer came late was never given its start lines'
 /** What the proof says when the load names other parts than the plugin and the core it carries. */
 const PARTS = 'start: the load names other parts than the plugin and the core it carries'
 /** The core part a chat's load names, read from the generated record itself rather than from start's
@@ -153,7 +155,7 @@ describe("the first message carries the chat's load", () => {
   })
 
   test('a Dazzer that has not answered the load when the wait ends: the message goes on, and the load goes with the next', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { core: { on: 'on' }, rules: [], own_served: false })
+    const w = world(on, { core: { on: 'on' }, rules: [], changed_since_last_chat: [{ key: 'weekly-review', from: '3', to: '4' }], own_served: true })
     w.held = new Promise<void>(resolve => {
       w.release = resolve
     })
@@ -168,6 +170,13 @@ describe("the first message carries the chat's load", () => {
     await send($, 'And then?')
     await settle(w)
     expect(reported(w).slice(before).map(one => one.kind), `${WRONG}: the load was let go`).toEqual(['chat_loaded', 'chat_added'])
+    // The load's answer came once 'And then?' had gone on, so the message after carries its start
+    // lines, in the order the first message would have, and the one after that does not.
+    for (const text of ['Now?', 'Again?']) {
+      await send($, text)
+      await settle(w)
+    }
+    expect(w.contexts.slice(2), `${LATE_START}: ${JSON.stringify(w.contexts)}`).toEqual([[RECALLED, named(W.startChanged!, 'weekly-review'), W.startServed], [RECALLED]])
   })
 })
 

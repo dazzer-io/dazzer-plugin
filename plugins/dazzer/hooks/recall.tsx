@@ -38,8 +38,8 @@
 // that message: what changed since the last chat, or that the rules could not be read, the person's
 // own versions standing in for Dazzer's, their own skills not served, and their own corrections
 // Dazzer handed over when the same answer says the memory is on the core. An answer that misses the
-// first message brings them with the next message that finds Dazzer, once, and they come again with
-// the first message after a compaction that finds Dazzer.
+// first message brings them with the next message that finds Dazzer, once, and the corrections alone
+// come again with the first message after a compaction that finds Dazzer.
 // A server offering recall that may be Dazzer, listed but not yet confirmed when the wait ends, gets
 // one line saying Dazzer is not confirmed yet and is asked from the next message. Only with no such server does it get one line
 // saying Dazzer cannot be reached, in place of the line asking the AI to call recall, and that
@@ -476,6 +476,14 @@ async function beside(
   const query = RECALL_HOOK.replace('${prompt}', () => text)
   const recalled = addedBy(await askDazzer($, server, 'recall', { query, view: 'answer', limit: 10, reply_as: 'hook' }), [RECALL_LINE])
   const start = await starting
+  // The start lines of the answer to the load go once, with the first message after it has come,
+  // which a late answer makes a later one; unlike the corrections, a compaction never brings them back.
+  let started: string[] = []
+  const kept = await read($, startKept)
+  if (kept !== null && !(await read($, startShown))) {
+    started = kept
+    await update($, startShown, () => true)
+  }
   // The person's corrections go once, with the first message whose answer to the load has come,
   // which a late answer makes a later one, and again after a compaction, which drops them.
   let handed: string[] = []
@@ -483,7 +491,7 @@ async function beside(
     handed = correctionLines(await read($, corrections))
     if (handed.length > 0) await update($, correctionsShown, () => true)
   }
-  const own = { ...recalled, lines: [...recalled.lines, ...start.lines, ...handed] }
+  const own = { ...recalled, lines: [...recalled.lines, ...start.lines, ...started, ...handed] }
   return { added: [...(resumed?.lines ?? []), ...own.lines], pickedUp: true, tools, sent: start.sent, own, ...(resumed === undefined ? {} : { resumed }) }
 }
 
@@ -515,9 +523,9 @@ async function startOfChat(
     const reporter = dazzerServers(tools, REPORT_TOOL, await knownServers($))[0]
     const load = (await read($, reports)).events.filter(one => one.kind === 'chat_loaded')
     if (reporter === undefined || load.length === 0) return { lines: [], sent: [] }
-    const answered = await sendBatch($, reporter, load)
-    // The corrections the same answer handed over are kept by sendBatch, and beside adds them.
-    return { lines: answered === undefined ? [] : startLines(answered.blocks), sent: load.map(one => one.event_key) }
+    // The start lines and corrections of its answer are kept by sendBatch, and beside adds them.
+    await sendBatch($, reporter, load)
+    return { lines: [], sent: load.map(one => one.event_key) }
   } catch {
     return { lines: [], sent: [] }
   }
@@ -542,6 +550,10 @@ const programs = atom({ plugin: 'dazzer', key: 'programs' } as const, [] as Prog
 const corrections = atom({ plugin: 'dazzer', key: 'corrections' } as const, [] as Correction[])
 /** Whether the corrections have gone with a message in this chat; a compaction brings them again whatever this says. */
 const correctionsShown = atom({ plugin: 'dazzer', key: 'correctionsShown' } as const, false as boolean)
+/** The start lines from Dazzer's answer to this chat's load; null until an answer to it has come. */
+const startKept = atom({ plugin: 'dazzer', key: 'startKept' } as const, null as string[] | null)
+/** Whether the start lines have gone with a message in this chat, so they never go twice. */
+const startShown = atom({ plugin: 'dazzer', key: 'startShown' } as const, false as boolean)
 /** How many lines of this chat's save-reminder spool are queued: the module cannot remove a file, so it counts what it read. */
 const spoolRead = atom({ plugin: 'dazzer', key: 'spoolRead' } as const, 0)
 
@@ -820,7 +832,7 @@ async function sendBatch($: EngineInterface, reporter: string, batch: ReportEven
   return { blocks, more: !answer.notRecorded && answer.done.size > 0 }
 }
 
-/** Keeps what Dazzer's answer says for the chat: whether the memory is on the core, its live rules, the programs served, the person's own skills and their corrections. */
+/** Keeps what Dazzer's answer says for the chat: whether the memory is on the core, its live rules, the programs served, the person's own skills, their corrections and, from an answer to its load, its start lines. */
 async function keepRules($: EngineInterface, blocks: string[], loaded: boolean): Promise<void> {
   // The reply to a chat's load says whether the memory is on the core and its live rules; a
   // Dazzer that answers a load and says nothing of a core predates it, and holds nothing here.
@@ -835,6 +847,7 @@ async function keepRules($: EngineInterface, blocks: string[], loaded: boolean):
   // never brings them back.
   const handed = core?.on === 'on' ? correctionsOf(blocks) : undefined
   if (handed !== undefined || loaded || (core !== undefined && core.on !== 'on')) await update($, corrections, (): Correction[] => handed ?? [])
+  if (loaded) await update($, startKept, () => startLines(blocks))
 }
 
 /**
