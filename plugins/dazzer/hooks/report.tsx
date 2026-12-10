@@ -50,7 +50,7 @@ export type ChatLoaded = Keyed & {
   install_hash?: string
   parts: { name: string; version: string }[]
   /** Each skill the plugin carries; a core skill with its version and manifest digest. */
-  skills_carried: { name: string; version?: string; manifest_digest?: string }[]
+  skills_carried: { name: string; version?: number; manifest_digest?: string }[]
   old_folder?: OldFolder
 }
 
@@ -60,7 +60,7 @@ export type ChatLoaded = Keyed & {
  * this chat's connection.
  */
 export type SkillOpened = Keyed & { kind: 'skill_opened'; skill: string; route: Route } & (
-    | { plugin: 'dazzer'; version?: string; manifest_digest?: string }
+    | { plugin: 'dazzer'; version?: number; manifest_digest?: string }
     | { source: 'own'; way_key: string }
   )
 

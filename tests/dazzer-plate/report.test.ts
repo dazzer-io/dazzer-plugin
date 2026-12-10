@@ -40,6 +40,11 @@ const PARTS = 'open report: the load names other parts than the plugin and the c
  * coreParts(): none while the plugin carries no core. */
 const CARRIED = CORE_CARRIED as unknown as { version: number }
 const CORE_PART = CARRIED.version > 0 ? [{ name: 'core', version: String(CARRIED.version) }] : []
+/** What the proof says when a core skill's version goes in a shape Dazzer's A_VERSION refuses. */
+const CARRIED_TEXT = "carried version: a core skill's version was sent as text, which Dazzer refuses"
+/** A core skill the plugin carries, read from the generated record, whose key is its folder's name
+ * under skills/; none while the plugin carries no core. */
+const CORE_KEY = (CORE_CARRIED as unknown as { ways: readonly { key: string }[] }).ways[0]?.key
 
 const NO_PLATE: PluginOptions = { startup_hold_seconds: 0, plate: 'off' }
 const SKILL = 'using-dazzer'
@@ -79,6 +84,8 @@ type Setting = {
   data?: string
   /** The chat's folder and the files in it the module may look for; no look can be made when not given. */
   files?: Map<string, string>
+  /** The folders under the plugin's skills/; using-dazzer and keeping-your-place when not given. */
+  skills?: string[]
 }
 type World = { calls: Call[]; clock: MockClock; tools: ToolInfo[]; finishCall: () => void; files: Map<string, string> }
 
@@ -113,7 +120,7 @@ function world(on: On, setting: Setting = {}): World {
   })
   on('fs.list', ($, e) =>
     e.path.endsWith('/skills')
-      ? { value: [SKILL, 'keeping-your-place'].map(name => ({ name, kind: 'dir', size: 0, mtimeMs: 0, isLink: false })) }
+      ? { value: (setting.skills ?? [SKILL, 'keeping-your-place']).map(name => ({ name, kind: 'dir', size: 0, mtimeMs: 0, isLink: false })) }
       : { deny: `no folder ${e.path}` },
   )
   const store = setting.store ?? new Map<string, unknown>()
@@ -262,6 +269,24 @@ describe('what a chat loaded', () => {
     })
     expect((load as { install_hash?: string }).install_hash, `${WRONG}: the computer is not named by a hash`).toMatch(/^[0-9a-f]{64}$/)
     expect(await waiting($, w), `${WRONG}: what Dazzer kept still waits`).toEqual([])
+  })
+
+  test("a core skill's version goes as a positive whole number, in the load and in its open", { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { skills: [SKILL, ...(CORE_KEY === undefined ? [] : [CORE_KEY])] })
+    await send($, 'Hello')
+    await settle(w)
+    const load = reported(w).find(one => one.kind === 'chat_loaded') as { skills_carried?: { name: string; version?: unknown }[] } | undefined
+    expect(load, NOT_QUEUED).toBeDefined()
+    // With no core carried there is no core skill to name, so no skill carries a version at all.
+    if (CORE_KEY === undefined) {
+      expect(load!.skills_carried?.filter(one => 'version' in one), `${WRONG}: a version for a skill no core carries`).toEqual([])
+      return
+    }
+    await expand($, CORE_KEY)
+    const open = (opensIn(await waiting($, w)) as { skill?: string; version?: unknown }[]).find(one => one.skill === CORE_KEY)
+    expect(open, `${NOT_QUEUED}: ${CORE_KEY}`).toBeDefined()
+    const versions = [load!.skills_carried?.find(one => one.name === CORE_KEY)?.version, open!.version]
+    for (const version of versions) expect(typeof version === 'number' && Number.isInteger(version) && version > 0, `${CARRIED_TEXT}: ${JSON.stringify(version)}`).toBe(true)
   })
 
   test('a plugin no installed copy is, as with --plugin-dir, says where it came from is not known', { options: NO_PLATE }, async ($, on) => {
