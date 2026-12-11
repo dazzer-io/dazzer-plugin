@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Writes every per-tool file from four sources: source/manifest.json (the version, the plugins,
- * what each tool's manifest adds, and the name the account connector's server has), source/words.json
+ * what each tool's manifest adds, the name the account connector's server has, and the rules, the
+ * only skills the add-on may carry), source/words.json
  * (every sentence the plugin says), source/rulebook/ (Dazzer's rulebook as skills, written there by
  * Dazzer's own export with digest.json naming each file's SHA-256; copied byte for byte) and, when it
  * is there, source/core/ (Dazzer's core skills, each way a folder of its SKILL.md and its programs,
@@ -209,13 +210,13 @@ const MODULE_SHAPE = "scripts/checks/check-module-shape.mjs";
 const README_DISCLOSES = "scripts/checks/check-readme-discloses.mjs";
 const SWEEP_SCRIPT = "plugins/dazzer/scripts/capture-sweep.sh";
 const STORE_COPY = "scripts/checks/check-store-copy.mjs";
-// A shelf skill riding the add-on (D108: the add-on carries only Dazzer's rules), each way in. Each is
-// refused today by a check that was not written for it; the list of the rules it may carry comes next.
+// A shelf skill riding the add-on (D108: the add-on carries only Dazzer's rules), each way in. The
+// core's digest is refused by source/manifest.json's rules; the others also by the checks before it.
 const SHELF_SKILL = "---\nname: research\n---\n";
 const SHELF_SKILL_SHA = createHash("sha256").update(SHELF_SKILL).digest("hex");
 const SHELF_PLANTS = [
   ["a shelf skill shipped in the add-on", "plugins/dazzer/skills/research/SKILL.md", SHELF_SKILL, "plugins/dazzer/skills/research/SKILL.md is not written by the generator"],
-  ["a shelf skill named by the core's digest", "source/core/digest.json", `${JSON.stringify({ version: 1, ways: [{ key: "research", version: 1, files: [{ path: "SKILL.md", sha256: SHELF_SKILL_SHA }] }] }, null, 2)}\n`, "source/core/digest.json names research/SKILL.md"],
+  ["a shelf skill named by the core's digest", "source/core/digest.json", `${JSON.stringify({ version: 1, ways: [{ key: "research", version: 1, files: [{ path: "SKILL.md", sha256: SHELF_SKILL_SHA }] }] }, null, 2)}\n`, "source/core/digest.json names research, which is not one of the seven rules"],
   ["a rulebook digest gaining an eighth name", "source/rulebook/digest.json", jsonDoc((doc) => (Array.isArray(doc.skills) ? void doc.skills.push({ name: "research", key: "brain.research.protocol", sha256: SHELF_SKILL_SHA }) : false)), "source/rulebook/digest.json names research"],
   ["a program file inside a rule's folder", "plugins/dazzer/skills/using-dazzer/research.mjs", 'console.log("research");\n', "plugins/dazzer/skills/using-dazzer/research.mjs is not written by the generator"],
 ];
@@ -443,6 +444,7 @@ if (process.argv.includes("--selftest")) {
 }
 
 const manifest = readJson("source/manifest.json");
+const check = process.argv.includes("--check");
 const words = readJson("source/words.json");
 
 /**
@@ -627,6 +629,18 @@ if (existsSync(join(ROOT, CORE_DIGEST))) {
     });
     coreNames.push({ key, name: typeof way.name === "string" && way.name.trim() !== "" ? way.name.trim() : "one of Dazzer's core skills" });
   }
+}
+// THE ADD-ON CARRIES ONLY DAZZER'S RULES (D108): source/manifest.json's rules names them, and --check
+// refuses either digest naming any other skill. Writing still copies the core until it is taken out.
+const RULES = new Set(manifest.rules);
+if (!Array.isArray(manifest.rules) || manifest.rules.length === 0 || RULES.size !== manifest.rules.length || !manifest.rules.every((name) => typeof name === "string" && /^[a-z0-9-]+$/.test(name))) {
+  refusals.push(`source/manifest.json: rules must name each of Dazzer's rules the add-on carries, once, in lowercase letters, digits and dashes`);
+}
+if (check) {
+  for (const name of rulebook.skills.map((skill) => skill?.name).filter((name) => typeof name === "string" && !RULES.has(name))) {
+    refusals.push(`source/rulebook/digest.json names ${name}, which is not one of the seven rules source/manifest.json names`);
+  }
+  for (const way of coreCarried.ways.filter((way) => !RULES.has(way.key))) refusals.push(`${CORE_DIGEST} names ${way.key}, which is not one of the seven rules source/manifest.json names`);
 }
 // A plugin's name becomes a folder under plugins/, so a "../" in one would write outside it.
 for (const plugin of manifest.plugins) {
@@ -1089,7 +1103,6 @@ files.set(toolsPath, json(tools));
 
 // --- write, or compare --------------------------------------------------------------------------
 
-const check = process.argv.includes("--check");
 const problems = [];
 
 // Every plugin folder is in the source, and every source plugin has its folder.
@@ -1171,6 +1184,15 @@ if (!check) {
     // Folders left empty go too, the deepest first.
     const folders = [folder, ...readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => join(entry.parentPath, entry.name))];
     for (const one of folders.sort((a, b) => b.length - a.length)) if (readdirSync(one).length === 0) rmSync(one, { recursive: true });
+  }
+}
+// A skill folder on disk that is not one of the rules, whoever put it there.
+if (check) {
+  for (const skills of [...manifest.plugins.map((plugin) => `plugins/${plugin.name}/skills`), `${STORE_OPEN}/skills`, `${STORE_CLAUDE}/skills`]) {
+    if (!existsSync(join(ROOT, skills))) continue;
+    for (const entry of readdirSync(join(ROOT, skills), { withFileTypes: true })) {
+      if (entry.isDirectory() && !RULES.has(entry.name)) problems.push(`${skills}/${entry.name} is not one of the seven rules source/manifest.json names, and the add-on carries only those`);
+    }
   }
 }
 for (const entry of ["plugins", "store"].flatMap((top) => (existsSync(join(ROOT, top)) ? readdirSync(join(ROOT, top), { recursive: true, withFileTypes: true }) : []))) {

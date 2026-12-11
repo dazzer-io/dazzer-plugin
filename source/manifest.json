@@ -13,6 +13,15 @@
     "url": "https://graph.dazzer.io/mcp",
     "connectorName": "claude.ai Dazzer"
   },
+  "rules": [
+    "capturing-what-settles",
+    "checking-before-answering",
+    "handing-over-documents",
+    "keeping-your-place",
+    "saving-and-correcting",
+    "talking-with-the-person",
+    "using-dazzer"
+  ],
   "plugins": [
     {
       "name": "dazzer",

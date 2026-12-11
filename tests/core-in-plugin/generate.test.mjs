@@ -1,7 +1,9 @@
 /**
  * @purpose Holds the generator and its checks to what the core in the plugin promises: each way of
- * source/core/ ships as a skill byte for byte with its programs, the record says what was carried,
- * a core file changed by hand is refused, and a core pulled back leaves the rulebook plugin exactly.
+ * source/core/ is written as a skill byte for byte with its programs and then refused by --check and
+ * the copy check, since the add-on carries only Dazzer's seven rules (D108, source/manifest.json's
+ * rules), the record says what was carried, a core file changed by hand is refused, and a core
+ * pulled back leaves the rulebook plugin exactly.
  *
  * Every case runs the repository's own scripts on a copy of this tree under the system's temporary
  * folder, with a made-up core of two ways written into the copy's source/core/. Nothing here is
@@ -120,7 +122,10 @@ function copyWithCore(ways = [QUILL, LANTERN]) {
   return copy;
 }
 
-test("each way of source/core ships as a skill, byte for byte with its programs", () => {
+/** What --check says of a made-up core way: it is not one of the rules the add-on may carry. */
+const NOT_A_RULE = "is not one of the seven rules";
+
+test("each way of source/core is written byte for byte with its programs, and refused as not among the seven rules", () => {
   const copy = copyWithCore();
   for (const way of [QUILL, LANTERN]) {
     for (const [path, text] of Object.entries(way.files)) {
@@ -131,10 +136,16 @@ test("each way of source/core ships as a skill, byte for byte with its programs"
   }
   // The rulebook's skills still ship beside them.
   assert.ok(existsSync(join(copy, SKILLS, "using-dazzer", "SKILL.md")), "the rulebook's skills were lost");
-  for (const script of [GENERATOR, COPY_CHECK, NOT_RESTATED]) {
-    const checked = run(copy, script, ...(script === GENERATOR ? ["--check"] : []));
-    assert.equal(checked.status, 0, `${script} refused the generated core:\n${checked.said}`);
+  const checked = run(copy, GENERATOR, "--check");
+  for (const way of [QUILL, LANTERN]) {
+    const words = `source/core/digest.json names ${way.key}, which ${NOT_A_RULE}`;
+    assert.ok(checked.status === 1 && checked.said.includes(words), `made-up core skills shipped, and node ${GENERATOR} --check did not refuse ${way.key} as "${words}":\n${checked.said}`);
   }
+  const copied = run(copy, COPY_CHECK);
+  assert.equal(copied.status, 1, `${COPY_CHECK} passed made-up core skills shipped:\n${copied.said}`);
+  for (const way of [QUILL, LANTERN]) assert.ok(copied.said.includes(`${SKILLS}/${way.key}/SKILL.md  is a skill that is not in source/rulebook/digest.json`), copied.said);
+  const restated = run(copy, NOT_RESTATED);
+  assert.equal(restated.status, 0, `${NOT_RESTATED} refused the generated core:\n${restated.said}`);
 });
 
 test("the record names the core version and each skill's version, manifest digest and files", () => {
@@ -160,10 +171,11 @@ test("a core file changed by hand is refused, by the generator's check and by th
   const copy = copyWithCore();
   const program = `${SKILLS}/lantern-check/scripts/count_lanterns.py`;
   writeFileSync(join(copy, program), `${LANTERN.files["scripts/count_lanterns.py"]}print("one more")\n`);
+  // --check refuses the way as not a rule before it compares a byte.
   const checked = run(copy, GENERATOR, "--check");
   assert.ok(
-    checked.status === 1 && checked.said.includes(`${program} differs from what the generator writes`),
-    `core in plugin: a core file was changed by hand, and node scripts/generate.mjs --check did not refuse ${program}:\n${checked.said}`,
+    checked.status === 1 && checked.said.includes(`lantern-check, which ${NOT_A_RULE}`),
+    `core in plugin: a core file was changed by hand, and node scripts/generate.mjs --check did not refuse lantern-check:\n${checked.said}`,
   );
   const copied = run(copy, COPY_CHECK);
   assert.ok(
@@ -179,14 +191,14 @@ test("the copy check accepts only the files the core's digest names", () => {
   writeFileSync(join(copy, "source/core/thimble/SKILL.md"), "---\nname: thimble\n---\n");
   // A file beside a shipped core skill that the digest does not name.
   writeFileSync(join(copy, SKILLS, "quill-notes", "blotter.md"), "A page nobody named.\n");
-  // The generator's own check names it too, as a file nobody writes.
-  assert.ok(run(copy, GENERATOR, "--check").said.includes(`${SKILLS}/quill-notes/blotter.md is not written by the generator`));
+  // The generator's own check refuses the way itself, as not a rule.
+  assert.ok(run(copy, GENERATOR, "--check").said.includes(`quill-notes, which ${NOT_A_RULE}`));
   // A file the digest names that is not there.
   rmSync(join(copy, "source/core/quill-notes/references/inkwell.md"));
   const { said, status } = run(copy, COPY_CHECK);
   assert.equal(status, 1, `the copy check passed:\n${said}`);
   assert.ok(said.includes("source/core/thimble/SKILL.md  is not in source/core/digest.json"), said);
-  assert.ok(said.includes(`${SKILLS}/quill-notes/blotter.md  is a skill's file that source/core/digest.json does not name`), said);
+  assert.ok(said.includes(`${SKILLS}/quill-notes/blotter.md  is a file in a skill's folder that is not a rulebook skill's SKILL.md`), said);
   assert.ok(said.includes("source/core/quill-notes/references/inkwell.md  is missing, and source/core/digest.json names quill-notes/references/inkwell.md"), said);
 });
 
@@ -253,7 +265,9 @@ test("a core of no ways, and a way or a file dropped, leave nothing of theirs be
   assert.ok(!existsSync(join(copy, SKILLS, "lantern-check")), "the dropped way's folder was left behind");
   assert.ok(!existsSync(join(copy, SKILLS, "quill-notes", "references")), "the dropped file, or its folder, was left behind");
   assert.ok(existsSync(join(copy, SKILLS, "quill-notes", "SKILL.md")));
-  assert.equal(run(copy, GENERATOR, "--check").status, 0);
+  // The way that stays is refused as not a rule; the dropped one is named nowhere.
+  const checked = run(copy, GENERATOR, "--check");
+  assert.ok(checked.status === 1 && checked.said.includes(`quill-notes, which ${NOT_A_RULE}`) && !checked.said.includes("lantern-check"), checked.said);
   // The empty set, as the pipeline writes it when the core is pulled back.
   writeCore(copy, [], 0);
   assert.equal(run(copy, GENERATOR).status, 0);

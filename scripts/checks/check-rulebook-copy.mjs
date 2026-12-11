@@ -18,9 +18,9 @@
  * source/core/<key>/ for each way, its SKILL.md and its programs, and source/core/digest.json naming
  * every file's SHA-256; the generator copies each to plugins/dazzer/skills/<key>/. Refused here: a
  * source or shipped core file whose bytes differ from that digest or that is missing, a file in
- * source/core/ it does not name, and a file under plugins/dazzer/skills/ that neither digest names.
- * With no source/core/ the plugin carries no core, and only the rulebook's skills may ship. The
- * store copies carry the rulebook's skills only, never the core.
+ * source/core/ it does not name. The add-on carries only Dazzer's rules (D108, source/manifest.json's
+ * rules), so a core file shipped under plugins/dazzer/skills/ is refused like any file there that is
+ * not a rulebook skill's SKILL.md. The store copies carry the rulebook's skills only, never the core.
  */
 
 import { createHash } from "node:crypto";
@@ -114,19 +114,19 @@ runGate({
       }
     }
 
-    // What ships as a skill is a rulebook skill's SKILL.md or a file the core's digest names, and
-    // nothing else; and a SKILL.md anywhere else under plugins/ is a skill neither digest names.
+    // What ships as a skill is a rulebook skill's SKILL.md and nothing else, a core file included;
+    // and a SKILL.md anywhere else under plugins/ is a skill the rulebook's digest does not name.
     for (const file of walk(join(REPO_ROOT, "plugins"))) {
       const inSkills = file.startsWith(`${SHIPPED}/`);
       if (!inSkills && !file.endsWith("/SKILL.md")) continue;
       const within = inSkills ? file.slice(SHIPPED.length + 1) : "";
       const [name, ...rest] = within.split("/");
-      if (inSkills && ((named.has(name) && rest.join("/") === "SKILL.md") || coreNamed.has(within))) continue;
+      if (inSkills && named.has(name) && rest.join("/") === "SKILL.md") continue;
       findings.push({
         file: rel(file),
         message: file.endsWith("/SKILL.md")
-          ? "is a skill that is not in source/rulebook/digest.json nor source/core/digest.json, so it ships rules Dazzer does not serve"
-          : "is a skill's file that source/core/digest.json does not name, so nothing says it is Dazzer's",
+          ? "is a skill that is not in source/rulebook/digest.json, so it ships rules Dazzer does not serve"
+          : "is a file in a skill's folder that is not a rulebook skill's SKILL.md, so nothing says it is Dazzer's",
       });
     }
 
