@@ -209,7 +209,18 @@ const MODULE_SHAPE = "scripts/checks/check-module-shape.mjs";
 const README_DISCLOSES = "scripts/checks/check-readme-discloses.mjs";
 const SWEEP_SCRIPT = "plugins/dazzer/scripts/capture-sweep.sh";
 const STORE_COPY = "scripts/checks/check-store-copy.mjs";
+// A shelf skill riding the add-on (D108: the add-on carries only Dazzer's rules), each way in. Each is
+// refused today by a check that was not written for it; the list of the rules it may carry comes next.
+const SHELF_SKILL = "---\nname: research\n---\n";
+const SHELF_SKILL_SHA = createHash("sha256").update(SHELF_SKILL).digest("hex");
+const SHELF_PLANTS = [
+  ["a shelf skill shipped in the add-on", "plugins/dazzer/skills/research/SKILL.md", SHELF_SKILL, "plugins/dazzer/skills/research/SKILL.md is not written by the generator"],
+  ["a shelf skill named by the core's digest", "source/core/digest.json", `${JSON.stringify({ version: 1, ways: [{ key: "research", version: 1, files: [{ path: "SKILL.md", sha256: SHELF_SKILL_SHA }] }] }, null, 2)}\n`, "source/core/digest.json names research/SKILL.md"],
+  ["a rulebook digest gaining an eighth name", "source/rulebook/digest.json", jsonDoc((doc) => (Array.isArray(doc.skills) ? void doc.skills.push({ name: "research", key: "brain.research.protocol", sha256: SHELF_SKILL_SHA }) : false)), "source/rulebook/digest.json names research"],
+  ["a program file inside a rule's folder", "plugins/dazzer/skills/using-dazzer/research.mjs", 'console.log("research");\n', "plugins/dazzer/skills/using-dazzer/research.mjs is not written by the generator"],
+];
 const PLANTS = [
+  ...SHELF_PLANTS,
   // [the fault, the file it is planted in, the edit (or the whole new file), words the refusal must
   // carry, and the check that must refuse it when it is not the generator's own --check]
   ["a hook file nobody writes", "plugins/dazzer/hooks/quillpad.json", "{}\n", "quillpad.json is not written by the generator"],
@@ -416,7 +427,7 @@ if (process.argv.includes("--selftest")) {
     for (const [name, file, edit, expect, checker] of PLANTS) {
       const result = run(name, [file, edit], checker);
       if (typeof result === "string") failures.push(result);
-      else if (result.status === 0) failures.push(`${name}: planted in ${file}, and ${checker ?? GENERATOR} passed`);
+      else if (result.status === 0) failures.push(`${SHELF_PLANTS.some((plant) => plant[0] === name) ? "a planted shelf skill was not refused: " : ""}${name}: planted in ${file}, and ${checker ?? GENERATOR} passed`);
       else if (!result.said.includes(expect)) failures.push(`${name}: refused, but not with "${expect}":\n${result.said}`);
       else process.stdout.write(`ok   refused: ${name}\n`);
     }
