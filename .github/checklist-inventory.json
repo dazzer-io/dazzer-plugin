@@ -4,10 +4,12 @@
     {"glob": "plugins/dazzer/hooks/*.ts", "report": null, "runner": "claude plugin test"},
     {"glob": "plugins/dazzer/hooks/*.tsx", "report": null, "runner": "claude plugin test"},
     {"glob": "plugins/dazzer/scripts/*.sh", "report": null, "runner": "sh"},
-    {"glob": "plugins/dazzer/scripts/*.py", "report": null, "runner": "python"}
+    {"glob": "plugins/dazzer/scripts/*.py", "report": null, "runner": "python"},
+    {"glob": "plugins/dazzer/skills/*/scripts/*.py", "report": null, "runner": "python"}
   ],
   "outside": [
     {"glob": "plugins/dazzer/types/*.d.ts", "reason": "type declarations, never run"},
-    {"glob": "scripts/**/*.mjs", "reason": "the repository's own check machinery, run in CI and never installed on a user's machine"}
+    {"glob": "scripts/**/*.mjs", "reason": "the repository's own check machinery, run in CI and never installed on a user's machine"},
+    {"glob": "source/core/**", "reason": "the source copy of Dazzer's core skills, which scripts/generate.mjs mirrors into plugins/dazzer/skills; never run from here"}
   ]
 }

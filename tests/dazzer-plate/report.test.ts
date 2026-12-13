@@ -22,6 +22,7 @@ import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 import { folderDigestOf, provenanceOf, QUEUE_MOST, withQueued } from '../hooks/report'
 import type { Queue, ReportEvent } from '../hooks/report'
+import { CORE_CARRIED } from '../hooks/core-carried'
 import { coreParts } from '../hooks/start'
 import words from './words'
 
@@ -33,6 +34,14 @@ const NOT_QUEUED = 'open report: a skill opened and nothing was queued'
 const WRONG = 'open report: what the plugin reports differs from what the computer saw'
 /** What the proof says while a message the module added to is not recorded. */
 const NO_RECORD = 'chat record: a message the module added text to queued no chat_added'
+/** What the proof says while what an earlier message queued waits for a timer that may never fire. */
+const WAITED = 'chat record: a report waiting from an earlier message did not go with the next one'
+/** What the proof says when the load names other parts than the plugin and the core it carries. */
+const PARTS = 'open report: the load names other parts than the plugin and the core it carries'
+/** The core part a chat's load names, read from the generated record itself rather than from start's
+ * coreParts(): none while the plugin carries no core. */
+const CARRIED = CORE_CARRIED as unknown as { version: number }
+const CORE_PART = CARRIED.version > 0 ? [{ name: 'core', version: String(CARRIED.version) }] : []
 
 const NO_PLATE: PluginOptions = { startup_hold_seconds: 0, plate: 'off' }
 const SKILL = 'using-dazzer'
@@ -68,8 +77,12 @@ type Setting = {
   servers?: { name: string; scope: string; state: string }[]
   /** What Dazzer's recall does with each message, by its count from 1: answers when not given. */
   recall?: (n: number) => 'answers' | 'refused' | 'late'
+  /** What Dazzer's computer_report does with each call, by its count from 1: answers when not given. */
+  report?: (n: number) => 'answers' | 'refused'
   /** The plugin's data folder, as Claude Code hands it to the plugin's hooks; none when not given. */
   data?: string
+  /** The home folder the engine reads; an invented one when not given, none when null. */
+  home?: string | null
   /** The chat's folder and the files in it the module may look for; no look can be made when not given. */
   files?: Map<string, string>
 }
@@ -80,11 +93,13 @@ function world(on: On, setting: Setting = {}): World {
   const chat = setting.chat ?? 'chat-7f3a'
   let root = ''
   let recalls = 0
+  let reports = 0
   if (setting.files !== undefined) {
     on('session.cwd', () => ({ value: '/work' }))
     on('fs.exists', ($, e) => ({ value: w.files.has(e.path) }))
   }
   on('process.hookEnv', () => (setting.data === undefined ? { deny: 'no hook env here' } : { value: { CLAUDE_PLUGIN_DATA: setting.data } }))
+  on('env.get', ($, e) => ({ value: e.name === 'HOME' && setting.home !== null ? (setting.home ?? '/home/ana') : undefined }))
   on('tool.list', () => ({ value: w.tools }))
   on('state.get', { plugin: 'engine', key: 'servers' }, () => ({
     value: { value: setting.servers ?? [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }], version: 1 },
@@ -119,7 +134,8 @@ function world(on: On, setting: Setting = {}): World {
   on('mcp.call', async ($, e) => {
     w.calls.push({ server: e.server, tool: e.tool, args: e.args })
     const recall = e.tool === 'recall' ? (setting.recall?.((recalls += 1)) ?? 'answers') : 'answers'
-    if (recall === 'refused') return { deny: 'MCP server not connected' }
+    const report = e.tool === 'computer_report' ? (setting.report?.((reports += 1)) ?? 'answers') : 'answers'
+    if (recall === 'refused' || report === 'refused') return { deny: 'MCP server not connected' }
     // A recall that never answers: the module gives up on it at its own limit.
     if (recall === 'late') await new Promise<void>(() => {})
     if (e.tool === 'computer_report') {
@@ -240,7 +256,8 @@ describe('what a chat loaded', () => {
     expect(sent.map(one => one.kind), NOT_QUEUED).toEqual(['chat_loaded', 'skill_opened'])
     for (const one of sent) expect(one.session_hash, `${WRONG}: an event without its chat`).toBe(HASH['chat-7f3a'])
     expect(new Set(sent.map(one => one.event_key)).size, `${WRONG}: two events share a key`).toBe(2)
-    const load = sent[0]!
+    const { parts, ...load } = sent[0] as ReportEvent & { parts?: unknown }
+    expect(parts, PARTS).toEqual([{ name: 'plugin:dazzer', version: '1.1.1' }, ...CORE_PART])
     expect(load, WRONG).toEqual({
       kind: 'chat_loaded',
       event_key: load.event_key,
@@ -250,7 +267,6 @@ describe('what a chat loaded', () => {
       update_path: 'first',
       install_hash: (load as { install_hash?: string }).install_hash,
       started_at: started,
-      parts: [{ name: 'plugin:dazzer', version: '1.1.1' }],
       skills_carried: [{ name: SKILL }, { name: 'keeping-your-place' }],
     })
     expect((load as { install_hash?: string }).install_hash, `${WRONG}: the computer is not named by a hash`).toMatch(/^[0-9a-f]{64}$/)
@@ -354,6 +370,13 @@ describe('sending the reports', () => {
     const first = reported(w)
     expect((await waiting($, w)).map(one => one.event_key), `${WRONG}: an event not kept was not sent again under its key`).toEqual([first[0]!.event_key])
     expect(await waiting($, w), `${WRONG}: a kept event was sent again`).toEqual([])
+  })
+
+  test("a load Dazzer failed to take with the first message goes again once that message has gone on", { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { report: n => (n === 1 ? 'refused' : 'answers') })
+    await send($, 'Hello')
+    await settle(w)
+    expect(reported(w).filter(one => one.kind === 'chat_loaded'), `${WRONG}: a load Dazzer failed to take was held back as if it had gone`).toHaveLength(2)
   })
 
   test('a memory not on the core keeps nothing, and the queue is let go', { options: NO_PLATE }, async ($, on) => {
@@ -461,6 +484,32 @@ describe('what a chat was given', () => {
     await send($, 'And after that?')
     await settle(w)
     expect(from(w, 'capture_sweep').slice(2), `${WRONG}: a later run was not reported`).toEqual([expect.objectContaining({ chars_added: 220, lines_added: 1, ...NOTHING_FAILED, ...CARRIES })])
+  })
+
+  test("a message whose timer after it never fires: what it was given goes with the next message, once", { options: NO_PLATE }, async ($, on) => {
+    const w = world(on)
+    // The hook's process ends before its timer: no time passes, so the timer never fires.
+    await send($, 'Hello')
+    await send($, 'And then?')
+    expect(from(w, 'module'), WAITED).toHaveLength(1)
+    await settle(w)
+    expect(from(w, 'module'), `${WRONG}: what went with the next message went again, or the next message's own did not`).toHaveLength(2)
+  })
+
+  test('with no data folder from Claude Code, the spool is read from .dazzer in the home folder, as the save reminder writes it', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { home: '/home/tomas' })
+    w.files.set('/home/tomas/.dazzer/capture/chat-7f3a.added', '214 1 0\n')
+    await send($, 'Hello')
+    await settle(w)
+    expect(from(w, 'capture_sweep').map(one => [one.chars_added, one.lines_added, one.hook_errors]), `${NO_RECORD}: the spool in the home folder was not read`).toEqual([[214, 1, 0]])
+    expect(from(w, 'module')[0], `${WRONG}: a spool found was counted as missed`).toMatchObject(NOTHING_FAILED)
+  })
+
+  test('with neither a data folder nor a home folder, the spool missed is one hook error of that message', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { home: null })
+    await send($, 'Hello')
+    await settle(w)
+    expect(from(w, 'module').map(one => one.hook_errors), `${WRONG}: a spool with no folder to read it from went uncounted`).toEqual([1])
   })
 
   test('past 200 waiting, the next chat_added says how many went', { options: NO_PLATE }, async ($, on) => {

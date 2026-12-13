@@ -6,14 +6,15 @@
  * a required check guarded main when it did not, under a licence that named no company.
  *
  * Refused in every tracked text file but package-lock.json (whose hashes are not prose), naming file
- * and line: an internal decision number (D and one to three digits, standing alone, not a %-encoded byte), a person named
- * (or their ruling cited), and a path inside the private server (under its packages, apps or infra folders, or any path
- * attributed to the server by "dazzer:" or "the dazzer repository"; this repository's own paths stay
- * allowed). A public decision record is cited by its four-digit number (decision 0003) and stays
+ * and line: an internal decision number (D and one to three digits, standing alone, not a %-encoded byte), a person
+ * .github/CODEOWNERS names (each owner's login up to its first hyphen, capitalised, as a whole word, so no
+ * name is typed here), an internal task id (m, a number, then two or more hyphenated words), and a path
+ * inside the private server (under its packages, apps or infra folders, or any path attributed to the
+ * server by "dazzer:" or "the dazzer repository"; this repository's own paths stay allowed). A public decision record is cited by its four-digit number (decision 0003) and stays
  * allowed. Also refused: an AGENTS.md sentence on required checks that does not name all three main
  * requires (the status check Gates, the security scan workflow and CodeQL code scanning) or that calls
- * Engineer review required; a LICENSE without the company's copyright line; and a LICENSE or AGENTS.md
- * that is not a tracked file present in the working copy.
+ * Engineer review required; a LICENSE without the company's copyright line; and a LICENSE, AGENTS.md or
+ * .github/CODEOWNERS that is not a tracked file present in the working copy.
  *
  * Two decision records once shared the number 0004, so a citation of decision 0004 named two records.
  * Also refused: two decision records under docs/decisions/ whose names open with the same four digits;
@@ -33,20 +34,29 @@ import { join } from "node:path";
 import { REPO_ROOT, runGate } from "./lib/gate.mjs";
 
 const COPYRIGHT = "Copyright (c) 2026 Dazzer Ltd.";
+const OWNERS = ".github/CODEOWNERS";
+const PERSON = "names a person; say what was decided, not who ruled it";
 const LINE_RULES = [
   { pattern: /(?<![%\w])D\d{1,3}\b/, message: "cites an internal decision number; say what was decided, or cite a public record by its four-digit number" },
-  { pattern: /\bBen\b/, message: "names a person; say what was decided, not who ruled it" },
+  { pattern: /\bm\d+(?:\.\d+)?-[a-z]+-[a-z0-9]+/, message: "cites an internal task id; say what the change does" },
   { pattern: /(?<![\w./-])(?:packages|apps|infra)\//, message: "names a path inside the private server, which nobody reading here can open" },
   // This repository's own scripts/, tests/ and docs/ paths stay allowed until they are said to be the server's.
   { pattern: /(?:\bdazzer:|\bthe dazzer repository(?:'s)?,?)\s*`?[\w.-]+\/[\w./-]*/i, message: "names a path inside the private server, which nobody reading here can open" },
 ];
 // Each must be a tracked file present in the working copy: a rule reading a missing file finds nothing.
-const MUST_EXIST = ["LICENSE", "AGENTS.md", "plugins/dazzer/README.md", "store/claude/README.md", "store/dazzer/README.md"];
-const READMES = MUST_EXIST.slice(2);
+const READMES = ["plugins/dazzer/README.md", "store/claude/README.md", "store/dazzer/README.md"];
+const MUST_EXIST = ["LICENSE", "AGENTS.md", OWNERS, ...READMES];
 const TRADEMARK = ["trademarks of Dazzer Ltd.", "not licensed under MIT"];
 const DECISIONS = "docs/decisions/";
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;
+
+/** The people the owners file names, each a login's first segment capitalised (a team, org/name, is no person). */
+function ownersOf(files) {
+  const text = files.find(([file]) => file === OWNERS)?.[1] ?? "";
+  const names = [...text.replace(/#.*$/gm, "").matchAll(/@([A-Za-z0-9]+)[\w-]*(?![\w/-])/g)].map(([, first]) => first[0].toUpperCase() + first.slice(1).toLowerCase());
+  return [...new Set(names)].map((name) => ({ pattern: new RegExp(`\\b${name}\\b`), message: PERSON }));
+}
 
 /** Every finding for a set of files, given as path and text. */
 function findingsOf(files) {
@@ -59,9 +69,10 @@ function findingsOf(files) {
     const others = records.filter((other) => other !== file && other.slice(DECISIONS.length, DECISIONS.length + 4) === file.slice(DECISIONS.length, DECISIONS.length + 4));
     if (others.length) findings.push({ file, message: `shares its number with another decision record: ${others.join(", ")}` });
   }
+  const rules = [...LINE_RULES, ...ownersOf(files)];
   for (const [file, text] of files) {
     text.split("\n").forEach((line, i) => {
-      for (const { pattern, message } of LINE_RULES) {
+      for (const { pattern, message } of rules) {
         const hit = line.match(pattern);
         if (hit) findings.push({ file, line: i + 1, message: `"${hit[0]}" ${message}` });
       }
@@ -105,7 +116,8 @@ function findingsOf(files) {
 /** [the fault, the files it is planted in, words the refusal must carry]. */
 const PLANTS = [
   ["an internal decision number", [["docs/x.md", `Decided as ${"D"}${"42"}.`]], "internal decision number"],
-  ["a person's ruling", [["docs/x.md", `${"B"}${"en"}'s ruling, 1 Dec.`]], "names a person"],
+  ["a person the owners file names", [[OWNERS, `* @${"ave"}${"ry"}-example`], ["docs/x.md", `${"Ave"}${"ry"}'s ruling, 1 Dec.`]], "names a person"],
+  ["an internal task id", [["docs/x.md", `As planned in ${"m4"}-example-plan.`]], "internal task id"],
   ["a private server path", [["scripts/x.mjs", `// read from ${"pack"}${"ages"}/graph/src/x.ts`]], "private server"],
   ["another required check", [["AGENTS.md", `The pull request also carries a required\ncheck named **Engineer review**.`]], "Engineer review as required"],
   ["a path named as the server's", [["scripts/x.mjs", `// as the server refuses (${"dazz"}${"er"}: scripts/checks/x.mjs)`]], "private server"],
@@ -128,6 +140,7 @@ const CLEAN = [
   ["docs/x.md", "As decision 0003 says, read scripts/checks/x.mjs, tests/x.test.sh, docs/x.md, source/x.json and plugins/dazzer/x. 2D shapes, abc1234 and https://github.com/apps/x stay. Dazzer: see the guide. A URL-encoded letter, %D7%93, stays."],
   ["AGENTS.md", "It all runs in the one job named **Gates**. GitHub's rules on `main` require the status check **Gates**, the required workflow `.github/workflows/security-scan.yml` (the organisation's security scan) and code scanning by **CodeQL**. **Engineer review** is a status set on every pull request, and `main` does not require it."],
   ["LICENSE", `MIT License\n\n${COPYRIGHT}\n`],
+  [OWNERS, `# owners\n* @${"ave"}${"ry"}-example @dazzer-io/maintainers`],
   [`${DECISIONS}0003-three.md`, "Three."],
   [`${DECISIONS}0006-one.md`, "One."],
   [`${DECISIONS}0007-two.md`, `Read [${"decision"} 0006](0006-one.md).`],
@@ -137,7 +150,7 @@ const CLEAN = [
 
 runGate({
   id: "public-text",
-  rule: "public text carries an internal reference (a decision number, a person or a private server path), AGENTS.md misstates the checks main requires, or LICENSE names no Dazzer Ltd., or either is missing, or two decision records share a number, or a path or citation names no decision record, or a README carries no trademark note",
+  rule: "public text carries an internal reference (a decision number, a person the owners file names, a task id or a private server path), AGENTS.md misstates the checks main requires, or LICENSE names no Dazzer Ltd., or it, AGENTS.md or the owners file is missing, or two decision records share a number, or a path or citation names no decision record, or a README carries no trademark note",
   assert(findings) {
     for (const [name, files, expect] of PLANTS) {
       const said = findingsOf(files).map((f) => f.message).join("\n");

@@ -3,7 +3,7 @@ name: "checking-before-answering"
 description: "How Dazzer answers from what is recorded: one live answer per question, the whole picture for a topic, the record for a name. It covers anchoring each claim in a returned record and what an empty answer means. It applies whenever a claim rests on the memory."
 metadata:
   dazzer-rulebook: "brain.retrieval.protocol"
-  dazzer-pin: "837d190d90ee01c4901b0bdf0526f876153d77e5"
+  dazzer-pin: "8bce3c1dbb06ba70924f57d0395d1a94df18cf41"
 ---
 
 # What you may rely on

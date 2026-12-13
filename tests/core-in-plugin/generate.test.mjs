@@ -220,7 +220,12 @@ test("a program that is not text, or over 512 KiB, is refused by name", () => {
 });
 
 test("with no source/core after a core, no core folder is left and the plugin is the rulebook plugin", () => {
+  // The tree as it would be had it never carried a core: this tree may carry Dazzer's real core,
+  // which a pulled-back copy rightly no longer holds.
   const untouched = copyOfTree();
+  rmSync(join(untouched, "source", "core"), { recursive: true, force: true });
+  const neverCarried = run(untouched, GENERATOR);
+  assert.equal(neverCarried.status, 0, neverCarried.said);
   const copy = copyWithCore();
   assert.ok(existsSync(join(copy, SKILLS, "lantern-check", "scripts", "count_lanterns.py")));
   rmSync(join(copy, "source", "core"), { recursive: true });
@@ -228,6 +233,10 @@ test("with no source/core after a core, no core folder is left and the plugin is
   assert.equal(pulledBack.status, 0, pulledBack.said);
   assert.deepEqual(recordOf(copy), { version: 0, ways: [] });
   for (const way of [QUILL, LANTERN]) assert.ok(!existsSync(join(copy, SKILLS, way.key)), `${SKILLS}/${way.key} was left behind`);
+  // Read apart from the baseline above: the skills left are exactly the rulebook's.
+  const rulebook = JSON.parse(readFileSync(join(copy, "source", "rulebook", "digest.json"), "utf8")).skills.map((skill) => skill.name).sort();
+  const shipped = readdirSync(join(copy, SKILLS), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+  assert.deepEqual(shipped, rulebook, "the skills left after the core was pulled back are not exactly the rulebook's");
   assert.deepEqual(treeOf(copy, "plugins"), treeOf(untouched, "plugins"), "the plugin is not exactly the plugin of a tree that never had a core");
   for (const script of [GENERATOR, COPY_CHECK]) {
     const checked = run(copy, script, ...(script === GENERATOR ? ["--check"] : []));
