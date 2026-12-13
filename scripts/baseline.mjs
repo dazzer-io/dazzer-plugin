@@ -127,6 +127,7 @@ const GATES = [
   // The two constraints that exist because something broke in the field.
   { id: "connection-isolation", name: "no plugin ships a connection; no hook calls a server", ...CHECK("check-connection-isolation") },
   { id: "store-copy", name: "the store copies run nothing and are never in the Claude store", ...CHECK("check-store-copy") },
+  { id: "archives", name: "the store zips carry what their stores take, byte-equal each pack", ...CHECK("check-archives") },
 
   // What installs on a person's machine.
   { id: "trigger-paths", name: "every trigger resolves to a real script", ...CHECK("check-trigger-paths") },
