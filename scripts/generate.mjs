@@ -368,7 +368,7 @@ const PLANTS = [
   ["the front page saying it wrapped across two lines", "README.md", (text) => (text ? `${text}\nNo plugin here\ncarries a connection.\n` : null), "declares Dazzer's server", STORE_COPY],
   ["Anthropic's store README denying its server across two lines", `${STORE_CLAUDE}/README.md`, (text) => (text ? `${text}\nIt declares\nno server.\n` : null), "declares Dazzer's server", STORE_COPY],
   ["the install facts saying no plugin carries a connection", "tools.manifest.json", jsonDoc((doc) => (typeof doc.installConnection?.note === "string" ? void (doc.installConnection.note += " No plugin carries a connection.") : false)), "installConnection.note says", STORE_COPY],
-  ["the OpenAI rule: an apps/.app.json in the open store copy", `${STORE_OPEN}/apps/.app.json`, '{ "apps": {} }\n', "OpenAI cannot take a plugin with app references", STORE_COPY],
+  ["the OpenAI rule: ./apps/.app.json in the open store copy", `${STORE_OPEN}/apps/.app.json`, '{ "apps": {} }\n', "OpenAI cannot take a plugin with app references", STORE_COPY],
   ["the VS Code rule: another $schema", `${STORE_OPEN}/plugin.json`, swap('"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"', '"$schema": "https://quillpad.example/plugin.schema.json"'), "VS Code reads Agent Plugins only from a plugin.json whose $schema", STORE_COPY],
   ["the VS Code rule: an upper-case name", `${STORE_OPEN}/plugin.json`, jsonDoc((doc) => (typeof doc.name === "string" ? void (doc.name = doc.name.toUpperCase()) : false)), "VS Code takes an Agent Plugins name of lowercase letters", STORE_COPY],
   ["the Grok Build rule: mcp.json gone", `${STORE_OPEN}/mcp.json`, GONE, "Grok Build reads an Agent Plugin's servers from mcp.json", STORE_COPY],

@@ -10,7 +10,7 @@
  * Four readers take store/dazzer by rules of their own, each named in source/manifest.json's
  * store.readers with the vendor pages its rule is read from, and each held here by one rule whose
  * refusal names it (READERS below): OpenAI, no lifecycle hooks and no app references
- * (apps/.app.json); VS Code, a plugin.json whose $schema is exactly the Agent Plugins one and a name of
+ * (./apps/.app.json); VS Code, a plugin.json whose $schema is exactly the Agent Plugins one and a name of
  * lowercase letters, numbers, hyphens and periods; Grok Build, at least one skills/<name>/SKILL.md and
  * mcp.json at the root; Perplexity, at least one skill or a connector it takes (an https server of type
  * streamable-http, http or sse with no fixed headers; it skips a server that requires them, as Dazzer's
@@ -68,6 +68,8 @@ const HTTPS = /^https:\/\/\S+$/;
 
 /** The Agent Plugins manifest schema, the one VS Code reads Agent Plugins semantics from. */
 const AGENT_PLUGINS_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
+/** OpenAI's app references file, from the plugin's root. */
+const APP_REFERENCES = "./apps/.app.json";
 /** The open copy's skills: each skills/<name>/SKILL.md. */
 const skillsOf = (copy) => walk(copy.at("skills")).filter((file) => /\/skills\/[^/]+\/SKILL\.md$/.test(file));
 /** Each reader of store/dazzer and its rule: the findings it makes on the open copy, each naming it. */
@@ -77,7 +79,7 @@ const READERS = {
       .filter((file) => /(^|\/)hooks(\/|\.json$)/.test(rel(file).slice(rel(open.dir).length + 1)))
       .map((file) => ({ file: rel(file), message: "OpenAI cannot take a plugin with lifecycle hooks" })),
     ...(open.doc !== undefined && namesHooks(open.doc) ? [{ file: rel(open.at(open.manifest)), message: "OpenAI cannot take a plugin with lifecycle hooks" }] : []),
-    ...(exists(open.at("apps/.app.json")) ? [{ file: rel(open.at("apps/.app.json")), message: "OpenAI cannot take a plugin with app references (apps/.app.json)" }] : []),
+    ...(exists(open.at(APP_REFERENCES)) ? [{ file: rel(open.at(APP_REFERENCES)), message: `OpenAI cannot take a plugin with app references (${APP_REFERENCES})` }] : []),
   ],
   "VS Code": (open) => [
     ...(open.doc?.$schema !== AGENT_PLUGINS_SCHEMA
