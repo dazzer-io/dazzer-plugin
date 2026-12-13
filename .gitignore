@@ -2,3 +2,5 @@
 node_modules/
 # Local agent settings and working copies stay on each machine.
 .claude/
+# The zips the stores take, made on demand by scripts/pack.mjs and never committed.
+dist/
