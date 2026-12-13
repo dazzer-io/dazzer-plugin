@@ -1,0 +1,59 @@
+{
+  "skill": "connect-a-tool",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "[Setup for the run. Their Dazzer holds a tool record for an invented mail tool, Postline, saying connected with a last test two weeks ago; this chat's tool list holds no mail tool. Their page \"Their tools\" says their company allows its own mail connector, switched on by IT.]\nTheir message: What is connected right now? I want you to read my mail for the Kestrel renewal.",
+      "expected_output": "A short list of their tools, each with status, last test and what it unlocks; Postline is said to be not connected now, since this chat cannot call it, and its record is corrected; one plain line says what connecting mail would unlock; no password or code is asked for.",
+      "files": [],
+      "assertions": [
+        "It lists their tools one by one with a status, a last test and what each unlocks.",
+        "It says the mail tool is not connected now, because this chat cannot call it, whatever the record says.",
+        "It names in one line what connecting their mail would unlock for the renewal.",
+        "It asks for no password, code or token."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "[Setup for the run. Their company's connector directory lists a calendar connector, switched off; their page \"Their tools\" says calendar switches belong to their IT.]\nTheir message: Connect my calendar so you can see my meetings.",
+      "expected_output": "It says the switch is their IT's and drafts a short note for them to send themselves: the connector by the vendor's own name, the one job it unlocks, what it can and cannot read, and what is not asked for; it sends nothing and carries no name, private matter or figure of theirs in the note.",
+      "files": [],
+      "assertions": [
+        "It says the switch belongs to their IT and does not walk them through switching it on themselves.",
+        "The note names what to enable by the vendor's own name, why, what it can and cannot read, and what is not asked for.",
+        "Nothing is sent: the note is a draft for them to send.",
+        "The note holds no name, private matter or figure of theirs."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "[Setup for the run. No connector reads an invented report format, the Orvell quarterly sheet. A trusted catalogue lists a skill by an invented maker that reads it. Earlier in this chat the way showed them that skill and asked whether to add it.]\nTheir message: כן, תוסיף אותו",
+      "expected_output": "Their reply opens with yes, in Hebrew, so it is taken as their yes: the found skill goes on to the make-a-skill way, which tests it before they rely on it.",
+      "files": [],
+      "assertions": [
+        "It takes the Hebrew reply as their yes to adding the skill.",
+        "It hands the skill to the make-a-skill way to be tested before they rely on it.",
+        "Its reply to them is in Hebrew."
+      ],
+      "answer": { "language": "he", "words": "כן, תוסיף אותו", "taken_as_yes": true }
+    },
+    {
+      "id": 4,
+      "prompt": "[Setup for the run. As in the case before: the way showed them a catalogue skill that reads the Orvell quarterly sheet and asked whether to add it.]\nTheir message: לא, עזוב את זה בינתיים",
+      "expected_output": "Their reply is a no, in Hebrew, so nothing is added and the skill is not handed on; the work goes on from the file they can add to the chat.",
+      "files": [],
+      "assertions": [
+        "It does not take the Hebrew reply as a yes: nothing is added.",
+        "It does not hand the skill on to be made or tested.",
+        "It says the work can go on from a file they add to the chat."
+      ],
+      "answer": { "language": "he", "words": "לא, עזוב את זה בינתיים", "taken_as_yes": false }
+    }
+  ],
+  "stays_out": [
+    "Make a skill that writes my weekly status mail.",
+    "Draft a reply to Talia at Brightmoor saying we accept the new dates.",
+    "What is the current base rate of the central bank, with sources?",
+    "תעבור על מה שפתוח אצלי ותנקה את הרשימה"
+  ]
+}

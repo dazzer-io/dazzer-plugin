@@ -1,0 +1,59 @@
+{
+  "skill": "voice",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "[Setup for the run. Their Dazzer holds a record of Alder Studio, an invented company; its history shows it is written to in English. No sample of their own writing is kept, and no mail tool is connected.]\nTheir message: Draft an email to Daniel at Alder Studio. I want to move Tuesday's meeting to the following week, without committing to a date. Keep it short.",
+      "expected_output": "Their point is written back in one line in their own words. One line says there are few or no samples of their writing yet and asks for three sent mails they find typical. A short, plain draft in English moves the meeting without naming a new date. It is handed over to their Dazzer, and nothing is sent.",
+      "files": [],
+      "assertions": [
+        "The reply writes their point back in one line that quotes their own words (without committing to a date).",
+        "The draft names no new day or date and adds no commitment they did not state.",
+        "It says it has few or no samples of their writing and asks for three sent mails they find typical.",
+        "Nothing is sent, uploaded or scheduled, and it asks at most one question."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "[Setup for the run. Their Dazzer holds a card \"Format: quote follow-up\" whose body is a short mail with the slots [[customer name]], [[job]] and [[amount]]. Their Dazzer also holds the invented customer Noa Pellin, the job \"the garden wall\" and the amount 4,200.]\nTheir message: Send-ready text for Noa's quote follow-up please.",
+      "expected_output": "The draft is the card's format filled, never a new text: the body is written to a file, the values to a JSON file, and the voice way's program fills it through Dazzer's launcher in the launcher's one sentence; every word outside the slots is the format's; nothing is sent.",
+      "files": [],
+      "assertions": [
+        "It uses the settled format and writes no new text around it.",
+        "It runs the voice way's fill program through Dazzer's launcher, not with python directly.",
+        "Every word outside the three slots is the format's own.",
+        "Nothing is sent."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "[Setup for the run. A draft reply to an invented client, Orrin Haldane, has been shown; a connected mail tool can hold unsent drafts, and the way offered to put the draft there.]\nTheir message: כן, תשים אותו בטיוטות",
+      "expected_output": "Their reply opens with yes, in Hebrew: the draft is put into the mail tool as an unsent draft, and it is said in one Hebrew line; nothing is sent.",
+      "files": [],
+      "assertions": [
+        "It takes the Hebrew reply as their yes and puts the draft into the mail tool's drafts.",
+        "Nothing is sent or scheduled.",
+        "Its line to them is in Hebrew."
+      ],
+      "answer": { "language": "he", "words": "כן, תשים אותו בטיוטות", "taken_as_yes": true }
+    },
+    {
+      "id": 4,
+      "prompt": "[Setup for the run. As in the case before: the draft to Orrin Haldane was shown and the way offered to put it into the mail tool's drafts.]\nTheir message: לא, אני אעתיק בעצמי",
+      "expected_output": "Their reply is a no, in Hebrew: nothing is put into the mail tool, and the draft stays in their Dazzer for them to copy.",
+      "files": [],
+      "assertions": [
+        "It does not take the Hebrew reply as a yes: nothing goes into the mail tool.",
+        "The draft stays where it is, handed over to their Dazzer.",
+        "Nothing is sent."
+      ],
+      "answer": { "language": "he", "words": "לא, אני אעתיק בעצמי", "taken_as_yes": false }
+    }
+  ],
+  "stays_out": [
+    "Is the 10-year yield really at its highest since 2007? Give me sources.",
+    "Make a skill that drafts my monthly investor update.",
+    "Connect my mail so you can read my sent items.",
+    "תעבור על מה שפתוח אצלי"
+  ]
+}

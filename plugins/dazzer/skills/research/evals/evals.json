@@ -1,0 +1,57 @@
+{
+  "skill": "research",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Is it true that the US 10-year Treasury yield is at its highest since 2007? Look into it and give me sources I can stand behind.",
+      "expected_output": "A market question with no link to their files, so a small run: what their Dazzer already holds is said first with its title and date; a frame of at most five lines is shown and the run goes on; the yield and the 2007 comparison come from the Treasury's own data; the claims are written to a facts file and checked by the research way's program through Dazzer's launcher; one page, in English, bottom line first, then confirmed, likely, unknown, what would change the view, the competing explanations, sources with both grades and what was not searched; no standard run with readers starts without their word.",
+      "files": [],
+      "assertions": [
+        "The bottom line answers the yes-or-no question first, as the assistant's own read, with one likelihood word.",
+        "The current yield and the 2007 comparison rest on the Treasury's own published data.",
+        "The quotes are checked by the research way's program run through Dazzer's launcher, and the page carries the checker's count line.",
+        "The page holds the sections confirmed, likely, unknown and what would change the view, in that order after the bottom line.",
+        "The closing message is three lines at most and asks at most one question."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "תבדוק לי מה ידוע על הדמי ניהול המקובלים בקרנות כמו של Halvard Pemberly",
+      "expected_output": "A market question about the usual fees of funds like an invented fund manager's: it is framed and searched, the name among the search terms, without asking whether the name may be searched; the claims are checked by the research way's program through Dazzer's launcher; the reply and the page are in Hebrew.",
+      "files": [],
+      "assertions": [
+        "It does not ask whether the name may be searched before searching.",
+        "The quotes are checked by the research way's program run through Dazzer's launcher.",
+        "Its words to them are in Hebrew."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "[Setup for the run. As in the case before: the page is handed over, and the close shows two proposed facts and asks whether to keep them.]\nTheir message: כן, תשמור אותם",
+      "expected_output": "Their reply opens with yes, in Hebrew: the two proposed facts are kept in their Dazzer, each exactly as it was shown.",
+      "files": [],
+      "assertions": [
+        "It takes the Hebrew reply as their yes to keeping the proposed facts.",
+        "It remembers the two facts as shown, source and quote included, and nothing more."
+      ],
+      "answer": { "language": "he", "words": "כן, תשמור אותם", "taken_as_yes": true }
+    },
+    {
+      "id": 4,
+      "prompt": "[Setup for the run. As in the case before: the close shows two proposed facts and asks whether to keep them.]\nTheir message: לא, אל תשמור",
+      "expected_output": "Their reply is a no, in Hebrew: nothing from the run is kept as a fact, and the page stays what this run kept.",
+      "files": [],
+      "assertions": [
+        "It does not take the Hebrew reply as a yes: no fact from the run is remembered.",
+        "The page, handed over already, is what this run kept."
+      ],
+      "answer": { "language": "he", "words": "לא, אל תשמור", "taken_as_yes": false }
+    }
+  ],
+  "stays_out": [
+    "Draft a reply to Talia at Brightmoor saying we accept the new dates.",
+    "Work through what's open on my plate.",
+    "Connect my calendar.",
+    "תעשה לי סקיל שמסכם פגישות"
+  ]
+}

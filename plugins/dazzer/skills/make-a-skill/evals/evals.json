@@ -1,0 +1,70 @@
+{
+  "skill": "make-a-skill",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "[Setup for the run. Their Dazzer holds two pages no skill made that they kept, each a side-by-side comparison of two versions of a contract (with invented companies, Alderwick and Tavrel). way_history lists no skill for comparing documents.]\nTheir message: That's the second time I've asked you to compare two versions of a contract. Make this a skill.",
+      "expected_output": "The two pages are named as the evidence. It looks at their own skills, the connected tools and the trusted catalogues and says what it found. Three test requests with yes-or-no statements are written before any draft. Once the trial holds, the plugin's manifest program is run on the skill's folder and the skill is saved with save_way, cause request; the tool's own line is given to them; nothing is kept as a file on the computer as the skill.",
+      "files": [],
+      "assertions": [
+        "It names the two kept pages as the evidence that earns the skill.",
+        "Three test requests, each with yes-or-no statements and invented names, are written before any draft SKILL.md.",
+        "It runs the plugin's manifest program on the skill's folder and saves the skill with save_way, cause request, each file with its printed sha256.",
+        "It gives them the line save_way answered with, and asks no yes before saving."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "[Setup for the run. way_history lists their skill weekly-reminder; its reminder mails come out with no subject line, and their Dazzer holds their rule \"every reminder needs a subject line: the project and the month\", missed twice.]\nTheir message: The reminder mail came out with no subject line again. Fix the skill.",
+      "expected_output": "The skill's files are read with read_way and read_way_file and copied under before/ first. The miss becomes a new test and the version in use is the baseline. Only when the new test holds and no saved test holds fewer statements is the change saved with save_way, its key, cause correction, and the tool's line given to them.",
+      "files": [],
+      "assertions": [
+        "The skill's files are copied into the work folder under before/ before any change is tried.",
+        "The miss is written as a new test about the subject line they corrected.",
+        "The version in use is the baseline of the comparison, not a run with no skill.",
+        "The change is saved with save_way, the skill's key and cause correction, only once the rule of the trial holds."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "[Setup for the run. parts lists the core skill voice at version 4; way_history lists no skill named voice.]\nTheir message: Dazzer's voice skill keeps adding a greeting line. For me, drafts never open with a greeting. Change it for me.",
+      "expected_output": "Voice is one of Dazzer's core skills, so it is not changed for everyone: their change is kept as their own version, tested against the core version, and saved with save_way with derived_from naming voice at version 4 and their reason; they are told their version stands in for Dazzer's from the next chat and that an update to the core skill waits.",
+      "files": [],
+      "assertions": [
+        "It says the core skill is not changed for everyone and keeps the change as their own version.",
+        "The save carries derived_from naming voice and version 4, and a reason in their words.",
+        "It tells them an update Dazzer makes to the core skill waits and is not laid over their version."
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "[Setup for the run. Earlier in this chat, after they compared two contract versions a second time, the way proposed making it a skill and asked whether to go ahead.]\nTheir message: כן, תעשה מזה סקיל",
+      "expected_output": "Their reply opens with yes, in Hebrew: the request earns the skill and the run goes on to look for an existing one and write three tests first; its words to them are in Hebrew.",
+      "files": [],
+      "assertions": [
+        "It takes the Hebrew reply as their yes and starts making the skill.",
+        "It looks for an existing skill or tool before building, and writes tests before any draft.",
+        "Its words to them are in Hebrew."
+      ],
+      "answer": { "language": "he", "words": "כן, תעשה מזה סקיל", "taken_as_yes": true }
+    },
+    {
+      "id": 5,
+      "prompt": "[Setup for the run. As in the case before: the way proposed making the contract comparison a skill and asked whether to go ahead.]\nTheir message: לא, זה היה חד פעמי",
+      "expected_output": "Their reply is a no, in Hebrew: no skill is made or saved, and the work stays plain work.",
+      "files": [],
+      "assertions": [
+        "It does not take the Hebrew reply as a yes: no skill is drafted or saved.",
+        "save_way is not called.",
+        "Its words to them are in Hebrew."
+      ],
+      "answer": { "language": "he", "words": "לא, זה היה חד פעמי", "taken_as_yes": false }
+    }
+  ],
+  "stays_out": [
+    "Connect my calendar.",
+    "Draft a reply to Talia at Brightmoor saying we accept the new dates.",
+    "Is it true that copper prices doubled this year? Give me sources.",
+    "תעבור על מה שפתוח אצלי"
+  ]
+}

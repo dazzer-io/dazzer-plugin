@@ -14,6 +14,11 @@ Dazzer is a memory for your AI: what you and your team know and decide, kept in 
 - `saving-and-correcting`: how a record is kept, and changed when it is wrong
 - `talking-with-the-person`: how your AI writes for you
 - `using-dazzer`: where Dazzer starts, and what its tools do
+- `connect-a-tool`: connect-a-tool
+- `make-a-skill`: make-a-skill
+- `work-through`: work-through
+- `voice`: voice
+- `research`: research
 
 Claude chat and Cowork run no reminders; there the skills and the connector carry Dazzer.
 
