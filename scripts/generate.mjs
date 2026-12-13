@@ -93,9 +93,11 @@
  * (PNG IHDR, JPEG SOF) is read here for that, so an SVG or a wrong size is refused. Cursor's logo
  * stays the SVG.
  *
- * THE STORE COPIES. OpenAI's plugin directory refuses a plugin with hooks, and VS Code's
- * default list and Kiro's registry read plugin.json and mcp.json at the plugin's root, so
- * source/manifest.json's `store` is also written as two folders. store/dazzer/ is the open layout: the
+ * THE STORE COPIES. OpenAI's plugin directory refuses a plugin with hooks, VS Code's default list
+ * and Kiro's registry read plugin.json and mcp.json at the plugin's root, Grok Build reads its skills
+ * and mcp.json there, and Perplexity takes its skills, so source/manifest.json's `store` is also
+ * written as two folders. Its store.readers names OpenAI, VS Code, Grok Build and Perplexity with the
+ * vendor pages each one's rule is read from, and check-store-copy holds store/dazzer to each. store/dazzer/ is the open layout: the
  * Agent Plugins plugin.json with OpenAI's listing under extensions.com.openai, its mcp.json, and the
  * Claude icon as assets/logo.png; it never carries hooks. store/claude/ is Anthropic's layout of the same
  * plugin (.claude-plugin/plugin.json naming .claude-plugin/icon.png, .mcp.json). Anthropic ties a
@@ -366,6 +368,27 @@ const PLANTS = [
   ["the front page saying it wrapped across two lines", "README.md", (text) => (text ? `${text}\nNo plugin here\ncarries a connection.\n` : null), "declares Dazzer's server", STORE_COPY],
   ["Anthropic's store README denying its server across two lines", `${STORE_CLAUDE}/README.md`, (text) => (text ? `${text}\nIt declares\nno server.\n` : null), "declares Dazzer's server", STORE_COPY],
   ["the install facts saying no plugin carries a connection", "tools.manifest.json", jsonDoc((doc) => (typeof doc.installConnection?.note === "string" ? void (doc.installConnection.note += " No plugin carries a connection.") : false)), "installConnection.note says", STORE_COPY],
+  ["the OpenAI rule: an apps/.app.json in the open store copy", `${STORE_OPEN}/apps/.app.json`, '{ "apps": {} }\n', "OpenAI cannot take a plugin with app references", STORE_COPY],
+  ["the VS Code rule: another $schema", `${STORE_OPEN}/plugin.json`, swap('"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"', '"$schema": "https://quillpad.example/plugin.schema.json"'), "VS Code reads Agent Plugins only from a plugin.json whose $schema", STORE_COPY],
+  ["the VS Code rule: an upper-case name", `${STORE_OPEN}/plugin.json`, jsonDoc((doc) => (typeof doc.name === "string" ? void (doc.name = doc.name.toUpperCase()) : false)), "VS Code takes an Agent Plugins name of lowercase letters", STORE_COPY],
+  ["the Grok Build rule: mcp.json gone", `${STORE_OPEN}/mcp.json`, GONE, "Grok Build reads an Agent Plugin's servers from mcp.json", STORE_COPY],
+  // The runner removes one file, so the edit removes every other skill first; it applies only while
+  // the server sends fixed headers, which is what leaves Perplexity no connector to take.
+  [
+    "the Perplexity rule: every skill gone while the server sends fixed headers",
+    `${STORE_OPEN}/skills/using-dazzer/SKILL.md`,
+    (text, copy) => {
+      const skills = join(copy, STORE_OPEN, "skills");
+      const headers = JSON.parse(readFileSync(join(copy, STORE_OPEN, "mcp.json"), "utf8")).mcpServers?.dazzer?.headers;
+      if (!text || Object.keys(headers ?? {}).length === 0) return null;
+      for (const name of readdirSync(skills)) if (name !== "using-dazzer") rmSync(join(skills, name), { recursive: true });
+      return GONE;
+    },
+    "Perplexity takes a plugin only with at least one skill or a connector it takes",
+    STORE_COPY,
+  ],
+  ["a store reader the manifest names with no rule", "source/manifest.json", jsonDoc((doc) => (Array.isArray(doc.store?.readers) ? void doc.store.readers.push({ name: "Quillpad", pages: ["https://quillpad.example/plugins"], read: "2026-12-13" }) : false)), 'names "Quillpad", and check-store-copy holds no rule', STORE_COPY],
+  ["a store reader rule the manifest does not name", "source/manifest.json", jsonDoc((doc) => (Array.isArray(doc.store?.readers) && doc.store.readers.some((r) => r?.name === "OpenAI") ? void (doc.store.readers = doc.store.readers.filter((r) => r?.name !== "OpenAI")) : false)), "holds a rule for OpenAI, and store.readers does not name", STORE_COPY],
   ["no store folders in the manifest", "source/manifest.json", jsonDoc((doc) => (doc.store?.folders ? void delete doc.store.folders : false)), "names no store folders", STORE_COPY],
   ["an open store skill that differs from its digest", `${STORE_OPEN}/skills/using-dazzer/SKILL.md`, (text) => (text ? `${text}\nOne more line.\n` : null), "differs from what source/rulebook/digest.json names", RULEBOOK_COPY],
   ["an Anthropic store skill that differs from its digest", `${STORE_CLAUDE}/skills/using-dazzer/SKILL.md`, (text) => (text ? `${text}\nOne more line.\n` : null), "differs from what source/rulebook/digest.json names", RULEBOOK_COPY],

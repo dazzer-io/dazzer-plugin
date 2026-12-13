@@ -67,7 +67,13 @@
       "claude": "store/claude"
     },
     "route": "directory",
-    "why": "The copies for the stores that review by hand, in two folders because Anthropic ties a listing to its folder for good. store/dazzer is the open layout: OpenAI's plugin directory refuses a plugin with hooks, and VS Code's default list and Kiro's registry read plugin.json and mcp.json at the plugin's root; it never carries hooks. store/claude is Anthropic's layout, filed without the reminders now; it may gain them after Verified, as an ordinary update in the same folder. Both carry the one plugin's name, version and rulebook skills and Dazzer's one server, and neither is ever offered in this repository's Claude store list, where a plugin's own server would outrank the account's Dazzer connector.",
+    "why": "The copies for the stores that review by hand, in two folders because Anthropic ties a listing to its folder for good. store/dazzer is the open layout: OpenAI's plugin directory refuses a plugin with hooks, VS Code's default list and Kiro's registry read plugin.json and mcp.json at the plugin's root, Grok Build reads its skills and mcp.json there, and Perplexity takes its skills; it never carries hooks. The readers below are the stores whose own rules scripts/checks/check-store-copy.mjs holds it to, each with the vendor pages its rule is read from. store/claude is Anthropic's layout, filed without the reminders now; it may gain them after Verified, as an ordinary update in the same folder. Both carry the one plugin's name, version and rulebook skills and Dazzer's one server, and neither is ever offered in this repository's Claude store list, where a plugin's own server would outrank the account's Dazzer connector.",
+    "readers": [
+      { "name": "OpenAI", "pages": ["https://developers.openai.com/plugins/deploy/submission"], "read": "2026-12-13" },
+      { "name": "VS Code", "pages": ["https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference", "https://code.visualstudio.com/docs/agent-customization/agent-plugins"], "read": "2026-12-13" },
+      { "name": "Grok Build", "pages": ["https://docs.grok.com/build/agents-window/plugins"], "read": "2026-12-13" },
+      { "name": "Perplexity", "pages": ["https://www.perplexity.ai/help-center/en/articles/2026100802-create-or-upload-a-custom-plugin"], "read": "2026-12-13" }
+    ],
     "description": "Dazzer for your AI: a memory you and your team's AI tools read from and save to. It connects your AI to Dazzer at https://graph.dazzer.io/mcp, where you sign in with your Dazzer account, and adds Dazzer's rules for using it as skills. It runs no hooks or scripts on your computer.",
     "openai": {
       "shortDescription": "Memory your AI reads and saves",
