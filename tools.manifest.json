@@ -461,13 +461,13 @@
       "antigravity": {
         "when": "unknown",
         "where": "antigravity",
-        "note": "Antigravity's page says remote servers sign in through automatic OAuth flows; when the sign-in appears for Dazzer has not been watched. If asking it what your Brain knows comes back with anything other than real records, it is not signed in.",
+        "note": "Antigravity does not sign in on its own. In the terminal: /mcp, choose dazzer marked [Auth Needed], Authenticate, and paste the code. In the app: Customizations > Installed > MCP Servers > Authenticate, paste the code, Submit (antigravity.google/docs/mcp, read 14 Dec 2026). If asking it what your Brain knows comes back with anything other than real records, it is not signed in.",
         "proven": null
       },
       "cursor": {
         "when": "unknown",
         "where": "cursor",
-        "note": "Grok Build's page says it supports OAuth for servers that need it; when the sign-in appears for Dazzer has not been watched.",
+        "note": "Grok Build's page names no sign-in command for a server added by hand; it signs in with its own OAuth flow (docs.grok.com/build/agents-window/mcp, read 14 Dec 2026). When the sign-in appears for Dazzer has not been watched.",
         "proven": null
       }
     }
