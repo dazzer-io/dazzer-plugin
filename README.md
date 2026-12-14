@@ -15,7 +15,7 @@ Your team settles something in one AI chat, and the next chat never hears about 
   <img src="https://raw.githubusercontent.com/dazzer-io/.github/main/brand/team-memory-light.svg" alt="On Monday in Claude, Maya says every new vendor gets a check before approval, and it is saved to the team's Dazzer. On Thursday in Cursor, Sam asks whether to approve Acme Supplies and hears: not yet, on Monday Maya said every new vendor gets a check before approval.">
 </picture>
 
-**Install:** [Claude](docs/install.md#claude-code) · [Codex](docs/install.md#codex) · [GitHub Copilot](docs/install.md#github-copilot) · [Cursor](docs/install.md#cursor) · [Antigravity](docs/install.md#antigravity) · [Devin](docs/install.md#devin)
+**Install:** [Claude](docs/install.md#claude-code) · [Codex](docs/install.md#codex) · [GitHub Copilot](docs/install.md#github-copilot) · [Grok Build (formerly Cursor)](docs/install.md#grok-build-formerly-cursor) · [Antigravity](docs/install.md#antigravity) · [Devin](docs/install.md#devin)
 
 A Dazzer Brain is a shared record of what you and your team know and decide: decisions, facts,
 preferences and corrections, kept by Dazzer so the AI tools you work with can read it. You need a
@@ -24,8 +24,8 @@ Dazzer account to have one. Access is by request at [dazzer.io](https://dazzer.i
 make your AI tool use your Brain. A new Brain starts empty, so on day one your AI mostly finds
 nothing and says so; it fills as you work.
 
-For people who work in Claude (chat, Cowork and Claude Code), Codex, GitHub Copilot, Cursor,
-Antigravity or Devin.
+For people who work in Claude (chat, Cowork and Claude Code), Codex, GitHub Copilot,
+Grok Build (formerly Cursor), Antigravity or Devin.
 
 ## What you install
 
@@ -55,18 +55,18 @@ which can drop what your AI was told earlier; the note after it tells your AI to
 | Claude Code, in a terminal or the Claude desktop app | Before each message, from Dazzer | With your next message | Yes, with this chat's saved progress, with your next message | [Install](docs/install.md#claude-code) |
 | Codex | No: Dazzer's rules arrive as skills | Not promised: not yet watched | No | [Install](docs/install.md#codex) |
 | GitHub Copilot | From an instruction file you copy in | No | No | [Install](docs/install.md#github-copilot) |
-| Cursor | At the start of each chat | Posted in your chat as a message | No | [Install](docs/install.md#cursor) |
+| Grok Build (formerly Cursor) | At the start of each chat | Posted in your chat as a message | No | [Install](docs/install.md#grok-build-formerly-cursor) |
 | Antigravity | With every message | At the end of a reply | No | [Install](docs/install.md#antigravity) |
 | Devin | With every message | No | Yes, without a label for the chat | [Install](docs/install.md#devin) |
 | Claude chat and Cowork | Dazzer's rules arrive as skills | No | No | [Install](docs/install.md#claude-chat-apps) |
-| ChatGPT app | No | No | No | [Why](docs/install.md#chatgpt-app) |
+| ChatGPT app | Not yet tried: ChatGPT takes plugins, and the store copy `store/dazzer` is the one made for it | No | No | [More](docs/install.md#chatgpt-app) |
 
 Each tool's install section names any step not yet watched working there.
 
 ## Quick start in Claude
 
-You need a paid Claude plan (Pro, Max, Ultra, Team or Enterprise) and a Dazzer account. In Claude,
-on the web or in the desktop app:
+You need a Dazzer account and a Claude account on any plan: [plugins](https://support.claude.com/en/articles/13837440-use-plugins-in-claude) and [custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) are on every Claude plan,
+though a Free plan holds only one custom connector (read 13 Dec 2026). In Claude, on the web or in the desktop app:
 
 1. Open **Customize > Connectors**, click **+ Add**, then **Add custom connector**. Name it
    **Dazzer**, give it the address `https://graph.dazzer.io/mcp`, click **Add**, then **Connect**,
@@ -148,8 +148,8 @@ More checks, every other tool, updates and removal: [docs/install.md](docs/insta
   saving, through its own connection.
 - **It never stores your chat.** To know when to prompt a save it counts the lines of your tool's
   own record of the chat, and keeps only that count.
-- **It never posts as you, with one exception.** In Cursor, the save prompt appears in your chat as
-  a message, because Cursor offers no other way.
+- **It never posts as you, with one exception.** In Grok Build, the save prompt appears in your chat
+  as a message, because Grok Build offers no other way.
 - **It never words Dazzer's rules its own way.** The skills are Dazzer's rulebook, copied byte for
   byte from what Dazzer serves, and a check refuses a copy that differs; nothing else in the plugin
   repeats them.

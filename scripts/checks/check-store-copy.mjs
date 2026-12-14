@@ -3,9 +3,26 @@
  * @purpose Keeps the two store copies (written by scripts/generate.mjs from source/manifest.json's
  * `store`) what the stores that review by hand can take.
  *
- * store/dazzer/ is the open layout for OpenAI's plugin directory, VS Code's default list and Kiro's
- * registry: plugin.json and mcp.json at its root. OpenAI's directory refuses a plugin with hooks and
- * takes one remote server, so this copy never carries a hook or a script, and never Anthropic's layout.
+ * store/dazzer/ is the open layout, an Agent Plugin (https://agent-plugins.org): plugin.json whose
+ * $schema is exactly the Agent Plugins one, a name of lowercase letters, numbers, hyphens and periods,
+ * at least one skills/<name>/SKILL.md, and mcp.json at its root. The directories that take it refuse a
+ * plugin with hooks and take one remote server, so this copy never carries a hook or a script, and
+ * never Anthropic's layout.
+ *
+ * The stores that read store/dazzer are settings, not code: each entry of source/manifest.json's
+ * store.readers lists in refuses the fields of the open copy that store refuses or skips, each with the
+ * vendor's own words (says) and the page they are on. A field is a file or folder from the copy's root
+ * (hooks), or <json file>#<dotted key path> with * for any key (mcp.json#mcpServers.*.headers); the copy
+ * carries it when that file or folder exists, or that key holds anything but an empty object, list or
+ * string. Each one the copy carries is refused here, naming the store and quoting its words; a store
+ * listed with no refuses list is refused too. A reader naming a copy (a key of store.folders) reads
+ * that copy instead, and one naming a copy store.folders lacks is refused. A refusal with matches is a
+ * text rule: every file under its field but images is read, a JSON file as its string values by key
+ * path, any place its except list covers is skipped (a file, a folder, or a link field whose whole
+ * value is one word), and each place a match (a regular expression, read with flags) finds is refused
+ * naming the reader, the place and the match, quoting its words. A refusal without matches is a
+ * presence rule, read in the open copy only. A new store, or a new rule of one, is one more entry
+ * there and no code here.
  *
  * store/claude/ is Anthropic's layout: .claude-plugin/plugin.json naming its icon, the icon file, and
  * .mcp.json. Anthropic ties a listing to its folder for good, so this copy has its own folder: it is
@@ -15,7 +32,7 @@
  *
  * Both copies agree on name, version and Dazzer's one server, each carries a licence and a README of
  * at least 40 words, each manifest carries the listing fields its directory reads (store/claude an
- * https privacyPolicyUrl, store/dazzer OpenAI's logo, composerIcon and https privacyPolicyURL), and
+ * https privacyPolicyUrl, store/dazzer the open listing's logo, composerIcon and https privacyPolicyURL), and
  * neither is ever offered in this repository's Claude store list, .claude-plugin/marketplace.json,
  * where a copy's own server would outrank the account's Dazzer connector and ask for a second sign-in
  * (docs/decisions/0003). The stores that review by hand list them; this repository's list never does.
@@ -35,7 +52,8 @@
  * file in them is one the generator writes (node scripts/generate.mjs --check).
  */
 
-import { join } from "node:path";
+import { statSync } from "node:fs";
+import { join, relative } from "node:path";
 import { REPO_ROOT, exists, read, readJson, rel, runGate, walk } from "./lib/gate.mjs";
 
 /** A path that runs something: a hooks file or folder, a scripts folder, or a file a tool executes. */
@@ -55,6 +73,51 @@ const README_WORDS = 40;
 const ICON = "./.claude-plugin/icon.png";
 /** A privacy policy link the directories take: an https address. */
 const HTTPS = /^https:\/\/\S+$/;
+
+/** The Agent Plugins manifest schema, the one a reader of the layout takes its semantics from. */
+const AGENT_PLUGINS_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
+/** The open copy's skills: each skills/<name>/SKILL.md. */
+const skillsOf = (copy) => walk(copy.at("skills")).filter((file) => /\/skills\/[^/]+\/SKILL\.md$/.test(file));
+/** The Agent Plugins layout the open copy is (https://agent-plugins.org): the findings it makes on it. */
+const agentPlugin = (open) => [
+  ...(open.doc?.$schema !== AGENT_PLUGINS_SCHEMA
+    ? [{ file: rel(open.at(open.manifest)), message: `an Agent Plugin's plugin.json has $schema exactly ${AGENT_PLUGINS_SCHEMA}, and this one's is ${JSON.stringify(open.doc?.$schema)}` }]
+    : []),
+  ...(!/^[a-z0-9.-]+$/.test(typeof open.doc?.name === "string" ? open.doc.name : "")
+    ? [{ file: rel(open.at(open.manifest)), message: `an Agent Plugin's name is lowercase letters, numbers, hyphens and periods only, and this one is ${JSON.stringify(open.doc?.name)}` }]
+    : []),
+  ...(skillsOf(open).length === 0 ? [{ file: rel(open.at("skills")), message: "an Agent Plugin's skills are read from skills/<name>/SKILL.md, and the copy has none" }] : []),
+  ...(!exists(open.at(open.servers)) ? [{ file: rel(open.at(open.servers)), message: "an Agent Plugin's servers are read from mcp.json at its root, and the copy has none" }] : []),
+];
+/** The values at a dotted key path, * standing for any key. */
+const valuesAt = (node, [key, ...rest]) =>
+  key === undefined ? [node] : node !== null && typeof node === "object" ? (key === "*" ? Object.values(node) : Object.hasOwn(node, key) ? [node[key]] : []).flatMap((child) => valuesAt(child, rest)) : [];
+/** What a copy carries in a key: anything but an empty object, list or string. */
+const held = (value) => value !== "" && !(value !== null && typeof value === "object" && Object.keys(value).length === 0);
+/** Whether the copy in this folder carries the field: a file or folder from its root, or <json file>#<key path>. */
+const carries = (dir, field) => {
+  const [path, keys] = field.split("#");
+  if (keys === undefined) return exists(join(dir, path));
+  return exists(join(dir, path)) && valuesAt(readJson(join(dir, path)), keys.split(".")).some(held);
+};
+/** Each text under a field of a copy, with where it is: a file's whole text, or each string of a JSON
+ * file by its key path, keys not being text. Images are not text. */
+const textsOf = (dir, field) => {
+  const base = join(dir, field);
+  const files = !exists(base) ? [] : statSync(base).isDirectory() ? walk(base) : [base];
+  return files
+    .filter((file) => !/\.(?:png|jpe?g|gif|webp|ico|svg)$/i.test(file))
+    .flatMap((file) => (file.endsWith(".json") ? strings(readJson(file) ?? {}).map(([at, text]) => [`${relative(dir, file)}#${at}`, text]) : [[relative(dir, file), read(file)]]));
+};
+/** Whether an exception covers this place: a file or folder, or <json file>#<key path> with * for any
+ * key, which covers a link field only while its whole value is one word, the address. */
+const covers = (spot, where, text) => {
+  const [[file, keys], [at, path = ""]] = [spot.split("#"), where.split("#")];
+  if (at !== file && !at.startsWith(`${file}/`)) return false;
+  if (keys === undefined) return true;
+  const [want, got] = [keys.split("."), path.split(".")];
+  return want.length === got.length && want.every((key, i) => key === "*" || key === got[i]) && !/\s/.test(text);
+};
 /** A sentence saying a plugin has no server or connection of its own. */
 const DENIES_SERVER =
   /\b(?:declares|carries|contains|has|holds|adds|opens|ships|includes)\s+no\s+(?:(?:MCP|remote|connector)\s+)?(?:server|connection|connector)s?\b|\b(?:does\s+not|doesn['’]t)\s+(?:declare|carry|have|include|add)\s+(?:a|any)\s+(?:(?:MCP|remote|connector)\s+)?(?:server|connection|connector)s?\b|\bno\s+(?:server|connection|connector)\s+of\s+its\s+own\b|\bwithout\s+(?:a|any|its\s+own)\s+(?:MCP\s+)?(?:server|connection|connector)\b/i;
@@ -87,7 +150,7 @@ const strings = (value, at = "") =>
 runGate({
   id: "store-copy",
   purpose: "The store copies carry no reminders today, each holds its layout with Dazzer's one server, what is written about each says so, and neither is in the Claude store list.",
-  rule: "store/dazzer holds plugin.json and mcp.json, store/claude holds .claude-plugin/plugin.json, its icon and .mcp.json, both name the same plugin, version and one Dazzer server, each names its directory's listing icon and https privacy link, neither holds a hook or script, no listing, filing page, README, guide or install fact says a copy, or every plugin here, has no server while one declares it, and .claude-plugin/marketplace.json offers neither",
+  rule: "store/dazzer holds plugin.json and mcp.json as an Agent Plugin and carries no field a reader in store.readers refuses, no copy holds text a reader of it refuses, every reader there lists what it refuses and reads a copy store.folders names, store/claude holds .claude-plugin/plugin.json, its icon and .mcp.json, both name the same plugin, version and one Dazzer server, each names its directory's listing icon and https privacy link, neither holds a hook or script, no listing, filing page, README, guide or install fact says a copy, or every plugin here, has no server while one declares it, and .claude-plugin/marketplace.json offers neither",
   assert(findings) {
     const manifest = readJson(join(REPO_ROOT, "source", "manifest.json"), findings);
     if (manifest === undefined) return;
@@ -105,7 +168,7 @@ runGate({
       const at = (path) => join(copy.dir, path);
       for (const file of walk(copy.dir)) {
         if (RUNS.test(rel(file).slice(rel(copy.dir).length + 1))) {
-          findings.push({ file: rel(file), message: "the store copy carries a hook or a script: OpenAI's plugin directory refuses a plugin with hooks, and neither copy runs anything on a person's computer before Verified" });
+          findings.push({ file: rel(file), message: "the store copy carries a hook or a script: the directories refuse a plugin with hooks, and neither copy runs anything on a person's computer before Verified" });
         }
       }
       for (const path of [copy.manifest, copy.servers, "LICENSE"]) {
@@ -122,7 +185,7 @@ runGate({
       if (doc !== undefined && namesHooks(doc)) findings.push({ file: rel(at(copy.manifest)), message: "names hooks: the store copy carries a hook or a script" });
       if (exists(at(copy.servers))) {
         if (servers.length !== 1) {
-          findings.push({ file: rel(at(copy.servers)), message: `declares ${servers.length} servers; the store copy declares Dazzer's one, and OpenAI's directory takes one` });
+          findings.push({ file: rel(at(copy.servers)), message: `declares ${servers.length} servers; the store copy declares Dazzer's one, and the directories take one` });
         }
         for (const [key, server] of servers) {
           if (server?.url !== manifest.connection?.url || key !== manifest.connection?.name) {
@@ -131,9 +194,35 @@ runGate({
           if (server?.type !== copy.type) findings.push({ file: rel(at(copy.servers)), message: `gives its server type ${JSON.stringify(server?.type)}, and this layout's is "${copy.type}"` });
         }
       }
-      return { ...copy, at, doc, server: servers.length === 1 ? `${servers[0][0]} ${servers[0][1]?.url}` : undefined };
+      return { ...copy, at, doc, entries: servers, server: servers.length === 1 ? `${servers[0][0]} ${servers[0][1]?.url}` : undefined };
     });
     const [open, claude] = copies;
+
+    // The Agent Plugins layout, and each field a reader in store.readers refuses or skips, refused in
+    // the open copy with that reader's own words.
+    findings.push(...agentPlugin(open));
+    for (const reader of [].concat(manifest.store?.readers ?? [])) {
+      const refuses = [].concat(reader?.refuses ?? []);
+      const copy = reader?.copy ?? "open";
+      if (typeof folders[copy] !== "string") {
+        findings.push({ file: "source/manifest.json", message: `store.readers gives ${JSON.stringify(reader?.name)} the copy ${JSON.stringify(reader?.copy)}, which store.folders does not name, so nothing says what that reader reads` });
+        continue;
+      }
+      if (refuses.length === 0) findings.push({ file: "source/manifest.json", message: `store.readers names ${JSON.stringify(reader?.name)} with no refuses list, so nothing says what of the open copy it refuses` });
+      for (const refusal of refuses) {
+        if (typeof refusal?.field !== "string" || typeof refusal?.says !== "string" || !HTTPS.test(refusal?.page ?? "")) {
+          findings.push({ file: "source/manifest.json", message: `store.readers gives ${JSON.stringify(reader?.name)} a refusal without its field, the vendor's words or its https page: ${JSON.stringify(refusal)}` });
+        } else if (refusal.matches !== undefined) {
+          for (const [where, text] of textsOf(join(REPO_ROOT, folders[copy]), refusal.field)) {
+            if ([].concat(refusal.except ?? []).some((spot) => covers(spot, where, text))) continue;
+            const found = [].concat(refusal.matches).map((source) => text.match(new RegExp(source, refusal.flags ?? ""))).find(Boolean);
+            if (found) findings.push({ file: rel(join(REPO_ROOT, folders[copy], where.split("#")[0])), message: `${reader.name} refuses ${JSON.stringify(found[0])} in ${where}: "${refusal.says}" (${refusal.page})` });
+          }
+        } else if (copy === "open" && carries(open.dir, refusal.field)) {
+          findings.push({ file: rel(open.at(refusal.field.split("#")[0])), message: `${reader.name} refuses or skips ${refusal.field} in the open copy: "${refusal.says}" (${refusal.page})` });
+        }
+      }
+    }
 
     // Anthropic's layout lives in store/claude, whose listing may gain the reminders; left in the open
     // copy it would tie Anthropic's listing to a folder that never may.
@@ -161,14 +250,14 @@ runGate({
     if (!exists(claude.at(ICON))) findings.push({ file: rel(claude.at(ICON)), message: "Anthropic's layout has no icon file, so its directory lists the copy with no Dazzer logo" });
 
     // The listing fields each directory reads from the copy's own manifest: Anthropic's privacy link,
-    // and OpenAI's logo, composer icon and privacy link.
+    // and the open listing's logo, composer icon and privacy link.
     if (claude.doc && !HTTPS.test(claude.doc.privacyPolicyUrl ?? "")) {
       findings.push({ file: rel(claude.at(claude.manifest)), message: `Anthropic's layout gives no https privacy policy link ("privacyPolicyUrl" is ${JSON.stringify(claude.doc.privacyPolicyUrl)}), so its listing has no privacy policy to show` });
     }
     const listing = open.doc?.extensions?.["com.openai"]?.interface;
     for (const [key, shape] of [["logo", /\S/], ["composerIcon", /\S/], ["privacyPolicyURL", HTTPS]]) {
       if (open.doc && !shape.test(typeof listing?.[key] === "string" ? listing[key] : "")) {
-        findings.push({ file: rel(open.at(open.manifest)), message: `OpenAI's listing has no ${key} (extensions."com.openai".interface.${key} is ${JSON.stringify(listing?.[key])}), and its directory reads it from there` });
+        findings.push({ file: rel(open.at(open.manifest)), message: `the open copy's listing has no ${key} (extensions."com.openai".interface.${key} is ${JSON.stringify(listing?.[key])}), and its directory reads it from there` });
       }
     }
 
