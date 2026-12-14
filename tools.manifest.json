@@ -441,9 +441,12 @@
         "proven": "watched on a clean Codex, for the retired plugin's connection"
       },
       "copilot": {
-        "when": "unknown",
-        "where": "terminal",
-        "note": "Copilot's page says a server added this way is available at once, with no restart. When its sign-in appears for Dazzer has not been watched; for the retired plugin's connection it appeared the next time Copilot started (10 Aug 2026).",
+        "when": "own-step",
+        "kind": "run",
+        "where": "copilot",
+        "command": "/mcp auth dazzer",
+        "note": "Typed in Copilot. Opens Dazzer's sign-in in your browser, and Dazzer reconnects by itself afterwards. Copilot's page says a server added this way is available at once, with no restart.",
+        "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference (read 14 Dec 2026: /mcp auth <server-name> opens a browser sign-in, and the server reconnects afterwards)",
         "proven": null
       },
       "devin": {
