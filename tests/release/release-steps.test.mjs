@@ -184,8 +184,13 @@ function setUp(name, releases = {}) {
 function runJob(c) {
   const output = join(c.dir, "github-output");
   writeFileSync(output, "");
+  // Only what Actions would give the job: nothing of the calling run reaches it. baseline.mjs sets
+  // DAZZER_REPO_ROOT to the real checkout, and pack.mjs, handed it, wrote the zips there instead.
   const env = {
-    ...gitEnv(),
+    HOME: process.env.HOME,
+    ...(process.env.TMPDIR ? { TMPDIR: process.env.TMPDIR } : {}),
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
     PATH: `${c.bin}:${process.env.PATH}`,
     VERSION,
     GH_TOKEN: "dummy-token-for-the-fake-gh",
