@@ -420,7 +420,7 @@ const readerPlants = () =>
   [].concat(readJson("source/manifest.json").store?.readers ?? []).flatMap((reader) =>
     [].concat(reader?.refuses ?? []).map(({ field, says }) => {
       const [file, keys] = field.split("#");
-      return [`the ${reader.name} rule: ${field}`, `${STORE_OPEN}/${file}`, keys === undefined ? "planted\n" : jsonDoc((doc) => void plantAt(doc, keys.split("."))), says, STORE_COPY];
+      return [`the ${reader.name} rule: ${field}`, join(STORE_OPEN, file), keys === undefined ? "planted\n" : jsonDoc((doc) => void plantAt(doc, keys.split("."))), says, STORE_COPY];
     }),
   );
 if (process.argv.includes("--selftest")) {
@@ -1125,7 +1125,7 @@ for (const folder of [STORE_OPEN, STORE_CLAUDE]) {
 // A file or folder a reader refuses is not written into the open copy.
 for (const { field } of REFUSED) {
   for (const path of typeof field === "string" && !field.includes("#") ? files.keys() : []) {
-    if (path === `${STORE_OPEN}/${field}` || path.startsWith(`${STORE_OPEN}/${field}/`)) {
+    if (path === join(STORE_OPEN, field) || path.startsWith(`${join(STORE_OPEN, field)}/`)) {
       files.delete(path);
       shapes.delete(path);
     }
@@ -1363,7 +1363,7 @@ for (const path of [`${STORE_CLAUDE}/.mcp.json`]) {
 // key (* for any) holding anything but an empty object, list or string.
 for (const { reader, field, says } of REFUSED.filter(({ field }) => typeof field === "string")) {
   const [file, keys] = field.split("#");
-  const path = `${STORE_OPEN}/${file}`;
+  const path = join(STORE_OPEN, file);
   const valuesAt = (node, [key, ...rest]) =>
     key === undefined ? [node] : node !== null && typeof node === "object" ? (key === "*" ? Object.values(node) : Object.hasOwn(node, key) ? [node[key]] : []).flatMap((child) => valuesAt(child, rest)) : [];
   const carried =

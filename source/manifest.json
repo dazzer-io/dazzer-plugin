@@ -78,7 +78,7 @@
           { "field": "hooks", "says": "Plugin ZIP packages containing app references (apps / .app.json) or lifecycle hooks cannot currently be submitted.", "page": "https://developers.openai.com/plugins/deploy/submission", "read": "2026-12-14" },
           { "field": "hooks.json", "says": "Plugin ZIP packages containing app references (apps / .app.json) or lifecycle hooks cannot currently be submitted.", "page": "https://developers.openai.com/plugins/deploy/submission", "read": "2026-12-14" },
           { "field": "plugin.json#hooks", "says": "Plugin ZIP packages containing app references (apps / .app.json) or lifecycle hooks cannot currently be submitted.", "page": "https://developers.openai.com/plugins/deploy/submission", "read": "2026-12-14" },
-          { "field": "apps/.app.json", "says": "Plugin ZIP packages containing app references (apps / .app.json) or lifecycle hooks cannot currently be submitted.", "page": "https://developers.openai.com/plugins/deploy/submission", "read": "2026-12-14" }
+          { "field": "./apps/.app.json", "says": "Plugin ZIP packages containing app references (apps / .app.json) or lifecycle hooks cannot currently be submitted.", "page": "https://developers.openai.com/plugins/deploy/submission", "read": "2026-12-14" }
         ]
       },
       {
