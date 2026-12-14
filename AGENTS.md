@@ -71,9 +71,10 @@ message. Everything under `plugins/` ships to every user, and this repository is
 3. Changes meant to reach people bump the version in `source/manifest.json`, then run the
    generator. An installed copy changes only when the version does, so without a bump a fix
    reaches nobody who already installed it.
-4. On merge to `main`, a workflow tags `v<version>`, read from `source/manifest.json`, publishes
-   its release notes, and attaches the two plugin files `node scripts/pack.mjs` makes from the
-   tagged tree, `dazzer-claude-<version>.zip` and `dazzer-open-<version>.zip`. Last, it moves the
+4. On merge to `main`, a workflow tags `v<version>`, read from `source/manifest.json`, drafts its
+   release with its notes, attaches the two plugin files `node scripts/pack.mjs` makes from the
+   tagged tree, `dazzer-claude-<version>.zip` and `dazzer-open-<version>.zip`, and only then
+   publishes it as the latest release. Last, it moves the
    branch `directory` forward to the tagged commit, never forced: Claude's plugin directory reads
    `store/claude/` from that branch, so it never scans a commit the Gates have not passed, and no
    other workflow here can move it. People install from `main` or download a file from the release;
@@ -110,6 +111,12 @@ message. Everything under `plugins/` ships to every user, and this repository is
    name is `$`, `on` or `next`; each registration is `on('event', hook)` on its own line with no
    chained `.catch`, so each hook recovers inside itself with try/catch.
    `scripts/checks/check-module-shape.mjs` holds the module to this.
+8. **A release is published only once it holds both plugin files.** This repository has GitHub's
+   immutable releases on: a published release takes no file, and its tag can never be used again.
+   v1.3.13 was published before its files, its upload was refused, and it can never carry them, so
+   the same plugin shipped as the next version. A version published without its files fails the release job,
+   and the next version carries them. `tests/release/release-steps.test.mjs` runs the job's steps
+   against a fake GitHub that refuses as GitHub does.
 
 A new design decision gets one short file of its own in `docs/decisions/`, numbered after the last
 one, with its context, the options considered and the outcome. `README.md` stays a landing page: no
