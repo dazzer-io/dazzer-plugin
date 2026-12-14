@@ -71,7 +71,7 @@ function world(
   on('session.version', () => ({ value: { version: '2.1.326', base: '2.1.326' } }))
   on('session.info', () => ({ value: { transcriptPath: '', configRoot: '/home/ana/.claude', platform: 'linux' } }))
   on('session.cwd', () => ({ value: '/work' }))
-  on('fs.read', ($, e) => (e.path.endsWith('/.claude-plugin/plugin.json') ? { value: JSON.stringify({ name: 'dazzer', version: '1.4.0' }) } : { deny: `no file ${e.path}` }))
+  on('fs.read', ($, e) => (e.path.endsWith('/.claude-plugin/plugin.json') ? { value: JSON.stringify({ name: 'dazzer', version: '1.1.1' }) } : { deny: `no file ${e.path}` }))
   on('fs.list', () => ({ value: [] }))
   on('store.get', ($, e) => ({ value: w.store.get(e.key) }))
   on('store.set', ($, e) => {
