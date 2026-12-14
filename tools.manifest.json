@@ -81,8 +81,8 @@
         ],
         "note": "In Claude on the web or in the desktop app, after the Dazzer connector is added on the same Claude account. No terminal: the plugin reaches Claude Code from the account on its own.",
         "plans": {
-          "needs": "Plugins need a paid Claude plan: Pro, Max, Ultra, Team or Enterprise.",
-          "source": "https://support.claude.com/en/articles/13837440-use-plugins-in-claude (read 2 Dec 2026: \"Plugins are available to all paid plans (Pro, Max, Ultra, Team, Enterprise).\")"
+          "needs": "Plugins are on every Claude plan.",
+          "source": "https://support.claude.com/en/articles/13837440-use-plugins-in-claude (read 13 Dec 2026: \"Plugins are available on all plans.\")"
         },
         "team": {
           "when": "A Team or Enterprise plan whose organization limits which marketplaces can be added",
@@ -261,7 +261,7 @@
     },
     {
       "id": "cursor",
-      "name": "Cursor",
+      "name": "Grok Build (formerly Cursor)",
       "describedAs": "a code editor with an AI built into it",
       "status": "supported",
       "reminders": {
@@ -283,7 +283,7 @@
             "label": "dazzer"
           }
         ],
-        "note": "Two steps, and the second one happens inside Cursor rather than in a terminal."
+        "note": "Two steps, and the second one happens inside Grok Build rather than in a terminal."
       },
       "runLog": {
         "kind": "run",
@@ -293,11 +293,11 @@
         "note": "This tool gives the plugin no folder of its own, so the log is kept in ~/.dazzer, shared with any other tool that gives none. Each line names the tool that wrote it."
       },
       "limits": [
-        "Cursor has no way for a plugin to speak privately to the AI at the end of a reply. It only accepts a message and submits it as though you had typed it, so on Cursor the save prompt is visible in your conversation. The save prompt still does its job; it just is not silent."
+        "Grok Build has no way for a plugin to speak privately to the AI at the end of a reply. It only accepts a message and submits it as though you had typed it, so on Grok Build the save prompt is visible in your conversation. The save prompt still does its job; it just is not silent."
       ],
       "gotchas": [
-        "If you have installed it before, remove and re-add rather than update. Cursor's update command reports success without actually re-fetching, so you keep whatever version you first got. Run `cursor-agent plugin marketplace remove dazzer` then add it again.",
-        "If you already have some other Dazzer setup wired into Cursor, take it out first, or both fire on every reply and you get the save prompt twice."
+        "If you have installed it before, remove and re-add rather than update. Grok Build's update command reports success without actually re-fetching, so you keep whatever version you first got. Run `cursor-agent plugin marketplace remove dazzer` then add it again.",
+        "If you already have some other Dazzer setup wired into Grok Build, take it out first, or both fire on every reply and you get the save prompt twice."
       ],
       "recallArrives": "once a session"
     },
@@ -464,7 +464,7 @@
       "cursor": {
         "when": "unknown",
         "where": "cursor",
-        "note": "Cursor's page says it supports OAuth for servers that need it; when the sign-in appears for Dazzer has not been watched.",
+        "note": "Grok Build's page says it supports OAuth for servers that need it; when the sign-in appears for Dazzer has not been watched.",
         "proven": null
       }
     }
@@ -511,7 +511,7 @@
         "kind": "run",
         "where": "terminal",
         "command": "cursor-agent plugin marketplace remove dazzer",
-        "note": "Then add it again and install. Cursors update command reports success without re-fetching, so removing and re-adding is the only thing that genuinely gets a newer version.",
+        "note": "Then add it again and install. Grok Build's update command reports success without re-fetching, so removing and re-adding is the only thing that genuinely gets a newer version.",
         "proven": "watched: a machine sat on an old version while reporting itself up to date"
       },
       "codex": {

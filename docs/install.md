@@ -6,7 +6,7 @@
 - [Codex](#codex)
 - [ChatGPT app](#chatgpt-app)
 - [GitHub Copilot](#github-copilot)
-- [Cursor](#cursor)
+- [Grok Build (formerly Cursor)](#grok-build-formerly-cursor)
 - [Antigravity](#antigravity)
 - [Devin](#devin)
 - [The store copy](#the-store-copy)
@@ -50,7 +50,8 @@ that tool.
 ## Claude Code
 
 Claude Code, Claude chat and Cowork all take Dazzer from your Claude account, in Claude on the web
-or in the desktop app. Plugins need a paid Claude plan: Pro, Max, Ultra, Team or Enterprise.
+or in the desktop app. [Plugins](https://support.claude.com/en/articles/13837440-use-plugins-in-claude) and [custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) are on every Claude plan,
+though a Free plan holds only one custom connector (read 13 Dec 2026).
 
 1. **Add the connector.** Open **Customize > Connectors**, click **+ Add**, then **Add custom
    connector**. Name it **Dazzer**, give it the address `https://graph.dazzer.io/mcp`, and click
@@ -184,7 +185,12 @@ Codex runs any of the plugin's hooks, an update step, and how to remove the plug
 
 ## ChatGPT app
 
-This guide has no steps for the ChatGPT app. The steps above are for Codex.
+ChatGPT takes plugins: OpenAI's [Plugins](https://developers.openai.com/apps-sdk/deploy/submission)
+extend ChatGPT and Codex. The open copy, `store/dazzer`, is the one made for it
+([the store copy](#the-store-copy)). Nothing in this guide installs it in ChatGPT: once OpenAI's
+directory lists it, take it from there. The steps above are for Codex.
+
+**Not yet confirmed:** that the store copy works in ChatGPT; no one has tried it there yet.
 
 ## GitHub Copilot
 
@@ -221,7 +227,7 @@ tail ~/.copilot/plugin-data/dazzer/dazzer/capture/receipts.jsonl
 **Not yet confirmed:** the connection step and the sign-in (written from Copilot's own page, not yet
 run), that Copilot loads the plugin's skills, an update step, and how to remove the plugin.
 
-## Cursor
+## Grok Build (formerly Cursor)
 
 In a terminal:
 
@@ -229,22 +235,22 @@ In a terminal:
 cursor-agent plugin marketplace add https://github.com/dazzer-io/dazzer-plugin.git
 ```
 
-Then, in Cursor, type `/add-plugin` and choose **dazzer**.
+Then, in Grok Build, type `/add-plugin` and choose **dazzer**.
 
 Then add Dazzer by its address: in the file `~/.cursor/mcp.json` in your home folder, under
 `mcpServers`, add an entry named `dazzer` whose `url` is `https://graph.dazzer.io/mcp`. Create the
-file if it is not there. Cursor's own page shows the shape.
+file if it is not there. Grok Build's own page shows the shape.
 
-- **If some other Dazzer setup is already wired into Cursor, take it out first**, or both run on
+- **If some other Dazzer setup is already wired into Grok Build, take it out first**, or both run on
   every reply and you see the prompt to save twice.
-- Cursor gives a plugin no hidden way to add a note at the end of a reply, so the prompt to save
+- Grok Build gives a plugin no hidden way to add a note at the end of a reply, so the prompt to save
   appears in your chat as a message, as though you had typed it.
-- No note reaches the AI after compaction in Cursor.
+- No note reaches the AI after compaction in Grok Build.
 
-**Sign in.** Cursor's page says it signs in to servers that need it. Restart Cursor, sign in if it
-asks, and [check it worked](#check-it-worked).
+**Sign in.** Grok Build's page says it signs in to servers that need it. Restart Grok Build, sign in
+if it asks, and [check it worked](#check-it-worked).
 
-**Updates.** Cursor's update command reports success without fetching anything new. Instead,
+**Updates.** Grok Build's update command reports success without fetching anything new. Instead,
 remove the marketplace and add it again, in a terminal:
 
 ```sh
@@ -252,7 +258,7 @@ cursor-agent plugin marketplace remove dazzer
 cursor-agent plugin marketplace add https://github.com/dazzer-io/dazzer-plugin.git
 ```
 
-Then type `/add-plugin` in Cursor and choose **dazzer** again. The connection in `~/.cursor/mcp.json`
+Then type `/add-plugin` in Grok Build and choose **dazzer** again. The connection in `~/.cursor/mcp.json`
 stays as it is.
 
 **Run log.** The prompt to save writes one line to its run log each time it runs
@@ -262,8 +268,8 @@ stays as it is.
 tail ~/.dazzer/capture/receipts.jsonl
 ```
 
-**Not yet confirmed:** the connection step and the sign-in (written from Cursor's own page, not yet
-run), and how to remove the plugin.
+**Not yet confirmed:** the connection step and the sign-in (written from Grok Build's own page, not
+yet run), and how to remove the plugin.
 
 ## Antigravity
 
@@ -333,15 +339,15 @@ run), an update step, and how to remove the plugin.
 
 ## The store copy
 
-Two folders in this repository are copies of the Dazzer plugin for the stores that review plugins
-by hand. `store/dazzer/` is for OpenAI's plugin directory, VS Code's default list and Kiro's
-registry. `store/claude/` is the copy filed in Anthropic's directory; its server entry points at the
-same address as the Dazzer connector, `https://graph.dazzer.io/mcp`, as Anthropic asks of a plugin.
-If you already have Dazzer connected in Claude, you don't need it. Each copy carries the same
-rulebook skills, adds Dazzer by its address and runs no hooks or scripts, so none of the notes above
-arrive through it. `store/claude/` may gain those notes in a later update, once Anthropic has
-verified Dazzer; `store/dazzer/` never will. Neither is in this repository's Claude store list, so
-nothing above installs them; once a store lists one, take it from that store.
+Two folders in this repository are copies of the Dazzer plugin for the stores that review plugins by
+hand. `store/dazzer/` is the open copy, read by OpenAI's directory (ChatGPT and Codex), VS Code,
+Grok Build, Perplexity and Kiro. `store/claude/` is the copy filed in Anthropic's directory; its
+server entry points at the same address as the Dazzer connector, `https://graph.dazzer.io/mcp`, as
+Anthropic asks of a plugin. If you already have Dazzer connected in Claude, you don't need it. Each
+copy carries the same rulebook skills, adds Dazzer by its address and runs no hooks or scripts, so
+none of the notes above arrive through it. `store/claude/` may gain those notes in a later update,
+once Anthropic has verified Dazzer; `store/dazzer/` never will. Neither is in this repository's
+Claude store list, so nothing above installs them; once a store lists one, take it from that store.
 
 ## Check it worked
 
@@ -361,9 +367,9 @@ nothing above installs them; once a store lists one, take it from that store.
 4. **The run log.** The prompt to save writes one line to a run log each time it runs: when, which
    tool, which version, and what it decided and why, never what was said. The check-before-answering
    note writes nothing. A tool running Claude Code's own hook file (Codex, GitHub Copilot) is logged
-   as claude-code; Cursor and Antigravity are logged under their own names. Each tool's **Run log**
+   as claude-code; Grok Build is logged as cursor, and Antigravity under its own name. Each tool's **Run log**
    line above reads its own log: [Claude Code](#claude-code), [Codex](#codex),
-   [GitHub Copilot](#github-copilot), [Cursor](#cursor) and [Antigravity](#antigravity). Lines there
+   [GitHub Copilot](#github-copilot), [Grok Build](#grok-build-formerly-cursor) and [Antigravity](#antigravity). Lines there
    mean the prompt to save ran; no file means it never has. Devin writes no run log.
 
 ## Remove

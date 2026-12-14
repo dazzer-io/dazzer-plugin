@@ -1,5 +1,5 @@
 {
-  "version": "1.3.12",
+  "version": "1.3.13",
   "marketplace": "dazzer",
   "publisher": {
     "name": "Dazzer",
@@ -67,8 +67,77 @@
       "claude": "store/claude"
     },
     "route": "directory",
-    "why": "The copies for the stores that review by hand, in two folders because Anthropic ties a listing to its folder for good. store/dazzer is the open layout: OpenAI's plugin directory refuses a plugin with hooks, and VS Code's default list and Kiro's registry read plugin.json and mcp.json at the plugin's root; it never carries hooks. store/claude is Anthropic's layout, filed without the reminders now; it may gain them after Verified, as an ordinary update in the same folder. Both carry the one plugin's name, version and rulebook skills and Dazzer's one server, and neither is ever offered in this repository's Claude store list, where a plugin's own server would outrank the account's Dazzer connector.",
-    "description": "Dazzer for your AI: a memory you and your team's AI tools read from and save to. It connects your AI to Dazzer at https://graph.dazzer.io/mcp, where you sign in with your Dazzer account, and adds Dazzer's rules for using it as skills. It runs no hooks or scripts on your computer.",
+    "why": "The copies for the stores that review by hand, in two folders because Anthropic ties a listing to its folder for good. store/dazzer is the open layout: OpenAI's plugin directory refuses a plugin with hooks, VS Code's default list and Kiro's registry read plugin.json and mcp.json at the plugin's root, Grok Build reads its skills and mcp.json there, and Perplexity takes its skills; it never carries hooks. The readers below are the stores that take it, each with the vendor pages it was read from and the fields of the open copy it refuses or skips, in the vendor's own words: scripts/generate.mjs leaves each such field out of store/dazzer, so its server sends no fixed headers, and scripts/checks/check-store-copy.mjs refuses a copy carrying one. A reader naming a copy, a key of folders, reads that copy instead, and a refusal with matches is a text rule over it: Claude's plugin directory reads store/claude and refuses the words its page names there. A new store is one more entry here. store/claude is Anthropic's layout, filed without the reminders now; it may gain them after Verified, as an ordinary update in the same folder. Both carry the one plugin's name, version and rulebook skills and Dazzer's one server, and neither is ever offered in this repository's Claude store list, where a plugin's own server would outrank the account's Dazzer connector.",
+    "readers": [
+      {
+        "name": "OpenAI",
+        "pages": ["https://developers.openai.com/plugins/deploy/submission"],
+        "read": "2026-12-13",
+        "refuses": [
+          { "field": "mcp.json#mcpServers.*.headers", "says": "Public remote MCP submissions don’t support API keys, fixed bearer tokens, or nonempty server headers.", "page": "https://developers.openai.com/plugins/deploy/submission", "read": "2026-12-14" },
+          { "field": "hooks", "says": "Plugin ZIP packages containing app references (apps / .app.json) or lifecycle hooks cannot currently be submitted.", "page": "https://developers.openai.com/plugins/deploy/submission", "read": "2026-12-14" },
+          { "field": "hooks.json", "says": "Plugin ZIP packages containing app references (apps / .app.json) or lifecycle hooks cannot currently be submitted.", "page": "https://developers.openai.com/plugins/deploy/submission", "read": "2026-12-14" },
+          { "field": "plugin.json#hooks", "says": "Plugin ZIP packages containing app references (apps / .app.json) or lifecycle hooks cannot currently be submitted.", "page": "https://developers.openai.com/plugins/deploy/submission", "read": "2026-12-14" },
+          { "field": "./apps/.app.json", "says": "Plugin ZIP packages containing app references (apps / .app.json) or lifecycle hooks cannot currently be submitted.", "page": "https://developers.openai.com/plugins/deploy/submission", "read": "2026-12-14" }
+        ]
+      },
+      {
+        "name": "VS Code",
+        "pages": ["https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference", "https://code.visualstudio.com/docs/agent-customization/agent-plugins"],
+        "read": "2026-12-13",
+        "refuses": [
+          { "field": "plugin.json#hooks", "says": "Custom agents, hooks, commands, and MCP server definitions are not portable top-level manifest fields.", "page": "https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference", "read": "2026-12-14" },
+          { "field": "plugin.json#agents", "says": "Custom agents, hooks, commands, and MCP server definitions are not portable top-level manifest fields.", "page": "https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference", "read": "2026-12-14" },
+          { "field": "plugin.json#commands", "says": "Custom agents, hooks, commands, and MCP server definitions are not portable top-level manifest fields.", "page": "https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference", "read": "2026-12-14" },
+          { "field": "plugin.json#mcpServers", "says": "Custom agents, hooks, commands, and MCP server definitions are not portable top-level manifest fields.", "page": "https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference", "read": "2026-12-14" }
+        ]
+      },
+      {
+        "name": "Grok Build",
+        "pages": ["https://docs.grok.com/build/agents-window/plugins"],
+        "read": "2026-12-13",
+        "refuses": [
+          { "field": "rules", "says": "Choose Grok Build Plugins when you also need Grok Build-specific components such as rules, agents, commands, hooks, or variables.", "page": "https://docs.grok.com/build/agents-window/plugins", "read": "2026-12-14" },
+          { "field": "agents", "says": "Choose Grok Build Plugins when you also need Grok Build-specific components such as rules, agents, commands, hooks, or variables.", "page": "https://docs.grok.com/build/agents-window/plugins", "read": "2026-12-14" },
+          { "field": "commands", "says": "Choose Grok Build Plugins when you also need Grok Build-specific components such as rules, agents, commands, hooks, or variables.", "page": "https://docs.grok.com/build/agents-window/plugins", "read": "2026-12-14" },
+          { "field": "hooks", "says": "Choose Grok Build Plugins when you also need Grok Build-specific components such as rules, agents, commands, hooks, or variables.", "page": "https://docs.grok.com/build/agents-window/plugins", "read": "2026-12-14" }
+        ]
+      },
+      {
+        "name": "Perplexity",
+        "pages": ["https://www.perplexity.ai/help-center/en/articles/2026100802-create-or-upload-a-custom-plugin"],
+        "read": "2026-12-13",
+        "refuses": [
+          { "field": "mcp.json#mcpServers.*.headers", "says": "Perplexity skips servers beyond the limit, local stdio servers, servers without a type, servers that require fixed headers, server URLs that contain unresolved variable placeholders, and servers your account is not allowed to add as a connector.", "page": "https://www.perplexity.ai/help-center/en/articles/2026100802-create-or-upload-a-custom-plugin", "read": "2026-12-14" }
+        ]
+      },
+      {
+        "name": "Claude plugin directory",
+        "copy": "claude",
+        "pages": ["https://claude.com/docs/plugins/pre-submission-checklist", "https://claude.ai/directory/manage"],
+        "read": "2026-12-14",
+        "refuses": [
+          { "field": ".", "matches": ["\\b(?:to install|install (?:it|the plugin|with|by running|using)|installation steps?)\\b"], "flags": "i", "example": "To install it, run", "says": "Remove install steps, download and shell commands, package manager names such as npm, variables such as $TOKEN, and names of settings or credentials files such as .mcp.json from every file, including the README and plugin.json.", "page": "https://claude.ai/directory/manage", "read": "2026-12-14" },
+          { "field": ".", "matches": ["\\bdownload"], "flags": "i", "example": "download", "says": "Remove install steps, download and shell commands, package manager names such as npm, variables such as $TOKEN, and names of settings or credentials files such as .mcp.json from every file, including the README and plugin.json.", "page": "https://claude.ai/directory/manage", "read": "2026-12-14" },
+          { "field": ".", "matches": ["\\b(?:curl|wget|sudo|chmod|bash|zsh|powershell)\\b"], "example": "curl", "says": "Remove install steps, download and shell commands, package manager names such as npm, variables such as $TOKEN, and names of settings or credentials files such as .mcp.json from every file, including the README and plugin.json.", "page": "https://claude.ai/directory/manage", "read": "2026-12-14" },
+          { "field": ".", "matches": ["\\b(?:npm|npx|pnpm|yarn|bunx|pip|pipx|uv|uvx|brew|apt-get|cargo)\\b"], "example": "npm", "says": "Remove install steps, download and shell commands, package manager names such as npm, variables such as $TOKEN, and names of settings or credentials files such as .mcp.json from every file, including the README and plugin.json.", "page": "https://claude.ai/directory/manage", "read": "2026-12-14" },
+          { "field": ".", "matches": ["\\$[A-Z_][A-Z0-9_]*\\b", "\\$\\{(?!user_config\\.)[^}]+\\}"], "example": "$TOKEN", "says": "Remove install steps, download and shell commands, package manager names such as npm, variables such as $TOKEN, and names of settings or credentials files such as .mcp.json from every file, including the README and plugin.json.", "page": "https://claude.ai/directory/manage", "read": "2026-12-14" },
+          { "field": ".", "matches": ["\\.mcp\\.json|\\bsettings(?:\\.local)?\\.json\\b|\\.env\\b|\\bcredentials\\.json\\b|\\.npmrc\\b|\\.netrc\\b"], "example": ".mcp.json", "says": "Remove install steps, download and shell commands, package manager names such as npm, variables such as $TOKEN, and names of settings or credentials files such as .mcp.json from every file, including the README and plugin.json.", "page": "https://claude.ai/directory/manage", "read": "2026-12-14" },
+          { "field": ".", "matches": ["\\b[a-z][a-z0-9+.-]*://\\S+", "\\b(?:[a-z0-9-]+\\.)+(?:com|org|net|io|ai|dev|app|co|uk|us|me|so|sh|xyz|info|example)\\b", "[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}"], "flags": "i", "except": ["README.md", "CHANGELOG.md", "LICENSE", ".claude-plugin/plugin.json#homepage", ".claude-plugin/plugin.json#author.url", ".claude-plugin/plugin.json#repository", ".claude-plugin/plugin.json#privacyPolicyUrl", ".mcp.json#mcpServers.*.url"], "example": "https://quillpad.example", "says": "Remove web addresses too, including bare domains and email addresses. These can stay in the top-level README, changelog, or license, and in link fields such as homepage or url in plugin.json or .mcp.json, unless other text names one of those files or fields.", "page": "https://claude.ai/directory/manage", "read": "2026-12-14" },
+          { "field": ".", "matches": ["\\bREADME\\b|\\bCHANGELOG\\b|\\bLICENSE\\b|\\bplugin\\.json\\b|\\bhomepage\\b|\\burl\\b"], "except": ["README.md", "CHANGELOG.md", "LICENSE"], "example": "README", "says": "Remove web addresses too, including bare domains and email addresses. These can stay in the top-level README, changelog, or license, and in link fields such as homepage or url in plugin.json or .mcp.json, unless other text names one of those files or fields.", "page": "https://claude.ai/directory/manage", "read": "2026-12-14" },
+          { "field": ".", "matches": ["\\b(?:SessionStart|SessionEnd|UserPromptSubmit|PreToolUse|PostToolUse|PostToolUseFailure|PreCompact|PostCompact|SubagentStart|SubagentStop|PermissionRequest)\\b"], "example": "SessionStart", "says": "The check also flags hook names such as SessionStart, names of agent files such as CLAUDE.md, Claude Code options such as --allowedTools, and steps that start another AI agent.", "page": "https://claude.ai/directory/manage", "read": "2026-12-14" },
+          { "field": ".", "matches": ["\\b(?:CLAUDE|AGENTS|GEMINI)(?:\\.local)?\\.md\\b"], "example": "CLAUDE.md", "says": "The check also flags hook names such as SessionStart, names of agent files such as CLAUDE.md, Claude Code options such as --allowedTools, and steps that start another AI agent.", "page": "https://claude.ai/directory/manage", "read": "2026-12-14" },
+          { "field": ".", "matches": ["--(?:allowedTools|allowed-tools|disallowedTools|dangerously-skip-permissions|permission-mode|mcp-config|append-system-prompt|system-prompt|add-dir|settings|plugin-dir|model|print|resume|continue)\\b"], "example": "--allowedTools", "says": "The check also flags hook names such as SessionStart, names of agent files such as CLAUDE.md, Claude Code options such as --allowedTools, and steps that start another AI agent.", "page": "https://claude.ai/directory/manage", "read": "2026-12-14" },
+          { "field": ".", "matches": ["\\bclaude\\s+(?:-p|--print)\\b|\\bcodex\\s+exec\\b|\\bgemini\\s+-p\\b"], "example": "claude -p", "says": "The check also flags hook names such as SessionStart, names of agent files such as CLAUDE.md, Claude Code options such as --allowedTools, and steps that start another AI agent.", "page": "https://claude.ai/directory/manage", "read": "2026-12-14" },
+          { "field": "skills", "matches": ["\\$\\{user_config\\.[^}]*\\}"], "example": "${user_config.name}", "says": "It flags options such as ${user_config.name} in a skill's or command's text, character codes such as &#39;, code that looks like an address such as window.top, and links that aren't plain [text](target), such as a target with a space.", "page": "https://claude.ai/directory/manage", "read": "2026-12-14" },
+          { "field": "commands", "matches": ["\\$\\{user_config\\.[^}]*\\}"], "example": "${user_config.name}", "says": "It flags options such as ${user_config.name} in a skill's or command's text, character codes such as &#39;, code that looks like an address such as window.top, and links that aren't plain [text](target), such as a target with a space.", "page": "https://claude.ai/directory/manage", "read": "2026-12-14" },
+          { "field": ".", "matches": ["&#[0-9]+;|&#x[0-9a-f]+;|&[a-z]+;"], "flags": "i", "example": "&#39;", "says": "It flags options such as ${user_config.name} in a skill's or command's text, character codes such as &#39;, code that looks like an address such as window.top, and links that aren't plain [text](target), such as a target with a space.", "page": "https://claude.ai/directory/manage", "read": "2026-12-14" },
+          { "field": ".", "matches": ["\\bwindow\\.[a-z]+|\\bdocument\\.(?:location|cookie|domain)\\b"], "example": "window.top", "says": "It flags options such as ${user_config.name} in a skill's or command's text, character codes such as &#39;, code that looks like an address such as window.top, and links that aren't plain [text](target), such as a target with a space.", "page": "https://claude.ai/directory/manage", "read": "2026-12-14" },
+          { "field": ".", "matches": ["\\[[^\\]]*\\]\\([^)]*\\s[^)]*\\)", "\\[[^\\]]*\\]\\(<"], "example": "[text](a target)", "says": "It flags options such as ${user_config.name} in a skill's or command's text, character codes such as &#39;, code that looks like an address such as window.top, and links that aren't plain [text](target), such as a target with a space.", "page": "https://claude.ai/directory/manage", "read": "2026-12-14" }
+        ]
+      }
+    ],
+    "description": "Dazzer for your AI: a memory you and your team's AI tools read from and save to. It connects your AI to Dazzer, where you sign in with your Dazzer account, and adds Dazzer's rules for using it as skills. It runs no hooks or scripts on your computer.",
     "openai": {
       "shortDescription": "Memory your AI reads and saves",
       "longDescription": "Dazzer is a memory you and the AI tools you use can read from and save to, shared with your team in your Dazzer Brain. This plugin connects your AI to Dazzer at https://graph.dazzer.io/mcp, where you sign in with your Dazzer account, and adds Dazzer's rules for using it as skills: how your AI answers from what you have recorded, keeps what was decided or learned, and picks up where it left off. It needs a seat in a Dazzer account; anyone without one asks at https://dazzer.io/request-access. It runs no hooks or scripts on your computer.",
