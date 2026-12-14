@@ -49,18 +49,21 @@ export type ChatLoaded = Keyed & {
   started_at?: string
   install_hash?: string
   parts: { name: string; version: string }[]
-  /** Each skill the plugin carries; a core skill with its version and manifest digest. */
-  skills_carried: { name: string; version?: string; manifest_digest?: string }[]
+  /**
+   * Each skill the plugin carries: Dazzer's rules, by name. A version, were a carried skill to have
+   * one, is the whole number Dazzer keeps: Dazzer refuses one sent as text, and the event with it.
+   */
+  skills_carried: { name: string; version?: number; manifest_digest?: string }[]
   old_folder?: OldFolder
 }
 
 /**
- * One of this plugin's own skills opened, a core skill with its version and manifest digest; or one
+ * One of this plugin's own skills opened, with a version only as skills_carried gives one; or one
  * of the person's own skills Dazzer served, with no version: Dazzer reads it from what it served on
  * this chat's connection.
  */
 export type SkillOpened = Keyed & { kind: 'skill_opened'; skill: string; route: Route } & (
-    | { plugin: 'dazzer'; version?: string; manifest_digest?: string }
+    | { plugin: 'dazzer'; version?: number; manifest_digest?: string }
     | { source: 'own'; way_key: string }
   )
 
@@ -83,6 +86,7 @@ export type ChatAdded = Keyed & {
   queue_dropped?: number
   speaking: 'quiet' | 'full'
   plugin_version: string
+  /** Never sent: the add-on carries no core (docs/decisions/0006). */
   core_set_version?: number
 }
 

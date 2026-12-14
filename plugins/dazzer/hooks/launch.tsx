@@ -7,7 +7,7 @@
 // told the version Dazzer served of its program and runs only as those bytes; one whose version
 // this chat was not given runs told no version, as it is, and is reported with its version unknown.
 // The plugin holds neither for a yes: only a rule Dazzer serves does, judging the run (judgeAct) as
-// an act that could matter, of one of Dazzer's core skills or the person's own. Its key is then the
+// an act that could matter, of a skill Dazzer served. Its key is then the
 // run itself: the skill, its version, the program's
 // path, every argument as given and the bytes of each argument that names a file, so a yes lets
 // that one run through once, and another file, another argument, changed bytes or the same run
@@ -22,7 +22,6 @@
 // Every sentence here is written in source/words.json too; scripts/generate.mjs refuses this file
 // when one differs.
 
-import { CORE_CARRIED } from './core-carried'
 import { sha256Hex } from './report'
 
 /** The one wider reach of a program's yes, an operator's choice; any other value is one run. */
@@ -99,15 +98,13 @@ export function programsOf(blocks: readonly string[]): Program[] | undefined {
   return undefined
 }
 
-const CARRIED = CORE_CARRIED as unknown as { ways: readonly Program[] }
-
 /**
- * The version served of the program at `path` in the skill `way`: from the core the plugin carries
- * for one of Dazzer's core skills, else from Dazzer's answer for the person's own; undefined when
- * this chat was given none, or what it was given is no SHA-256.
+ * The version served of the program at `path` in the skill `way`, from Dazzer's answer in this chat:
+ * the plugin carries only Dazzer's rules, which run no program. Undefined when this chat was given
+ * none, or what it was given is no SHA-256.
  */
-export function servedOf(way: string, path: string, programs: readonly Program[], core: readonly Program[] = CARRIED.ways): Served | undefined {
-  const skill = core.find(one => one.key === way) ?? programs.find(one => one.key === way)
+export function servedOf(way: string, path: string, programs: readonly Program[]): Served | undefined {
+  const skill = programs.find(one => one.key === way)
   const file = skill?.files.find(one => one.path === path)
   // The fingerprint is written into the command the launcher runs, so it is held to its shape.
   if (skill === undefined || file === undefined || !/^[0-9a-f]{64}$/.test(file.sha256)) return undefined
