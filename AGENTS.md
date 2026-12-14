@@ -114,7 +114,7 @@ message. Everything under `plugins/` ships to every user, and this repository is
 8. **A release is published only once it holds both plugin files.** This repository has GitHub's
    immutable releases on: a published release takes no file, and its tag can never be used again.
    v1.3.13 was published before its files, its upload was refused, and it can never carry them, so
-   the same plugin shipped as 1.3.14. A version published without its files fails the release job,
+   the same plugin shipped as the next version. A version published without its files fails the release job,
    and the next version carries them. `tests/release/release-steps.test.mjs` runs the job's steps
    against a fake GitHub that refuses as GitHub does.
 
