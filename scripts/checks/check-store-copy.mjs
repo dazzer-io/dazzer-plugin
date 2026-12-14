@@ -3,19 +3,19 @@
  * @purpose Keeps the two store copies (written by scripts/generate.mjs from source/manifest.json's
  * `store`) what the stores that review by hand can take.
  *
- * store/dazzer/ is the open layout for OpenAI's plugin directory, VS Code's default list and Kiro's
- * registry: plugin.json and mcp.json at its root. OpenAI's directory refuses a plugin with hooks and
- * takes one remote server, so this copy never carries a hook or a script, and never Anthropic's layout.
+ * store/dazzer/ is the open layout, an Agent Plugin (https://agent-plugins.org): plugin.json whose
+ * $schema is exactly the Agent Plugins one, a name of lowercase letters, numbers, hyphens and periods,
+ * at least one skills/<name>/SKILL.md, and mcp.json at its root. The directories that take it refuse a
+ * plugin with hooks and take one remote server, so this copy never carries a hook or a script, and
+ * never Anthropic's layout.
  *
- * Four readers take store/dazzer by rules of their own, each named in source/manifest.json's
- * store.readers with the vendor pages its rule is read from, and each held here by one rule whose
- * refusal names it (READERS below): OpenAI, no lifecycle hooks and no app references
- * (./apps/.app.json); VS Code, a plugin.json whose $schema is exactly the Agent Plugins one and a name of
- * lowercase letters, numbers, hyphens and periods; Grok Build, at least one skills/<name>/SKILL.md and
- * mcp.json at the root; Perplexity, at least one skill or a connector it takes (an https server of type
- * streamable-http, http or sse with no fixed headers; it skips a server that requires them, as Dazzer's
- * does). A reader the manifest names with no rule here, or a rule whose reader it does not name, is
- * refused, so the two stay one set.
+ * The stores that read store/dazzer are settings, not code: each entry of source/manifest.json's
+ * store.readers lists in refuses the fields of the open copy that store refuses or skips, each with the
+ * vendor's own words (says) and the page they are on. A field is a file or folder from the copy's root
+ * (hooks), or <json file>#<dotted key path> with * for any key (mcp.json#mcpServers.*.headers); the copy
+ * carries it when that file or folder exists, or that key holds anything but an empty object, list or
+ * string. Each one the copy carries is refused here, naming the store and quoting its words; a store
+ * listed with no refuses list is refused too. A new store is one more entry there and no code here.
  *
  * store/claude/ is Anthropic's layout: .claude-plugin/plugin.json naming its icon, the icon file, and
  * .mcp.json. Anthropic ties a listing to its folder for good, so this copy has its own folder: it is
@@ -25,7 +25,7 @@
  *
  * Both copies agree on name, version and Dazzer's one server, each carries a licence and a README of
  * at least 40 words, each manifest carries the listing fields its directory reads (store/claude an
- * https privacyPolicyUrl, store/dazzer OpenAI's logo, composerIcon and https privacyPolicyURL), and
+ * https privacyPolicyUrl, store/dazzer the open listing's logo, composerIcon and https privacyPolicyURL), and
  * neither is ever offered in this repository's Claude store list, .claude-plugin/marketplace.json,
  * where a copy's own server would outrank the account's Dazzer connector and ask for a second sign-in
  * (docs/decisions/0003). The stores that review by hand list them; this repository's list never does.
@@ -66,38 +66,31 @@ const ICON = "./.claude-plugin/icon.png";
 /** A privacy policy link the directories take: an https address. */
 const HTTPS = /^https:\/\/\S+$/;
 
-/** The Agent Plugins manifest schema, the one VS Code reads Agent Plugins semantics from. */
+/** The Agent Plugins manifest schema, the one a reader of the layout takes its semantics from. */
 const AGENT_PLUGINS_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
-/** OpenAI's app references file, from the plugin's root. */
-const APP_REFERENCES = "./apps/.app.json";
 /** The open copy's skills: each skills/<name>/SKILL.md. */
 const skillsOf = (copy) => walk(copy.at("skills")).filter((file) => /\/skills\/[^/]+\/SKILL\.md$/.test(file));
-/** Each reader of store/dazzer and its rule: the findings it makes on the open copy, each naming it. */
-const READERS = {
-  OpenAI: (open) => [
-    ...walk(open.dir)
-      .filter((file) => /(^|\/)hooks(\/|\.json$)/.test(rel(file).slice(rel(open.dir).length + 1)))
-      .map((file) => ({ file: rel(file), message: "OpenAI cannot take a plugin with lifecycle hooks" })),
-    ...(open.doc !== undefined && namesHooks(open.doc) ? [{ file: rel(open.at(open.manifest)), message: "OpenAI cannot take a plugin with lifecycle hooks" }] : []),
-    ...(exists(open.at(APP_REFERENCES)) ? [{ file: rel(open.at(APP_REFERENCES)), message: `OpenAI cannot take a plugin with app references (${APP_REFERENCES})` }] : []),
-  ],
-  "VS Code": (open) => [
-    ...(open.doc?.$schema !== AGENT_PLUGINS_SCHEMA
-      ? [{ file: rel(open.at(open.manifest)), message: `VS Code reads Agent Plugins only from a plugin.json whose $schema is exactly ${AGENT_PLUGINS_SCHEMA}, and this one's is ${JSON.stringify(open.doc?.$schema)}` }]
-      : []),
-    ...(!/^[a-z0-9.-]+$/.test(typeof open.doc?.name === "string" ? open.doc.name : "")
-      ? [{ file: rel(open.at(open.manifest)), message: `VS Code takes an Agent Plugins name of lowercase letters, numbers, hyphens and periods only, and this one is ${JSON.stringify(open.doc?.name)}` }]
-      : []),
-  ],
-  "Grok Build": (open) => [
-    ...(skillsOf(open).length === 0 ? [{ file: rel(open.at("skills")), message: "Grok Build reads an Agent Plugin's skills from skills/<name>/SKILL.md, and the copy has none" }] : []),
-    ...(!exists(open.at(open.servers)) ? [{ file: rel(open.at(open.servers)), message: "Grok Build reads an Agent Plugin's servers from mcp.json at its root, and the copy has none" }] : []),
-  ],
-  Perplexity: (open) =>
-    skillsOf(open).length === 0 &&
-    !open.entries.some(([, server]) => HTTPS.test(server?.url ?? "") && ["streamable-http", "http", "sse"].includes(server?.type) && Object.keys(server?.headers ?? {}).length === 0)
-      ? [{ file: rel(open.dir), message: "Perplexity takes a plugin only with at least one skill or a connector it takes (an https server of type streamable-http, http or sse with no fixed headers), and the copy has neither" }]
-      : [],
+/** The Agent Plugins layout the open copy is (https://agent-plugins.org): the findings it makes on it. */
+const agentPlugin = (open) => [
+  ...(open.doc?.$schema !== AGENT_PLUGINS_SCHEMA
+    ? [{ file: rel(open.at(open.manifest)), message: `an Agent Plugin's plugin.json has $schema exactly ${AGENT_PLUGINS_SCHEMA}, and this one's is ${JSON.stringify(open.doc?.$schema)}` }]
+    : []),
+  ...(!/^[a-z0-9.-]+$/.test(typeof open.doc?.name === "string" ? open.doc.name : "")
+    ? [{ file: rel(open.at(open.manifest)), message: `an Agent Plugin's name is lowercase letters, numbers, hyphens and periods only, and this one is ${JSON.stringify(open.doc?.name)}` }]
+    : []),
+  ...(skillsOf(open).length === 0 ? [{ file: rel(open.at("skills")), message: "an Agent Plugin's skills are read from skills/<name>/SKILL.md, and the copy has none" }] : []),
+  ...(!exists(open.at(open.servers)) ? [{ file: rel(open.at(open.servers)), message: "an Agent Plugin's servers are read from mcp.json at its root, and the copy has none" }] : []),
+];
+/** The values at a dotted key path, * standing for any key. */
+const valuesAt = (node, [key, ...rest]) =>
+  key === undefined ? [node] : node !== null && typeof node === "object" ? (key === "*" ? Object.values(node) : Object.hasOwn(node, key) ? [node[key]] : []).flatMap((child) => valuesAt(child, rest)) : [];
+/** What a copy carries in a key: anything but an empty object, list or string. */
+const held = (value) => value !== "" && !(value !== null && typeof value === "object" && Object.keys(value).length === 0);
+/** Whether the copy in this folder carries the field: a file or folder from its root, or <json file>#<key path>. */
+const carries = (dir, field) => {
+  const [path, keys] = field.split("#");
+  if (keys === undefined) return exists(join(dir, path));
+  return exists(join(dir, path)) && valuesAt(readJson(join(dir, path)), keys.split(".")).some(held);
 };
 /** A sentence saying a plugin has no server or connection of its own. */
 const DENIES_SERVER =
@@ -131,7 +124,7 @@ const strings = (value, at = "") =>
 runGate({
   id: "store-copy",
   purpose: "The store copies carry no reminders today, each holds its layout with Dazzer's one server, what is written about each says so, and neither is in the Claude store list.",
-  rule: "store/dazzer holds plugin.json and mcp.json and meets each reader's rule store.readers names (OpenAI, VS Code, Grok Build, Perplexity), store/claude holds .claude-plugin/plugin.json, its icon and .mcp.json, both name the same plugin, version and one Dazzer server, each names its directory's listing icon and https privacy link, neither holds a hook or script, no listing, filing page, README, guide or install fact says a copy, or every plugin here, has no server while one declares it, and .claude-plugin/marketplace.json offers neither",
+  rule: "store/dazzer holds plugin.json and mcp.json as an Agent Plugin and carries no field a reader in store.readers refuses, every reader there lists what it refuses, store/claude holds .claude-plugin/plugin.json, its icon and .mcp.json, both name the same plugin, version and one Dazzer server, each names its directory's listing icon and https privacy link, neither holds a hook or script, no listing, filing page, README, guide or install fact says a copy, or every plugin here, has no server while one declares it, and .claude-plugin/marketplace.json offers neither",
   assert(findings) {
     const manifest = readJson(join(REPO_ROOT, "source", "manifest.json"), findings);
     if (manifest === undefined) return;
@@ -149,7 +142,7 @@ runGate({
       const at = (path) => join(copy.dir, path);
       for (const file of walk(copy.dir)) {
         if (RUNS.test(rel(file).slice(rel(copy.dir).length + 1))) {
-          findings.push({ file: rel(file), message: "the store copy carries a hook or a script: OpenAI's plugin directory refuses a plugin with hooks, and neither copy runs anything on a person's computer before Verified" });
+          findings.push({ file: rel(file), message: "the store copy carries a hook or a script: the directories refuse a plugin with hooks, and neither copy runs anything on a person's computer before Verified" });
         }
       }
       for (const path of [copy.manifest, copy.servers, "LICENSE"]) {
@@ -166,7 +159,7 @@ runGate({
       if (doc !== undefined && namesHooks(doc)) findings.push({ file: rel(at(copy.manifest)), message: "names hooks: the store copy carries a hook or a script" });
       if (exists(at(copy.servers))) {
         if (servers.length !== 1) {
-          findings.push({ file: rel(at(copy.servers)), message: `declares ${servers.length} servers; the store copy declares Dazzer's one, and OpenAI's directory takes one` });
+          findings.push({ file: rel(at(copy.servers)), message: `declares ${servers.length} servers; the store copy declares Dazzer's one, and the directories take one` });
         }
         for (const [key, server] of servers) {
           if (server?.url !== manifest.connection?.url || key !== manifest.connection?.name) {
@@ -179,15 +172,19 @@ runGate({
     });
     const [open, claude] = copies;
 
-    // Each reader of the open copy by its own rule, and the readers the manifest names and the rules
-    // here one set.
-    const named = [].concat(manifest.store?.readers ?? []).map((reader) => reader?.name);
-    for (const name of named.filter((name) => !Object.hasOwn(READERS, name))) {
-      findings.push({ file: "source/manifest.json", message: `store.readers names ${JSON.stringify(name)}, and check-store-copy holds no rule for that reader` });
-    }
-    for (const [name, rule] of Object.entries(READERS)) {
-      if (!named.includes(name)) findings.push({ file: "source/manifest.json", message: `check-store-copy holds a rule for ${name}, and store.readers does not name that reader` });
-      findings.push(...rule(open));
+    // The Agent Plugins layout, and each field a reader in store.readers refuses or skips, refused in
+    // the open copy with that reader's own words.
+    findings.push(...agentPlugin(open));
+    for (const reader of [].concat(manifest.store?.readers ?? [])) {
+      const refuses = [].concat(reader?.refuses ?? []);
+      if (refuses.length === 0) findings.push({ file: "source/manifest.json", message: `store.readers names ${JSON.stringify(reader?.name)} with no refuses list, so nothing says what of the open copy it refuses` });
+      for (const refusal of refuses) {
+        if (typeof refusal?.field !== "string" || typeof refusal?.says !== "string" || !HTTPS.test(refusal?.page ?? "")) {
+          findings.push({ file: "source/manifest.json", message: `store.readers gives ${JSON.stringify(reader?.name)} a refusal without its field, the vendor's words or its https page: ${JSON.stringify(refusal)}` });
+        } else if (carries(open.dir, refusal.field)) {
+          findings.push({ file: rel(open.at(refusal.field.split("#")[0])), message: `${reader.name} refuses or skips ${refusal.field} in the open copy: "${refusal.says}" (${refusal.page})` });
+        }
+      }
     }
 
     // Anthropic's layout lives in store/claude, whose listing may gain the reminders; left in the open
@@ -216,14 +213,14 @@ runGate({
     if (!exists(claude.at(ICON))) findings.push({ file: rel(claude.at(ICON)), message: "Anthropic's layout has no icon file, so its directory lists the copy with no Dazzer logo" });
 
     // The listing fields each directory reads from the copy's own manifest: Anthropic's privacy link,
-    // and OpenAI's logo, composer icon and privacy link.
+    // and the open listing's logo, composer icon and privacy link.
     if (claude.doc && !HTTPS.test(claude.doc.privacyPolicyUrl ?? "")) {
       findings.push({ file: rel(claude.at(claude.manifest)), message: `Anthropic's layout gives no https privacy policy link ("privacyPolicyUrl" is ${JSON.stringify(claude.doc.privacyPolicyUrl)}), so its listing has no privacy policy to show` });
     }
     const listing = open.doc?.extensions?.["com.openai"]?.interface;
     for (const [key, shape] of [["logo", /\S/], ["composerIcon", /\S/], ["privacyPolicyURL", HTTPS]]) {
       if (open.doc && !shape.test(typeof listing?.[key] === "string" ? listing[key] : "")) {
-        findings.push({ file: rel(open.at(open.manifest)), message: `OpenAI's listing has no ${key} (extensions."com.openai".interface.${key} is ${JSON.stringify(listing?.[key])}), and its directory reads it from there` });
+        findings.push({ file: rel(open.at(open.manifest)), message: `the open copy's listing has no ${key} (extensions."com.openai".interface.${key} is ${JSON.stringify(listing?.[key])}), and its directory reads it from there` });
       }
     }
 
