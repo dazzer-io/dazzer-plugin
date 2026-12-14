@@ -127,6 +127,9 @@ const GATES = [
   // The two constraints that exist because something broke in the field.
   { id: "connection-isolation", name: "no plugin ships a connection; no hook calls a server", ...CHECK("check-connection-isolation") },
   { id: "store-copy", name: "the store copies run nothing and are never in the Claude store", ...CHECK("check-store-copy") },
+  // Structure only: on 14 Dec 2026 it passed a copy whose description gave the web address
+  // Anthropic's directory refused, so the words are store-copy's, from store.readers.
+  { id: "store-validate", name: "Claude Code's plugin validate passes Anthropic's store copy", validate: true },
   { id: "archives", name: "the store zips carry what their stores take, byte-equal each pack", ...CHECK("check-archives") },
 
   // What installs on a person's machine.
@@ -289,6 +292,10 @@ if (RUN_DIRECTLY) {
       run = { status: 1, stdout: "", stderr: gate.broken.join("\n") };
     } else if (gate.mod) {
       run = runMod(gate.mod);
+    } else if (gate.validate) {
+      const { cmd, args } = claudeCode();
+      const copy = JSON.parse(readFileSync(join(ROOT, "source", "manifest.json"), "utf8")).store?.folders?.claude;
+      run = spawnSync(cmd, [...args, "plugin", "validate", copy, "--strict", "--json"], { cwd: ROOT, encoding: "utf8", env: { ...process.env, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" }, maxBuffer: MAX_OUTPUT });
     } else {
       run = spawnSync(gate.cmd, gate.args, { cwd: ROOT, encoding: "utf8", env: { ...process.env, DAZZER_REPO_ROOT: ROOT }, maxBuffer: MAX_OUTPUT });
     }
@@ -297,7 +304,7 @@ if (RUN_DIRECTLY) {
     if (run.error?.code === "ENOBUFS") {
       run = { status: 1, stdout: "", stderr: `printed more than ${MAX_OUTPUT / 1024 / 1024} MB, so its output was cut off there` };
     } else if (run.error) {
-      run = { status: 1, stdout: "", stderr: `could not start ${gate.mod ? "claude plugin test" : gate.cmd}: ${run.error.message}` };
+      run = { status: 1, stdout: "", stderr: `could not start ${gate.mod ? "claude plugin test" : gate.validate ? "claude plugin validate" : gate.cmd}: ${run.error.message}` };
     }
     // A gate that never ran writes nothing, so a reader names it as not run.
     if (REPORTS && ran && gate.cmd === "sh") {
