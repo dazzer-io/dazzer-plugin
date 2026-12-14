@@ -161,8 +161,8 @@ your memory that Dazzer's answer at the chat's start named; and with neither, fu
 
 **Full** is everything this page describes. On a chat's first message, and on the first after the
 chat starts again or is compacted, it also adds one line telling your AI the thread this chat keeps
-its place under, made from the chat's id, so your AI saves under it and restores from it. Until
-1.4.0, `own-place.sh` said that line when the chat started.
+its place under, made from the chat's id, so your AI saves under it and restores from it. Earlier
+versions had `own-place.sh` say that line when the chat started.
 
 **Quiet** adds only your own corrections Dazzer handed over and an answer from Dazzer that found
 something:

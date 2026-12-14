@@ -3,7 +3,7 @@
 # chat's own: the host's id for the chat, which stays the same through a reset, flattened exactly as
 # capture-sweep.sh names it at each checkpoint. Without it a checkpoint lands in one slot every chat
 # shares, and a resume hands back every saved place. No id, no line.
-# Since 1.4.0 no hooks file runs it: in Claude Code the hooks module says this same line, and only on
+# No hooks file runs it any more: in Claude Code the hooks module says this same line, and only on
 # full (hooks/recall.tsx, HOW MUCH DAZZER SAYS), so a chat on quiet is not told it. It stays as the
 # line's shell form, held by tests/own-place.test.sh, beside the thread fence capture-sweep.sh shares.
 set +eu
