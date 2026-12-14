@@ -3,7 +3,9 @@
 # page's Releases box names what shipped without anyone writing it. Before this, "roll back"
 # meant hunting for a commit id, and 29 tags had no notes (5 Dec 2026). It also attaches the two
 # plugin files scripts/pack.mjs makes, dazzer-claude-<version>.zip and dazzer-open-<version>.zip, so
-# anyone can download either store copy from the release.
+# anyone can download either store copy from the release. Last, it moves the branch directory to the
+# released version, the one branch Claude's plugin directory reads, so the directory never scans a
+# commit that had not passed our checks (14 Dec 2026: it refused v1.3.12 for words nothing here knew).
 #
 # Under our Automation rules: this repository is public, so the job runs on GitHub's machine, for
 # the reason beside runs-on; it signs in only with the workflow's own token, never a person's; and it
@@ -33,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: write # only to push the tag, publish its release notes and attach its plugin files
+      contents: write # only to push the tag, publish its release notes, attach its plugin files and move directory
     steps:
       # The checkout keeps its credential because a later step pushes the tag with it, and the
       # later steps hand the same token to gh as GH_TOKEN to publish the notes and attach the files.
@@ -117,3 +119,17 @@ jobs:
               echo "attached $(basename "$file") to v$VERSION"
             fi
           done
+
+      # Claude's plugin directory reads the branch directory, never main, and only this step moves it:
+      # no other workflow here holds contents: write. It moves to the commit just tagged, whose tree
+      # passed the Gates before it merged, since main's ruleset requires Gates with strict status checks
+      # and the repository merges by squash only, so that commit is the tree the Gates passed. A plain
+      # push, never forced, so the branch only ever moves forward, and a run at a version it already
+      # holds changes nothing.
+      - name: Move the directory branch to it
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -eu
+          git push origin "refs/tags/v$VERSION^{commit}:refs/heads/directory"
+          echo "directory is at v$VERSION"

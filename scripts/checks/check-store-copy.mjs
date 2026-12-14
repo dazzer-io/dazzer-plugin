@@ -15,7 +15,14 @@
  * (hooks), or <json file>#<dotted key path> with * for any key (mcp.json#mcpServers.*.headers); the copy
  * carries it when that file or folder exists, or that key holds anything but an empty object, list or
  * string. Each one the copy carries is refused here, naming the store and quoting its words; a store
- * listed with no refuses list is refused too. A new store is one more entry there and no code here.
+ * listed with no refuses list is refused too. A reader naming a copy (a key of store.folders) reads
+ * that copy instead, and one naming a copy store.folders lacks is refused. A refusal with matches is a
+ * text rule: every file under its field but images is read, a JSON file as its string values by key
+ * path, any place its except list covers is skipped (a file, a folder, or a link field whose whole
+ * value is one word), and each place a match (a regular expression, read with flags) finds is refused
+ * naming the reader, the place and the match, quoting its words. A refusal without matches is a
+ * presence rule, read in the open copy only. A new store, or a new rule of one, is one more entry
+ * there and no code here.
  *
  * store/claude/ is Anthropic's layout: .claude-plugin/plugin.json naming its icon, the icon file, and
  * .mcp.json. Anthropic ties a listing to its folder for good, so this copy has its own folder: it is
@@ -45,7 +52,8 @@
  * file in them is one the generator writes (node scripts/generate.mjs --check).
  */
 
-import { join } from "node:path";
+import { statSync } from "node:fs";
+import { join, relative } from "node:path";
 import { REPO_ROOT, exists, read, readJson, rel, runGate, walk } from "./lib/gate.mjs";
 
 /** A path that runs something: a hooks file or folder, a scripts folder, or a file a tool executes. */
@@ -92,6 +100,24 @@ const carries = (dir, field) => {
   if (keys === undefined) return exists(join(dir, path));
   return exists(join(dir, path)) && valuesAt(readJson(join(dir, path)), keys.split(".")).some(held);
 };
+/** Each text under a field of a copy, with where it is: a file's whole text, or each string of a JSON
+ * file by its key path, keys not being text. Images are not text. */
+const textsOf = (dir, field) => {
+  const base = join(dir, field);
+  const files = !exists(base) ? [] : statSync(base).isDirectory() ? walk(base) : [base];
+  return files
+    .filter((file) => !/\.(?:png|jpe?g|gif|webp|ico|svg)$/i.test(file))
+    .flatMap((file) => (file.endsWith(".json") ? strings(readJson(file) ?? {}).map(([at, text]) => [`${relative(dir, file)}#${at}`, text]) : [[relative(dir, file), read(file)]]));
+};
+/** Whether an exception covers this place: a file or folder, or <json file>#<key path> with * for any
+ * key, which covers a link field only while its whole value is one word, the address. */
+const covers = (spot, where, text) => {
+  const [[file, keys], [at, path = ""]] = [spot.split("#"), where.split("#")];
+  if (at !== file && !at.startsWith(`${file}/`)) return false;
+  if (keys === undefined) return true;
+  const [want, got] = [keys.split("."), path.split(".")];
+  return want.length === got.length && want.every((key, i) => key === "*" || key === got[i]) && !/\s/.test(text);
+};
 /** A sentence saying a plugin has no server or connection of its own. */
 const DENIES_SERVER =
   /\b(?:declares|carries|contains|has|holds|adds|opens|ships|includes)\s+no\s+(?:(?:MCP|remote|connector)\s+)?(?:server|connection|connector)s?\b|\b(?:does\s+not|doesn['’]t)\s+(?:declare|carry|have|include|add)\s+(?:a|any)\s+(?:(?:MCP|remote|connector)\s+)?(?:server|connection|connector)s?\b|\bno\s+(?:server|connection|connector)\s+of\s+its\s+own\b|\bwithout\s+(?:a|any|its\s+own)\s+(?:MCP\s+)?(?:server|connection|connector)\b/i;
@@ -124,7 +150,7 @@ const strings = (value, at = "") =>
 runGate({
   id: "store-copy",
   purpose: "The store copies carry no reminders today, each holds its layout with Dazzer's one server, what is written about each says so, and neither is in the Claude store list.",
-  rule: "store/dazzer holds plugin.json and mcp.json as an Agent Plugin and carries no field a reader in store.readers refuses, every reader there lists what it refuses, store/claude holds .claude-plugin/plugin.json, its icon and .mcp.json, both name the same plugin, version and one Dazzer server, each names its directory's listing icon and https privacy link, neither holds a hook or script, no listing, filing page, README, guide or install fact says a copy, or every plugin here, has no server while one declares it, and .claude-plugin/marketplace.json offers neither",
+  rule: "store/dazzer holds plugin.json and mcp.json as an Agent Plugin and carries no field a reader in store.readers refuses, no copy holds text a reader of it refuses, every reader there lists what it refuses and reads a copy store.folders names, store/claude holds .claude-plugin/plugin.json, its icon and .mcp.json, both name the same plugin, version and one Dazzer server, each names its directory's listing icon and https privacy link, neither holds a hook or script, no listing, filing page, README, guide or install fact says a copy, or every plugin here, has no server while one declares it, and .claude-plugin/marketplace.json offers neither",
   assert(findings) {
     const manifest = readJson(join(REPO_ROOT, "source", "manifest.json"), findings);
     if (manifest === undefined) return;
@@ -177,11 +203,22 @@ runGate({
     findings.push(...agentPlugin(open));
     for (const reader of [].concat(manifest.store?.readers ?? [])) {
       const refuses = [].concat(reader?.refuses ?? []);
+      const copy = reader?.copy ?? "open";
+      if (typeof folders[copy] !== "string") {
+        findings.push({ file: "source/manifest.json", message: `store.readers gives ${JSON.stringify(reader?.name)} the copy ${JSON.stringify(reader?.copy)}, which store.folders does not name, so nothing says what that reader reads` });
+        continue;
+      }
       if (refuses.length === 0) findings.push({ file: "source/manifest.json", message: `store.readers names ${JSON.stringify(reader?.name)} with no refuses list, so nothing says what of the open copy it refuses` });
       for (const refusal of refuses) {
         if (typeof refusal?.field !== "string" || typeof refusal?.says !== "string" || !HTTPS.test(refusal?.page ?? "")) {
           findings.push({ file: "source/manifest.json", message: `store.readers gives ${JSON.stringify(reader?.name)} a refusal without its field, the vendor's words or its https page: ${JSON.stringify(refusal)}` });
-        } else if (carries(open.dir, refusal.field)) {
+        } else if (refusal.matches !== undefined) {
+          for (const [where, text] of textsOf(join(REPO_ROOT, folders[copy]), refusal.field)) {
+            if ([].concat(refusal.except ?? []).some((spot) => covers(spot, where, text))) continue;
+            const found = [].concat(refusal.matches).map((source) => text.match(new RegExp(source, refusal.flags ?? ""))).find(Boolean);
+            if (found) findings.push({ file: rel(join(REPO_ROOT, folders[copy], where.split("#")[0])), message: `${reader.name} refuses ${JSON.stringify(found[0])} in ${where}: "${refusal.says}" (${refusal.page})` });
+          }
+        } else if (copy === "open" && carries(open.dir, refusal.field)) {
           findings.push({ file: rel(open.at(refusal.field.split("#")[0])), message: `${reader.name} refuses or skips ${refusal.field} in the open copy: "${refusal.says}" (${refusal.page})` });
         }
       }

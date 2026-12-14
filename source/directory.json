@@ -271,8 +271,8 @@
             {
               "id": "branch",
               "label": "Branch or tag",
-              "value": "main",
-              "source": "the repository's default branch"
+              "value": "directory",
+              "source": "the branch the last step of .github/workflows/release.yml moves forward to each released version's tag, and nothing else moves"
             }
           ]
         },

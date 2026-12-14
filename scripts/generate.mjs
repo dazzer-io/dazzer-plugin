@@ -415,14 +415,18 @@ const plantAt = (node, [key, ...rest]) => {
   }
 };
 /** For every reader in source/manifest.json's store.readers and every field it refuses, that field
- * planted in the open copy, which check-store-copy refuses with the reader's own words. */
-const readerPlants = () =>
-  [].concat(readJson("source/manifest.json").store?.readers ?? []).flatMap((reader) =>
-    [].concat(reader?.refuses ?? []).map(({ field, says }) => {
+ * planted in the open copy, or for a text rule its example planted under its field in the copy the
+ * reader reads, which check-store-copy refuses with the reader's own words. */
+const readerPlants = () => {
+  const { folders, readers } = readJson("source/manifest.json").store ?? {};
+  return [].concat(readers ?? []).flatMap((reader) =>
+    [].concat(reader?.refuses ?? []).map(({ field, says, matches, example }) => {
+      if (matches !== undefined) return [`the ${reader.name} rule: ${field} ${example}`, join(folders[reader.copy ?? "open"], field, "quillpad.md"), `${example}\n`, says, STORE_COPY];
       const [file, keys] = field.split("#");
       return [`the ${reader.name} rule: ${field}`, join(STORE_OPEN, file), keys === undefined ? "planted\n" : jsonDoc((doc) => void plantAt(doc, keys.split("."))), says, STORE_COPY];
     }),
   );
+};
 if (process.argv.includes("--selftest")) {
   PLANTS.push(...readerPlants());
   const scratch = mkdtempSync(join(tmpdir(), "dazzer-generate-selftest-"));
@@ -1045,8 +1049,9 @@ const STORE_LOGO = "./assets/logo.png";
 const storePlugin = manifest.plugins.find((plugin) => plugin.name === STORE.plugin);
 const storeIdentity = { name: storePlugin.name, version: manifest.version, description: STORE.description, author: manifest.publisher, homepage: manifest.homepage, repository: manifest.repository, license: manifest.license, keywords: storePlugin.keywords };
 const STORE_HEADERS = { "X-Dazzer-Distribution": STORE.route, "X-Dazzer-Plugin-Version": manifest.version };
-/** Each field of the open copy a reader refuses or skips, with the reader's name and words. */
-const REFUSED = [].concat(STORE.readers ?? []).flatMap((reader) => [].concat(reader?.refuses ?? []).map((refusal) => ({ reader: reader?.name, ...refusal })));
+/** Each field of the open copy a reader of it refuses or skips, with the reader's name and words; a
+ * reader of another copy is held to its rules by check-store-copy, never by leaving fields out here. */
+const REFUSED = [].concat(STORE.readers ?? []).filter((reader) => (reader?.copy ?? "open") === "open").flatMap((reader) => [].concat(reader?.refuses ?? []).map((refusal) => ({ reader: reader?.name, ...refusal })));
 /** This open copy's JSON file without any key a reader refuses, * standing for any key. */
 const unrefused = (file, doc) => {
   const drop = (node, [key, ...rest]) => {
