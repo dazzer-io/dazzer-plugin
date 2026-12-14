@@ -1,7 +1,13 @@
 # @purpose: Marks every released version with a retrievable tag, so there is always a
 # known-good point to go back to, and publishes that version's release notes on GitHub, so the
 # page's Releases box names what shipped without anyone writing it. Before this, "roll back"
-# meant hunting for a commit id, and 29 tags had no notes (5 Dec 2026).
+# meant hunting for a commit id, and 29 tags had no notes (5 Dec 2026). It also attaches the two
+# plugin files scripts/pack.mjs makes, dazzer-claude-<version>.zip and dazzer-open-<version>.zip, so
+# anyone can download either store copy from the release.
+#
+# Under our Automation rules: this repository is public, so the job runs on GitHub's machine, for
+# the reason beside runs-on; it signs in only with the workflow's own token, never a person's; and it
+# is not a timed job, so a failed run shows red on the commit that started it.
 #
 # The notes are GitHub's own list of the pull requests merged since the previous tag, named
 # outright, since with no release to measure from GitHub would otherwise list the whole history. People
@@ -27,11 +33,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: write # only to push the tag and publish its release notes
+      contents: write # only to push the tag, publish its release notes and attach its plugin files
     steps:
       # The checkout keeps its credential because a later step pushes the tag with it, and the
-      # last step hands the same token to gh as GH_TOKEN to publish the notes. Nothing in this job
-      # runs code from the repository, so nothing else can reach that credential.
+      # later steps hand the same token to gh as GH_TOKEN to publish the notes and attach the files.
+      # The one repository code this job runs is scripts/pack.mjs, on a push to main and never a
+      # pull request, so it is reviewed main, and it uses Node's own modules only: nothing is
+      # installed, and no third-party package reaches that credential.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
         with:
           fetch-depth: 0
@@ -82,3 +90,30 @@ jobs:
           previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "v$VERSION^" 2>/dev/null || true)
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --title "v$VERSION" --generate-notes ${previous:+--notes-start-tag "$previous"} --latest
           echo "published release notes for v$VERSION"
+
+      # pack.mjs imports crc32 from node:zlib, so Node is set up as gates.yml sets it.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # The tagged tree is packed, so a file attached to v<version> is that version's. Only a file the
+      # release does not hold yet is uploaded: a re-run, or a later push to main at the same version,
+      # neither fails nor replaces an attached file.
+      - name: Attach its plugin files, if it has not got them
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git checkout --quiet "v$VERSION"
+          node scripts/pack.mjs
+          held=$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          for file in "dist/dazzer-claude-$VERSION.zip" "dist/dazzer-open-$VERSION.zip"; do
+            if printf '%s\n' "$held" | grep -qxF "$(basename "$file")"; then
+              echo "v$VERSION already holds $(basename "$file") - left as it is."
+            else
+              gh release upload "v$VERSION" "$file" --repo "$GITHUB_REPOSITORY"
+              echo "attached $(basename "$file") to v$VERSION"
+            fi
+          done

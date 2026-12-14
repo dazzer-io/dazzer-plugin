@@ -532,12 +532,7 @@
     ],
     "beforeYouSubmit": [
       {
-        "finding": "The open copy's mcp.json (store/dazzer) gives Dazzer's server two fixed headers, X-Dazzer-Distribution and X-Dazzer-Plugin-Version, the two the Dazzer installer sends. OpenAI's page says a public remote submission does not support nonempty server headers, so settle them before the upload.",
-        "says": "Public remote MCP submissions don’t support API keys, fixed bearer tokens, or nonempty server headers.",
-        "source": "https://developers.openai.com/plugins/deploy/submission"
-      },
-      {
-        "finding": "The open copy's server entry holds type, url and headers only, the keys Agent Plugins' mcp.schema.json allows on it, so it sets no extensions[\"com.openai\"].auth. OpenAI's page asks a new public submission to set auth.type there, and for OAuth the authorizationUrl, tokenUrl and client.mode; settle it before the upload.",
+        "finding": "The open copy's server entry holds type and url only, of the keys Agent Plugins' mcp.schema.json allows on it, so it sets no extensions[\"com.openai\"].auth. OpenAI's page asks a new public submission to set auth.type there, and for OAuth the authorizationUrl, tokenUrl and client.mode; settle it before the upload.",
         "says": "For a new public submission, set extensions[\"com.openai\"].auth.type on the remote server entry in mcp.json (Agent Plugins) or .mcp.json (Codex).",
         "source": "https://developers.openai.com/plugins/deploy/submission"
       }

@@ -71,8 +71,10 @@ message. Everything under `plugins/` ships to every user, and this repository is
 3. Changes meant to reach people bump the version in `source/manifest.json`, then run the
    generator. An installed copy changes only when the version does, so without a bump a fix
    reaches nobody who already installed it.
-4. On merge to `main`, a workflow tags `v<version>`, read from `source/manifest.json`. People
-   install from `main`; nothing else publishes.
+4. On merge to `main`, a workflow tags `v<version>`, read from `source/manifest.json`, publishes
+   its release notes, and attaches the two plugin files `node scripts/pack.mjs` makes from the
+   tagged tree, `dazzer-claude-<version>.zip` and `dazzer-open-<version>.zip`. People install from
+   `main` or download a file from the release; nothing else publishes.
 
 ## Rules that exist because something broke
 
