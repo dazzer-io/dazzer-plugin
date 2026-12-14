@@ -3,7 +3,11 @@
 # page's Releases box names what shipped without anyone writing it. Before this, "roll back"
 # meant hunting for a commit id, and 29 tags had no notes (5 Dec 2026). It also attaches the two
 # plugin files scripts/pack.mjs makes, dazzer-claude-<version>.zip and dazzer-open-<version>.zip, so
-# anyone can download either store copy from the release. Last, it moves the branch directory to the
+# anyone can download either store copy from the release. The release is drafted, given both files,
+# and only then published: this repository has GitHub's immutable releases on, which lock a release
+# when it is published, and on 14 Dec 2026 v1.3.13 was published before its files and can never take
+# them. tests/release/release-steps.test.mjs runs these steps against a fake GitHub that refuses as
+# GitHub did. Last, it moves the branch directory to the
 # released version, the one branch Claude's plugin directory reads, so the directory never scans a
 # commit that had not passed our checks (14 Dec 2026: it refused v1.3.12 for words nothing here knew).
 #
@@ -38,7 +42,7 @@ jobs:
       contents: write # only to push the tag, publish its release notes, attach its plugin files and move directory
     steps:
       # The checkout keeps its credential because a later step pushes the tag with it, and the
-      # later steps hand the same token to gh as GH_TOKEN to publish the notes and attach the files.
+      # release step hands the same token to gh as GH_TOKEN to draft, fill and publish the release.
       # The one repository code this job runs is scripts/pack.mjs, on a push to main and never a
       # pull request, so it is reviewed main, and it uses Node's own modules only: nothing is
       # installed, and no third-party package reaches that credential.
@@ -77,48 +81,55 @@ jobs:
           git push origin "v$VERSION"
           echo "tagged v$VERSION"
 
-      # A version tagged before this step existed, or whose notes failed last time, gets them on
-      # the next change to main: the step looks for the release, not for a fresh tag.
-      - name: Publish its release notes, if it has none
-        env:
-          VERSION: ${{ steps.version.outputs.value }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "v$VERSION already has release notes - nothing to do."
-            exit 0
-          fi
-          previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "v$VERSION^" 2>/dev/null || true)
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --title "v$VERSION" --generate-notes ${previous:+--notes-start-tag "$previous"} --latest
-          echo "published release notes for v$VERSION"
-
       # pack.mjs imports crc32 from node:zlib, so Node is set up as gates.yml sets it.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      # The tagged tree is packed, so a file attached to v<version> is that version's. Only a file the
-      # release does not hold yet is uploaded: a re-run, or a later push to main at the same version,
-      # neither fails nor replaces an attached file.
-      - name: Attach its plugin files, if it has not got them
+      # The tagged tree is packed, so a file attached to v<version> is that version's, and both files
+      # exist before any release does.
+      - name: Pack its plugin files
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -eu
+          git checkout --quiet "v$VERSION"
+          node scripts/pack.mjs
+
+      # GitHub locks a release when it is published, so it is drafted, given every file it lacks, and
+      # only then published. A version tagged before this step existed, or whose run stopped partway,
+      # is finished on the next change to main: the step reads the release, not a fresh tag. A
+      # published release holding both files is left as it is; one missing a file can never take it.
+      - name: Release it with its plugin files, if it is not released
         env:
           VERSION: ${{ steps.version.outputs.value }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          git checkout --quiet "v$VERSION"
-          node scripts/pack.mjs
+          if ! gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "v$VERSION^" 2>/dev/null || true)
+            gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "v$VERSION" --generate-notes ${previous:+--notes-start-tag "$previous"}
+            echo "drafted v$VERSION"
+          fi
+          draft=$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
           held=$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
           for file in "dist/dazzer-claude-$VERSION.zip" "dist/dazzer-open-$VERSION.zip"; do
-            if printf '%s\n' "$held" | grep -qxF "$(basename "$file")"; then
-              echo "v$VERSION already holds $(basename "$file") - left as it is."
-            else
+            name=$(basename "$file")
+            if printf '%s\n' "$held" | grep -qxF "$name"; then
+              echo "v$VERSION already holds $name - left as it is."
+            elif [ "$draft" = true ]; then
               gh release upload "v$VERSION" "$file" --repo "$GITHUB_REPOSITORY"
-              echo "attached $(basename "$file") to v$VERSION"
+              echo "attached $name to v$VERSION"
+            else
+              echo "v$VERSION is locked without its plugin files and the next version must carry them: it was published without $name, and GitHub takes no file into a published release." >&2
+              exit 1
             fi
           done
+          if [ "$draft" = true ]; then
+            gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+            echo "published v$VERSION as the latest release"
+          fi
 
       # Claude's plugin directory reads the branch directory, never main, and only this step moves it:
       # no other workflow here holds contents: write. It moves to the commit just tagged, whose tree
