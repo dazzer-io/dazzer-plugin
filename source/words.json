@@ -60,7 +60,7 @@
     "",
     "## How to add it",
     "",
-    "Plugins need a paid Claude plan: Pro, Max, Ultra, Team or Enterprise. In Claude, on the web or in the desktop app:",
+    "Plugins are on every Claude plan, and so are custom connectors, though a Free plan holds only one ([plugins](https://support.claude.com/en/articles/13837440-use-plugins-in-claude), [connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), read 13 Dec 2026). In Claude, on the web or in the desktop app:",
     "",
     "1. **Add the Dazzer connector.** Open **Customize > Connectors**, click **+ Add**, then **Add custom connector**. Name it exactly **Dazzer**, give it the address `https://graph.dazzer.io/mcp`, click **Add**, then **Connect**, and sign in. That is your one sign-in.",
     "2. **Add this plugin.** Open **Customize > Plugins**, click **Add**, then **Add marketplace**, and enter `dazzer-io/dazzer-plugin`. Then open the **Discover** tab, choose **Dazzer**, and click **Add**.",

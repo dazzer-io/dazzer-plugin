@@ -6,7 +6,7 @@
 - [Codex](#codex)
 - [ChatGPT app](#chatgpt-app)
 - [GitHub Copilot](#github-copilot)
-- [Cursor](#cursor)
+- [Grok Build (formerly Cursor)](#grok-build-formerly-cursor)
 - [Antigravity](#antigravity)
 - [Devin](#devin)
 - [The store copy](#the-store-copy)
@@ -16,7 +16,9 @@
 ## Before you start
 
 You need a Dazzer account, which gives you a Dazzer Brain, and one of the tools below. Access is by
-request at [dazzer.io](https://dazzer.io).
+request at [dazzer.io](https://dazzer.io). The steps Dazzer has tried live in each tool are on
+[dazzer.io/connect](https://dazzer.io/connect). This page gives every step, including the ones not
+yet tried.
 
 **On a Claude account** (Claude chat, Cowork and Claude Code), it is two adds and one sign-in, and
 no terminal:
@@ -39,7 +41,9 @@ The plugins install from a marketplace, the plugin store your tool installs from
 list of plugins in this repository, and its name in your tool is `dazzer`.
 
 **Signing in.** On a Claude account, adding the connector opens Dazzer's sign-in. In the other
-tools, signing in is its own step, and each tool's section says what happens there. The sign-in
+tools, each tool's section gives the sign-in its own page documents. Devin asks on its own the
+first time Dazzer is used, and Claude Code shows a notice when it starts. In the others, you start
+the sign-in yourself. The sign-in
 opens Dazzer's sign-in page in your browser and uses the Dazzer account your browser is signed in
 to, without asking which. To use a different account, sign out of Dazzer in your browser first, or
 what your AI saves lands in the wrong Brain.
@@ -50,7 +54,8 @@ that tool.
 ## Claude Code
 
 Claude Code, Claude chat and Cowork all take Dazzer from your Claude account, in Claude on the web
-or in the desktop app. Plugins need a paid Claude plan: Pro, Max, Ultra, Team or Enterprise.
+or in the desktop app. [Plugins](https://support.claude.com/en/articles/13837440-use-plugins-in-claude) and [custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) are on every Claude plan,
+though a Free plan holds only one custom connector (read 13 Dec 2026).
 
 1. **Add the connector.** Open **Customize > Connectors**, click **+ Add**, then **Add custom
    connector**. Name it **Dazzer**, give it the address `https://graph.dazzer.io/mcp`, and click
@@ -94,8 +99,10 @@ Without a Claude account there is no connector to use, so add Dazzer by its addr
 claude mcp add --transport http dazzer --scope user https://graph.dazzer.io/mcp
 ```
 
-Then type `/mcp` in Claude Code, choose **dazzer**, and sign in. On a Claude account, add the
-connector instead: two Dazzer connections each need their own sign-in.
+**Sign in.** Claude Code does not open the sign-in by itself. When it starts, it shows a notice
+that a server needs you to sign in. Type `/mcp` in Claude Code, choose **dazzer**, and sign in. Or,
+in a terminal, run `claude mcp login dazzer`. On a Claude account, add the connector instead: two
+Dazzer connections each need their own sign-in.
 
 **Updates.** Added from your Claude account, the plugin updates itself. Installed by the typed
 lines, Claude Code turns automatic updates off by default for a marketplace like this one, so you
@@ -166,11 +173,13 @@ Whether Codex runs the file's prompt to save has not been watched, so it is not 
 Dazzer's rules reach it as the plugin's skills. Codex asks you to approve a plugin's hooks before it
 runs them.
 
-**Sign in.** Nothing asks on its own. Sign in straight away:
+**Sign in.** Codex does not ask on its own. Start the sign-in in a terminal:
 
 ```sh
 codex mcp login dazzer
 ```
+
+On a computer without a browser, add `--no-browser` to that line.
 
 **Run log.** If the prompt to save runs, it writes one line to its run log each time
 ([what a line holds](#check-it-worked)). Read the last lines in a terminal:
@@ -184,7 +193,12 @@ Codex runs any of the plugin's hooks, an update step, and how to remove the plug
 
 ## ChatGPT app
 
-This guide has no steps for the ChatGPT app. The steps above are for Codex.
+ChatGPT takes plugins: OpenAI's [Plugins](https://developers.openai.com/apps-sdk/deploy/submission)
+extend ChatGPT and Codex. The open copy, `store/dazzer`, is the one made for it
+([the store copy](#the-store-copy)). Nothing in this guide installs it in ChatGPT: once OpenAI's
+directory lists it, take it from there. The steps above are for Codex.
+
+**Not yet confirmed:** that the store copy works in ChatGPT; no one has tried it there yet.
 
 ## GitHub Copilot
 
@@ -205,8 +219,14 @@ link, so **run that line again after every update**.
 
 The prompt to save and the note after compaction do not reach the AI in Copilot.
 
-**Sign in.** Copilot's page says a server added this way is ready at once, with no restart. When
-its sign-in appears for Dazzer has not been watched; if nothing asks, restart Copilot.
+**Sign in.** Copilot's page says a server added this way is ready at once, with no restart. Start
+the sign-in by typing this in Copilot:
+
+```text
+/mcp auth dazzer
+```
+
+It opens Dazzer's sign-in in your browser. Afterwards Dazzer reconnects by itself.
 
 **Run log.** The prompt to save still runs in Copilot, though what it says does not reach the AI,
 and writes one line to its run log each time ([what a line holds](#check-it-worked)). Read the
@@ -221,7 +241,7 @@ tail ~/.copilot/plugin-data/dazzer/dazzer/capture/receipts.jsonl
 **Not yet confirmed:** the connection step and the sign-in (written from Copilot's own page, not yet
 run), that Copilot loads the plugin's skills, an update step, and how to remove the plugin.
 
-## Cursor
+## Grok Build (formerly Cursor)
 
 In a terminal:
 
@@ -229,22 +249,23 @@ In a terminal:
 cursor-agent plugin marketplace add https://github.com/dazzer-io/dazzer-plugin.git
 ```
 
-Then, in Cursor, type `/add-plugin` and choose **dazzer**.
+Then, in Grok Build, type `/add-plugin` and choose **dazzer**.
 
 Then add Dazzer by its address: in the file `~/.cursor/mcp.json` in your home folder, under
 `mcpServers`, add an entry named `dazzer` whose `url` is `https://graph.dazzer.io/mcp`. Create the
-file if it is not there. Cursor's own page shows the shape.
+file if it is not there. Grok Build's own page shows the shape.
 
-- **If some other Dazzer setup is already wired into Cursor, take it out first**, or both run on
+- **If some other Dazzer setup is already wired into Grok Build, take it out first**, or both run on
   every reply and you see the prompt to save twice.
-- Cursor gives a plugin no hidden way to add a note at the end of a reply, so the prompt to save
+- Grok Build gives a plugin no hidden way to add a note at the end of a reply, so the prompt to save
   appears in your chat as a message, as though you had typed it.
-- No note reaches the AI after compaction in Cursor.
+- No note reaches the AI after compaction in Grok Build.
 
-**Sign in.** Cursor's page says it signs in to servers that need it. Restart Cursor, sign in if it
-asks, and [check it worked](#check-it-worked).
+**Sign in.** Grok Build's page names no sign-in command for a server added by hand. It says Grok
+Build signs in to a server that needs it with its own sign-in window. To see whether you are signed
+in, [check it worked](#check-it-worked).
 
-**Updates.** Cursor's update command reports success without fetching anything new. Instead,
+**Updates.** Grok Build's update command reports success without fetching anything new. Instead,
 remove the marketplace and add it again, in a terminal:
 
 ```sh
@@ -252,7 +273,7 @@ cursor-agent plugin marketplace remove dazzer
 cursor-agent plugin marketplace add https://github.com/dazzer-io/dazzer-plugin.git
 ```
 
-Then type `/add-plugin` in Cursor and choose **dazzer** again. The connection in `~/.cursor/mcp.json`
+Then type `/add-plugin` in Grok Build and choose **dazzer** again. The connection in `~/.cursor/mcp.json`
 stays as it is.
 
 **Run log.** The prompt to save writes one line to its run log each time it runs
@@ -262,8 +283,8 @@ stays as it is.
 tail ~/.dazzer/capture/receipts.jsonl
 ```
 
-**Not yet confirmed:** the connection step and the sign-in (written from Cursor's own page, not yet
-run), and how to remove the plugin.
+**Not yet confirmed:** the connection step and the sign-in (written from Grok Build's own page, not
+yet run), and how to remove the plugin.
 
 ## Antigravity
 
@@ -285,8 +306,11 @@ Servers**, **Manage MCP Servers** and **View raw config**. In that file
 (`~/.gemini/config/mcp_config.json`), under `mcpServers`, add an entry named `dazzer` whose
 `serverUrl` is `https://graph.dazzer.io/mcp`.
 
-**Sign in.** Antigravity's page says remote servers sign in on their own. Restart Antigravity, sign
-in if it asks, and [check it worked](#check-it-worked).
+**Sign in.** Antigravity does not sign in by itself. In Antigravity's terminal, type `/mcp`,
+select **dazzer**, marked **[Auth Needed]**, and choose **Authenticate**. Sign in, then paste the
+code into the terminal. In the app instead, open **Customizations** > **Installed** > **MCP
+Servers**, click **Authenticate** for **dazzer**, sign in, paste the code and click **Submit**.
+Then [check it worked](#check-it-worked).
 
 **Updates.** Refresh the downloaded copy, from the folder you ran the first line in, then run the
 two `agy` lines above again:
@@ -322,7 +346,8 @@ carries no label for the chat, so if you have saved progress from several chats,
 shown a list to choose from. The prompt to save does not work in Devin: Devin tells a plugin nothing
 about how long the chat has grown, so the plugin cannot tell when to prompt, and writes no run log.
 
-**Sign in.** In a terminal:
+**Sign in.** Devin asks on its own the first time Dazzer is used. To sign in straight away, in a
+terminal:
 
 ```sh
 devin mcp login dazzer
@@ -333,15 +358,19 @@ run), an update step, and how to remove the plugin.
 
 ## The store copy
 
-Two folders in this repository are copies of the Dazzer plugin for the stores that review plugins
-by hand. `store/dazzer/` is for OpenAI's plugin directory, VS Code's default list and Kiro's
-registry. `store/claude/` is the copy filed in Anthropic's directory; its server entry points at the
-same address as the Dazzer connector, `https://graph.dazzer.io/mcp`, as Anthropic asks of a plugin.
-If you already have Dazzer connected in Claude, you don't need it. Each copy carries the same
-rulebook skills, adds Dazzer by its address and runs no hooks or scripts, so none of the notes above
-arrive through it. `store/claude/` may gain those notes in a later update, once Anthropic has
-verified Dazzer; `store/dazzer/` never will. Neither is in this repository's Claude store list, so
-nothing above installs them; once a store lists one, take it from that store.
+Two folders in this repository are copies of the Dazzer plugin for the stores that review plugins by
+hand. `store/dazzer/` is the open copy, read by OpenAI's directory (ChatGPT and Codex), VS Code,
+Grok Build, Perplexity and Kiro. `store/claude/` is the copy filed in Anthropic's directory; its
+server entry points at the same address as the Dazzer connector, `https://graph.dazzer.io/mcp`, as
+Anthropic asks of a plugin. If you already have Dazzer connected in Claude, you don't need it. Each
+copy carries the same rulebook skills, adds Dazzer by its address and runs no hooks or scripts, so
+none of the notes above arrive through it. `store/claude/` may gain those notes in a later update,
+once Anthropic has verified Dazzer; `store/dazzer/` never will. Neither is in this repository's
+Claude store list, so nothing above installs them; once a store lists one, take it from that store.
+
+Each release also attaches both copies as plugin files: `dazzer-claude-<version>.zip` is
+`store/claude/`, and `dazzer-open-<version>.zip` is `store/dazzer/`. Download them from the
+[latest release](https://github.com/dazzer-io/dazzer-plugin/releases/latest).
 
 ## Check it worked
 
@@ -361,9 +390,9 @@ nothing above installs them; once a store lists one, take it from that store.
 4. **The run log.** The prompt to save writes one line to a run log each time it runs: when, which
    tool, which version, and what it decided and why, never what was said. The check-before-answering
    note writes nothing. A tool running Claude Code's own hook file (Codex, GitHub Copilot) is logged
-   as claude-code; Cursor and Antigravity are logged under their own names. Each tool's **Run log**
+   as claude-code; Grok Build is logged as cursor, and Antigravity under its own name. Each tool's **Run log**
    line above reads its own log: [Claude Code](#claude-code), [Codex](#codex),
-   [GitHub Copilot](#github-copilot), [Cursor](#cursor) and [Antigravity](#antigravity). Lines there
+   [GitHub Copilot](#github-copilot), [Grok Build](#grok-build-formerly-cursor) and [Antigravity](#antigravity). Lines there
    mean the prompt to save ran; no file means it never has. Devin writes no run log.
 
 ## Remove

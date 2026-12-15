@@ -15,7 +15,10 @@
  * It also writes docs/submission/anthropic.md, the page the directory submission is made from, from
  * source/directory.json, and refuses an answer there that is empty and not marked as the owner's to
  * give, one over the portal's length, or a tool list that differs from the server's own wording file
- * (found through DAZZER_TOOL_WORDING; unset, the result says the list was not compared).
+ * (found through DAZZER_TOOL_WORDING; unset, the result says the list was not compared). From
+ * source/directory.json's openai, kept apart, it writes docs/submission/openai.md, the page OpenAI's
+ * plugin directory filing is made from, and refuses other than five positive and three negative test
+ * cases, a demo link with neither a link nor the owner's question, or a listing field over the form's length.
  *
  * Either way it also fails on a file under plugins/ that nobody writes, and on generated files that
  * break what a host needs: the reminders tools.manifest.json promises each tool, the keys each host
@@ -94,9 +97,12 @@
  * (PNG IHDR, JPEG SOF) is read here for that, so an SVG or a wrong size is refused. Cursor's logo
  * stays the SVG.
  *
- * THE STORE COPIES. OpenAI's plugin directory refuses a plugin with hooks, and VS Code's
- * default list and Kiro's registry read plugin.json and mcp.json at the plugin's root, so
- * source/manifest.json's `store` is also written as two folders. store/dazzer/ is the open layout: the
+ * THE STORE COPIES. OpenAI's plugin directory refuses a plugin with hooks, VS Code's default list
+ * and Kiro's registry read plugin.json and mcp.json at the plugin's root, Grok Build reads its skills
+ * and mcp.json there, and Perplexity takes its skills, so source/manifest.json's `store` is also
+ * written as two folders. Its store.readers names the stores that read store/dazzer, each with the
+ * fields of it that store refuses or skips, in the vendor's own words: the open copy is written without
+ * any of them, and check-store-copy refuses it carrying one. store/dazzer/ is the open layout: the
  * Agent Plugins plugin.json with OpenAI's listing under extensions.com.openai, its mcp.json, and the
  * Claude icon as assets/logo.png; it never carries hooks. store/claude/ is Anthropic's layout of the same
  * plugin (.claude-plugin/plugin.json naming .claude-plugin/icon.png, .mcp.json). Anthropic ties a
@@ -116,6 +122,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { COPIES, zipName } from "./pack.mjs";
 
 const ROOT = resolve(process.env.DAZZER_REPO_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), ".."));
 const readJson = (path) => JSON.parse(readFileSync(join(ROOT, path), "utf8"));
@@ -159,6 +166,12 @@ const directoryField = (id, edit) =>
     const field = [doc.owner, ...doc.submissions.flatMap((s) => s.steps.flatMap((step) => step.fields))].find((f) => f?.id === id);
     if (!field) return false;
     edit(field);
+  });
+/** Edits the fields of the OpenAI filing's step that holds the test cases; null when there is none. */
+const openaiReview = (edit) =>
+  jsonDoc((doc) => {
+    const step = doc.openai?.steps?.find((s) => (s.fields ?? []).some((field) => "case" in field));
+    if (!step || edit(step.fields) === false) return false;
   });
 /** Dazzer Connect offered again in the marketplace file, as the store listed it before it retired. */
 const offerConnect = jsonDoc((doc) => {
@@ -293,6 +306,11 @@ const PLANTS = [
   ["a tool missing from the directory's list", "source/directory.json", jsonDoc((doc) => doc.tools.customer.pop()), "the tool list differs from the tools the server's own wording file names"],
   ["a tool the server does not name", "source/directory.json", jsonDoc((doc) => doc.tools.customer.push({ name: "quillpad", title: "Write quillpad" })), "not on the server: quillpad (Write quillpad)"],
   ["the submission page edited by hand", "docs/submission/anthropic.md", (text) => (text ? `${text}One more line.\n` : null), "docs/submission/anthropic.md differs from what the generator writes"],
+  ["the OpenAI filing: a sixth positive test case", "source/directory.json", openaiReview((fields) => void fields.push({ case: "positive", owner: "Which scenario?" })), "the OpenAI filing: 6 positive test cases, and the form takes exactly 5"],
+  ["the OpenAI filing: two negative test cases", "source/directory.json", openaiReview((fields) => { const at = fields.findIndex((field) => field.case === "negative"); if (at < 0) return false; fields.splice(at, 1); }), "the OpenAI filing: 2 negative test cases, and the form takes exactly 3"],
+  ["the OpenAI filing: a demo link with neither a link nor the owner's question", "source/directory.json", openaiReview((fields) => { const demo = fields.find((field) => field.id === "demoRecordingUrl"); if (!demo) return false; delete demo.owner; delete demo.value; }), "the OpenAI filing: demoRecordingUrl holds neither an answer nor the owner's question"],
+  ["the OpenAI filing: a short description over the form's length", "source/manifest.json", jsonDoc((doc) => (doc.store?.openai ? void (doc.store.openai.shortDescription = "D".repeat(31)) : false)), "the OpenAI filing: shortDescription is 31 characters, over the form's 30"],
+  ["the OpenAI filing: the page edited by hand", "docs/submission/openai.md", (text) => (text ? `${text}One more line.\n` : null), "docs/submission/openai.md differs from what the generator writes"],
   ["a startup hold that does not read its option", RECALL, (text) => (text?.includes("options.startup_hold_seconds") ? text.split("options.startup_hold_seconds").join("options.startup_hold") : null), "the startup hold does not read its option"],
   ["a startup hold capped at another most", RECALL, swap("const HOLD_MOST_SECONDS = 10\n", "const HOLD_MOST_SECONDS = 12\n"), "caps the startup hold at"],
   ["a startup hold with no option in source", "source/manifest.json", swap('"option": "startup_hold_seconds"', '"option": "startup_hold"'), "declares no userConfig.startup_hold"],
@@ -348,7 +366,7 @@ const PLANTS = [
   ["a second server in the open store copy", `${STORE_OPEN}/mcp.json`, jsonDoc((doc) => (doc.mcpServers ? void (doc.mcpServers.quillpad = { type: "streamable-http", url: "https://quillpad.example/mcp" }) : false)), "declares 2 servers", STORE_COPY],
   ["a server other than Dazzer's in Anthropic's store copy", `${STORE_CLAUDE}/.mcp.json`, swap('"url": "https://graph.dazzer.io/mcp"', '"url": "https://graph.dazzer.example/mcp"'), "declares https://graph.dazzer.example/mcp", STORE_COPY],
   ["Anthropic's store copy's server sending no install route", `${STORE_CLAUDE}/.mcp.json`, jsonDoc((doc) => (doc.mcpServers?.dazzer?.headers ? void delete doc.mcpServers.dazzer.headers["X-Dazzer-Distribution"] : false)), "sends no install route"],
-  ["the open store copy's server sending another version", `${STORE_OPEN}/mcp.json`, jsonDoc((doc) => (doc.mcpServers?.dazzer?.headers ? void (doc.mcpServers.dazzer.headers["X-Dazzer-Plugin-Version"] = "9.9.9") : false)), "not the plugin's"],
+  ["Anthropic's store copy's server sending another version", `${STORE_CLAUDE}/.mcp.json`, jsonDoc((doc) => (doc.mcpServers?.dazzer?.headers ? void (doc.mcpServers.dazzer.headers["X-Dazzer-Plugin-Version"] = "9.9.9") : false)), "not the plugin's"],
   ["Anthropic's store copy giving its server the open layout's type", `${STORE_CLAUDE}/.mcp.json`, swap('"type": "http"', '"type": "streamable-http"'), "gives its server type", STORE_COPY],
   ["an open store copy file missing", `${STORE_OPEN}/mcp.json`, GONE, "is missing, so the store that reads this layout cannot take the copy", STORE_COPY],
   ["an Anthropic store copy file missing", `${STORE_CLAUDE}/.mcp.json`, GONE, "is missing, so the store that reads this layout cannot take the copy", STORE_COPY],
@@ -363,9 +381,9 @@ const PLANTS = [
   ["Anthropic's layout naming no icon", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, jsonDoc((doc) => ("icon" in doc ? void delete doc.icon : false)), "Anthropic's layout names no icon", STORE_COPY],
   ["Anthropic's layout with no privacy policy link", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, jsonDoc((doc) => ("privacyPolicyUrl" in doc ? void delete doc.privacyPolicyUrl : false)), "Anthropic's layout gives no https privacy policy link", STORE_COPY],
   ["Anthropic's layout with a plain http privacy policy link", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, swap('"privacyPolicyUrl": "https://', '"privacyPolicyUrl": "http://'), "Anthropic's layout gives no https privacy policy link", STORE_COPY],
-  ["OpenAI's listing with no logo", `${STORE_OPEN}/plugin.json`, jsonDoc((doc) => { const ui = doc.extensions?.["com.openai"]?.interface; return ui && "logo" in ui ? void delete ui.logo : false; }), "OpenAI's listing has no logo", STORE_COPY],
-  ["OpenAI's listing with an empty composer icon", `${STORE_OPEN}/plugin.json`, jsonDoc((doc) => { const ui = doc.extensions?.["com.openai"]?.interface; return ui && "composerIcon" in ui ? void (ui.composerIcon = " ") : false; }), "OpenAI's listing has no composerIcon", STORE_COPY],
-  ["OpenAI's listing with no privacy policy link", `${STORE_OPEN}/plugin.json`, jsonDoc((doc) => { const ui = doc.extensions?.["com.openai"]?.interface; return ui && "privacyPolicyURL" in ui ? void delete ui.privacyPolicyURL : false; }), "OpenAI's listing has no privacyPolicyURL", STORE_COPY],
+  ["OpenAI's listing with no logo", `${STORE_OPEN}/plugin.json`, jsonDoc((doc) => { const ui = doc.extensions?.["com.openai"]?.interface; return ui && "logo" in ui ? void delete ui.logo : false; }), "the open copy's listing has no logo", STORE_COPY],
+  ["OpenAI's listing with an empty composer icon", `${STORE_OPEN}/plugin.json`, jsonDoc((doc) => { const ui = doc.extensions?.["com.openai"]?.interface; return ui && "composerIcon" in ui ? void (ui.composerIcon = " ") : false; }), "the open copy's listing has no composerIcon", STORE_COPY],
+  ["OpenAI's listing with no privacy policy link", `${STORE_OPEN}/plugin.json`, jsonDoc((doc) => { const ui = doc.extensions?.["com.openai"]?.interface; return ui && "privacyPolicyURL" in ui ? void delete ui.privacyPolicyURL : false; }), "the open copy's listing has no privacyPolicyURL", STORE_COPY],
   ["the main Claude icon missing", CLAUDE_ICON_FILE, GONE, `${CLAUDE_ICON_FILE} is missing: it is one of Dazzer's logo files`],
   ["Anthropic's store copy offered in the Claude store", MARKET, jsonDoc((doc) => (Array.isArray(doc.plugins) ? void doc.plugins.push({ name: "dazzer-store", source: `./${STORE_CLAUDE}`, description: "x" }) : false)), "is offered in the Claude store", STORE_COPY],
   ["the open store copy offered in the Claude store", MARKET, jsonDoc((doc) => (Array.isArray(doc.plugins) ? void doc.plugins.push({ name: "dazzer-open", source: `./${STORE_OPEN}`, description: "x" }) : false)), "is offered in the Claude store", STORE_COPY],
@@ -378,11 +396,51 @@ const PLANTS = [
   ["the front page saying it wrapped across two lines", "README.md", (text) => (text ? `${text}\nNo plugin here\ncarries a connection.\n` : null), "declares Dazzer's server", STORE_COPY],
   ["Anthropic's store README denying its server across two lines", `${STORE_CLAUDE}/README.md`, (text) => (text ? `${text}\nIt declares\nno server.\n` : null), "declares Dazzer's server", STORE_COPY],
   ["the install facts saying no plugin carries a connection", "tools.manifest.json", jsonDoc((doc) => (typeof doc.installConnection?.note === "string" ? void (doc.installConnection.note += " No plugin carries a connection.") : false)), "installConnection.note says", STORE_COPY],
+  // The Agent Plugins layout the open copy is; each reader's refusals are planted by the selftest
+  // from source/manifest.json (readerPlants).
+  ["the Agent Plugins layout: another $schema", `${STORE_OPEN}/plugin.json`, swap('"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"', '"$schema": "https://quillpad.example/plugin.schema.json"'), "an Agent Plugin's plugin.json has $schema exactly", STORE_COPY],
+  ["the Agent Plugins layout: an upper-case name", `${STORE_OPEN}/plugin.json`, jsonDoc((doc) => (typeof doc.name === "string" ? void (doc.name = doc.name.toUpperCase()) : false)), "an Agent Plugin's name is lowercase letters", STORE_COPY],
+  ["the Agent Plugins layout: mcp.json gone", `${STORE_OPEN}/mcp.json`, GONE, "an Agent Plugin's servers are read from mcp.json", STORE_COPY],
+  // The runner removes one file, so the edit removes every other skill first.
+  [
+    "the Agent Plugins layout: every skill gone",
+    `${STORE_OPEN}/skills/using-dazzer/SKILL.md`,
+    (text, copy) => {
+      const skills = join(copy, STORE_OPEN, "skills");
+      if (!text) return null;
+      for (const name of readdirSync(skills)) if (name !== "using-dazzer") rmSync(join(skills, name), { recursive: true });
+      return GONE;
+    },
+    "an Agent Plugin's skills are read from skills/<name>/SKILL.md",
+    STORE_COPY,
+  ],
+  ["a store reader the manifest names with no refuses list", "source/manifest.json", jsonDoc((doc) => (Array.isArray(doc.store?.readers) ? void doc.store.readers.push({ name: "Quillpad", pages: ["https://quillpad.example/plugins"], read: "2026-12-13" }) : false)), 'names "Quillpad" with no refuses list', STORE_COPY],
   ["no store folders in the manifest", "source/manifest.json", jsonDoc((doc) => (doc.store?.folders ? void delete doc.store.folders : false)), "names no store folders", STORE_COPY],
   ["an open store skill that differs from its digest", `${STORE_OPEN}/skills/using-dazzer/SKILL.md`, (text) => (text ? `${text}\nOne more line.\n` : null), "differs from what source/rulebook/digest.json names", RULEBOOK_COPY],
   ["an Anthropic store skill that differs from its digest", `${STORE_CLAUDE}/skills/using-dazzer/SKILL.md`, (text) => (text ? `${text}\nOne more line.\n` : null), "differs from what source/rulebook/digest.json names", RULEBOOK_COPY],
 ];
+/** Sets a key path, * standing for each key there (or a new one), to a value a copy carries. */
+const plantAt = (node, [key, ...rest]) => {
+  for (const name of key !== "*" ? [key] : Object.keys(node).length > 0 ? Object.keys(node) : ["quillpad"]) {
+    if (rest.length === 0) node[name] = { quillpad: "planted" };
+    else plantAt((node[name] = node[name] !== null && typeof node[name] === "object" ? node[name] : {}), rest);
+  }
+};
+/** For every reader in source/manifest.json's store.readers and every field it refuses, that field
+ * planted in the open copy, or for a text rule its example planted under its field in the copy the
+ * reader reads, which check-store-copy refuses with the reader's own words. */
+const readerPlants = () => {
+  const { folders, readers } = readJson("source/manifest.json").store ?? {};
+  return [].concat(readers ?? []).flatMap((reader) =>
+    [].concat(reader?.refuses ?? []).map(({ field, says, matches, example }) => {
+      if (matches !== undefined) return [`the ${reader.name} rule: ${field} ${example}`, join(folders[reader.copy ?? "open"], field, "quillpad.md"), `${example}\n`, says, STORE_COPY];
+      const [file, keys] = field.split("#");
+      return [`the ${reader.name} rule: ${field}`, join(STORE_OPEN, file), keys === undefined ? "planted\n" : jsonDoc((doc) => void plantAt(doc, keys.split("."))), says, STORE_COPY];
+    }),
+  );
+};
 if (process.argv.includes("--selftest")) {
+  PLANTS.push(...readerPlants());
   const scratch = mkdtempSync(join(tmpdir(), "dazzer-generate-selftest-"));
   const failures = [];
   let copies = 0;
@@ -905,9 +963,10 @@ for (const plugin of manifest.plugins) {
 // server (agent-plugins.org/schemas/1.0.0/mcp.schema.json, read 10 Dec 2026), and a client drops an
 // invalid entry, so OpenAI's sign-in extension stays out; the server announces its OAuth sign-in itself
 // when it refuses an unsigned request. The headers are the two the Dazzer installer sends, with
-// store.route as the route: the server records a call's
-// way in by them, and the route word "plugin" is retired there. One word serves both copies and names no
-// store, since the app a call came from is recorded apart. Anthropic's layout names the privacy policy
+// store.route as the route: the server records a call's way in by them, and the route word "plugin" is
+// retired there. Only Anthropic's copy sends them: the open copy is written without every field a reader
+// in store.readers refuses, and its readers refuse fixed headers, so a call through it records its
+// route and version as unknown; the app a call came from is named by its sign-in either way. Anthropic's layout names the privacy policy
 // (privacyPolicyUrl) and the Claude icon at .claude-plugin/icon.png, as the one plugin does
 // (code.claude.com/docs/en/plugins-reference).
 const STORE = manifest.store;
@@ -915,40 +974,54 @@ const STORE_LOGO = "./assets/logo.png";
 const storePlugin = manifest.plugins.find((plugin) => plugin.name === STORE.plugin);
 const storeIdentity = { name: storePlugin.name, version: manifest.version, description: STORE.description, author: manifest.publisher, homepage: manifest.homepage, repository: manifest.repository, license: manifest.license, keywords: storePlugin.keywords };
 const STORE_HEADERS = { "X-Dazzer-Distribution": STORE.route, "X-Dazzer-Plugin-Version": manifest.version };
+/** Each field of the open copy a reader of it refuses or skips, with the reader's name and words; a
+ * reader of another copy is held to its rules by check-store-copy, never by leaving fields out here. */
+const REFUSED = [].concat(STORE.readers ?? []).filter((reader) => (reader?.copy ?? "open") === "open").flatMap((reader) => [].concat(reader?.refuses ?? []).map((refusal) => ({ reader: reader?.name, ...refusal })));
+/** This open copy's JSON file without any key a reader refuses, * standing for any key. */
+const unrefused = (file, doc) => {
+  const drop = (node, [key, ...rest]) => {
+    if (node === null || typeof node !== "object") return;
+    for (const name of key === "*" ? Object.keys(node) : [key]) rest.length > 0 ? drop(node[name], rest) : delete node[name];
+  };
+  for (const { field } of REFUSED) if (typeof field === "string" && field.split("#")[0] === file && field.includes("#")) drop(doc, field.split("#")[1].split("."));
+  return doc;
+};
 const storeShape = (may, home = STORE_OPEN) => ({ may, must: may.filter((key) => ["$schema", "name", "version", "mcpServers"].includes(key)), home });
+// OpenAI's listing, which docs/submission/openai.md reads too, so no answer is typed twice.
+const OPENAI_LISTING = {
+  displayName: storePlugin.displayName,
+  shortDescription: STORE.openai.shortDescription,
+  longDescription: STORE.openai.longDescription,
+  developerName: manifest.publisher.name,
+  category: STORE.openai.category,
+  capabilities: STORE.openai.capabilities,
+  websiteURL: manifest.homepage,
+  supportURL: STORE.openai.supportURL,
+  privacyPolicyURL: STORE.openai.privacyPolicyURL,
+  termsOfServiceURL: STORE.openai.termsOfServiceURL,
+  defaultPrompt: STORE.openai.defaultPrompt,
+  composerIcon: STORE_LOGO,
+  logo: STORE_LOGO,
+};
 emit(
   `${STORE_OPEN}/plugin.json`,
-  json({
-    $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-    ...storeIdentity,
-    extensions: {
-      "com.openai": {
-        interface: {
-          displayName: storePlugin.displayName,
-          shortDescription: STORE.openai.shortDescription,
-          longDescription: STORE.openai.longDescription,
-          developerName: manifest.publisher.name,
-          category: STORE.openai.category,
-          capabilities: STORE.openai.capabilities,
-          websiteURL: manifest.homepage,
-          supportURL: STORE.openai.supportURL,
-          privacyPolicyURL: STORE.openai.privacyPolicyURL,
-          termsOfServiceURL: STORE.openai.termsOfServiceURL,
-          defaultPrompt: STORE.openai.defaultPrompt,
-          composerIcon: STORE_LOGO,
-          logo: STORE_LOGO,
-        },
-      },
-    },
-  }),
+  json(
+    unrefused("plugin.json", {
+      $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+      ...storeIdentity,
+      extensions: { "com.openai": { interface: OPENAI_LISTING } },
+    }),
+  ),
   storeShape(["$schema", ...Object.keys(storeIdentity), "extensions"]),
 );
 emit(
   `${STORE_OPEN}/mcp.json`,
-  json({
-    $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-    mcpServers: { [manifest.connection.name]: { type: "streamable-http", url: manifest.connection.url, headers: STORE_HEADERS } },
-  }),
+  json(
+    unrefused("mcp.json", {
+      $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+      mcpServers: { [manifest.connection.name]: { type: "streamable-http", url: manifest.connection.url, headers: STORE_HEADERS } },
+    }),
+  ),
   storeShape(["$schema", "mcpServers"]),
 );
 emit(
@@ -977,6 +1050,15 @@ for (const folder of [STORE_OPEN, STORE_CLAUDE]) {
   files.set(`${folder}/README.md`, storeReadme);
   for (const skill of rulebook.skills) {
     files.set(`${folder}/skills/${skill.name}/SKILL.md`, readFileSync(join(ROOT, "source", "rulebook", skill.name, "SKILL.md"), "utf8"));
+  }
+}
+// A file or folder a reader refuses is not written into the open copy.
+for (const { field } of REFUSED) {
+  for (const path of typeof field === "string" && !field.includes("#") ? files.keys() : []) {
+    if (path === join(STORE_OPEN, field) || path.startsWith(`${join(STORE_OPEN, field)}/`)) {
+      files.delete(path);
+      shapes.delete(path);
+    }
   }
 }
 
@@ -1177,16 +1259,33 @@ if (storeText !== undefined) {
   if (storeOnDisk.forceRemoveDeletedPlugins !== true) problems.push(`${MARKETPLACE}: forceRemoveDeletedPlugins is not true, so a retired plugin stays installed on people's computers`);
 }
 
-// Each store copy's server says its way in and the plugin's version, or no call through it is counted
-// as the one plugin. Read as the marketplace is above: with --check, the copy on disk.
-for (const path of [`${STORE_OPEN}/mcp.json`, `${STORE_CLAUDE}/.mcp.json`]) {
-  const text = check ? (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : undefined) : files.get(path);
+// Anthropic's copy's server says its way in and the plugin's version, or no call through it is counted
+// as the one plugin; the open copy sends neither, since its readers refuse fixed headers. Read as the
+// marketplace is above: with --check, the copy on disk.
+const onDisk = (path) => (check ? (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : undefined) : files.get(path));
+for (const path of [`${STORE_CLAUDE}/.mcp.json`]) {
+  const text = onDisk(path);
   if (text === undefined) continue;
   for (const [name, server] of Object.entries(parse(path, text).mcpServers ?? {})) {
     const sent = server?.headers ?? {};
     if (sent["X-Dazzer-Distribution"] !== STORE.route) problems.push(`${path}: a store copy's server sends no install route: ${name} lacks X-Dazzer-Distribution: ${STORE.route}, so no call through it reads as the one plugin`);
     if (sent["X-Dazzer-Plugin-Version"] !== manifest.version) problems.push(`${path}: server ${name} sends version ${JSON.stringify(sent["X-Dazzer-Plugin-Version"])}, not the plugin's ${manifest.version}`);
   }
+}
+// The open copy carries nothing a reader in store.readers refuses: a file or folder from its root, or a
+// key (* for any) holding anything but an empty object, list or string.
+for (const { reader, field, says } of REFUSED.filter(({ field }) => typeof field === "string")) {
+  const [file, keys] = field.split("#");
+  const path = join(STORE_OPEN, file);
+  const valuesAt = (node, [key, ...rest]) =>
+    key === undefined ? [node] : node !== null && typeof node === "object" ? (key === "*" ? Object.values(node) : Object.hasOwn(node, key) ? [node[key]] : []).flatMap((child) => valuesAt(child, rest)) : [];
+  const carried =
+    keys === undefined
+      ? check
+        ? existsSync(join(ROOT, path))
+        : [...files.keys()].some((written) => written === path || written.startsWith(`${path}/`))
+      : onDisk(path) !== undefined && valuesAt(parse(path, onDisk(path)), keys.split(".")).some((value) => value !== "" && !(value !== null && typeof value === "object" && Object.keys(value).length === 0));
+  if (carried) problems.push(`${path}: the open copy carries ${field}, which ${reader} refuses or skips: "${says}"`);
 }
 
 /** The moments capture-sweep.sh reads as a person's next message, by the event name the host sends. */
@@ -1572,6 +1671,92 @@ const submissionPage = (doc) => {
   return `${lines.join("\n")}\n`;
 };
 files.set(SUBMISSION_PAGE, submissionPage(directory));
+
+// --- OpenAI's plugin directory filing page --------------------------------------------------------
+// source/directory.json's openai holds OpenAI's filing apart from Anthropic's submissions, by the
+// same rule: a value with its source, or the owner's question. Its field ids are its own, since
+// directoryField above and check-store-copy's pluginPath read the first field of an id. The limits are
+// the form's, from https://developers.openai.com/plugins/deploy/submission (read 13 Dec 2026),
+// keyed by the listing's own keys and never by Anthropic's field ids: "Initial MCP app review
+// requires exactly five positive and three negative cases."
+const OPENAI_PAGE = "docs/submission/openai.md";
+const OPENAI_LIMITS = { displayName: 30, shortDescription: 30, longDescription: 4000, developerName: 80, websiteURL: 1024, supportURL: 1024, privacyPolicyURL: 1024, termsOfServiceURL: 1024 };
+const OPENAI_LIST_LIMITS = { capabilities: { most: 20, each: 120 }, defaultPrompt: { most: 3, each: 128 } };
+const OPENAI_CASES = { positive: 5, negative: 3 };
+const OPENAI_FAILS = "the OpenAI filing:";
+const filing = directory.openai ?? (problems.push(`${OPENAI_FAILS} ${DIRECTORY} has no openai section`), {});
+const openaiFields = (filing.steps ?? []).flatMap((step) => step.fields ?? []);
+/** A field's answer and its source: the open copy's listing, the open copy's zip, or what the field holds. */
+const openaiAnswer = (field) => {
+  if (field.listing) return { value: OPENAI_LISTING[field.id], source: `${STORE_OPEN}/plugin.json, written from source/manifest.json` };
+  const copy = COPIES.find((c) => c.kind === field.zip);
+  if (copy) return { value: `dist/${zipName(copy.kind, manifest.version)}`, source: `made by \`node scripts/pack.mjs\` from ${copy.folder}; dist/ is never committed` };
+  return { value: field.value, source: field.source };
+};
+const caseCount = { positive: 0, negative: 0 };
+const caseLabel = (field) => `${field.case[0].toUpperCase()}${field.case.slice(1)} test case ${(caseCount[field.case] += 1)}`;
+for (const field of openaiFields) if (field.case in caseCount) field.label = caseLabel(field);
+for (const field of openaiFields) {
+  const name = field.id ?? field.label ?? "a field";
+  const { value, source } = openaiAnswer(field);
+  const isOwed = "owner" in field;
+  if (isOwed && value !== undefined) problems.push(`${OPENAI_FAILS} ${name} holds a value and is marked as the owner's to give; it is one or the other`);
+  else if (isOwed && !filled(field.owner)) problems.push(`${OPENAI_FAILS} ${name} is marked as the owner's to give with no question to answer`);
+  else if (!isOwed && !filled(value)) problems.push(`${OPENAI_FAILS} ${name} holds neither an answer nor the owner's question`);
+  else if (!isOwed && !filled(source)) problems.push(`${OPENAI_FAILS} ${name} has an answer with no source saying where it came from`);
+  if (field.id === "demoRecordingUrl" && !isOwed && filled(value) && !/^https:\/\/\S+$/.test(value)) problems.push(`${OPENAI_FAILS} the demo link ${JSON.stringify(value)} is not an https link`);
+}
+for (const [kind, want] of Object.entries(OPENAI_CASES)) {
+  const have = openaiFields.filter((field) => field.case === kind).length;
+  if (have !== want) problems.push(`${OPENAI_FAILS} ${have} ${kind} test cases, and the form takes exactly ${want}`);
+}
+const anthropicIds = new Set(fieldsOf(directory).map((field) => field.id));
+for (const field of openaiFields) if (field.id !== undefined && anthropicIds.has(field.id)) problems.push(`${OPENAI_FAILS} ${field.id} is also one of Anthropic's field ids; give it its own`);
+for (const [key, limit] of Object.entries(OPENAI_LIMITS)) {
+  const length = String(OPENAI_LISTING[key] ?? "").length;
+  if (length > limit) problems.push(`${OPENAI_FAILS} ${key} is ${length} characters, over the form's ${limit}`);
+}
+for (const [key, { most, each }] of Object.entries(OPENAI_LIST_LIMITS)) {
+  const list = OPENAI_LISTING[key] ?? [];
+  if (list.length > most) problems.push(`${OPENAI_FAILS} ${key} holds ${list.length}, over the form's ${most}`);
+  for (const item of list) if (String(item).length > each) problems.push(`${OPENAI_FAILS} ${key} holds one of ${String(item).length} characters, over the form's ${each}`);
+}
+for (const note of filing.beforeYouSubmit ?? []) if (!filled(note?.finding) || !filled(note?.says) || !filled(note?.source)) problems.push(`${OPENAI_FAILS} a note before submitting needs its finding, the vendor's words and where they were read`);
+
+/** The page the owner files from: what they still give first, then each of the form's steps in its order, ending at Submit. */
+const openaiPage = () => {
+  const owed = openaiFields.filter((field) => "owner" in field);
+  const page = (filing.read ?? [])[0] ?? {};
+  const limitOf = (id) => (OPENAI_LIMITS[id] ? ` (up to ${OPENAI_LIMITS[id].toLocaleString("en-GB")} characters)` : OPENAI_LIST_LIMITS[id] ? ` (up to ${OPENAI_LIST_LIMITS[id].most}, each up to ${OPENAI_LIST_LIMITS[id].each} characters)` : "");
+  const answer = (field) => {
+    if ("owner" in field) return `- **${field.label}**: **Yours to give.** ${field.owner}`;
+    const { value, source } = openaiAnswer(field);
+    return `- **${field.label}**${limitOf(field.id)}: ${Array.isArray(value) ? value.join("; ") : value}  \n  _From: ${source}_`;
+  };
+  const lines = [
+    "# Filing Dazzer in OpenAI's plugin directory",
+    "",
+    `Written by \`node scripts/generate.mjs\` from \`${DIRECTORY}\` (its \`openai\` section). Change that file, never this one.`,
+    "",
+    `File from the Plugins page of OpenAI's dashboard, by ${page.url} (read ${page.on}; ${page.via} now leads there). Each answer below is either filled in, with where it came from, or marked **Yours to give** with the question it needs.`,
+    "Each section below is one step of that page, in its order, with its own words first. The page ends at Submit for review, which is yours to click.",
+    "",
+    `## What you still give (${owed.length})`,
+    "",
+    ...owed.map((field) => `- **${field.label}**: ${field.owner}`),
+  ];
+  if ((filing.beforeYouSubmit ?? []).length > 0) {
+    lines.push("", "## Before you submit", "");
+    for (const note of filing.beforeYouSubmit) lines.push(`- ${note.finding}  \n  > ${note.says}  \n  _From: ${note.source}_`);
+  }
+  (filing.steps ?? []).forEach((step, i) => {
+    lines.push("", `## ${i + 1}. ${step.step}`, "", `> ${step.says}`, "");
+    for (const field of step.fields ?? []) lines.push(answer(field));
+  });
+  lines.push("", "## Pages this was read from", "", ...(filing.read ?? []).map((read) => `- ${read.url} (read ${read.on}${read.via ? `; ${read.via} redirects here` : ""})`));
+  return `${lines.join("\n")}\n`;
+};
+files.set(OPENAI_PAGE, openaiPage());
 
 for (const [path, text] of files) {
   const full = join(ROOT, path);

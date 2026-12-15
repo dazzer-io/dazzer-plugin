@@ -190,8 +190,8 @@ The publish page: "then the plugin bundle whose skills teach Claude how to use i
   _From: source/manifest.json repository_
 - **Plugin path**: store/claude  
   _From: source/manifest.json store.folders.claude, the copy filed in Anthropic's directory_
-- **Branch or tag**: main  
-  _From: the repository's default branch_
+- **Branch or tag**: directory  
+  _From: the branch the last step of .github/workflows/release.yml moves forward to each released version's tag, and nothing else moves_
 
 ### 2.2 Listing details
 
