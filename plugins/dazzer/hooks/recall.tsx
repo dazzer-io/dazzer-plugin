@@ -17,11 +17,11 @@
 // Recall is asked for the reply a hook adds (reply_as hook), so Dazzer tells it from the AI's own,
 // and the AI reads that reply's context, the very words the plain reply holds.
 //
-// HOW MUCH DAZZER SAYS. Each hook reply to recall says the person's mode, quiet or full (no word of
-// it is full), and that message obeys it, so a change reaches the next message in either direction.
-// The last mode told is kept in the store, for the whole computer; when a recall fails, or Dazzer is
+// HOW MUCH DAZZER SAYS. Each hook reply to recall says the person's mode, quiet or full, and that
+// message obeys it, so a change reaches the next message in either direction. The last mode told is
+// kept in the store, for the whole computer; when a reply names no mode, a recall fails, or Dazzer is
 // not asked, that one holds, and on a computer never told, the memory's default Dazzer's answer to
-// the chat's load named; with neither, full. Full is everything below. Quiet adds only the person's
+// the chat's load named; with neither, quiet. Full is everything below. Quiet adds only the person's
 // corrections and a recall that found something: no fixed line in a failed one's place, no start
 // line, a resume only when the thread has a saved place, the connect and sign-in lines once a chat,
 // and no thread line. On full, the first message after a chat starts, restarts or is compacted
@@ -351,15 +351,17 @@ function blocksOf(result: McpToolResult): string[] {
 /**
  * The words of a result's text blocks, joined; empty when it has none. A hook reply is the one
  * object a hook adds, and its words are that object's context: what the plain reply would have said;
- * it also tells the mode, by its `speaking` beside that context, full when it says none. Any other
- * reply tells no mode.
+ * it also tells the mode, by its `speaking` beside that context, when that is quiet or full. Any
+ * other reply tells no mode.
  */
 function wordsOf(result: McpToolResult): { words: string; speaking?: Speaking } {
   const words = blocksOf(result).join('\n').trim()
   try {
     const reply = JSON.parse(words) as { hookSpecificOutput?: { additionalContext?: unknown }; speaking?: unknown } | null
     const context = reply?.hookSpecificOutput?.additionalContext
-    return typeof context === 'string' ? { words: context.trim(), speaking: reply?.speaking === 'quiet' ? 'quiet' : 'full' } : { words }
+    if (typeof context !== 'string') return { words }
+    const speaking = reply?.speaking
+    return { words: context.trim(), ...(speaking === 'quiet' || speaking === 'full' ? { speaking } : {}) }
   } catch {
     return { words }
   }
@@ -602,7 +604,7 @@ const toldOnce = atom({ plugin: 'dazzer', key: 'toldOnce' } as const, [] as stri
 /** Whether the chat has started, restarted or been compacted since its thread was last told. */
 const threadDue = atom({ plugin: 'dazzer', key: 'threadDue' } as const, false as boolean)
 
-/** The mode when no reply tells one: the last told on this computer, else the memory's default, else full. */
+/** The mode when no reply tells one: the last told on this computer, else the memory's default, else quiet. */
 async function speakingKept($: EngineInterface): Promise<Speaking> {
   try {
     const told = await $.store.get(SPEAKING)
@@ -611,9 +613,9 @@ async function speakingKept($: EngineInterface): Promise<Speaking> {
     // Read as a computer never told.
   }
   try {
-    return (await read($, speakingDefault)) ?? 'full'
+    return (await read($, speakingDefault)) ?? 'quiet'
   } catch {
-    return 'full'
+    return 'quiet'
   }
 }
 

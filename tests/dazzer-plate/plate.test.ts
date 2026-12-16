@@ -25,6 +25,19 @@ declare function setTimeout(run: () => void, ms: number): unknown
 
 const STARTED = { cwd: '/work', surface: 'terminal', isInteractive: true } as const
 
+/**
+ * The computer's store, holding the mode Dazzer last told it: full, as this file's tests read all the
+ * module says. A computer never told is quiet, which quiet.test.ts holds.
+ */
+function storeToldFull(on: On): void {
+  const store = new Map<string, unknown>([['speaking', 'full']])
+  on('store.get', ($, e) => ({ value: store.get(e.key) }))
+  on('store.set', ($, e) => {
+    store.set(e.key, JSON.parse(JSON.stringify(e.value)))
+    return { value: undefined }
+  })
+}
+
 // ---------------------------------------------------------------------------------------------
 // The world beneath the plugin.
 
@@ -174,6 +187,7 @@ describe('the reminders module', () => {
   ): Reminders {
     let lists = 0
     const r: Reminders = { calls: [], sent: [], clock: mock.clock(on, { now: 0 }), listed: () => lists }
+    storeToldFull(on)
     on('tool.list', () => {
       lists += 1
       return { value: tools(r.clock.now()) }
@@ -719,6 +733,7 @@ describe('the reminders module', () => {
    */
   function beneath(on: On, answer: () => ServerAnswer = () => said('Recorded: nothing new.')): Beneath {
     const b: Beneath = { passed: [], errors: [], failing: {} }
+    storeToldFull(on)
     const isFailing = (e: unknown) => (e as { plugin?: string; key?: string }).plugin === 'dazzer' && (e as { key?: string }).key === b.failing.key
     on('state.get', ($, e, next) => (isFailing(e) ? { deny: 'the store is unavailable' } : next(e)))
     on('state.set', ($, e, next) => (isFailing(e) ? { deny: 'the store is unavailable' } : next(e)))

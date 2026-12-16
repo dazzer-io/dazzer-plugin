@@ -153,11 +153,11 @@ without that exact connector saw an error on every message. That is why it moved
 
 Dazzer keeps, for each person, how much it says in a chat: **quiet** or **full**. Each answer
 Dazzer gives the module's question before a message says which, and that message obeys it, so a
-change reaches your next message either way. An answer that says neither is full, which is how
-Dazzer speaks until you or your memory choose quiet. The module keeps the last mode Dazzer said in
-the plugin's store on your computer. When the question fails, runs out of its 30 seconds or is not
-asked, the module goes by that one; on a computer Dazzer never told, by the default for everyone in
-your memory that Dazzer's answer at the chat's start named; and with neither, full.
+change reaches your next message either way. The module keeps the last mode Dazzer said in the
+plugin's store on your computer. When an answer says neither, or the question fails, runs out of its
+30 seconds or is not asked, the module goes by that one; on a computer Dazzer never told, by the
+default for everyone in your memory that Dazzer's answer at the chat's start named; and with
+neither, quiet.
 
 **Full** is everything this page describes. On a chat's first message, and on the first after the
 chat starts again or is compacted, it also adds one line telling your AI the thread this chat keeps

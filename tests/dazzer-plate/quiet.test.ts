@@ -1,7 +1,7 @@
 // How much the module says (hooks/recall.tsx, HOW MUCH DAZZER SAYS): each hook reply to recall says
-// quiet or full, no word of it being full, and that message obeys it; the last mode told is kept on
-// the computer, and when a recall fails or Dazzer is not asked, that one holds, else the memory's
-// default Dazzer's answer to the chat's load named, else full. Quiet adds only the person's
+// quiet or full, and that message obeys it; the last mode told is kept on the computer, and when a
+// reply names no mode, a recall fails or Dazzer is not asked, that one holds, else the memory's
+// default Dazzer's answer to the chat's load named, else quiet. Quiet adds only the person's
 // corrections and a recall that found something: no fixed line for a failed or late recall, which
 // chat_added still records, no start line, a resume only when the thread has a saved place, the
 // connect and sign-in lines once a chat, and no thread line. On full the first message, and the first
@@ -22,6 +22,8 @@ declare function setTimeout(run: () => void, ms: number): unknown
 
 /** What the proof of a quiet first message says when it fails. */
 const FAILED_FIRST = 'quiet mode: a failed first recall on a quiet account added text'
+/** What the proof says when a reply naming no mode, on a computer told none, is taken for full. */
+const UNNAMED = 'quiet mode: a reply that names no mode was read as full'
 /** What the rest of this file says when a message obeys the wrong mode. */
 const WRONG = 'quiet: a message said other than its mode allows'
 
@@ -112,8 +114,9 @@ const send = ($: Engine, text: string) => $.prompt.submit({ text, origin: { kind
 /** What the module reported it added to each message. */
 const added = (w: World) =>
   w.calls.filter(call => call.tool === 'computer_report').flatMap(call => (call.args.events as ReportEvent[]).filter(one => one.kind === 'chat_added' && one.source === 'module'))
-/** A computer last told quiet. */
+/** A computer last told quiet, and one last told full. */
 const toldQuiet = () => new Map<string, unknown>([['speaking', 'quiet']])
+const toldFull = () => new Map<string, unknown>([['speaking', 'full']])
 
 describe('a failed recall on quiet adds nothing', () => {
   test('a computer last told quiet: the first message gets no line when its recall fails, and the failure is recorded', { options: NO_HOLD }, async ($, on) => {
@@ -138,8 +141,14 @@ describe('a failed recall on quiet adds nothing', () => {
     expect(w.store.get('speaking'), `${WRONG}: the mode told at the start was not kept`).toBe('quiet')
   })
 
-  test('nothing told and nothing named: a failed recall is full, as before', { options: NO_HOLD }, async ($, on) => {
+  test('nothing told and nothing named: a failed recall is quiet', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { recall: () => 'refused' })
+    await send($, 'Rename the variables in this file')
+    expect(w.contexts[0], FAILED_FIRST).toEqual([])
+  })
+
+  test('a computer last told full keeps the fixed line when its recall fails', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { recall: () => 'refused', store: toldFull() })
     await send($, 'Rename the variables in this file')
     expect(w.contexts[0], `${WRONG}: full lost its fixed line`).toEqual([W.recallLine, THREAD])
   })
@@ -155,6 +164,51 @@ describe('a failed recall on quiet adds nothing', () => {
   })
 })
 
+describe('a reply that names no mode', () => {
+  // A hook reply with no word of the mode, and one whose word is neither, tell the module nothing.
+  for (const [said, speaking] of [['no mode', undefined], ['a mode the module does not know', 'hushed']] as const) {
+    const unnamed = () => ({ words: NOTHING, ...(speaking === undefined ? {} : { speaking }) }) as Recalled
+
+    test(`${said}, on a computer never told, in a memory naming none: quiet, and nothing is kept as told`, { options: NO_HOLD }, async ($, on) => {
+      const w = world(on, { recall: unnamed })
+      await send($, 'Rename the variables in this file')
+      expect(w.contexts[0], UNNAMED).toEqual([])
+      expect(w.store.has('speaking'), `${WRONG}: a mode nobody told was kept as told`).toBe(false)
+      await settle(w)
+      expect(added(w)[0], `${WRONG}: the message was not reported as quiet`).toMatchObject({ chars_added: 0, speaking: 'quiet' })
+    })
+
+    test(`${said}, on a computer last told quiet: quiet, whatever the memory's default`, { options: NO_HOLD }, async ($, on) => {
+      const w = world(on, { recall: unnamed, store: toldQuiet(), load: { speaking_default: 'full' } })
+      await send($, 'Rename the variables in this file')
+      expect(w.contexts[0], UNNAMED).toEqual([])
+      expect(w.store.get('speaking'), `${WRONG}: the mode told was lost`).toBe('quiet')
+    })
+
+    test(`${said}, on a computer last told full: full, whatever the memory's default`, { options: NO_HOLD }, async ($, on) => {
+      const w = world(on, { recall: unnamed, store: toldFull(), load: { speaking_default: 'quiet' } })
+      await send($, 'Rename the variables in this file')
+      expect(w.contexts[0], `${WRONG}: a person told full was made quiet`).toEqual([NOTHING, THREAD])
+    })
+
+    for (const everyone of ['quiet', 'full'] as const) {
+      test(`${said}, on a computer never told: the memory's default, ${everyone}`, { options: NO_HOLD }, async ($, on) => {
+        const w = world(on, { recall: unnamed, load: { speaking_default: everyone } })
+        await send($, 'Rename the variables in this file')
+        expect(w.contexts[0], everyone === 'quiet' ? UNNAMED : `${WRONG}: the memory's default was not obeyed`).toEqual(everyone === 'quiet' ? [] : [NOTHING, THREAD])
+      })
+    }
+  }
+
+  test('a person told full gets full from that message on, though later replies name none', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { recall: n => ({ words: NOTHING, ...(n === 2 ? { speaking: 'full' as const } : {}) }) })
+    for (const text of ['One', 'Two', 'Three']) await send($, text)
+    expect(w.contexts[0], UNNAMED).toEqual([])
+    expect(w.contexts.slice(1), `${WRONG}: a person told full did not get full`).toEqual([[NOTHING], [NOTHING]])
+    expect(w.store.get('speaking'), `${WRONG}: the mode told was not kept`).toBe('full')
+  })
+})
+
 describe('the mode each reply tells', () => {
   test('on quiet, a recall that found nothing adds nothing, and one that found something adds it', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { recall: n => ({ words: n === 1 ? NOTHING : FOUND, speaking: 'quiet' }) })
@@ -164,11 +218,11 @@ describe('the mode each reply tells', () => {
   })
 
   test('is obeyed by the message it came with, in both directions, and kept on the computer', { options: NO_HOLD }, async ($, on) => {
-    const modes = ['quiet', undefined, 'full', 'quiet'] as const
+    const modes = ['quiet', undefined, 'full', undefined, 'quiet'] as const
     const w = world(on, { recall: n => ({ words: NOTHING, ...(modes[n - 1] === undefined ? {} : { speaking: modes[n - 1] }) }) })
-    for (const text of ['One', 'Two', 'Three', 'Four']) await send($, text)
-    // A reply saying no mode is full.
-    expect(w.contexts, WRONG).toEqual([[], [NOTHING], [NOTHING], []])
+    for (const text of ['One', 'Two', 'Three', 'Four', 'Five']) await send($, text)
+    // A reply naming no mode is read as the one told last.
+    expect(w.contexts, WRONG).toEqual([[], [], [NOTHING], [NOTHING], []])
     expect(w.store.get('speaking'), `${WRONG}: the last mode told was not kept`).toBe('quiet')
   })
 
@@ -219,7 +273,7 @@ describe('what else quiet leaves out', () => {
 
 describe("the chat's thread", () => {
   test('on full, the first message and the first after a compaction or a restart are told it, once each', { options: NO_HOLD }, async ($, on) => {
-    const w = world(on, { recall: () => ({ words: FOUND }) })
+    const w = world(on, { recall: () => ({ words: FOUND, speaking: 'full' }) })
     await send($, 'One')
     await send($, 'Two')
     await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)

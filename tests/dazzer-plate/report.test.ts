@@ -124,7 +124,8 @@ function world(on: On, setting: Setting = {}): World {
       ? { value: [SKILL, 'keeping-your-place'].map(name => ({ name, kind: 'dir', size: 0, mtimeMs: 0, isLink: false })) }
       : { deny: `no folder ${e.path}` },
   )
-  const store = setting.store ?? new Map<string, unknown>()
+  // A computer Dazzer last told full, as most of these tests read every line the module adds.
+  const store = setting.store ?? new Map<string, unknown>([['speaking', 'full']])
   on('store.get', ($, e) => (store === 'throws' ? { deny: 'the store is unavailable' } : { value: store.get(e.key) }))
   on('store.set', ($, e) => {
     if (store === 'throws') return { deny: 'the store is unavailable' }

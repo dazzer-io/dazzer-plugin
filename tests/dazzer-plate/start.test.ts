@@ -73,7 +73,10 @@ type World = {
   loadOnly?: boolean
 }
 
-function world(on: On, reply: Record<string, unknown> = {}, tools: ToolInfo[] = DAZZER, servers: Server[] = ACCOUNT_CONNECTED, store = new Map<string, unknown>()): World {
+/** The computer's store, holding the mode Dazzer last told it: full, as this file's tests read every line; quiet.test.ts holds quiet. */
+const toldFull = () => new Map<string, unknown>([['speaking', 'full']])
+
+function world(on: On, reply: Record<string, unknown> = {}, tools: ToolInfo[] = DAZZER, servers: Server[] = ACCOUNT_CONNECTED, store = toldFull()): World {
   const w: World = { calls: [], contexts: [], clock: mock.clock(on, { now: Date.parse('2026-12-05T09:00:00Z') }), tools, servers, reply, byServer: {}, store, release: () => {} }
   on('tool.list', () => ({ value: w.tools }))
   on('state.get', { plugin: 'engine', key: 'servers' }, () => ({ value: { value: w.servers, version: 1 } }))
@@ -479,7 +482,7 @@ describe('a chat an agent starts, on a computer whose Dazzer the plugin has conf
   const keptOf = async (tools: readonly ToolInfo[]) => ({ server: 'dazzer', tools: await toolsPrintOf('dazzer', tools) })
   /** One chat on this computer, with its own store: the terminal Dazzer kept, unless `kept` is false, and the tools listed, connected. */
   async function chat(on: On, tools: ToolInfo[] = TERMINAL, kept = true): Promise<World> {
-    const store = new Map<string, unknown>()
+    const store = toldFull()
     if (kept) store.set('known_dazzer', await keptOf(TERMINAL))
     const w = world(on, RULED, tools, CONNECTED, store)
     on('tool.describe', ($, e) => ({ description: e.description }))
