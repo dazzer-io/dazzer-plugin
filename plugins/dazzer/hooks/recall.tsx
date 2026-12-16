@@ -22,10 +22,11 @@
 // kept in the store, for the whole computer; when a reply names no mode, a recall fails, or Dazzer is
 // not asked, that one holds, and on a computer never told, the memory's default Dazzer's answer to
 // the chat's load named; with neither, quiet. Full is everything below. Quiet adds only the person's
-// corrections and a recall that found something: no fixed line in a failed one's place, no start
-// line, a resume only when the thread has a saved place, the connect and sign-in lines once a chat,
-// and no thread line. On full, the first message after a chat starts, restarts or is compacted
-// tells the AI the thread this chat keeps its place under (THREAD_LINE).
+// corrections, the lines Dazzer wrote about their skills at the chat's start and a recall that found
+// something: no fixed line in a failed one's place, no other start line, a resume only when the
+// thread has a saved place, the connect and sign-in lines once a chat, and no thread line. On full,
+// the first message after a chat starts, restarts or is compacted tells the AI the thread this chat
+// keeps its place under (THREAD_LINE).
 //
 // WHAT IT REPORTS (hooks/report.tsx). Through the same Dazzer connection, never another: what a
 // chat loaded, once its first message has waited, each of this plugin's own skills the engine
@@ -50,10 +51,10 @@
 // THE START OF A CHAT (hooks/start.tsx). The one report that does not wait: a chat's load goes with
 // its first message, beside the recall and bounded as it is, so the lines from Dazzer's answer join
 // that message: what changed since the last chat, or that the rules could not be read, the person's
-// own versions standing in for Dazzer's, their own skills not served, and their own corrections
-// Dazzer handed over when the same answer says the memory is on the core. An answer that misses the
-// first message brings them with the next message that finds Dazzer, once, and they come again with
-// the first message after a compaction that finds Dazzer.
+// own versions standing in for Dazzer's, the lines Dazzer wrote about their skills, and their own
+// corrections Dazzer handed over when the same answer says the memory is on the core. An answer that
+// misses the first message brings them with the next message that finds Dazzer, once, and the
+// corrections alone come again with the first message after a compaction that finds Dazzer.
 // A server offering recall that may be Dazzer, listed but not yet confirmed when the wait ends, gets
 // one line saying Dazzer is not confirmed yet and is asked from the next message. Only with no such server does it get one line
 // saying Dazzer cannot be reached, in place of the line asking the AI to call recall, and that
@@ -94,7 +95,7 @@ import { answersAQuestion, bareName, originOf, recallSkips, typedOpenOf } from '
 import type { Origin } from './prompt-origin'
 import { answerOf, BATCH_MOST, fencedName, installedIdOf, provenanceOf, QUEUE_MOST, REPORT_TOOL, routeOf, sha256Hex, sizeOf, spoolLinesOf, templateVersionOf, updatePathOf, withQueued } from './report'
 import type { ChatAdded, LastChat, OldFolder, Provenance, Queue, ReportEvent, Speaking, Unkeyed, UpdatePath } from './report'
-import { carriedOf, coreParts, correctionLines, correctionsOf, ownWayOf, ownWaysOf, speakingOf, START_UNCONFIRMED, START_UNREACHED, startLines } from './start'
+import { carriedOf, coreParts, correctionLines, correctionsOf, linesFromDazzer, ownWayOf, ownWaysOf, speakingOf, START_UNCONFIRMED, START_UNREACHED, startLines } from './start'
 import type { Correction, OwnWay } from './start'
 import type { ServerFacts } from '../types'
 
@@ -499,7 +500,7 @@ async function beside(
     return { added: lines, pickedUp: false, tools, sent: start.sent, own: { lines, recall_failed: 0, recall_timed_out: 0, hook_errors: 0 }, speaking }
   }
   // What a later answer hands over joins only the message after it, as when it went after a message.
-  const kept = isFirst ? undefined : await read($, corrections)
+  const kept = isFirst ? undefined : { corrections: await read($, corrections), start: await read($, startKept) }
   // The load's report goes beside the recall, so the message waits for the slower of the two; on a
   // later message, whatever earlier messages left waiting goes there instead, as its hook may end
   // before the timer after it runs.
@@ -522,14 +523,23 @@ async function beside(
   if (quiet && 'words' in asked && foundNothing(asked.words)) recalled = { ...recalled, lines: [] }
   // A failed resume already adds nothing; on quiet, neither does one saying the thread has no saved place.
   if (quiet && resumed?.lines.some(words => foundNothing(words, NO_SAVED_PLACE))) resumed = { ...resumed, lines: [] }
+  // The start lines go once, with the first message whose answer to the load has come, which a late
+  // answer makes a later one; unlike the corrections, a compaction never brings them back. On quiet
+  // only the ones Dazzer wrote about the person's skills do.
+  let started: string[] = []
+  const said = kept === undefined ? await read($, startKept) : kept.start
+  if (said !== null && !(await read($, startShown))) {
+    started = quiet ? said.fromDazzer : [...said.lines, ...said.fromDazzer]
+    await update($, startShown, () => true)
+  }
   // The person's corrections go once, with the first message whose answer to the load has come,
   // which a late answer makes a later one, and again after a compaction, which drops them.
   let handed: string[] = []
   if ((wasCompacted && !isFirst) || !(await read($, correctionsShown))) {
-    handed = correctionLines(kept ?? (await read($, corrections)))
+    handed = correctionLines(kept?.corrections ?? (await read($, corrections)))
     if (handed.length > 0) await update($, correctionsShown, () => true)
   }
-  const own = { ...recalled, lines: [...recalled.lines, ...(quiet ? [] : start.lines), ...handed, ...(await threadLines($, isFirst, quiet))] }
+  const own = { ...recalled, lines: [...recalled.lines, ...started, ...handed, ...(await threadLines($, isFirst, quiet))] }
   return { added: [...(resumed?.lines ?? []), ...own.lines], pickedUp: true, tools, sent: start.sent, own, ...(resumed === undefined ? {} : { resumed }), speaking }
 }
 
@@ -539,8 +549,8 @@ function foundNothing(words: string, nothing = NOTHING_FOUND): boolean {
 }
 
 /**
- * A chat's start, on its first message: its load queued, and sent now when Dazzer can take it, with
- * the lines Dazzer's answer gives. With no Dazzer found, `why` its recall is not listed decides: only
+ * A chat's start, on its first message: its load queued, and sent now when Dazzer can take it. With
+ * no Dazzer found, `why` its recall is not listed decides: only
  * `absent` (nothing in the tools or the engine's list is or may be Dazzer) gets the line saying Dazzer
  * cannot be reached, its showing queued once a chat; any other gets the line saying Dazzer is not
  * confirmed yet, or none beside the sign-in line, and nothing reported now; on quiet, no line and
@@ -571,8 +581,8 @@ async function startOfChat(
     const answered = await sendBatch($, reporter, load)
     // A load that failed stays queued for the send after this message; one still on its way waits for the next.
     if (answered === undefined) return { lines: [], sent: [] }
-    // The corrections the same answer handed over are kept by sendBatch, and beside adds them.
-    return { lines: answered === 'late' ? [] : startLines(answered.blocks), sent: load.map(one => one.event_key) }
+    // The start lines and corrections of its answer are kept by sendBatch, and beside adds them.
+    return { lines: [], sent: load.map(one => one.event_key) }
   } catch {
     return { lines: [], sent: [] }
   }
@@ -668,6 +678,10 @@ const programs = atom({ plugin: 'dazzer', key: 'programs' } as const, [] as Prog
 const corrections = atom({ plugin: 'dazzer', key: 'corrections' } as const, [] as Correction[])
 /** Whether the corrections have gone with a message in this chat; a compaction brings them again whatever this says. */
 const correctionsShown = atom({ plugin: 'dazzer', key: 'correctionsShown' } as const, false as boolean)
+/** The start lines of Dazzer's answer to this chat's load, and the ones it wrote about the person's skills; null until one has come. */
+const startKept = atom({ plugin: 'dazzer', key: 'startKept' } as const, null as { lines: string[]; fromDazzer: string[] } | null)
+/** Whether the start lines have gone with a message in this chat, so they never go twice. */
+const startShown = atom({ plugin: 'dazzer', key: 'startShown' } as const, false as boolean)
 /** How many lines of this chat's save-reminder spool are queued: the module cannot remove a file, so it counts what it read. */
 const spoolRead = atom({ plugin: 'dazzer', key: 'spoolRead' } as const, 0)
 
@@ -966,7 +980,7 @@ async function sendBatch($: EngineInterface, reporter: string, batch: ReportEven
   return { blocks, more: !answer.notRecorded && answer.done.size > 0 }
 }
 
-/** Keeps what Dazzer's answer says for the chat: whether the memory is on the core, its live rules, the programs served, the person's own skills, their corrections and how much Dazzer says. */
+/** Keeps what Dazzer's answer says for the chat: whether the memory is on the core, its live rules, the programs served, the person's own skills, their corrections, how much Dazzer says, and the start lines of an answer to its load. */
 async function keepRules($: EngineInterface, blocks: string[], loaded: boolean): Promise<void> {
   // Only the answer to a load says the mode, and each only where a value is stored in Dazzer.
   if (loaded) {
@@ -987,6 +1001,7 @@ async function keepRules($: EngineInterface, blocks: string[], loaded: boolean):
   // never brings them back.
   const handed = core?.on === 'on' ? correctionsOf(blocks) : undefined
   if (handed !== undefined || loaded || (core !== undefined && core.on !== 'on')) await update($, corrections, (): Correction[] => handed ?? [])
+  if (loaded) await update($, startKept, () => ({ lines: startLines(blocks), fromDazzer: linesFromDazzer(blocks) }))
 }
 
 /**

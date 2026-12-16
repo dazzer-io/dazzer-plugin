@@ -3,12 +3,14 @@
 // Pure: everything that reads or writes the session, the store or Dazzer is in hooks/recall.tsx, the
 // one module, which registers the hooks (a plugin lists one module, and only it may take $ or on).
 //
-// AT MOST THREE LINES, each only when Dazzer's answer says something: what changed since the last
-// chat, or, in its place, that the rules could not be read; the person's own versions standing in
-// for Dazzer's; and that the person's own skills are not served. Beside them, the person's own
-// corrections Dazzer handed over, under one heading, each on a line of its own and in its order, and
-// again on the first message after a compaction. Dazzer sizes that list, so the plugin trims and adds
-// nothing, and no word around it asks the AI to do anything. When no Dazzer is found once the
+// AT MOST TWO LINES, each only when Dazzer's answer says something: what changed since the last
+// chat, or, in its place, that the rules could not be read; and the person's own versions standing in
+// for Dazzer's. Beside them, on quiet too, the lines Dazzer wrote itself about the person's skills
+// (a first chat's, whose skills come with the next, and a skill taken away), which Dazzer sends to
+// one chat only. And the person's own corrections Dazzer handed over, under one heading, each on a
+// line of its own and in its order, and again on the first message after a compaction. Dazzer sizes
+// that list, so the plugin trims and adds nothing, and no word around it asks the AI to do anything.
+// The lines of an answer that misses the first message go once, with the next message. When no Dazzer is found once the
 // first message's wait ends, only a chat where nothing in the tools or the engine's list is or may be
 // Dazzer gets one line saying Dazzer cannot be reached; one where a Dazzer is present but not ready
 // (still connecting, not yet confirmed, or its tools not loaded) gets one line saying Dazzer is not
@@ -36,8 +38,8 @@ export const START_UNCONFIRMED =
 const START_CHANGED = '[Dazzer] Changed since your last chat: ${names}.'
 /** The person's own versions standing in for Dazzer's: source/words.json's startShadowing. */
 const START_SHADOWING = "[Dazzer] Your own version stands in for Dazzer's here; use yours: ${names}."
-/** The person's own skills not served: source/words.json's startNotServed. */
-const START_NOT_SERVED = '[Dazzer] Your own skills are not served in this chat.'
+/** A line Dazzer's answer holds about the person's skills, as it wrote it, in place of ${line}: source/words.json's startFromDazzer. */
+const START_FROM_DAZZER = '[Dazzer] ${line}'
 /** The rules could not be read: source/words.json's startCouldNotCheck. */
 const START_COULD_NOT_CHECK = '[Dazzer] Your rules could not be read in this chat, so they are not checked here.'
 /** The heading over the person's own corrections Dazzer handed over: source/words.json's startCorrections. */
@@ -66,7 +68,7 @@ function keysOf(value: unknown): string[] {
   return [...new Set(keys.map(oneLine))]
 }
 
-/** The lines a chat's first message gains from Dazzer's answer to the report of its load: at most three. */
+/** The lines a chat's first message gains, on full, from Dazzer's answer to the report of its load: at most two. */
 export function startLines(blocks: readonly string[]): string[] {
   const doc = docOf(blocks)
   if (doc === undefined) return []
@@ -79,8 +81,15 @@ export function startLines(blocks: readonly string[]): string[] {
   else if (changed.length > 0) lines.push(named(START_CHANGED, changed))
   const shadowing = keysOf(doc.own_shadowing_core)
   if (shadowing.length > 0) lines.push(named(START_SHADOWING, shadowing))
-  if (doc.own_served === false) lines.push(START_NOT_SERVED)
   return lines
+}
+
+/** The lines Dazzer's answer to a chat's load holds about the person's skills (its chat_lines), whatever the mode: each on one line, each once. */
+export function linesFromDazzer(blocks: readonly string[]): string[] {
+  const handed = docOf(blocks)?.chat_lines
+  if (!Array.isArray(handed)) return []
+  const lines = handed.flatMap(one => (typeof one === 'string' && oneLine(one) !== '' ? [oneLine(one)] : []))
+  return [...new Set(lines)].map(line => START_FROM_DAZZER.replace('${line}', () => line))
 }
 
 /** One of the person's own corrections, as Dazzer's answer hands it over. */

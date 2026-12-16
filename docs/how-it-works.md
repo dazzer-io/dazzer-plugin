@@ -170,8 +170,9 @@ something:
 
 - an answer saying no record came back adds nothing, and a question that failed or ran out of time
   adds nothing, not even the fixed line; what failed is still counted in `chat_added`;
-- no line from the chat's start: no changes since your last chat, no line on rules, your own
-  versions or skills, and no line saying Dazzer is not confirmed or cannot be reached;
+- from the chat's start, only the lines Dazzer wrote about your skills (below): no changes since
+  your last chat, no line on rules or your own versions, and no line saying Dazzer is not confirmed
+  or cannot be reached;
 - after compaction, your saved place only when the chat has one;
 - the line on connecting Dazzer, or on signing in, once a chat;
 - no line on the chat's thread: the prompt to save names it when it runs.
@@ -222,12 +223,14 @@ loaded waits in the chat and goes once Dazzer is found, or, in the one exception
 message has gone on, to the connection matching the Dazzer this computer last confirmed. When
 Dazzer is listed,
 the report of what the chat loaded goes with the first message, beside the question to recall and
-waiting no longer than it, and Dazzer's answer adds at most three lines: the skills changed since
+waiting no longer than it, and Dazzer's answer adds at most two lines: the skills changed since
 your last chat, or, in place of that line, that your rules could not be read, so they are not checked
-in that chat; where your own version
-of one of Dazzer's skills stands in for Dazzer's; and that your own skills are not served in this
-chat. A chat already open never gets a change, so a change is named in your next chat. No line asks
-your AI to read a rule or a skill from Dazzer: Dazzer's rules ride in the plugin.
+in that chat; and where your own version of one of Dazzer's skills stands in for Dazzer's. It adds
+too, on quiet as well, each line Dazzer wrote itself about your skills, after `[Dazzer]` and on one
+line: that they arrive in your next chat, when this is your first, or that one was taken away. When
+that answer comes only after the first message, the next message that finds Dazzer carries these
+lines, once; compaction never brings them back. A chat already open never gets a change, so a change
+is named in your next chat. No line asks your AI to read a rule or a skill from Dazzer: Dazzer's rules ride in the plugin.
 
 When Dazzer's answer says your memory uses Dazzer's core and hands over your own saved corrections,
 the first message also carries them under the heading `Your corrections:`, one to a line, each after
