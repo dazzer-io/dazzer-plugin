@@ -9,7 +9,7 @@
  */
 
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -190,7 +190,9 @@ test("a runs file line that is not a run line is refused", () => {
 
 test("run as a command, it passes and prints one line for each server's case that is not green", () => {
   const repo = mkdtempSync(join(tmpdir(), "quiet-run-"));
-  const git = (...args) => execFileSync("git", ["-C", repo, "-c", "user.name=Made Up", "-c", "user.email=made-up@example.com", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { stdio: "ignore" });
+  // None of the calling run's git settings: a GIT_DIR left by a git hook would commit to the real repository.
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))), DAZZER_REPO_ROOT: repo };
+  const git = (...args) => execFileSync("git", ["-C", repo, "-c", "user.name=Made Up", "-c", "user.email=made-up@example.com", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { stdio: "ignore", env });
   const write = (files) => {
     for (const [path, text] of Object.entries(files)) {
       mkdirSync(dirname(join(repo, path)), { recursive: true });
@@ -206,7 +208,7 @@ test("run as a command, it passes and prints one line for each server's case tha
     write(fixture.head);
     const run = runLine(surfaceDigest(filesTree(fixture.head)), { verdict: "red", cases: cases({ "refused-replacement": unknown("replacement_not_attempted"), "plate-meeting": red("meeting_shown_late") }) });
     write({ "tests/quiet/runs.jsonl": `${run}\n` });
-    const said = execFileSync(process.execPath, [join(ROOT, "scripts", "checks", "check-quiet-run.mjs")], { cwd: repo, encoding: "utf8", env: { ...process.env, DAZZER_REPO_ROOT: repo } }).trimEnd().split("\n");
+    const said = execFileSync(process.execPath, [join(ROOT, "scripts", "checks", "check-quiet-run.mjs")], { cwd: repo, encoding: "utf8", env }).trimEnd().split("\n");
     assert.equal(said.length, 3, said.join("\n"));
     assert.match(said[0], /refused-replacement reads unknown \(replacement_not_attempted\)/);
     assert.match(said[1], /plate-meeting reads red \(meeting_shown_late\)/);
@@ -218,4 +220,43 @@ test("run as a command, it passes and prints one line for each server's case tha
 
 test("baseline runs this guard among its gates", () => {
   assert.match(readFileSync(join(ROOT, "scripts", "baseline.mjs"), "utf8"), /\.\.\.CHECK\("check-quiet-run"\)/, "quiet run: baseline.mjs does not run check-quiet-run.mjs");
+});
+
+test("baseline shows a passing gate's notes under its ok line, and nothing else it says", () => {
+  // baseline.mjs itself, in a folder of its own: three checks made up here, every other one missing,
+  // and a Claude Code that does nothing, so no real check, suite or chat starts.
+  const root = mkdtempSync(join(tmpdir(), "quiet-baseline-"));
+  try {
+    for (const [path, text] of Object.entries({
+      "scripts/baseline.mjs": readFileSync(join(ROOT, "scripts", "baseline.mjs"), "utf8"),
+      "scripts/checks/check-quiet-run.mjs": 'console.log("note quiet-run  made-up-case reads red (made_up_reason)\\nnotes nobody asked for\\n  note indented\\nok   quiet-run");\nconsole.error("a warning");\n',
+      "scripts/checks/check-public-text.mjs": 'console.log("read 3 files\\nok   public-text");\n',
+      "scripts/checks/check-front-page.mjs": 'console.log("note front-page  made up\\nFAIL front-page");\nprocess.exit(1);\n',
+      "source/manifest.json": '{"store":{"folders":{"claude":"store/claude"}}}\n',
+      "node_modules/@anthropic-ai/claude-code/cli-wrapper.cjs": "",
+    })) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    }
+    const run = spawnSync(process.execPath, [join(root, "scripts", "baseline.mjs")], { cwd: root, encoding: "utf8" });
+    const said = run.stdout.split("\n");
+    /** A gate's own line and every indented line under it. */
+    const under = (id) => {
+      const at = said.findIndex((line) => new RegExp(`^(ok  |FAIL) ${id} `).test(line));
+      const end = said.findIndex((line, i) => i > at && !line.startsWith("     "));
+      return at === -1 ? [] : said.slice(at, end);
+    };
+    const [quiet, ...notes] = under("quiet-run");
+    assert.match(quiet ?? "", /^ok {3}quiet-run /, run.stdout);
+    assert.deepEqual(notes, ["     note quiet-run  made-up-case reads red (made_up_reason)"], "baseline: a passing gate's note was not shown, or more than its note was");
+    assert.equal(under("public-text").length, 1, "baseline: a passing gate with no note showed more than its ok line");
+    assert.match(under("public-text")[0], /^ok {3}public-text /);
+    // A note never changes the verdict: the gate that printed one and failed still fails the run.
+    assert.match(under("front-page")[0] ?? "", /^FAIL front-page /, "baseline: a note turned a failing gate green");
+    assert.equal(run.status, 1);
+    assert.match(run.stdout, /\n\d+ failed: .*\bfront-page\b/);
+    assert.doesNotMatch(run.stdout, /\n\d+ failed: .*\b(quiet-run|public-text)\b/, "baseline: a note turned a passing gate red");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
