@@ -131,6 +131,13 @@ reply's context beside your message: the same words Dazzer's plain reply holds, 
 Any other reply, as one Dazzer gives as data, goes as it came. If the ask fails, it adds one fixed line
 asking your AI to call Dazzer recall itself.
 
+Some prompts are not looked up, and the module adds nothing to them: a slash command, a hidden prompt,
+a prompt a plugin sends, and a notice Claude Code marks as its own, such as the one saying a background
+command finished (`task-notification`, `observer`, `observer-activity` and `auto-continuation`).
+What a chat says once, at its start or after compaction, waits for the next message that is looked up,
+and so do waiting reports. Any other prompt is looked up, including one with no mark of where it came
+from.
+
 Not listed is not the same as not there. When Dazzer's `recall` is not listed, the module reads
 Claude Code's own list of the chat's connections and how each stands. A Dazzer connection still
 connecting, one that may be Dazzer (its address not known yet, or a desktop connector named by its
