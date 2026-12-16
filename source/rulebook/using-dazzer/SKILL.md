@@ -3,7 +3,7 @@ name: "using-dazzer"
 description: "The entrance to a Dazzer memory: the verbs that read, save, correct, confirm, forget and track the work. It covers checking before answering and saving what settles with its source. It also covers taking and letting go of work items when several agents share one memory. It applies from the start of any work with Dazzer."
 metadata:
   dazzer-rulebook: "brain.door.entrance"
-  dazzer-pin: "8bce3c1dbb06ba70924f57d0395d1a94df18cf41"
+  dazzer-pin: "51eefb489b035535b3cbf7336f4c869cca10420b"
 ---
 
 # 🚪 Start here — the door
@@ -23,7 +23,8 @@ This is a person's memory. There is nothing to declare or set up: every save say
 10. Never end a capture task (your user asked you to save, correct, or retire something) without having called the verb — acting is safe here: nothing is irreversible. A call can still be refused — read what comes back.
 11. When the work or your user calls for tracking, `track` it — the sentence in `text`, the status in `status`: `status: "done"` marks it done. No home yet? Leave `under` out: a missing parent is never something you are asked about, and never a reason an item is refused. To file or move one later, pass `under` PLUS `item` — each naming a work item in plain words. Wording that matches nothing records new work there instead.
 12. Handed a whole document (notes, a spec, an email)? Read it, then send it to `hand_over`, never `remember`, always with a description that says how much you read. Refused? Add what it names, then send the same call again.
-13. Skills sit on a shelf. `list_skills` is there when the work or your user calls for one. Where `ways.person_skills` is on, your user's own skills are kept here: `save_skill` saves a change as the next version, `revert_skill` goes back one, `archive_skill` takes one out and `skill_history` shows how one changed. After following one, `how_a_run_went` records how that run went.
+13. Skills sit on a shelf. `list_skills` is there when the work or your user calls for one. A skill, or a fix to one, is saved as the saving-and-correcting skill says. Where your user's own skills are off (`ways.person_skills`), write no file: tell them the skill cannot be kept in Dazzer yet. Where they are on, `revert_skill` goes back one version, `archive_skill` takes one out and `skill_history` shows how one changed. After following one, `how_a_run_went` records how that run went.
+14. When Dazzer itself stops your work, `report_gap` is for it: a call failed, refused you wrongly, answered wrongly, or lacked an ability you needed. File one report as its own description says, then carry on with the work. A correct refusal of your own mistake gets none, unless it kept you from finishing. Reporting starts on, and your user or their company can switch it off, so a report needs no fresh yes. It is never hidden: it shows among your actions, and its reply says what was kept.
 
 ## Reading
 Ask `recall` a plain question, a topic, or a name. It returns what is currently true — replaced and forgotten records stay out. Ask for your open work — "what's open?" — and recall lists your work items in place of records. Point `remember`, `confirm`, `forget` and `track` at what you mean in plain words. A close match comes back as one question — answer it. If nothing matches at all, read what comes back: some verbs ask, others refuse. A number alone is refused: nothing tells us which kind of thing it names. Not here, or unsure? Say "not recorded", or ask. Never guess.
