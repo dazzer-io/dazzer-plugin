@@ -18,6 +18,7 @@ import type { On, PluginOptions, ToolInfo } from 'claude-code'
 // source/words.json, which scripts/baseline.mjs writes beside this file in the copy it runs, as a
 // module: the runner loads only code. Its "sends" list is what the README says the module sends.
 import words from './words'
+import * as recallModule from '../hooks/recall'
 
 // The test's environment has timers (no DOM, so its lib declares none): a timer lets a held message
 // be looked at mid-way.
@@ -538,15 +539,15 @@ describe('the reminders module', () => {
     expect(r.sent).toEqual([{ text: 'What changed today?', context: [] }])
   })
 
-  // CLAUDE CODE'S OWN NOTICES: a prompt it stamps as a background task's end, an observer's or its own
-  // continuation is one no person wrote. Dazzer is not asked about it, nothing is added to it, and
+  // PROMPTS NO PERSON WROTE: one Claude Code stamps as a background task's end, an observer's or its own
+  // continuation, and a message another chat sends (peer, peer-send-message). Dazzer is not asked about it, nothing is added to it, and
   // what a chat says once, at its start or after a compaction, waits for the next message.
   const NOTICED = 'recall was asked for a notice no person wrote'
   const USED_UP = "a notice no person wrote used up what the chat's next message gets"
-  const NOTICES = ['task-notification', 'observer', 'observer-activity', 'auto-continuation'] as const
+  const NOTICES = ['task-notification', 'observer', 'observer-activity', 'auto-continuation', 'peer', 'peer-send-message'] as const
   const PLACE = 'Your place: drafting the Lumen launch note.'
   const TAKEN = 'Cedar Supply took quote-follow-up away from your skills.'
-  /** One of each notice, as Claude Code submits it. */
+  /** One of each, as Claude Code submits it, none of them hidden. */
   const notices = async ($: Engine) => {
     for (const kind of NOTICES) await $.prompt.submit({ text: `Background command finished (${kind})`, origin: { kind }, wait: false } as never)
   }
@@ -602,9 +603,101 @@ describe('the reminders module', () => {
     })
   }
 
+  test('a message another chat sends is never asked about, hidden or not, and goes on as it came', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => ACCOUNT_TOOLS, () => said('Recorded: the project is called Lumen.'))
+    const sentAs = ['peer', 'peer-send-message'].flatMap(kind => [{ kind, hidden: false }, { kind, hidden: true }])
+    for (const { kind, hidden } of sentAs) {
+      await $.prompt.submit({ text: `The ${kind} draft is ready`, origin: { kind }, ...(hidden ? { isMeta: true } : {}), wait: false } as never)
+      expect(r.calls, `${NOTICED}: ${kind}, ${hidden ? 'hidden' : 'not hidden'}`).toEqual([])
+    }
+    expect(r.sent, `${NOTICED}: text was added beside one`).toEqual(sentAs.map(({ kind }) => ({ text: `The ${kind} draft is ready`, context: [] })))
+  })
+
+  // A MESSAGE TOO LONG FOR ONE QUESTION. Dazzer's recall refuses a question over 2,000 characters, so
+  // a longer one goes as the message's start and its end, the fixed words included in the count.
+  const TOO_LONG = 'recall was asked more than one question can carry'
+  const NOT_WHOLE = 'a message that fits one question was not sent word for word'
+  const BADLY_CUT = 'a long message was cut badly'
+  /** The most characters Dazzer's recall takes as one question. */
+  const TAKES = 2000
+  /** The most characters of a message that fit one question, beside the fixed words. */
+  const ROOM = TAKES - ASKED('').length
+  /** What stands for the part left out. */
+  const LEFT_OUT = ' [...] '
+  /** `length` characters of plain words. */
+  const wordsTo = (length: number) => 'Lumen ships from the cedar yard on Monday and the crates go north. '.repeat(Math.ceil(length / 60)).slice(0, length - 1) + '.'
+  /** Dazzer's recall as its server takes a question: a longer one is refused. */
+  const asServed = (name: string, args: Record<string, unknown>): ServerAnswer =>
+    name === 'recall' && String(args.query).length > TAKES ? { refuse: 'query: too long' } : said('Recorded: the project is called Lumen.')
+
+  /** Half of a surrogate pair standing alone. */
+  const broken = (one: string) => one.length === 1 && one.charCodeAt(0) >= 0xd800 && one.charCodeAt(0) <= 0xdfff
+
+  /** Holds the part of a long message a question carries to its start and its end, each a fair half. */
+  function holdsBothEnds(text: string, part: string, label: string): { start: string; end: string } {
+    expect(part.length, `${TOO_LONG}: ${label}`).toBeLessThanOrEqual(ROOM)
+    const [start = '', end = '', ...more] = part.split(LEFT_OUT)
+    expect(more, `${BADLY_CUT}: ${label}, more than one part left out`).toEqual([])
+    expect(text.startsWith(start) && text.endsWith(end), `${BADLY_CUT}: ${label}, not its start and its end`).toBe(true)
+    for (const half of [start, end]) expect(half.length, `${BADLY_CUT}: ${label}, one end has less than a fair half`).toBeGreaterThan(ROOM / 2 - 60)
+    expect([...part].some(broken), `${BADLY_CUT}: ${label}, inside a surrogate pair`).toBe(false)
+    return { start, end }
+  }
+
+  test('a message that just fits one question is sent word for word, and one character more goes as its start and its end', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => ACCOUNT_TOOLS, asServed)
+    const fits = wordsTo(ROOM)
+    const over = wordsTo(ROOM + 1)
+    await send($, fits)
+    await send($, over)
+    expect(r.calls[0]!.args.query, NOT_WHOLE).toBe(ASKED(fits))
+    const query = String(r.calls[1]!.args.query)
+    expect(query.length, `${TOO_LONG}: ${query.length} characters`).toBeLessThanOrEqual(TAKES)
+    expect(query.startsWith(ASKED('')), `${BADLY_CUT}: the fixed words are gone`).toBe(true)
+    holdsBothEnds(over, query.slice(ASKED('').length), 'one over')
+    expect(r.sent.map(one => one.text), 'the message itself was changed').toEqual([fits, over])
+  })
+
+  test('a long paste, between a question and a closing ask, is answered from memory, cut between words', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => ACCOUNT_TOOLS, asServed)
+    const opening = 'What did we decide about the Lumen crates?'
+    const closing = 'Answer in two lines for Cedar Supply.'
+    const pastes = {
+      'a 10,000-character paste': `${opening}\n\n${wordsTo(10_000)}\n\n${closing}`,
+      'a Hebrew paste': `${opening}\n${'הארגזים יוצאים מהמחסן ביום שני בבוקר. '.repeat(200)}\n${closing}`,
+    }
+    for (const [label, text] of Object.entries(pastes)) {
+      await send($, text)
+      const query = String(r.calls.at(-1)!.args.query)
+      expect(query.length, `${TOO_LONG}: ${label}, ${query.length} characters`).toBeLessThanOrEqual(TAKES)
+      const { start, end } = holdsBothEnds(text, query.slice(ASKED('').length), label)
+      expect(start.startsWith(opening) && end.endsWith(closing), `${BADLY_CUT}: ${label}, what the person asks is gone`).toBe(true)
+      expect(/\s/.test(text[start.length]!) && /\s/.test(text[text.length - end.length - 1]!), `${BADLY_CUT}: ${label}, inside a word`).toBe(true)
+      expect(r.sent.at(-1)!.context[0], `${label} got nothing from memory`).toBe('Recorded: the project is called Lumen.')
+    }
+  })
+
+  test('the cut alone: no spaces, an emoji wherever the cut falls, and blank lines round a short message', () => {
+    const messagePart = (recallModule as unknown as { messagePart?: (text: string) => string }).messagePart
+    expect(typeof messagePart, `${TOO_LONG}: nothing shortens a long message`).toBe('function')
+    const part = messagePart!
+    for (const length of [0, 1, ROOM - 1, ROOM]) expect(part('a'.repeat(length)), NOT_WHOLE).toBe('a'.repeat(length))
+    for (const length of [ROOM + 1, ROOM + 2, 10_000]) holdsBothEnds('a'.repeat(length), part('a'.repeat(length)), `${length} characters with no spaces`)
+    const leaf = String.fromCodePoint(0x1f33f)
+    for (const before of ['', 'a']) {
+      for (const after of ['', 'z']) {
+        const text = before + leaf.repeat(ROOM) + after
+        holdsBothEnds(text, part(text), `emoji after "${before}" and before "${after}"`)
+      }
+    }
+    // Kept as typed when it fits; blank lines are the first to go when it does not.
+    expect(part(' Hello \n'), NOT_WHOLE).toBe(' Hello \n')
+    expect(part(`${'\n'.repeat(3000)}Who leads Lumen?${'\n'.repeat(3000)}`), `${BADLY_CUT}: blank lines took the question's room`).toBe('Who leads Lumen?')
+  })
+
   test('a prompt of any other origin, or of none, is still asked about: a message typed in the desktop app arrives as sdk or unstamped', { options: NO_HOLD }, async ($, on) => {
     const r = reminders(on, () => ACCOUNT_TOOLS, () => said('Recorded: the project is called Lumen.'))
-    const kinds = ['sdk', undefined, 'unclassified', 'peer', 'peer-send-message', 'projects-relay', 'scheduled-trigger', 'channel', 'coordinator', 'bridge']
+    const kinds = ['sdk', undefined, 'unclassified', 'projects-relay', 'scheduled-trigger', 'channel', 'coordinator', 'slack-ping', 'bridge']
     for (const kind of kinds) await $.prompt.submit({ text: `From ${kind}`, ...(kind === undefined ? {} : { origin: { kind } }), wait: false } as never)
     expect(r.calls.map(call => call.args.query), 'recall was not asked for a prompt a person may have written').toEqual(kinds.map(kind => ASKED(`From ${kind}`)))
     expect(r.sent.map(one => one.context[0])).toEqual(kinds.map(() => 'Recorded: the project is called Lumen.'))

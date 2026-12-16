@@ -14,8 +14,8 @@ const ORIGINS: [kind: string, from: 'person' | 'plugin' | 'notice' | 'other'][] 
   ['sdk', 'other'],
   ['task-notification', 'notice'],
   ['scheduled-trigger', 'other'],
-  ['peer', 'other'],
-  ['peer-send-message', 'other'],
+  ['peer', 'notice'],
+  ['peer-send-message', 'notice'],
   ['projects-relay', 'other'],
   ['channel', 'other'],
   ['coordinator', 'other'],
@@ -29,11 +29,11 @@ const ORIGINS: [kind: string, from: 'person' | 'plugin' | 'notice' | 'other'][] 
 
 const MISREAD = "a prompt's origin is read as another's, so recall, an answer or a typed open is decided on the wrong prompt"
 
-/** What the proof says when recall does not leave Claude Code's own notices alone. */
+/** What the proof says when recall does not leave a prompt no person wrote alone. */
 const NOTICED = 'recall was asked for a notice no person wrote'
-/** The origins Claude Code stamps on its own notices, named here apart from the module's list. */
-const NOTICES = ['task-notification', 'observer', 'observer-activity', 'auto-continuation']
-/** Recall's rule: commands, hidden prompts and a plugin's prompts, and Claude Code's own notices. */
+/** The origins of Claude Code's own notices and of a message another chat sends, named here apart from the module's list. */
+const NOTICES = ['task-notification', 'observer', 'observer-activity', 'auto-continuation', 'peer', 'peer-send-message']
+/** Recall's rule: commands, hidden prompts, a plugin's prompts, Claude Code's own notices and another chat's messages. */
 const recallLeaves = (e: { command?: unknown; isMeta?: boolean; origin?: { kind?: string } }) =>
   e.command !== undefined || e.isMeta === true || e.origin?.kind === 'plugin' || NOTICES.includes(e.origin?.kind ?? '')
 
@@ -54,8 +54,11 @@ describe("a prompt's origin", () => {
     })
   })
 
-  test("recall leaves Claude Code's own notices alone, with no command and not hidden", () => {
-    for (const kind of NOTICES) expect(recallSkips(originOf({ origin: { kind } })), `${NOTICED}: ${kind}`).toBe(true)
+  test("recall leaves Claude Code's own notices and another chat's messages alone, hidden or not", () => {
+    for (const kind of NOTICES) {
+      expect(recallSkips(originOf({ origin: { kind } })), `${NOTICED}: ${kind}`).toBe(true)
+      expect(recallSkips(originOf({ origin: { kind }, isMeta: true })), `${NOTICED}: ${kind}, hidden`).toBe(true)
+    }
   })
 
   test('recall is still asked for every other origin: a message typed in the desktop app arrives as sdk or with none', () => {
