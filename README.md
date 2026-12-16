@@ -110,8 +110,9 @@ More checks, every other tool, updates and removal: [docs/install.md](docs/insta
   chat, made from the id your tool already gives it.
 - **Over the network:** what your AI looks up in or saves to your Brain goes to Dazzer's servers.
   In Claude Code the plugin itself sends your message to Dazzer before each message, asking what
-  applies to it, and the chat's id after compaction, both through your Dazzer connection and only
-  when one is in the chat that it knows is Dazzer
+  applies to it (a message too long for one question is sent as its start and its end), and the
+  chat's id after compaction, both through your Dazzer connection and only when one is in the chat
+  that it knows is Dazzer
   ([which connection counts](docs/how-it-works.md#before-each-message-in-claude-code)); any other
   connection is sent nothing. The one exception: in a chat Claude Code has not described yet, as
   one an agent or a script starts, a connection with the name and exactly the tools of the Dazzer
