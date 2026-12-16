@@ -6,7 +6,9 @@
 // its showing reported once Dazzer answers; the person's own corrections Dazzer handed over, under
 // one heading, only when the same answer says the memory is on the core and no later answer says
 // it is not, each on a line of its own after a fixed "- ", once, with the first message whose
-// answer has come, and again after a compaction; what a kept Dazzer let go is put back ahead of the
+// answer has come, and again after a compaction; the lines of an answer that missed the first message
+// go once, with the first message after it has come, and the ones Dazzer wrote about the person's
+// skills go on quiet too; what a kept Dazzer let go is put back ahead of the
 // rest, and an answer it gives meanwhile is kept; and an open of one of the person's own skills
 // Dazzer served is reported with its chat and no version.
 //
@@ -32,6 +34,10 @@ declare function setTimeout(run: () => void, ms: number): unknown
 const NO_LOAD = 'start: the first message carried no load report'
 /** What the rest of this file says when a line or a report is wrong. */
 const WRONG = 'start: what the first message says differs from what Dazzer answered'
+/** What the proof says when the start lines of an answer that missed the first message never reach a later one, or reach two. */
+const LATE_START = "late start lines: a slow first answer's start lines were dropped"
+/** What the proof says when the lines Dazzer wrote about the person's skills are not said once, whatever the mode. */
+const TOLD = "start lines: Dazzer's own lines about the person's skills were not said once, as it wrote them"
 /** What the proof says when the load names a part beside the plugin: the add-on carries only Dazzer's rules, never a core. */
 const PARTS = 'start: the load names other parts than the plugin'
 
@@ -70,6 +76,7 @@ type World = {
 
 /** The computer's store, holding the mode Dazzer last told it: full, as this file's tests read every line; quiet.test.ts holds quiet. */
 const toldFull = () => new Map<string, unknown>([['speaking', 'full']])
+const toldQuiet = () => new Map<string, unknown>([['speaking', 'quiet']])
 
 function world(on: On, reply: Record<string, unknown> = {}, tools: ToolInfo[] = DAZZER, servers: Server[] = ACCOUNT_CONNECTED, store = toldFull()): World {
   const w: World = { calls: [], contexts: [], clock: mock.clock(on, { now: Date.parse('2026-12-05T09:00:00Z') }), tools, servers, reply, byServer: {}, store, release: () => {} }
@@ -120,6 +127,11 @@ const send = ($: Engine, text: string, kind: 'composer' | 'sdk' = 'composer') =>
 /** Every event the module sent to Dazzer's computer_report. */
 const reported = (w: World) => w.calls.filter(call => call.tool === 'computer_report').flatMap(call => call.args.events as ReportEvent[])
 const named = (sentence: string, names: string) => sentence.replace('${names}', names)
+/** A line Dazzer wrote, as the AI reads it. */
+const fromDazzer = (line: string) => `[Dazzer] ${line}`
+/** The two lines Dazzer's answer to a load may hold about the person's skills: a first chat, and a skill taken away. */
+const FIRST_CHAT = 'Your Dazzer skills arrive in your next chat.'
+const TAKEN = 'Cedar Supply took quote-follow-up away from your skills.'
 
 /** Two corrections as Dazzer hands them over, newest first, one with no name and one with spaces the plugin must keep. */
 const HANDED = [
@@ -151,7 +163,7 @@ describe("the first message carries the chat's load", () => {
   })
 
   test('a Dazzer that has not answered the load when the wait ends: the message goes on, and the load goes with the next', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { core: { on: 'on' }, rules: [], own_served: false })
+    const w = world(on, { core: { on: 'on' }, rules: [], changed_since_last_chat: [{ key: 'weekly-review', from: '3', to: '4' }], chat_lines: [TAKEN] })
     w.held = new Promise<void>(resolve => {
       w.release = resolve
     })
@@ -166,6 +178,66 @@ describe("the first message carries the chat's load", () => {
     await send($, 'And then?')
     await settle(w)
     expect(reported(w).slice(before).map(one => one.kind), `${WRONG}: the load was let go`).toEqual(['chat_loaded', 'chat_added'])
+    // The answer came with 'And then?', so the message after it carries its start lines, as the first
+    // would have, and the one after that does not.
+    for (const text of ['Now?', 'Again?']) {
+      await send($, text)
+      await settle(w)
+    }
+    expect(w.contexts.slice(1), `${LATE_START}: ${JSON.stringify(w.contexts)}`).toEqual([[RECALLED], [RECALLED, named(W.startChanged!, 'weekly-review'), fromDazzer(TAKEN)], [RECALLED]])
+  })
+
+  test("on quiet, a slow first answer's lines about the person's skills still come once, and none of the others", { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { core: { on: 'on' }, rules: [], changed_since_last_chat: [{ key: 'weekly-review', from: '3', to: '4' }], chat_lines: [TAKEN] }, DAZZER, ACCOUNT_CONNECTED, toldQuiet())
+    w.held = new Promise<void>(resolve => {
+      w.release = resolve
+    })
+    const first = send($, 'Hello')
+    for (let second = 0; second <= 30; second++) await settle(w).then(() => w.clock.advance(999))
+    await first
+    w.held = undefined
+    w.release()
+    for (const text of ['And then?', 'Now?', 'Again?']) {
+      await settle(w)
+      await send($, text)
+    }
+    expect(w.contexts, `${LATE_START}: ${JSON.stringify(w.contexts)}`).toEqual([[RECALLED], [RECALLED], [RECALLED, fromDazzer(TAKEN)], [RECALLED]])
+  })
+
+  test('a compaction brings back no start line', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { core: { on: 'on' }, rules: [], changed_since_last_chat: [{ key: 'weekly-review', from: '3', to: '4' }], chat_lines: [TAKEN] })
+    on('session.compact', () => ({ messages: [SUMMARY] }))
+    await send($, 'Hello')
+    await settle(w)
+    await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
+    await send($, 'Where were we?')
+    expect(w.contexts, `${WRONG}: ${JSON.stringify(w.contexts)}`).toEqual([[RECALLED, named(W.startChanged!, 'weekly-review'), fromDazzer(TAKEN), THREAD], [RECALLED, THREAD]])
+  })
+})
+
+describe("the lines Dazzer wrote about the person's skills", () => {
+  for (const [mode, store, after] of [['full', toldFull, [THREAD]], ['quiet', toldQuiet, []]] as const) {
+    for (const [what, line] of [['a first chat', FIRST_CHAT], ['a skill taken away', TAKEN]] as const) {
+      test(`on ${mode}, ${what}: said with the first message, and not again`, { options: NO_PLATE }, async ($, on) => {
+        const w = world(on, { core: { on: 'on' }, rules: [], chat_lines: [line] }, DAZZER, ACCOUNT_CONNECTED, store())
+        await send($, 'Hello')
+        await settle(w)
+        await send($, 'And then?')
+        expect(w.contexts, `${TOLD}: ${JSON.stringify(w.contexts)}`).toEqual([[RECALLED, fromDazzer(line), ...after], [RECALLED]])
+      })
+    }
+  }
+
+  test('each stays on one line under the [Dazzer] mark, each once, and what is no line is left out', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { core: { on: 'on' }, rules: [], chat_lines: ['Cedar\nSupply took  it\u202e away.', 'Cedar Supply took it away.', ' ', 7, null] })
+    await send($, 'Hello')
+    expect(w.contexts[0], TOLD).toEqual([RECALLED, fromDazzer('Cedar Supply took it away.'), THREAD])
+  })
+
+  test('an answer whose chat_lines is no list adds nothing', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { core: { on: 'on' }, rules: [], chat_lines: 'Cedar' })
+    await send($, 'Hello')
+    expect(w.contexts[0], TOLD).toEqual([RECALLED, THREAD])
   })
 })
 
@@ -177,7 +249,7 @@ describe("the lines from Dazzer's answer", () => {
     return w.contexts[0]!.slice(1, -1)
   }
 
-  test('changes, own versions standing in and own skills not served: each a line, names shared in one', { options: NO_PLATE }, async ($, on) => {
+  test('changes and own versions standing in: each a line, names shared in one; own skills not served is not said', { options: NO_PLATE }, async ($, on) => {
     const lines = await linesFor($, on, {
       core: { on: 'on' },
       changed_since_last_chat: [{ key: 'weekly-review', from: '3', to: '4' }, { key: 'meeting-notes', from: '1', to: '2' }],
@@ -187,7 +259,6 @@ describe("the lines from Dazzer's answer", () => {
     expect(lines, WRONG).toEqual([
       named(W.startChanged!, 'weekly-review, meeting-notes'),
       named(W.startShadowing!, 'voice, proof'),
-      W.startNotServed,
     ])
   })
 
