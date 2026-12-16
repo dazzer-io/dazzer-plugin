@@ -1,5 +1,5 @@
 // What a chat starts with: the lines its first message gains from Dazzer's answer to the report of
-// its load, the person's own skills that answer names, and what the plugin carries of Dazzer's core.
+// its load, and the person's own skills that answer names.
 // Pure: everything that reads or writes the session, the store or Dazzer is in hooks/recall.tsx, the
 // one module, which registers the hooks (a plugin lists one module, and only it may take $ or on).
 //
@@ -13,13 +13,12 @@
 // Dazzer gets one line saying Dazzer cannot be reached; one where a Dazzer is present but not ready
 // (still connecting, not yet confirmed, or its tools not loaded) gets one line saying Dazzer is not
 // confirmed yet and is asked from the next message, unless it waits for a sign-in, which its own line
-// says. No line tells the AI to read a rule, a method or a skill from Dazzer: the core's skills ride
-// in the plugin (docs/decisions/0005).
+// says. No line tells the AI to read a rule, a method or a skill from Dazzer: Dazzer's rules ride in
+// the plugin (docs/decisions/0006).
 //
 // Every sentence here is written in source/words.json too; scripts/generate.mjs refuses this file
 // when one differs.
 
-import { CORE_CARRIED } from './core-carried'
 import { coreOf } from './guard'
 import { oneLine, plain } from './plate'
 import type { Speaking } from './report'
@@ -141,17 +140,16 @@ export function ownWayOf(ways: readonly OwnWay[], skill: string): OwnWay | undef
   return ways.find(way => skill === way.name || skill.endsWith(`:${way.name}`))
 }
 
-/** One of Dazzer's core skills as the generated record names it. */
-type CarriedWay = { key: string; version: string | number; manifest_digest: string }
-const CARRIED = CORE_CARRIED as unknown as { version: number; ways: readonly CarriedWay[] }
+// The add-on carries only Dazzer's rules, never a core (docs/decisions/0006), so a chat's load names
+// no core part and no carried skill has a version. The two stay for the report's fields, which keep
+// their shape: a carried version, were there one, goes as the whole number Dazzer keeps.
 
-/** The core this plugin carries, as a part of the chat's load; none while it carries no core. */
+/** The core this plugin carries, as a part of the chat's load: none. */
 export function coreParts(): { name: string; version: string }[] {
-  return CARRIED.version > 0 ? [{ name: 'core', version: String(CARRIED.version) }] : []
+  return []
 }
 
-/** A core skill's version and manifest digest, from the generated record; nothing for any other skill. */
-export function carriedOf(skill: string): { version: string; manifest_digest: string } | Record<string, never> {
-  const way = CARRIED.ways.find(one => one.key === skill)
-  return way === undefined ? {} : { version: String(way.version), manifest_digest: way.manifest_digest }
+/** A carried skill's version and manifest digest: none, for each of Dazzer's rules. */
+export function carriedOf(_skill: string): { version: number; manifest_digest: string } | Record<string, never> {
+  return {}
 }
