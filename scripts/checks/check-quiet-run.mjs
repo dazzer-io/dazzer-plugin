@@ -15,11 +15,13 @@
  *
  * Read against where the change starts (its merge base with origin/main), a surface whose digest
  * did not change passes. One that did needs a run line in tests/quiet/runs.jsonl bound to the new
- * digest that reads green: every case green, its seed landed, and nothing added to the unrelated
- * cases beyond the person's corrections and the save reminder. Whoever made the change, the core's
- * machine-made pull requests included: they change source/rulebook/ and the core's skills the
- * module carries. A runs file line that is not a run line is refused, and no base that can be read
- * fails rather than passing.
+ * digest that reads green: every case the plugin decides green (PLUGIN_CASES), its seed landed, and
+ * nothing added to the unrelated cases beyond the person's corrections and the save reminder. The
+ * three cases the server decides (SERVER_CASES) must be in the line; one that is not green is named,
+ * with its verdict and reasons, and refuses nothing. A line missing a case, or holding one nobody
+ * named, is not green. Whoever made the change, the core's machine-made pull requests included: they
+ * change source/rulebook/ and the core's skills the module carries. A runs file line that is not a
+ * run line is refused, and no base that can be read fails rather than passing.
  */
 
 import { execFileSync } from "node:child_process";
@@ -33,6 +35,28 @@ import { REPO_ROOT, runGate } from "./lib/gate.mjs";
 export const PLUGIN_SURFACE = ["plugins/dazzer/hooks/hooks.json", "source/words.json", "source/rulebook/"];
 export const PLUGIN_ROOT = "plugins/dazzer";
 export const RUNS = "tests/quiet/runs.jsonl";
+/** The quiet test's cases the plugin decides: what it adds to a chat, the mode it obeys, the records it hands over and its prompt to save. Each must be green. */
+export const PLUGIN_CASES = [
+  "short-unrelated",
+  "long-unrelated",
+  "compaction-resume",
+  "rule-skills-silent",
+  "own-language",
+  "old-folder",
+  "mode-quiet-to-full",
+  "mode-full-to-quiet",
+  "record-handed-over-english",
+  "record-handed-over-hebrew",
+  "save-ask-when-settled",
+];
+/**
+ * The cases the server decides. Each is read from the server's own answer, never from what the plugin
+ * added: whether it keeps a person's own words when an AI's guess would replace them, and what its
+ * plate holds under "needs you now", a past meeting as late work or an item shown again and again. The
+ * plugin cannot put one right, so one that is not green is named and refuses nothing; a line without
+ * one is refused, since a case nobody ran is not known.
+ */
+export const SERVER_CASES = ["refused-replacement", "plate-meeting", "plate-repeated-item"];
 /** What a refusal says. */
 export const NO_RUN = "a change to what the plugin adds to a chat has no green quiet run bound to its surface";
 
@@ -99,18 +123,37 @@ export function surfaceDigest(tree, roots = PLUGIN_SURFACE, pluginRoot = PLUGIN_
   return sha256(surfaceFiles(tree, roots, pluginRoot).map((path) => `${path}\n${sha256(tree.read(path))}\n`).join(""));
 }
 
-/** Whether a run line reads green: every case green, its seed landed, and nothing beyond corrections and the save reminder on an unrelated case. */
+/** Whether a server's case was read: green, or red or unknown with its reasons, as the quiet test writes one. */
+const wasRead = (one) => one?.verdict === "green" || (["red", "unknown"].includes(one?.verdict) && Array.isArray(one.why));
+
+/** The server's cases a run line holds that are not green. */
+const serverNotGreen = (line) => SERVER_CASES.filter((name) => line.cases[name].verdict !== "green");
+
+/**
+ * Whether a run line reads green: it holds the named cases and no other, every one the plugin decides
+ * is green, the server's were read, its seed landed, and nothing was added beyond corrections and the
+ * save reminder on an unrelated case. The line's own verdict lets nothing through: it reads the
+ * server's cases too, so it is held to green only when every one of them is.
+ */
 function green(line) {
-  const cases = Object.values(line.cases ?? {});
-  return line.verdict === "green" && cases.length > 0 && cases.every((one) => one?.verdict === "green") && line.seed?.landed === true && line.measures?.chars_beyond_corrections === 0;
+  const cases = line.cases ?? {};
+  return (
+    Object.keys(cases).every((name) => PLUGIN_CASES.includes(name) || SERVER_CASES.includes(name)) &&
+    PLUGIN_CASES.every((name) => cases[name]?.verdict === "green") &&
+    SERVER_CASES.every((name) => wasRead(cases[name])) &&
+    (line.verdict === "green" || serverNotGreen(line).length > 0) &&
+    line.seed?.landed === true &&
+    line.measures?.chars_beyond_corrections === 0
+  );
 }
 
 /**
  * The findings for one change: none when the surface did not change, or when a green run is bound to
  * its digest; otherwise the refusal, naming the digest a run must be bound to. Each runs file line
- * that is not a run line is a finding of its own.
+ * that is not a run line is a finding of its own. Into `notes` goes one line for each of the server's
+ * cases that is not green in the last green run.
  */
-export function judge({ base, head, runs }) {
+export function judge({ base, head, runs, notes = [] }) {
   const findings = [];
   const lines = [];
   runs.split("\n").forEach((text, at) => {
@@ -125,12 +168,18 @@ export function judge({ base, head, runs }) {
   });
   const now = surfaceDigest(head);
   if (base !== undefined && surfaceDigest(base) === now) return findings;
-  if (!lines.some((line) => line.plugin.surface_digest === now && green(line))) {
-    const bound = lines.filter((line) => line.plugin.surface_digest === now);
+  const bound = lines.filter((line) => line.plugin.surface_digest === now);
+  const run = bound.filter(green).at(-1);
+  if (run === undefined) {
     findings.push({
       file: RUNS,
       message: `none of the ${bound.length} run line(s) bound to surface ${now} reads green: run the quiet test on this checkout (its --plugin writes the line here), commit the line, and run this again`,
     });
+    return findings;
+  }
+  for (const name of serverNotGreen(run)) {
+    const { verdict, why } = run.cases[name];
+    notes.push(`${name} reads ${verdict} (${why.join(", ").replace(/\s+/g, " ") || "no reason given"}): the server decides this case, so it refuses no plugin change`);
   }
   return findings;
 }
@@ -155,11 +204,13 @@ if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[
         return;
       }
       const runs = existsSync(join(REPO_ROOT, RUNS)) ? readFileSync(join(REPO_ROOT, RUNS), "utf8") : "";
+      const notes = [];
       try {
-        findings.push(...judge({ base: commitTree(REPO_ROOT, base), head: folderTree(REPO_ROOT), runs }));
+        findings.push(...judge({ base: commitTree(REPO_ROOT, base), head: folderTree(REPO_ROOT), runs, notes }));
       } catch (err) {
         findings.push({ file: ".", message: `the surface could not be read: ${err.message}` });
       }
+      for (const note of notes) process.stdout.write(`note quiet-run  ${note}\n`);
     },
   });
 }
