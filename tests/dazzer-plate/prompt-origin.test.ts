@@ -8,20 +8,20 @@ import { describe, expect, test } from 'claude-code/testing'
 import { answersAQuestion, originOf, recallSkips, typedOpenOf } from '../hooks/prompt-origin'
 
 /** Every origin Claude Code 2.1.326's type file names (PromptOrigin), with whose it is. */
-const ORIGINS: [kind: string, from: 'person' | 'plugin' | 'other'][] = [
+const ORIGINS: [kind: string, from: 'person' | 'plugin' | 'notice' | 'other'][] = [
   ['composer', 'person'],
   ['bridge', 'person'],
   ['sdk', 'other'],
-  ['task-notification', 'other'],
+  ['task-notification', 'notice'],
   ['scheduled-trigger', 'other'],
   ['peer', 'other'],
   ['peer-send-message', 'other'],
   ['projects-relay', 'other'],
   ['channel', 'other'],
   ['coordinator', 'other'],
-  ['observer', 'other'],
-  ['observer-activity', 'other'],
-  ['auto-continuation', 'other'],
+  ['observer', 'notice'],
+  ['observer-activity', 'notice'],
+  ['auto-continuation', 'notice'],
   ['unclassified', 'other'],
   ['slack-ping', 'other'],
   ['plugin', 'plugin'],
@@ -29,12 +29,16 @@ const ORIGINS: [kind: string, from: 'person' | 'plugin' | 'other'][] = [
 
 const MISREAD = "a prompt's origin is read as another's, so recall, an answer or a typed open is decided on the wrong prompt"
 
-/** Recall's rule as it stood before the reading was shared (recall.tsx, 1.1.1). */
-const recallBefore = (e: { command?: unknown; isMeta?: boolean; origin?: { kind?: string } }) =>
-  e.command !== undefined || e.isMeta === true || e.origin?.kind === 'plugin'
+/** What the proof says when recall does not leave Claude Code's own notices alone. */
+const NOTICED = 'recall was asked for a notice no person wrote'
+/** The origins Claude Code stamps on its own notices, named here apart from the module's list. */
+const NOTICES = ['task-notification', 'observer', 'observer-activity', 'auto-continuation']
+/** Recall's rule: commands, hidden prompts and a plugin's prompts, and Claude Code's own notices. */
+const recallLeaves = (e: { command?: unknown; isMeta?: boolean; origin?: { kind?: string } }) =>
+  e.command !== undefined || e.isMeta === true || e.origin?.kind === 'plugin' || NOTICES.includes(e.origin?.kind ?? '')
 
 describe("a prompt's origin", () => {
-  test('every origin of the type file is the person, a plugin or other', () => {
+  test('every origin of the type file is the person, a plugin, a notice or other', () => {
     for (const [kind, from] of ORIGINS) expect(originOf({ origin: { kind } }), `${MISREAD}: ${kind}`).toEqual({ from, command: null, meta: false })
   })
 
@@ -50,7 +54,18 @@ describe("a prompt's origin", () => {
     })
   })
 
-  test("recall's skip is unchanged for every origin, command and hidden prompt, the plate's own prompts included", () => {
+  test("recall leaves Claude Code's own notices alone, with no command and not hidden", () => {
+    for (const kind of NOTICES) expect(recallSkips(originOf({ origin: { kind } })), `${NOTICED}: ${kind}`).toBe(true)
+  })
+
+  test('recall is still asked for every other origin: a message typed in the desktop app arrives as sdk or with none', () => {
+    const asked = ORIGINS.map(([kind]) => kind).filter(kind => kind !== 'plugin' && !NOTICES.includes(kind))
+    expect(asked, MISREAD).toContain('sdk')
+    for (const kind of asked) expect(recallSkips(originOf({ origin: { kind } })), `${MISREAD}: recall skips ${kind}`).toBe(false)
+    expect(recallSkips(originOf({})), `${MISREAD}: recall skips a prompt with no origin`).toBe(false)
+  })
+
+  test("recall's skip is its rule for every origin, command and hidden prompt, the plate's own prompts included", () => {
     const prompts = [
       ...ORIGINS.map(([kind]) => ({ origin: { kind } })),
       ...ORIGINS.map(([kind]) => ({ origin: { kind }, command: { name: 'plate' } })),
@@ -59,7 +74,7 @@ describe("a prompt's origin", () => {
       { origin: { kind: 'plugin', name: 'dazzer', asUser: true } },
       {},
     ]
-    for (const e of prompts) expect(recallSkips(originOf(e)), `${MISREAD}: recall's skip changed for ${JSON.stringify(e)}`).toBe(recallBefore(e))
+    for (const e of prompts) expect(recallSkips(originOf(e)), `${MISREAD}: recall's skip is wrong for ${JSON.stringify(e)}`).toBe(recallLeaves(e))
   })
 
   test("a person's command is a typed open of the skill it names, with or without the plugin's prefix, and never an answer", () => {

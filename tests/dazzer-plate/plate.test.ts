@@ -538,6 +538,75 @@ describe('the reminders module', () => {
     expect(r.sent).toEqual([{ text: 'What changed today?', context: [] }])
   })
 
+  // CLAUDE CODE'S OWN NOTICES: a prompt it stamps as a background task's end, an observer's or its own
+  // continuation is one no person wrote. Dazzer is not asked about it, nothing is added to it, and
+  // what a chat says once, at its start or after a compaction, waits for the next message.
+  const NOTICED = 'recall was asked for a notice no person wrote'
+  const USED_UP = "a notice no person wrote used up what the chat's next message gets"
+  const NOTICES = ['task-notification', 'observer', 'observer-activity', 'auto-continuation'] as const
+  const PLACE = 'Your place: drafting the Lumen launch note.'
+  const TAKEN = 'Cedar Supply took quote-follow-up away from your skills.'
+  /** One of each notice, as Claude Code submits it. */
+  const notices = async ($: Engine) => {
+    for (const kind of NOTICES) await $.prompt.submit({ text: `Background command finished (${kind})`, origin: { kind }, wait: false } as never)
+  }
+  /** What the AI read beside the notices, whichever message they came between. */
+  const besideNotices = (r: Reminders) => r.sent.filter(one => one.text.startsWith('Background command')).flatMap(one => one.context)
+
+  for (const mode of ['full', 'quiet'] as const) {
+    const onFull = (...lines: string[]) => (mode === 'full' ? lines : [])
+
+    test(`notices, on ${mode}: Dazzer is asked nothing and adds nothing, and the next message gets the chat's start and its saved place`, { options: NO_HOLD }, async ($, on) => {
+      const r = reminders(on, () => REPORTING, (name, args) => {
+        if (name === 'resume') return said(PLACE)
+        if (name !== 'computer_report') return said('Recorded: nothing new.')
+        const events = args.events as { event_key: string; kind: string }[]
+        const load = events.some(one => one.kind === 'chat_loaded') ? { core: { on: 'on' }, rules: [], chat_lines: [TAKEN] } : {}
+        return said(JSON.stringify({ results: events.map(one => ({ event_key: one.event_key, outcome: 'kept' })), ...load }))
+      }, undefined, mode)
+
+      // Before the chat's first message.
+      await notices($)
+      expect(r.calls, `${NOTICED}: ${JSON.stringify(r.calls)}`).toEqual([])
+      await send($, 'Hello')
+      expect(r.sent.at(-1)!.context, `${USED_UP}: ${JSON.stringify(contexts(r))}`).toEqual(['Recorded: nothing new.', `[Dazzer] ${TAKEN}`, ...onFull(THREAD)])
+
+      // Between messages, and after a compaction.
+      const before = r.calls.length
+      await notices($)
+      await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
+      await notices($)
+      expect(r.calls.slice(before), `${NOTICED}: ${JSON.stringify(r.calls.slice(before))}`).toEqual([])
+      await send($, 'Where were we?')
+      expect(r.sent.at(-1)!.context, `${USED_UP}: ${JSON.stringify(contexts(r))}`).toEqual([PLACE, 'Recorded: nothing new.', ...onFull(THREAD)])
+
+      expect(besideNotices(r), `${NOTICED}: text was added beside one`).toEqual([])
+      // What the first message was given still waits, and goes with the next one; no notice is counted.
+      const counted = r.calls.slice(before).filter(call => call.tool === 'computer_report').flatMap(call => call.args.events as { kind: string; source?: string }[]).filter(one => one.kind === 'chat_added' && one.source === 'module')
+      expect(counted, `${USED_UP}: ${JSON.stringify(counted)}`).toHaveLength(1)
+    })
+
+    test(`notices, on ${mode}, with no Dazzer: the first message still says it is out of reach, and the second how to connect`, { options: NO_HOLD }, async ($, on) => {
+      const r = reminders(on, () => OTHER_TOOLS, () => said('never'), undefined, mode)
+      await notices($)
+      await send($, 'Hello')
+      await notices($)
+      await send($, 'Again')
+      expect(besideNotices(r), `${NOTICED}: text was added beside one`).toEqual([])
+      const typed = r.sent.filter(one => !one.text.startsWith('Background command')).map(one => one.context)
+      expect(typed, `${USED_UP}: ${JSON.stringify(typed)}`).toEqual([[START_UNREACHED, ...onFull(THREAD)], [(words as unknown as Record<string, string>).connectLine!]])
+      expect(r.calls).toEqual([])
+    })
+  }
+
+  test('a prompt of any other origin, or of none, is still asked about: a message typed in the desktop app arrives as sdk or unstamped', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => ACCOUNT_TOOLS, () => said('Recorded: the project is called Lumen.'))
+    const kinds = ['sdk', undefined, 'unclassified', 'peer', 'peer-send-message', 'projects-relay', 'scheduled-trigger', 'channel', 'coordinator', 'bridge']
+    for (const kind of kinds) await $.prompt.submit({ text: `From ${kind}`, ...(kind === undefined ? {} : { origin: { kind } }), wait: false } as never)
+    expect(r.calls.map(call => call.args.query), 'recall was not asked for a prompt a person may have written').toEqual(kinds.map(kind => ASKED(`From ${kind}`)))
+    expect(r.sent.map(one => one.context[0])).toEqual(kinds.map(() => 'Recorded: the project is called Lumen.'))
+  })
+
   test("a chat's first message waits for Dazzer to be listed, and goes on the moment it is", { options: HOLD }, async ($, on) => {
     // Dazzer is listed 0.6 s into the chat, as the account connector was in the timing runs.
     const r = reminders(on, now => (now >= 600 ? ACCOUNT_TOOLS : OTHER_TOOLS), () => said('Recorded: the project is called Lumen.'))
