@@ -3,7 +3,7 @@ name: "capturing-what-settles"
 description: "When work is captured into the memory: at each boundary where a decision, fact or correction settles, or a task finishes. It covers confirming what is already recorded, saving what is new, replacing what changed, and handing over whole documents."
 metadata:
   dazzer-rulebook: "brain.capture.protocol"
-  dazzer-pin: "8bce3c1dbb06ba70924f57d0395d1a94df18cf41"
+  dazzer-pin: "d934ab030839bbb927b1094b5ab331384ed3f29b"
 ---
 
 # Capturing your user's work
