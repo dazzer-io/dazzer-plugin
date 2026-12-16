@@ -20,7 +20,7 @@ This repository is public. Every file, commit message and branch name is public.
 | `tools.manifest.json` | The install facts in a form a screen can render. The generator rewrites four things in it: the connection's address and name, the text of each reminder sentence, and how often the check-before-answering note arrives in each tool. Everything else is written by hand, including the tool list, what reaches each tool, and the install, sign-in, update and run-log commands, which must match `docs/install.md`. |
 | `scripts/baseline.mjs`, `scripts/checks/` | The check script and the checks it runs. Plain Node, no dependencies. |
 | `tests/` | Every test. Nothing here installs. |
-| `package.json`, `package-lock.json` | For working here only: they pin the Claude Code that runs the module's tests. Nothing in them installs with a plugin. |
+| `package.json`, `package-lock.json`, `.npmrc` | For working here only: they pin the Claude Code that runs the module's tests, and `.npmrc` keeps Dependabot from writing a lock file that lacks one of its builds. Nothing in them installs with a plugin. |
 | `docs/` | The install guide, how it works, and the decision records. |
 | `.github/` | The workflows, and `CODEOWNERS`, which makes the organisation's maintainer the reviewer of every file. |
 
