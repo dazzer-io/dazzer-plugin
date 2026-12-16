@@ -2,7 +2,7 @@
 // the report of the chat's load goes with the first message, and the lines from Dazzer's answer join
 // that message; a server offering recall that may be Dazzer, listed but not yet confirmed once the
 // wait ends, gets one line saying Dazzer is not confirmed yet, and is sent nothing unless it matches
-// the Dazzer this computer last confirmed; with no such server, one line saying it cannot be reached,
+// the Dazzer this computer last confirmed; with no such server, one line saying it is out of reach,
 // its showing reported once Dazzer answers; the person's own corrections Dazzer handed over, under
 // one heading, only when the same answer says the memory is on the core and no later answer says
 // it is not, each on a line of its own after a fixed "- ", once, with the first message whose
@@ -456,7 +456,7 @@ describe("the person's own corrections", () => {
   })
 })
 
-describe('Dazzer cannot be reached', () => {
+describe('Dazzer out of reach', () => {
   test('with nothing in the tools or the engine list that is or may be Dazzer, the first message says so, and its showing is reported once', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { core: { on: 'on' }, rules: [] }, [tool('Read', false), SEND_MAIL], [{ name: 'gmail', scope: 'user', state: 'connected' }])
     await send($, 'Hello')

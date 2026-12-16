@@ -4,7 +4,7 @@
 // default Dazzer's answer to the chat's load named, else quiet. Quiet adds only the person's
 // corrections and a recall that found something: no fixed line for a failed or late recall, which
 // chat_added still records, no start line, a resume only when the thread has a saved place, the
-// connect and sign-in lines once a chat, and no thread line. On full the first message, and the first
+// connect, sign-in and out-of-reach lines once a chat, and no thread line. On full the first message, and the first
 // after a chat starts again or is compacted, tells the AI the chat's thread, as own-place.sh did.
 //
 // RUN FROM A COPY, as plate.test.ts says: scripts/baseline.mjs puts this file in the tests/ folder
@@ -258,10 +258,10 @@ describe('what else quiet leaves out', () => {
     expect(w.contexts[1], `${WRONG}: the saved place was left out`).toEqual([PLACE])
   })
 
-  test('with no Dazzer at all, the connect line comes once a chat and nothing else does', { options: NO_HOLD }, async ($, on) => {
+  test('with no Dazzer at all, the out-of-reach line comes with the first message and the connect line with the next, each once a chat', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { tools: NO_DAZZER, servers: [{ name: 'notes', scope: 'user', state: 'connected' }], store: toldQuiet() })
     for (const text of ['One', 'Two', 'Three']) await send($, text)
-    expect(w.contexts, WRONG).toEqual([[], [W.connectLine], []])
+    expect(w.contexts, WRONG).toEqual([[W.startUnreached], [W.connectLine], []])
   })
 
   test('the sign-in line comes once a chat', { options: NO_HOLD }, async ($, on) => {

@@ -26,11 +26,11 @@ declare function setTimeout(run: () => void, ms: number): unknown
 const STARTED = { cwd: '/work', surface: 'terminal', isInteractive: true } as const
 
 /**
- * The computer's store, holding the mode Dazzer last told it: full, as this file's tests read all the
- * module says. A computer never told is quiet, which quiet.test.ts holds.
+ * The computer's store, holding the mode Dazzer last told it: full unless a test says otherwise, as
+ * this file's tests read all the module says. A computer never told is quiet, which quiet.test.ts holds.
  */
-function storeToldFull(on: On): void {
-  const store = new Map<string, unknown>([['speaking', 'full']])
+function storeTold(on: On, mode: 'full' | 'quiet' = 'full'): void {
+  const store = new Map<string, unknown>([['speaking', mode]])
   on('store.get', ($, e) => ({ value: store.get(e.key) }))
   on('store.set', ($, e) => {
     store.set(e.key, JSON.parse(JSON.stringify(e.value)))
@@ -43,7 +43,7 @@ function storeToldFull(on: On): void {
 
 type McpAnswer = { content: { type: string; text?: string }[]; isError: boolean }
 /** What one server's tool answers: a result, or a refusal of the call itself. */
-type ServerAnswer = McpAnswer | { refuse: string }
+type ServerAnswer = McpAnswer | { refuse: string } | 'silent'
 
 const tool = (name: string, mcp = true): ToolInfo => ({ name, description: name, mcp })
 /** Dazzer as the Claude account's connector named Dazzer: Dazzer by that name, where no address is stated. */
@@ -124,9 +124,9 @@ type Call = { server: string; tool: string; args: Record<string, unknown> }
 // Dazzer server still connecting, or one that may be Dazzer, gets the fixed line asking the AI to ask
 // Dazzer itself, one waiting for a sign-in a line asking the person to sign in, and only a chat whose
 // engine lists no server that is or may be Dazzer gets the line saying Dazzer is not connected, and
-// never on its first message. There, only a chat where nothing in the tools or the engine's list is or
-// may be Dazzer gets the line saying Dazzer cannot be reached, in the fixed line's place, never beside
-// it; any other first message keeps its line and, unless it waits for a sign-in, also gets the line
+// never on its first message. There, a chat where nothing in the tools or the engine's list is or may
+// be Dazzer gets the line saying Dazzer is out of reach, in the fixed line's place, never beside it, and
+// so does the first message Dazzer is asked about when none of the chat's calls reaches it; any other first message keeps its line and, unless it waits for a sign-in, also gets the line
 // saying Dazzer is not confirmed yet; nothing it meets ever stops the message or shows the person an error.
 // After a compaction, the next message with Dazzer listed also carries Dazzer's answer to resume. A chat's first message
 // waits for Dazzer to be listed, for at most the Startup hold option, its manifest default when unset.
@@ -136,9 +136,8 @@ describe('the reminders module', () => {
   const RECALL_LINE =
     '[Dazzer] If no answer from Dazzer recall for this message is already in front of you, call Dazzer recall with this message before you answer, to see what this person and their team have recorded that applies to it.'
   const CONNECT_START = '[Dazzer] Dazzer is not connected in this chat'
-  /** A first message's line when nothing is or may be Dazzer once its wait ends: source/words.json's startUnreached. */
-  const START_UNREACHED =
-    "[Dazzer] Dazzer cannot be reached in this chat: your own skills are not here, and your rules are not checked."
+  /** The line when Dazzer is out of reach, once a chat: source/words.json's startUnreached. */
+  const START_UNREACHED = '[Dazzer] Dazzer is out of reach, so your skills are missing here, and your rules are not checked.'
   /**
    * A first message's line when a Dazzer is present but not ready once its wait ends, and not waiting
    * for a sign-in: source/words.json's startUnconfirmed.
@@ -184,10 +183,11 @@ describe('the reminders module', () => {
     tools: (now: number) => ToolInfo[],
     answer: (tool: string, args: Record<string, unknown>) => ServerAnswer,
     servers: (now: number) => EngineServer[] | undefined = now => connectedFor(tools(now)),
+    mode: 'full' | 'quiet' = 'full',
   ): Reminders {
     let lists = 0
     const r: Reminders = { calls: [], sent: [], clock: mock.clock(on, { now: 0 }), listed: () => lists }
-    storeToldFull(on)
+    storeTold(on, mode)
     on('tool.list', () => {
       lists += 1
       return { value: tools(r.clock.now()) }
@@ -197,9 +197,11 @@ describe('the reminders module', () => {
       return { value: value === undefined ? { value: undefined, version: 0 } : { value, version: 1 } }
     })
     on('tool.describe', ($, e) => ({ description: e.description }))
-    on('mcp.call', ($, e) => {
+    on('mcp.call', async ($, e) => {
       r.calls.push({ server: e.server, tool: e.tool, args: e.args })
       const a = answer(e.tool, e.args)
+      // A call that never answers: the module gives up on it at its own limit.
+      if (a === 'silent') return new Promise<never>(() => {})
       return 'refuse' in a ? { deny: a.refuse } : { value: a }
     })
     on('session.id', () => ({ value: 'chat-7f3a' }))
@@ -410,16 +412,124 @@ describe('the reminders module', () => {
     expect(r.sent[0]!.context, `${MISSES}: a Dazzer ready in a terminal was left uncalled for a sign-in elsewhere`).toEqual([RECALL_LINE, START_UNCONFIRMED, THREAD])
   })
 
-  test('a Dazzer call that is refused or answers an error gives the fixed line, and the message goes on', { options: NO_HOLD }, async ($, on) => {
-    let n = 0
-    const r = reminders(on, () => ACCOUNT_TOOLS, () => ((n += 1) === 1 ? { refuse: 'MCP server not connected' } : { content: [{ type: 'text', text: 'boom' }], isError: true }))
+  test('a Dazzer call that is refused or answers an error, once Dazzer has answered, gives the fixed line, and the message goes on', { options: NO_HOLD }, async ($, on) => {
+    const answers: ServerAnswer[] = [said('Recorded: nothing yet.'), { refuse: 'MCP server not connected' }, { content: [{ type: 'text', text: 'boom' }], isError: true }]
+    const r = reminders(on, () => ACCOUNT_TOOLS, () => answers.shift()!)
     await send($, 'First')
     await send($, 'Second')
+    await send($, 'Third')
     expect(r.sent).toEqual([
-      { text: 'First', context: [RECALL_LINE, THREAD] },
+      { text: 'First', context: ['Recorded: nothing yet.', THREAD] },
       { text: 'Second', context: [RECALL_LINE] },
+      { text: 'Third', context: [RECALL_LINE] },
     ])
   })
+
+  // OUT OF REACH: one decision, made in one place, on either mode. None found, or a Dazzer listed that
+  // none of the chat's calls has reached yet; a call it answers with an error did reach it, and a call
+  // refused for a sign-in gets the sign-in line. Said once a chat, in the fixed line's place, and its
+  // showing reported once. On quiet a failed recall alone, the chat's load answered or not sent, says
+  // nothing.
+  const NOT_TOLD = 'add-on: with Dazzer listed but not answering, the chat was not told L3 once'
+  const WRONGLY = 'add-on: a chat whose Dazzer was reached, or waits for a sign-in, was told it is out of reach'
+  /** The account connector with computer_report, so the chat's load is sent beside its first recall. */
+  const REPORTING = [...ACCOUNT_TOOLS, tool('mcp__claude_ai_Dazzer__computer_report')]
+  const REFUSED_CALL: ServerAnswer = { refuse: 'MCP server not connected' }
+  const ERROR: ServerAnswer = { content: [{ type: 'text', text: 'boom' }], isError: true }
+  /** Dazzer's answer to a batch of reports: each kept. */
+  const kept = (args: Record<string, unknown>) => said(JSON.stringify({ results: (args.events as { event_key: string }[]).map(one => ({ event_key: one.event_key, outcome: 'kept' })) }))
+  /** The showings of the line that reached Dazzer, given which calls it answered. */
+  const shownIn = (calls: readonly Call[]) => calls.filter(call => call.tool === 'computer_report').flatMap(call => call.args.events as { kind: string; notice?: string }[]).filter(one => one.kind === 'notice_shown')
+  const contexts = (r: Reminders) => r.sent.map(one => one.context)
+
+  for (const mode of ['full', 'quiet'] as const) {
+    /** What full adds and quiet leaves out. */
+    const onFull = (...lines: string[]) => (mode === 'full' ? lines : [])
+
+    test(`out of reach, on ${mode}, none found: the first message says so, and no later one does`, { options: NO_HOLD }, async ($, on) => {
+      const r = reminders(on, () => OTHER_TOOLS, () => said('never'), undefined, mode)
+      for (const text of ['Hello', 'Again', 'And again']) await send($, text)
+      expect(r.sent[0]!.context, `${NOT_TOLD}: ${JSON.stringify(contexts(r))}`).toEqual([START_UNREACHED, ...onFull(THREAD)])
+      expect(r.sent.slice(1).some(one => one.context.includes(START_UNREACHED)), `${NOT_TOLD}: ${JSON.stringify(contexts(r))}`).toBe(false)
+    })
+
+    test(`out of reach, on ${mode}, listed and refusing every call: the first message says so, a second does not, and its showing is reported once`, { options: NO_HOLD }, async ($, on) => {
+      let away = true
+      const reachedIt: Call[] = []
+      const r = reminders(on, () => REPORTING, (name, args) => {
+        if (away) return REFUSED_CALL
+        reachedIt.push({ server: 'claude_ai_Dazzer', tool: name, args })
+        return name === 'computer_report' ? kept(args) : said('Recorded: nothing new.')
+      }, undefined, mode)
+      await send($, 'Hello')
+      await send($, 'Again')
+      expect(contexts(r), `${NOT_TOLD}: ${JSON.stringify(contexts(r))}`).toEqual([[START_UNREACHED, ...onFull(THREAD)], onFull(RECALL_LINE)])
+      away = false
+      await send($, 'Now?')
+      await send($, 'And now?')
+      expect(contexts(r).slice(2), `${NOT_TOLD}: ${JSON.stringify(contexts(r))}`).toEqual([['Recorded: nothing new.'], ['Recorded: nothing new.']])
+      expect(shownIn(reachedIt).map(one => one.notice), `${NOT_TOLD}: its showing was not reported once`).toEqual(['dazzer_unreachable'])
+    })
+
+    test(`out of reach, on ${mode}, listed and never answering: the first message says so once its calls run out of time`, { options: NO_HOLD }, async ($, on) => {
+      const r = reminders(on, () => REPORTING, () => 'silent', undefined, mode)
+      const first = send($, 'Hello')
+      // Both calls are out, their limits running, before the clock moves.
+      for (let turn = 0; turn < 50 && r.calls.length < 2; turn++) await new Promise<void>(resolve => setTimeout(resolve, 2))
+      expect(r.calls.map(call => call.tool).sort(), `${NOT_TOLD}: the calls never went`).toEqual(['computer_report', 'recall'])
+      await runFor(r, 31_000)
+      await first
+      expect(contexts(r), `${NOT_TOLD}: ${JSON.stringify(contexts(r))}`).toEqual([[START_UNREACHED, ...onFull(THREAD)]])
+    })
+
+    test(`out of reach, on ${mode}, confirmed only after the first message, then refusing every call: the message it is first asked about says so, once`, { options: NO_HOLD }, async ($, on) => {
+      const r = reminders(on, () => [tool('Read', false), tool('mcp__dazzer__recall'), tool('mcp__dazzer__computer_report')], () => REFUSED_CALL, undefined, mode)
+      await send($, 'Hello')
+      await describeServer($, 'dazzer', DAZZER_ORIGIN, ['recall', 'computer_report'])
+      await send($, 'Again')
+      await send($, 'And again')
+      expect(contexts(r), `${NOT_TOLD}: ${JSON.stringify(contexts(r))}`).toEqual([onFull(RECALL_LINE, START_UNCONFIRMED, THREAD), [START_UNREACHED], onFull(RECALL_LINE)])
+    })
+
+    test(`out of reach, on ${mode}, a recall that fails while the chat's load is answered, or the other way round, is not out of reach`, { options: NO_HOLD }, async ($, on) => {
+      const fails = ['recall', 'computer_report']
+      const r = reminders(on, () => REPORTING, (name, args) => (name === fails[0] ? REFUSED_CALL : name === 'computer_report' ? kept(args) : said('Recorded: nothing new.')), undefined, mode)
+      await send($, 'Hello')
+      fails.shift()
+      await send($, 'Again')
+      expect(contexts(r), `${WRONGLY}: ${JSON.stringify(contexts(r))}`).toEqual([onFull(RECALL_LINE, THREAD), ['Recorded: nothing new.']])
+    })
+
+    test(`out of reach, on ${mode}, a load refused beside a recall answered is not out of reach`, { options: NO_HOLD }, async ($, on) => {
+      const r = reminders(on, () => REPORTING, name => (name === 'computer_report' ? REFUSED_CALL : said('Recorded: nothing new.')), undefined, mode)
+      await send($, 'Hello')
+      expect(contexts(r), `${WRONGLY}: ${JSON.stringify(contexts(r))}`).toEqual([['Recorded: nothing new.', ...onFull(THREAD)]])
+    })
+
+    test(`out of reach, on ${mode}, a Dazzer that answers every call with an error was reached`, { options: NO_HOLD }, async ($, on) => {
+      const r = reminders(on, () => REPORTING, () => ERROR, undefined, mode)
+      await send($, 'Hello')
+      expect(contexts(r), `${WRONGLY}: ${JSON.stringify(contexts(r))}`).toEqual([onFull(RECALL_LINE, THREAD)])
+    })
+
+    test(`out of reach, on ${mode}, calls refused for a sign-in keep the sign-in line, and no showing is noted`, { options: NO_HOLD }, async ($, on) => {
+      // Claude Code lists Dazzer as connected until a call is refused, then as waiting for a sign-in.
+      let refused = false
+      const r = reminders(on, () => REPORTING, () => ((refused = true), { refuse: 'requires re-authorization' }), () => [{ ...ACCOUNT_SIGN_IN, state: refused ? 'needs-auth' : 'connected' }], mode)
+      await send($, 'Hello')
+      await send($, 'Again')
+      const signIn = (words as unknown as Record<string, string>).signInLine!
+      expect(contexts(r), `${WRONGLY}: ${JSON.stringify(contexts(r))}`).toEqual([[signIn, ...onFull(THREAD)], onFull(signIn)])
+      expect(shownIn(r.calls), `${WRONGLY}: a showing was noted`).toEqual([])
+    })
+
+    test(`out of reach, on ${mode}, a Dazzer that takes no reports and refuses its first recall: ${mode === 'full' ? 'out of reach' : 'one failed lookup, so nothing'}`, { options: NO_HOLD }, async ($, on) => {
+      const r = reminders(on, () => ACCOUNT_TOOLS, () => REFUSED_CALL, undefined, mode)
+      await send($, 'Hello')
+      await send($, 'Again')
+      expect(contexts(r), `${NOT_TOLD}: ${JSON.stringify(contexts(r))}`).toEqual([onFull(START_UNREACHED, THREAD), onFull(RECALL_LINE)])
+    })
+  }
 
   test("a plugin's own prompt passes untouched, and Dazzer is not asked about it", { options: NO_HOLD }, async ($, on) => {
     const r = reminders(on, () => ACCOUNT_TOOLS, () => said('Recorded: nothing yet.'))
@@ -473,7 +583,7 @@ describe('the reminders module', () => {
     expect(r.sent[0]!.context, 'a first message is told Dazzer is not connected while Dazzer is still connecting').toEqual(['Recorded: the project is called Lumen.', THREAD])
   })
 
-  test('Dazzer still connecting when the hold ends gets the fixed line, never the connect line or the cannot-be-reached line', { options: HOLD }, async ($, on) => {
+  test('Dazzer still connecting when the hold ends gets the fixed line, never the connect line or the out-of-reach line', { options: HOLD }, async ($, on) => {
     const r = reminders(on, () => OTHER_TOOLS, () => said('never'), () => [...OTHERS_CONNECTED, ACCOUNT_PENDING])
     const first = send($, 'What is our project called?')
     await runFor(r, 1500)
@@ -510,7 +620,7 @@ describe('the reminders module', () => {
     expect(r.listed()).toBe(1)
   })
 
-  test('when the engine does not say which servers the chat has, the first message waits the hold and is never told Dazzer cannot be reached', { options: HOLD }, async ($, on) => {
+  test('when the engine does not say which servers the chat has, the first message waits the hold and is never told Dazzer is out of reach', { options: HOLD }, async ($, on) => {
     const r = reminders(on, () => OTHER_TOOLS, () => said('never'), () => undefined)
     let entered = false
     const first = send($, 'Hello').then(() => (entered = true))
@@ -540,7 +650,7 @@ describe('the reminders module', () => {
     expect(r.sent[1]!.context[0]!.startsWith(CONNECT_START), `a later message with no Dazzer listed did not get the connect line: ${r.sent[1]!.context[0]}`).toBe(true)
   })
 
-  test('the account connector listed only after the hold: the first message gets the cannot-be-reached line alone, never the connect line', { options: {} }, async ($, on) => {
+  test('the account connector listed only after the hold: the first message gets the out-of-reach line alone, never the connect line', { options: {} }, async ($, on) => {
     // The engine lists no Dazzer server at all when the message is sent; the account connector
     // arrives, connected, 5.2 s in, as in the slowest of the timing runs at f28d530, after the 4 s hold.
     const r = reminders(
@@ -563,7 +673,7 @@ describe('the reminders module', () => {
     expect(r.sent[1]!.context).toEqual(['Recorded: the project is called Lumen.'])
   })
 
-  test('with no hold and no Dazzer listed, the first message gets the cannot-be-reached line alone, never the connect line', { options: NO_HOLD }, async ($, on) => {
+  test('with no hold and no Dazzer listed, the first message gets the out-of-reach line alone, never the connect line', { options: NO_HOLD }, async ($, on) => {
     const r = reminders(on, () => OTHER_TOOLS, () => said('never'))
     await send($, 'Hello')
 
@@ -733,7 +843,7 @@ describe('the reminders module', () => {
    */
   function beneath(on: On, answer: () => ServerAnswer = () => said('Recorded: nothing new.')): Beneath {
     const b: Beneath = { passed: [], errors: [], failing: {} }
-    storeToldFull(on)
+    storeTold(on)
     const isFailing = (e: unknown) => (e as { plugin?: string; key?: string }).plugin === 'dazzer' && (e as { key?: string }).key === b.failing.key
     on('state.get', ($, e, next) => (isFailing(e) ? { deny: 'the store is unavailable' } : next(e)))
     on('state.set', ($, e, next) => (isFailing(e) ? { deny: 'the store is unavailable' } : next(e)))
@@ -743,8 +853,9 @@ describe('the reminders module', () => {
     })
     on('tool.list', () => ({ value: ACCOUNT_TOOLS }))
     on('state.get', { plugin: 'engine', key: 'servers' }, () => ({ value: { value: connectedFor(ACCOUNT_TOOLS), version: 1 } }))
-    on('mcp.call', () => {
+    on('mcp.call', async () => {
       const a = answer()
+      if (a === 'silent') return new Promise<never>(() => {})
       return 'refuse' in a ? { deny: a.refuse } : { value: a }
     })
     on('session.id', () => ({ value: 'chat-7f3a' }))
@@ -804,12 +915,16 @@ describe('the reminders module', () => {
     expect(result, refused('the hook did not return what the description became')).toEqual({ description: 'described: recall' })
   })
 
-  test("a Dazzer call that rejects keeps the person's text, adds the fixed line, and passes the message on once", WATCHED, async ($, on) => {
+  test("a Dazzer call that rejects keeps the person's text, adds the fixed line, or on the chat's first call the out-of-reach one, and passes the message on once", WATCHED, async ($, on) => {
     const b = beneath(on, () => ({ refuse: 'connection reset' }))
     const result = await $.prompt.submit(TYPED as never)
     expect(b.errors, refused('the hook failed and Claude Code reported a hook error')).toEqual([])
-    expect(b.passed, refused('the message was not passed on once, with its text and the fixed line')).toEqual([{ ...TYPED, context: [RECALL_LINE, THREAD] }])
-    expect(result, refused('the hook did not return what the message became')).toEqual({ text: `taken: ${TYPED.text}`, context: [RECALL_LINE, THREAD] })
+    expect(b.passed, refused('the message was not passed on once, with its text and the out-of-reach line')).toEqual([{ ...TYPED, context: [START_UNREACHED, THREAD] }])
+    expect(result, refused('the hook did not return what the message became')).toEqual({ text: `taken: ${TYPED.text}`, context: [START_UNREACHED, THREAD] })
+    const again = await $.prompt.submit(TYPED as never)
+    expect(b.errors, refused('the hook failed and Claude Code reported a hook error')).toEqual([])
+    expect(b.passed.slice(1), refused('the message was not passed on once, with its text and the fixed line')).toEqual([{ ...TYPED, context: [RECALL_LINE] }])
+    expect(again, refused('the hook did not return what the message became')).toEqual({ text: `taken: ${TYPED.text}`, context: [RECALL_LINE] })
   })
 })
 
