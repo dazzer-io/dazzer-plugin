@@ -1,9 +1,9 @@
 ---
 name: "saving-and-correcting"
-description: "How a record is saved and changed: one live answer per claim, a correction that replaces rather than duplicates, and subjects that only gather. Every fact carries a quoted source and its connections. It applies to every save and every correction."
+description: "How a record is saved and changed: one live answer per claim, a correction that replaces rather than duplicates, and subjects that only gather. Every fact carries a quoted source and its connections. It applies when the work saves or corrects a record with Dazzer."
 metadata:
   dazzer-rulebook: "brain.write.protocol"
-  dazzer-pin: "8bce3c1dbb06ba70924f57d0395d1a94df18cf41"
+  dazzer-pin: "7662c54aae714518dcfd9ee97a4a42e6f4b446d6"
 ---
 
 # Saving and changing records
@@ -33,6 +33,9 @@ An unconnected, unjustified record can't be reached by anyone later — so a lin
 
 ### When it asks
 Remember returns either a saved result or one question naming every missing piece at once — the source, the connection, the audience, a detail the kind requires, or a record your words NAME but do not connect to. Answer that last one exactly as the question asks. It names each record and the field its answer goes in. Never answer that one with `why_standalone` — your words named a record, so it connects to something. That question comes back until you answer it either way. Nothing is saved until you call remember again with those blanks filled; fill them from what the conversation already gave you, and bring the question to your user only when it needs their judgment.
+
+## Skills
+A skill, or a fix to one, is saved with `save_skill` as a new version in Dazzer, with its tests. It is never written to a file. Not this for a skill that belongs to a project or its repository: that one stays in the project's own skills folder.
 
 ## Subjects, which only gather
 A subject is a gathering of records under a name. It answers nothing on its own.

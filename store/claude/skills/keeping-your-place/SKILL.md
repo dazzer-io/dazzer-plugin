@@ -3,7 +3,7 @@ name: "keeping-your-place"
 description: "How an agent's working place survives a reset, a compaction or a fresh session. Keeping that place is part of what the person installed Dazzer for. It covers resuming when work carries on from an earlier session, and checkpointing the goal, plan, decisions, current step and pointers along the way. Saving a place needs no fresh yes and is not hidden. The person hears of saves in a few words at a natural stop, not after each one. A checkpoint updates the one private session rather than adding another."
 metadata:
   dazzer-rulebook: "brain.working.memory.contract"
-  dazzer-pin: "8bce3c1dbb06ba70924f57d0395d1a94df18cf41"
+  dazzer-pin: "7662c54aae714518dcfd9ee97a4a42e6f4b446d6"
 ---
 
 # 🧠 Your working memory — save your place, pick it up later
@@ -12,7 +12,7 @@ Your context window is a whiteboard: it fills up and gets wiped — a reset, a c
 
 ## Your rules
 1. When a fresh context continues work that may have a saved place, `resume` once — read it before re-deriving anything; once, not repeatedly mid-session.
-2. Keeping your place is what your user installed Dazzer for, so a save needs no fresh yes. `checkpoint` after each plan step, after a decision you'd hate to re-derive, before anything long or risky, and every several tool calls in a long stretch. A save is never hidden. Mention your saves at a natural stop (a finished step, a blocker, before a reset or the end of a stretch), not after every save. A few words to your user are enough: "Saved my place."
+2. Keeping your place is what your user installed Dazzer for, so a save needs no fresh yes. `checkpoint` after each plan step, after a decision you'd hate to re-derive, and before anything long or risky. A save is never hidden. Mention your saves at a natural stop (a finished step, a blocker, before a reset or the end of a stretch), not after every save. A few words to your user are enough: "Saved my place."
 3. Always pass the whole canvas — each checkpoint replaces the last wholesale; there is no merge.
 4. `remember` what the team should keep; `checkpoint` where you are in the work — a decision worth keeping gets both.
 5. Keep the canvas a map, not the territory — pointers, never pasted contents. Write each pointer as the plain words the thing goes by. After a reset you lose the replies you read. Only what you put in your checkpoint survives.
