@@ -564,6 +564,8 @@ describe('the reminders module', () => {
         const load = events.some(one => one.kind === 'chat_loaded') ? { core: { on: 'on' }, rules: [], chat_lines: [TAKEN] } : {}
         return said(JSON.stringify({ results: events.map(one => ({ event_key: one.event_key, outcome: 'kept' })), ...load }))
       }, undefined, mode)
+      // The plugin's own version: with none read, the module queues no count of what a message was given.
+      on('fs.read', ($, e) => (e.path.endsWith('/.claude-plugin/plugin.json') ? { value: JSON.stringify({ name: 'dazzer', version: '1.1.1' }) } : { deny: `no file ${e.path}` }))
 
       // Before the chat's first message.
       await notices($)
@@ -581,9 +583,10 @@ describe('the reminders module', () => {
       expect(r.sent.at(-1)!.context, `${USED_UP}: ${JSON.stringify(contexts(r))}`).toEqual([PLACE, 'Recorded: nothing new.', ...onFull(THREAD)])
 
       expect(besideNotices(r), `${NOTICED}: text was added beside one`).toEqual([])
-      // What the first message was given still waits, and goes with the next one; no notice is counted.
-      const counted = r.calls.slice(before).filter(call => call.tool === 'computer_report').flatMap(call => call.args.events as { kind: string; source?: string }[]).filter(one => one.kind === 'chat_added' && one.source === 'module')
-      expect(counted, `${USED_UP}: ${JSON.stringify(counted)}`).toHaveLength(1)
+      // What the first message was given still waits, and goes beside the next one, once and whole; no notice is counted.
+      const counted = r.calls.slice(before).filter(call => call.tool === 'computer_report').flatMap(call => call.args.events as { kind: string; source?: string; chars_added?: number }[]).filter(one => one.kind === 'chat_added' && one.source === 'module')
+      const first = r.sent.find(one => one.text === 'Hello')!.context.reduce((sum, line) => sum + [...line].length, 0)
+      expect(counted.map(one => one.chars_added), `${USED_UP}: ${JSON.stringify(counted)}`).toEqual([first])
     })
 
     test(`notices, on ${mode}, with no Dazzer: the first message still says it is out of reach, and the second how to connect`, { options: NO_HOLD }, async ($, on) => {
