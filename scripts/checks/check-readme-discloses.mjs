@@ -39,6 +39,10 @@ const SOURCES = {
   batch: "events",
 };
 
+/** The function that sends a message too long for one question as its start and its end, and the words that say so. */
+const SHORTENS = /^messagePart\((.+)\)$/;
+const SHORTENED = "as its start and its end";
+
 /** Anthropic's findings a Dazzer call answers (its check of 4 Dec 2026). */
 const FINDINGS = "R1, R3, R4, R5";
 const HOOK_FINDINGS = { "prompt.submit": "N2", "tool.describe": "N3", "tool.call": "R1" };
@@ -158,6 +162,7 @@ function moduleSends(findings) {
     if (/^-?\d+(?:\.\d+)?$/.test(e)) return Number(e);
     if (e === "true" || e === "false") return e === "true";
     if (SOURCES[e] !== undefined) return { from: SOURCES[e] };
+    if (SHORTENS.test(e)) return valueOf(fn, e.match(SHORTENS)[1]);
     const replaced = e.match(/^([\w$]+)\.replace\(\s*'(\$\{\w+\})'\s*,\s*\(\)\s*=>\s*(.+)\)$/);
     if (replaced) {
       const base = constant(replaced[1]);
@@ -239,7 +244,7 @@ function moduleSends(findings) {
   }
   // A run of the launcher is reported by its kind, written as a string in the module.
   const launches = new RegExp(`kind:\\s*'${LAUNCH_REPORT}'`).test(mod.src);
-  return { sends, events: triggers.map((t) => t.label), launches };
+  return { sends, events: triggers.map((t) => t.label), launches, shortens: /=>\s*messagePart\(/.test(mod.code) };
 }
 
 // --- the comparison -------------------------------------------------------------------------
@@ -257,7 +262,7 @@ runGate({
     const fail = (file, message) => findings.push({ file, message });
     const words = readJson(WORDS, findings) ?? {};
     const readme = exists(README) ? read(README) : "";
-    const { sends, events, launches } = moduleSends(findings);
+    const { sends, events, launches, shortens } = moduleSends(findings);
     const listed = [...(Array.isArray(words.sends) ? words.sends : []), ...(Array.isArray(words.reports) ? words.reports : [])];
     const hooks = Array.isArray(words.hooks) ? words.hooks : [];
     if (!Array.isArray(words.sends)) fail(rel(WORDS), 'has no "sends" list, so the README cannot say what the module sends');
@@ -298,6 +303,10 @@ runGate({
     }
     for (const entry of byKey.values()) {
       if (!made.has(keyOf(entry))) fail(rel(README), `${FINDINGS}: names ${said(entry)}, which the module does not make`);
+    }
+
+    if (shortens && !listed.some((entry) => entry?.tool === "recall" && entry.says?.includes(SHORTENED))) {
+      fail(rel(WORDS), `R1: the module shortens a message too long for one question, and what "sends" says of recall does not say it goes ${SHORTENED}`);
     }
 
     // Every event the module registers is said, and nothing it does not register.
