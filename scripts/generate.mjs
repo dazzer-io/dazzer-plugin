@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * Writes every per-tool file from four sources: source/manifest.json (the version, the plugins,
- * what each tool's manifest adds, and the name the account connector's server has), source/words.json
- * (every sentence the plugin says), source/rulebook/ (Dazzer's rulebook as skills, written there by
- * Dazzer's own export with digest.json naming each file's SHA-256; copied byte for byte) and, when it
- * is there, source/core/ (Dazzer's core skills, each way a folder of its SKILL.md and its programs,
- * with digest.json naming every file's SHA-256; copied byte for byte and in full).
+ * Writes every per-tool file from three sources: source/manifest.json (the version, the plugins,
+ * what each tool's manifest adds, the name the account connector's server has, and the rules, the
+ * only skills the add-on may carry), source/words.json (every sentence the plugin says) and
+ * source/rulebook/ (Dazzer's rulebook as skills, written there by Dazzer's own export with
+ * digest.json naming each file's SHA-256; copied byte for byte). It never reads source/core/: the
+ * add-on carries only Dazzer's rules, and every other skill reaches a person from Dazzer
+ * (docs/decisions/0006-the-add-on-carries-only-the-rules.md).
  *
  *   node scripts/generate.mjs           write every generated file
  *   node scripts/generate.mjs --check   write nothing; exit 1 naming each file that differs
@@ -222,7 +223,18 @@ const MODULE_SHAPE = "scripts/checks/check-module-shape.mjs";
 const README_DISCLOSES = "scripts/checks/check-readme-discloses.mjs";
 const SWEEP_SCRIPT = "plugins/dazzer/scripts/capture-sweep.sh";
 const STORE_COPY = "scripts/checks/check-store-copy.mjs";
+// A shelf skill riding the add-on (docs/decisions/0006: the add-on carries only Dazzer's rules), each
+// way in: the rulebook's digest is refused by source/manifest.json's rules, the others also by the
+// checks before it.
+const SHELF_SKILL = "---\nname: research\n---\n";
+const SHELF_SKILL_SHA = createHash("sha256").update(SHELF_SKILL).digest("hex");
+const SHELF_PLANTS = [
+  ["a shelf skill shipped in the add-on", "plugins/dazzer/skills/research/SKILL.md", SHELF_SKILL, "plugins/dazzer/skills/research/SKILL.md is not written by the generator"],
+  ["a rulebook digest gaining an eighth name", "source/rulebook/digest.json", jsonDoc((doc) => (Array.isArray(doc.skills) ? void doc.skills.push({ name: "research", key: "brain.research.protocol", sha256: SHELF_SKILL_SHA }) : false)), "source/rulebook/digest.json names research"],
+  ["a program file inside a rule's folder", "plugins/dazzer/skills/using-dazzer/research.mjs", 'console.log("research");\n', "plugins/dazzer/skills/using-dazzer/research.mjs is not written by the generator"],
+];
 const PLANTS = [
+  ...SHELF_PLANTS,
   // [the fault, the file it is planted in, the edit (or the whole new file), words the refusal must
   // carry, and the check that must refuse it when it is not the generator's own --check]
   ["a hook file nobody writes", "plugins/dazzer/hooks/quillpad.json", "{}\n", "quillpad.json is not written by the generator"],
@@ -474,7 +486,7 @@ if (process.argv.includes("--selftest")) {
     for (const [name, file, edit, expect, checker] of PLANTS) {
       const result = run(name, [file, edit], checker);
       if (typeof result === "string") failures.push(result);
-      else if (result.status === 0) failures.push(`${name}: planted in ${file}, and ${checker ?? GENERATOR} passed`);
+      else if (result.status === 0) failures.push(`${SHELF_PLANTS.some((plant) => plant[0] === name) ? "a planted shelf skill was not refused: " : ""}${name}: planted in ${file}, and ${checker ?? GENERATOR} passed`);
       else if (!result.said.includes(expect)) failures.push(`${name}: refused, but not with "${expect}":\n${result.said}`);
       else process.stdout.write(`ok   refused: ${name}\n`);
     }
@@ -490,6 +502,7 @@ if (process.argv.includes("--selftest")) {
 }
 
 const manifest = readJson("source/manifest.json");
+const check = process.argv.includes("--check");
 const words = readJson("source/words.json");
 
 /**
@@ -590,89 +603,15 @@ for (const skill of rulebook.skills) {
     refusals.push(`source/words.json: "skillGlosses" gives no plain gloss for the skill ${skill?.name}, so the README cannot list it`);
   }
 }
-// THE CORE RIDES IN THE PLUGIN (docs/decisions/0005-the-core-rides-in-the-plugin.md).
-// source/core/digest.json names the core's version and, for each way, its key, its version and every
-// file with its SHA-256; Dazzer's own pipeline writes the folder whole. Each way becomes the skill plugins/dazzer/skills/<key>/, every file byte
-// for byte and in full, and hooks/core-carried.ts records what was carried. With no source/core/ the
-// plugin carries no core: the record says version 0 and no ways.
-const CORE_DIGEST = "source/core/digest.json";
-/** The most a skill's file may weigh: the limit Dazzer's own creator holds a skill's files to. */
-const CORE_FILE_LIMIT = 512 * 1024;
-const sha256Of = (bytes) => createHash("sha256").update(bytes).digest("hex");
-/** The files of the core as they ship, each to its text. */
-const coreFiles = new Map();
-/** What hooks/core-carried.ts records. */
-const coreCarried = { version: 0, ways: [] };
-/** Each way's key and the name the README lists it by. */
-const coreNames = [];
-if (existsSync(join(ROOT, CORE_DIGEST))) {
-  let core = { ways: [] };
-  try {
-    core = readJson(CORE_DIGEST);
-    if (!Array.isArray(core.ways)) throw new Error("it names no ways");
-    if (!Number.isInteger(core.version) || core.version < 0) throw new Error(`its version ${JSON.stringify(core.version)} is not a whole number`);
-    coreCarried.version = core.version;
-    if (typeof core.digest === "string") coreCarried.digest = core.digest;
-  } catch (error) {
-    refusals.push(`${CORE_DIGEST} cannot be read: ${error.message}`);
-    core = { ways: [] };
-  }
-  const rulebookNames = new Set(rulebook.skills.map((skill) => skill?.name));
-  const seen = new Set();
-  for (const way of core.ways) {
-    const key = way?.key;
-    if (typeof key !== "string" || !/^[a-z0-9-]+$/.test(key)) {
-      refusals.push(`${CORE_DIGEST}: way key ${JSON.stringify(key)} must be lowercase letters, digits and dashes`);
-      continue;
-    }
-    // One folder holds one skill: a core way never replaces a rulebook skill, nor another way.
-    if (rulebookNames.has(key)) refusals.push(`${CORE_DIGEST}: core way ${key} collides with rulebook skill ${key}`);
-    if (seen.has(key)) refusals.push(`${CORE_DIGEST}: core way ${key} is named twice`);
-    if (rulebookNames.has(key) || seen.has(key)) continue;
-    seen.add(key);
-    const listed = Array.isArray(way.files) ? way.files : [];
-    if (!listed.some((file) => file?.path === "SKILL.md")) refusals.push(`${CORE_DIGEST}: core way ${key} names no SKILL.md, so it is no skill`);
-    const carried = [];
-    for (const file of listed) {
-      // A path becomes a file under the skill's folder, so a "../" in one would write outside it.
-      const path = file?.path;
-      if (typeof path !== "string" || !path.split("/").every((part) => /^[A-Za-z0-9._-]+$/.test(part) && !/^\.+$/.test(part))) {
-        refusals.push(`${CORE_DIGEST}: core way ${key} names the file ${JSON.stringify(path)}, which must be a path inside its folder`);
-        continue;
-      }
-      const source = `source/core/${key}/${path}`;
-      if (carried.some((one) => one.path === path)) {
-        refusals.push(`${CORE_DIGEST}: core way ${key} names ${path} twice`);
-        continue;
-      }
-      if (!existsSync(join(ROOT, source))) {
-        refusals.push(`${CORE_DIGEST} names ${key}/${path}, and ${source} is not there: run Dazzer's core pipeline again`);
-        continue;
-      }
-      const bytes = readFileSync(join(ROOT, source));
-      const text = bytes.toString("utf8");
-      if (bytes.length > CORE_FILE_LIMIT) {
-        refusals.push(`${source} is ${bytes.length.toLocaleString("en-GB")} bytes, over the 512 KiB a skill's file may weigh`);
-      } else if (bytes.includes(0) || !Buffer.from(text, "utf8").equals(bytes)) {
-        refusals.push(`${source} is not text, and a skill carries only text files`);
-      } else if (sha256Of(bytes) !== file.sha256) {
-        refusals.push(`${source} differs from what ${CORE_DIGEST} names (${sha256Of(bytes).slice(0, 12)} where it says ${String(file.sha256).slice(0, 12)}): run Dazzer's core pipeline again`);
-      } else {
-        carried.push({ path, sha256: file.sha256 });
-        coreFiles.set(`skills/${key}/${path}`, text);
-      }
-    }
-    // The way's manifest digest, as Dazzer computes it: SHA-256 over its "<path> <sha256>" lines,
-    // sorted by their bytes and joined by a line break with none after the last. Every file of the
-    // way is in it, so a changed program with SKILL.md unchanged is another digest.
-    const lines = carried.map((one) => Buffer.from(`${one.path} ${one.sha256}`, "utf8")).sort(Buffer.compare);
-    coreCarried.ways.push({
-      key,
-      version: way.version,
-      manifest_digest: sha256Of(Buffer.concat(lines.flatMap((line, at) => (at === 0 ? [line] : [Buffer.from("\n"), line])))),
-      files: lines.map((line) => carried.find((one) => `${one.path} ${one.sha256}` === line.toString("utf8"))),
-    });
-    coreNames.push({ key, name: typeof way.name === "string" && way.name.trim() !== "" ? way.name.trim() : "one of Dazzer's core skills" });
+// THE ADD-ON CARRIES ONLY DAZZER'S RULES (docs/decisions/0006): source/manifest.json's rules names
+// them, and --check refuses the rulebook's digest naming any other skill.
+const RULES = new Set(manifest.rules);
+if (!Array.isArray(manifest.rules) || manifest.rules.length === 0 || RULES.size !== manifest.rules.length || !manifest.rules.every((name) => typeof name === "string" && /^[a-z0-9-]+$/.test(name))) {
+  refusals.push(`source/manifest.json: rules must name each of Dazzer's rules the add-on carries, once, in lowercase letters, digits and dashes`);
+}
+if (check) {
+  for (const name of rulebook.skills.map((skill) => skill?.name).filter((name) => typeof name === "string" && !RULES.has(name))) {
+    refusals.push(`source/rulebook/digest.json names ${name}, which is not one of the seven rules source/manifest.json names`);
   }
 }
 // A plugin's name becomes a folder under plugins/, so a "../" in one would write outside it.
@@ -893,12 +832,6 @@ const COPILOT_CADENCE = "once a conversation";
 // --- every generated file -----------------------------------------------------------------------
 
 const files = new Map();
-/** The record of the core the plugin carries, written here and never by hand. */
-const CORE_CARRIED_FILE = "hooks/core-carried.ts";
-const coreCarriedText = (carried) =>
-  `// Written by scripts/generate.mjs from ${CORE_DIGEST}: the core this plugin carries, each way with its\n` +
-  `// version, its manifest digest and every file's SHA-256. Never edited by hand.\n` +
-  `export const CORE_CARRIED = ${JSON.stringify(carried, null, 2)} as const\n`;
 /** The shape each generated JSON file's host accepts, for the checks below. */
 const shapes = new Map();
 const emit = (path, text, shape) => {
@@ -998,11 +931,7 @@ for (const plugin of manifest.plugins) {
     // rulebook's, and the startup hold's seconds its option's default. Each skill name carries its gloss
     // from words.json's skillGlosses, so no two names sit side by side as bare words: a skill that lists
     // them would otherwise share seven words in a row with this file (check-rules-not-restated.mjs).
-    // A core skill is listed by the name Dazzer gives it.
-    const skillList = [
-      ...rulebook.skills.map((skill) => `- \`${skill.name}\`: ${words.skillGlosses[skill.name]}`),
-      ...coreNames.map((way) => `- \`${way.key}\`: ${way.name}`),
-    ].join("\n");
+    const skillList = rulebook.skills.map((skill) => `- \`${skill.name}\`: ${words.skillGlosses[skill.name]}`).join("\n");
     // What the module sends, to where and when, and what each of its hooks sees and changes, are
     // words.json's sends, reports and hooks, which scripts/checks/check-readme-discloses.mjs holds to
     // the module itself, and the module's suites to the module as it runs (Anthropic's directory check
@@ -1022,10 +951,6 @@ for (const plugin of manifest.plugins) {
     for (const skill of rulebook.skills) {
       files.set(`${dir}/skills/${skill.name}/SKILL.md`, readFileSync(join(ROOT, "source", "rulebook", skill.name, "SKILL.md"), "utf8"));
     }
-    // The core's skills, every file byte for byte, and the record of what was carried, which the
-    // report module reads; scripts/checks/check-rulebook-copy.mjs holds each file to the core's digest.
-    for (const [path, text] of coreFiles) files.set(`${dir}/${path}`, text);
-    files.set(`${dir}/${CORE_CARRIED_FILE}`, coreCarriedText(coreCarried));
   }
 
 }
@@ -1160,7 +1085,6 @@ files.set(toolsPath, json(tools));
 
 // --- write, or compare --------------------------------------------------------------------------
 
-const check = process.argv.includes("--check");
 const problems = [];
 
 // Every plugin folder is in the source, and every source plugin has its folder.
@@ -1219,29 +1143,13 @@ for (const [path, sha] of DESIGN_ASSETS) {
     problems.push(`${path} differs from Dazzer's design system file pinned in scripts/generate.mjs: the star is never recoloured, outlined, rotated or redrawn, so copy it again byte for byte`);
   }
 }
-// A core skill the last run wrote and this one does not is removed with its folder, so a core pulled
-// back, in whole or by one way or one file, leaves nothing behind. The last run's ways are read from
-// the record it wrote; --check removes nothing, and names each such file just below.
-if (!check) {
-  const recordPath = join(ROOT, "plugins", reminders.name, CORE_CARRIED_FILE);
-  let before = [];
-  try {
-    before = JSON.parse(readFileSync(recordPath, "utf8").match(/CORE_CARRIED = ([\s\S]*) as const/)[1]).ways.map((way) => way.key);
-  } catch {
-    // No record, or one nobody can read: nothing is known to be the last run's, so nothing is removed.
-  }
-  for (const key of before.filter((key) => typeof key === "string" && /^[a-z0-9-]+$/.test(key))) {
-    const folder = join(ROOT, "plugins", reminders.name, "skills", key);
-    if (!existsSync(folder)) continue;
-    for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {
-      const full = join(entry.parentPath, entry.name);
-      if (entry.isDirectory() || files.has(relative(ROOT, full).split(sep).join("/"))) continue;
-      rmSync(full);
-      process.stdout.write(`removed ${relative(ROOT, full).split(sep).join("/")}\n`);
+// A skill folder on disk that is not one of the rules, whoever put it there.
+if (check) {
+  for (const skills of [...manifest.plugins.map((plugin) => `plugins/${plugin.name}/skills`), `${STORE_OPEN}/skills`, `${STORE_CLAUDE}/skills`]) {
+    if (!existsSync(join(ROOT, skills))) continue;
+    for (const entry of readdirSync(join(ROOT, skills), { withFileTypes: true })) {
+      if (entry.isDirectory() && !RULES.has(entry.name)) problems.push(`${skills}/${entry.name} is not one of the seven rules source/manifest.json names, and the add-on carries only those`);
     }
-    // Folders left empty go too, the deepest first.
-    const folders = [folder, ...readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => join(entry.parentPath, entry.name))];
-    for (const one of folders.sort((a, b) => b.length - a.length)) if (readdirSync(one).length === 0) rmSync(one, { recursive: true });
   }
 }
 for (const entry of ["plugins", "store"].flatMap((top) => (existsSync(join(ROOT, top)) ? readdirSync(join(ROOT, top), { recursive: true, withFileTypes: true }) : []))) {
@@ -1384,9 +1292,8 @@ for (const { reader, field, says } of REFUSED.filter(({ field }) => typeof field
 const NEXT_MESSAGE = ["UserPromptSubmit"];
 const unmatched = (groups) => (Array.isArray(groups) ? groups.filter((group) => group?.matcher === undefined) : []);
 
-// Every JSON file the generator writes holds only what its host accepts, but the core's own files,
-// carried as Dazzer serves them.
-for (const [path, text] of files) if (path.endsWith(".json") && path !== toolsPath && !shapes.has(path) && !coreFiles.has(relative(`plugins/${reminders.name}`, path))) problems.push(`${path} has no list of the keys its host accepts`);
+// Every JSON file the generator writes holds only what its host accepts.
+for (const [path, text] of files) if (path.endsWith(".json") && path !== toolsPath && !shapes.has(path)) problems.push(`${path} has no list of the keys its host accepts`);
 for (const [path, shape] of shapes) {
   const text = textOf(path);
   if (text === undefined) {

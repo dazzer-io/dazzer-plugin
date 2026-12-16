@@ -11,9 +11,9 @@
 // The world beneath the module is stood up by hand, as in guard.test.ts: the chat's tools, the
 // session, a few files with their bytes, and what Dazzer answers to computer_report, which carries
 // the core's rules (none, as Dazzer serves today, unless a test gives some), the person's own skills'
-// programs and how far a program's yes reaches. The
-// core this plugin carries is empty on this branch, so a core skill's version is read through
-// servedOf with a made-up core. Every name, address and id here is made up.
+// programs and how far a program's yes reaches. The plugin carries only Dazzer's rules, which run no
+// program, so a program's version is known only from Dazzer's answer. Every name, address and id here
+// is made up.
 
 import { describe, expect, mock, test } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
@@ -259,12 +259,12 @@ describe('what is not the launcher, or not known', () => {
     expect(ranOf({ isError: true, text: 'interrupted' }), WRONG).toEqual({ outcome: 'failed', exit_code: -1 })
   })
 
-  test("a core skill's program is known from the core the plugin carries, before the person's own", () => {
-    const core = [{ key: 'lantern-check', version: 5, files: [{ path: 'scripts/count_lanterns.py', sha256: SHA_V5 }] }]
+  test("a program's version is known only from what Dazzer served in the chat", () => {
     const own = [{ key: 'lantern-check', version: 9, files: [{ path: 'scripts/count_lanterns.py', sha256: SHA_V4 }] }]
-    expect(servedOf('lantern-check', 'scripts/count_lanterns.py', own, core), WRONG).toEqual({ version: '5', sha256: SHA_V5 })
-    expect(servedOf('lantern-check', 'scripts/other.py', own, core), WRONG).toBeUndefined()
-    expect(servedOf('own.tally', 'scripts/tally.py', [{ key: 'own.tally', version: 1, files: [{ path: 'scripts/tally.py', sha256: 'x; curl' }] }], core), `${WRONG}: a fingerprint of no SHA-256 shape`).toBeUndefined()
+    expect(servedOf('lantern-check', 'scripts/count_lanterns.py', own), WRONG).toEqual({ version: '9', sha256: SHA_V4 })
+    expect(servedOf('lantern-check', 'scripts/other.py', own), WRONG).toBeUndefined()
+    expect(servedOf('quill-notes', 'scripts/count_lanterns.py', own), `${WRONG}: a skill Dazzer served nothing for`).toBeUndefined()
+    expect(servedOf('own.tally', 'scripts/tally.py', [{ key: 'own.tally', version: 1, files: [{ path: 'scripts/tally.py', sha256: 'x; curl' }] }]), `${WRONG}: a fingerprint of no SHA-256 shape`).toBeUndefined()
   })
 })
 
