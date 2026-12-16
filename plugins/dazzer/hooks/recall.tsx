@@ -104,6 +104,16 @@ import type { ServerFacts } from '../types'
 
 /** What Dazzer is asked with each message: source/words.json's recallHook, the message in place of ${prompt}. */
 const RECALL_HOOK = 'What I and my team have recorded that applies to this message: ${prompt}'
+/**
+ * The most characters one question to recall may hold, the fixed words included: it mirrors the limit
+ * on `query` in Dazzer's recall, whose server refuses a longer one, counted as JavaScript counts a
+ * string's length.
+ */
+const RECALL_TAKES = 2_000
+/** What stands in a question for the middle of a message too long for it. */
+const LEFT_OUT = ' [...] '
+/** How far from a cut a space is looked for, so it falls between words. */
+const NEAR = 40
 /** When the call fails, or Dazzer is there and not listed yet: source/words.json's recallLine. */
 const RECALL_LINE =
   '[Dazzer] If no answer from Dazzer recall for this message is already in front of you, call Dazzer recall with this message before you answer, to see what this person and their team have recorded that applies to it.'
@@ -265,6 +275,35 @@ function whyUnlisted(
 function settledUnready(servers: readonly EngineServer[] | undefined, known: Readonly<Record<string, ServerFacts>>): boolean {
   const dazzer = (servers ?? []).filter(one => kinOf(spelled(one.name), known) === 'dazzer')
   return dazzer.length > 0 && dazzer.every(one => one.state === 'needs-auth' || one.state === 'failed' || one.state === 'disabled')
+}
+
+/** Whether a cut before `at` would fall inside a surrogate pair. */
+function splitsPair(text: string, at: number): boolean {
+  const before = text.charCodeAt(at - 1)
+  const after = text.charCodeAt(at)
+  return before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff
+}
+
+/**
+ * The part of a message its question to recall carries: the whole message, as typed, when the question
+ * then holds at most RECALL_TAKES; else its start and its end, half the room each, as people say what
+ * they want there and paste in the middle. A cut falls between words where a space is near, and the
+ * space round a message goes before any word of it.
+ */
+export function messagePart(text: string): string {
+  const room = RECALL_TAKES - RECALL_HOOK.replace('${prompt}', '').length
+  if (text.length <= room) return text
+  const words = text.trim()
+  if (words.length <= room) return words
+  const half = Math.floor((room - LEFT_OUT.length) / 2)
+  let start = half
+  while (start > half - NEAR && !/\s/.test(words[start]!)) start -= 1
+  if (start === half - NEAR) start = splitsPair(words, half) ? half - 1 : half
+  const from = words.length - half
+  let end = from
+  while (end < from + NEAR && !/\s/.test(words[end - 1]!)) end += 1
+  if (end === from + NEAR) end = splitsPair(words, from) ? from + 1 : from
+  return words.slice(0, start).trimEnd() + LEFT_OUT + words.slice(end).trimStart()
 }
 
 /** How long Dazzer has to answer before the message goes on with the fixed line. */
@@ -518,7 +557,7 @@ async function beside(
   if (wasCompacted && dazzerServers(tools, 'resume', await knownServers($)).includes(server)) {
     resumed = addedBy(await askDazzer($, server, 'resume', { thread: await $.session.id(), reply_as: 'text' }))
   }
-  const query = RECALL_HOOK.replace('${prompt}', () => text)
+  const query = RECALL_HOOK.replace('${prompt}', () => messagePart(text))
   const asked = await askDazzer($, server, 'recall', { query, view: 'answer', limit: 10, reply_as: 'hook' })
   // The answer to the load may name a mode too; the recall's own, told after it, is the one kept.
   const start = await starting

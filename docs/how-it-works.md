@@ -125,15 +125,19 @@ to it either, but in the one exception: it matches the Dazzer this computer last
 ready on the first message (see below).
 
 Found, it sends your message to Dazzer inside one question, waits up to 30 seconds for the answer,
-and puts the answer beside your message for your AI only. It asks for the reply a hook adds
+and puts the answer beside your message for your AI only. Dazzer takes a question of at most 2,000
+characters, the plugin's own words included: a message that fits is sent word for word, and a message
+too long for one question is sent as its start and its end, cut between words where it can be, with
+`[...]` for the part left out. It asks for the reply a hook adds
 (`reply_as: "hook"`), so Dazzer can tell the plugin's question from your AI's own, and puts that
 reply's context beside your message: the same words Dazzer's plain reply holds, trimmed as before.
 Any other reply, as one Dazzer gives as data, goes as it came. If the ask fails, it adds one fixed line
 asking your AI to call Dazzer recall itself.
 
 Some prompts are not looked up, and the module adds nothing to them: a slash command, a hidden prompt,
-a prompt a plugin sends, and a notice Claude Code marks as its own, such as the one saying a background
-command finished (`task-notification`, `observer`, `observer-activity` and `auto-continuation`).
+a prompt a plugin sends, a notice Claude Code marks as its own, such as the one saying a background
+command finished (`task-notification`, `observer`, `observer-activity` and `auto-continuation`), and a
+message another Claude chat sends (`peer` and `peer-send-message`).
 What a chat says once, at its start or after compaction, waits for the next message that is looked up,
 and so do waiting reports. Any other prompt is looked up, including one with no mark of where it came
 from.
@@ -351,6 +355,7 @@ recognise. So each tool reads its own file, with the same words:
 - **Before each message, in Claude Code, the plugin sends your message to Dazzer**, inside one
   question asking what applies to it, through your Dazzer connection, and only when one is listed in
   the chat that it knows is Dazzer: see [which connection counts](#before-each-message-in-claude-code).
+  A message too long for one question is sent as its start and its end.
   A connection it cannot tell yet is sent nothing. The one exception: in a chat Claude Code has not
   described yet, as one an agent or a script starts, a connection with the name and exactly the
   tools of the Dazzer this computer last confirmed gets the chat's reports once its first message

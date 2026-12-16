@@ -12,9 +12,9 @@
 //
 // `person` is only what the engine stamps as the person's own gesture: Enter at the terminal
 // (composer) or a message through the Remote Control bridge. A plugin's prompt, even one it
-// submits as the person's own words (asUser), is `plugin`. `notice` is a prompt Claude Code stamps as
-// its own (NOTICES): no person wrote it, so recall is not asked about it, nothing is added to it, and
-// what a chat says once waits for the next message. Every other origin, a missing one included, is
+// submits as the person's own words (asUser), is `plugin`. `notice` is a prompt no person wrote
+// (NOTICES): one Claude Code stamps as its own, or a message another chat sends. Recall is not asked
+// about it, nothing is added to it, and what a chat says once waits for the next message. Every other origin, a missing one included, is
 // `other`, and recall is asked: a message typed in the desktop app arrives as sdk or unstamped, so an
 // origin joins NOTICES only when no person can have written its prompt.
 
@@ -34,8 +34,12 @@ type Stamped = {
   isMeta?: boolean
 }
 
-/** The origins of Claude Code's own notices: a background task's end, an observer's, its own continuation. */
-const NOTICES: readonly (string | undefined)[] = ['task-notification', 'observer', 'observer-activity', 'auto-continuation']
+/**
+ * The origins of prompts no person wrote: Claude Code's own notices (a background task's end, an
+ * observer's, its own continuation), and a message another Claude chat sends, which Claude Code also
+ * hides (isMeta) today, though nothing here rests on that.
+ */
+const NOTICES: readonly (string | undefined)[] = ['task-notification', 'observer', 'observer-activity', 'auto-continuation', 'peer', 'peer-send-message']
 
 /** The prefix Claude Code gives this plugin's skills and commands. */
 const OWN_PREFIX = 'dazzer:'
@@ -47,7 +51,7 @@ export function originOf(e: Stamped): Origin {
   return { from, command: e.command === undefined ? null : String(e.command.name ?? ''), meta: e.isMeta === true }
 }
 
-/** Recall's rule: it leaves slash commands, hidden prompts, a plugin's prompts and Claude Code's own notices alone. */
+/** Recall's rule: it leaves slash commands, hidden prompts, a plugin's prompts, Claude Code's own notices and another chat's messages alone. */
 export function recallSkips(o: Origin): boolean {
   return o.command !== null || o.meta || o.from === 'plugin' || o.from === 'notice'
 }
