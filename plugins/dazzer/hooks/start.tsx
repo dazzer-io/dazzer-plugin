@@ -10,10 +10,11 @@
 // one chat only. And the person's own corrections Dazzer handed over, under one heading, each on a
 // line of its own and in its order, and again on the first message after a compaction. Dazzer sizes
 // that list, so the plugin trims and adds nothing, and no word around it asks the AI to do anything.
-// The lines of an answer that misses the first message go once, with the next message. When no Dazzer is found once the
-// first message's wait ends, only a chat where nothing in the tools or the engine's list is or may be
-// Dazzer gets one line saying Dazzer cannot be reached; one where a Dazzer is present but not ready
-// (still connecting, not yet confirmed, or its tools not loaded) gets one line saying Dazzer is not
+// The lines of an answer that misses the first message go once, with the next message. When no Dazzer
+// is found once the first message's wait ends, only a chat where nothing in the tools or the engine's
+// list is or may be Dazzer gets one line saying Dazzer is out of reach, once a chat, as a chat does
+// whose calls to a listed Dazzer have none of them reached it yet; one where a Dazzer is present but
+// not ready (still connecting, not yet confirmed, or its tools not loaded) gets one line saying Dazzer is not
 // confirmed yet and is asked from the next message, unless it waits for a sign-in, which its own line
 // says. No line tells the AI to read a rule, a method or a skill from Dazzer: Dazzer's rules ride in
 // the plugin (docs/decisions/0006).
@@ -25,9 +26,13 @@ import { coreOf } from './guard'
 import { oneLine, plain } from './plate'
 import type { Speaking } from './report'
 
-/** When nothing in the tools or the engine's list is or may be Dazzer once the first message's wait ends: source/words.json's startUnreached. */
+/**
+ * When Dazzer is out of reach: nothing in the tools or the engine's list is or may be Dazzer once the
+ * first message's wait ends, or none of the chat's calls to a listed one reaches it (outOfReach in
+ * hooks/recall.tsx): source/words.json's startUnreached.
+ */
 export const START_UNREACHED =
-  "[Dazzer] Dazzer cannot be reached in this chat: your own skills are not here, and your rules are not checked."
+  '[Dazzer] Dazzer is out of reach, so your skills are missing here, and your rules are not checked.'
 /**
  * When a Dazzer is present but not ready once the first message's wait ends, and not waiting for a
  * sign-in: source/words.json's startUnconfirmed.

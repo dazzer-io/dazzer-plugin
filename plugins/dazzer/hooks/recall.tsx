@@ -24,9 +24,9 @@
 // the chat's load named; with neither, quiet. Full is everything below. Quiet adds only the person's
 // corrections, the lines Dazzer wrote about their skills at the chat's start and a recall that found
 // something: no fixed line in a failed one's place, no other start line, a resume only when the
-// thread has a saved place, the connect and sign-in lines once a chat, and no thread line. On full,
-// the first message after a chat starts, restarts or is compacted tells the AI the thread this chat
-// keeps its place under (THREAD_LINE).
+// thread has a saved place, the connect, sign-in and out-of-reach lines once a chat, and no thread
+// line. On full, the first message after a chat starts, restarts or is compacted tells the AI the
+// thread this chat keeps its place under (THREAD_LINE).
 //
 // WHAT IT REPORTS (hooks/report.tsx). Through the same Dazzer connection, never another: what a
 // chat loaded, once its first message has waited, each of this plugin's own skills the engine
@@ -56,9 +56,12 @@
 // misses the first message brings them with the next message that finds Dazzer, once, and the
 // corrections alone come again with the first message after a compaction that finds Dazzer.
 // A server offering recall that may be Dazzer, listed but not yet confirmed when the wait ends, gets
-// one line saying Dazzer is not confirmed yet and is asked from the next message. Only with no such server does it get one line
-// saying Dazzer cannot be reached, in place of the line asking the AI to call recall, and that
-// showing is reported once Dazzer answers, once a chat, shared with the check on each act.
+// one line saying Dazzer is not confirmed yet and is asked from the next message. With no such server,
+// or a listed Dazzer that none of the chat's calls has reached yet, it gets one line saying Dazzer is
+// out of reach (outOfReach), in place of the line asking the AI to call recall, once a chat, and that
+// showing is reported once Dazzer answers, shared with the check on each act. A Dazzer that refused
+// for a sign-in gets the sign-in line. On quiet the chat's load must have gone unanswered too: one
+// failed or slow recall still adds nothing.
 //
 // THE CHECK ON EACH ACT (hooks/guard.tsx, hooks/act-kind.ts). Every tool call, a subagent's
 // included, is read for what it does and held at the strength the person's live computer rules
@@ -434,16 +437,19 @@ type Asked = { words: string; speaking?: Speaking } | { failed: true } | { late:
 
 /** Calls one Dazzer tool: its words, or failed when the call failed or answered an error or nothing, or late when it has not answered within RECALL_LIMIT_MS. */
 async function askDazzer($: EngineInterface, server: string, tool: string, args: Record<string, unknown>): Promise<Asked> {
+  let came = false
   const asked = await within(
     $,
     $.mcp.call(server, tool, args).then(
       (result): Asked => {
+        came = true
         const got = result.isError ? { words: '' } : wordsOf(result)
         return got.words === '' ? { failed: true } : got
       },
       (): Asked => ({ failed: true }),
     ),
   )
+  if (came) await noteReached($)
   return asked ?? { late: true }
 }
 
@@ -492,10 +498,11 @@ async function beside(
     const quiet = speaking === 'quiet'
     let start: { lines: string[]; sent: string[] } = { lines: [], sent: [] }
     if (isFirst) start = await startOfChat($, undefined, tools, why, quiet)
-    // Asked to call a recall it is told cannot be reached, the AI would get two lines at odds.
+    // Asked to call a recall it is told is out of reach, the AI would get two lines at odds.
     let lines = line === RECALL_LINE && start.lines.includes(START_UNREACHED) ? start.lines : [line, ...start.lines]
-    // On quiet a recall not asked adds nothing; the person still hears, once, how to connect or sign in.
-    if (quiet) lines = await firstTold($, line === RECALL_LINE ? [] : [line])
+    // On quiet a recall not asked adds nothing; the person still hears, once, how to connect or sign in,
+    // and that Dazzer is out of reach.
+    if (quiet) lines = [...(await firstTold($, line === RECALL_LINE ? [] : [line])), ...start.lines]
     lines = [...lines, ...(await threadLines($, isFirst, quiet))]
     return { added: lines, pickedUp: false, tools, sent: start.sent, own: { lines, recall_failed: 0, recall_timed_out: 0, hook_errors: 0 }, speaking }
   }
@@ -521,6 +528,11 @@ async function beside(
   const quiet = speaking === 'quiet'
   let recalled = addedBy(asked, quiet ? [] : [RECALL_LINE])
   if (quiet && 'words' in asked && foundNothing(asked.words)) recalled = { ...recalled, lines: [] }
+  if (!('words' in asked) && (await outOfReach($, quiet))) {
+    const waits = whyUnlisted(tools, await engineServers($), await knownServers($)) === 'sign-in'
+    const instead = !waits ? await unreachedLine($) : quiet ? await firstTold($, [SIGN_IN_LINE]) : [SIGN_IN_LINE]
+    if (instead.length > 0) recalled = { ...recalled, lines: instead }
+  }
   // A failed resume already adds nothing; on quiet, neither does one saying the thread has no saved place.
   if (quiet && resumed?.lines.some(words => foundNothing(words, NO_SAVED_PLACE))) resumed = { ...resumed, lines: [] }
   // The start lines go once, with the first message whose answer to the load has come, which a late
@@ -550,11 +562,11 @@ function foundNothing(words: string, nothing = NOTHING_FOUND): boolean {
 
 /**
  * A chat's start, on its first message: its load queued, and sent now when Dazzer can take it. With
- * no Dazzer found, `why` its recall is not listed decides: only
- * `absent` (nothing in the tools or the engine's list is or may be Dazzer) gets the line saying Dazzer
- * cannot be reached, its showing queued once a chat; any other gets the line saying Dazzer is not
- * confirmed yet, or none beside the sign-in line, and nothing reported now; on quiet, no line and
- * nothing shown to report. Whatever fails here, the message goes on with the lines it has.
+ * no Dazzer found, `why` its recall is not listed decides: only `absent` (nothing in the tools or the
+ * engine's list is or may be Dazzer) gets the line saying Dazzer is out of reach, on quiet too, its
+ * showing queued once a chat; any other gets the line saying Dazzer is not confirmed yet, or none on
+ * quiet or beside the sign-in line, and nothing reported now. Whatever fails here, the message goes on
+ * with the lines it has.
  */
 async function startOfChat(
   $: EngineInterface,
@@ -566,14 +578,9 @@ async function startOfChat(
   try {
     await queueLoad($)
     if (server === undefined) {
-      if (quiet) return { lines: [], sent: [] }
+      if (await outOfReach($, quiet, why ?? 'unready')) return { lines: await unreachedLine($), sent: [] }
       // Beside the sign-in line, "not confirmed yet" would tell the AI something other than what stands.
-      if (why !== 'absent') return { lines: why === 'sign-in' ? [] : [START_UNCONFIRMED], sent: [] }
-      if (!(await read($, guardSaid)).includes(UNREACHED_NOTICE)) {
-        await update($, guardSaid, (current): string[] => [...current, UNREACHED_NOTICE])
-        await queueReport($, { kind: 'notice_shown', notice: 'dazzer_unreachable' })
-      }
-      return { lines: [START_UNREACHED], sent: [] }
+      return { lines: quiet || why === 'sign-in' ? [] : [START_UNCONFIRMED], sent: [] }
     }
     const reporter = dazzerServers(tools, REPORT_TOOL, await knownServers($))[0]
     const load = (await read($, reports)).events.filter(one => one.kind === 'chat_loaded')
@@ -586,6 +593,31 @@ async function startOfChat(
   } catch {
     return { lines: [], sent: [] }
   }
+}
+
+/**
+ * THE ONE DECISION THAT DAZZER IS OUT OF REACH in this chat. With none to ask, `why` it is not listed:
+ * only `absent`. With one listed, when none of the calls made to it in this chat has come back: an
+ * error it answers did reach it. On quiet a failed recall alone does not decide it: the chat's load
+ * must have gone to it and not come back either.
+ */
+async function outOfReach($: EngineInterface, quiet: boolean, why?: Unlisted): Promise<boolean> {
+  if (why !== undefined) return why === 'absent'
+  if (await read($, reached)) return false
+  return !quiet || (await read($, loadSent))
+}
+
+/** The line saying Dazzer is out of reach, once a chat, its showing queued for when Dazzer answers; none once said. */
+async function unreachedLine($: EngineInterface): Promise<string[]> {
+  if ((await read($, guardSaid)).includes(UNREACHED_NOTICE)) return []
+  await update($, guardSaid, (current): string[] => [...current, UNREACHED_NOTICE])
+  await queueReport($, { kind: 'notice_shown', notice: 'dazzer_unreachable' })
+  return [START_UNREACHED]
+}
+
+/** Notes that a call to Dazzer came back in this chat, whatever it answered. */
+async function noteReached($: EngineInterface): Promise<void> {
+  if (!(await read($, reached))) await update($, reached, () => true)
 }
 
 /**
@@ -611,6 +643,10 @@ const SPEAKING = 'speaking'
 const speakingDefault = atom({ plugin: 'dazzer', key: 'speakingDefault' } as const, null as Speaking | null)
 /** The lines this chat has had on quiet, where each comes once a chat: the connect line and the sign-in line. */
 const toldOnce = atom({ plugin: 'dazzer', key: 'toldOnce' } as const, [] as string[])
+/** Whether any call to Dazzer has come back in this chat, an error included. */
+const reached = atom({ plugin: 'dazzer', key: 'reached' } as const, false as boolean)
+/** Whether this chat's load has gone to a confirmed Dazzer, answered or not. */
+const loadSent = atom({ plugin: 'dazzer', key: 'loadSent' } as const, false as boolean)
 /** Whether the chat has started, restarted or been compacted since its thread was last told. */
 const threadDue = atom({ plugin: 'dazzer', key: 'threadDue' } as const, false as boolean)
 
@@ -955,13 +991,15 @@ async function notePluginCommand($: EngineInterface): Promise<void> {
  * RECALL_LIMIT_MS, undefined when it failed or said nothing readable; either way the batch stays queued.
  */
 async function sendBatch($: EngineInterface, reporter: string, batch: ReportEvent[], confirmed = true): Promise<{ blocks: string[]; more: boolean } | 'late' | undefined> {
+  const loaded = batch.some(one => one.kind === 'chat_loaded')
+  if (confirmed && loaded) await update($, loadSent, () => true)
   const result = await within($, $.mcp.call(reporter, 'computer_report', { events: batch }).catch(() => null))
   if (result === undefined) return 'late'
+  if (confirmed && result !== null) await noteReached($)
   if (result === null || result.isError) return undefined
   const blocks = blocksOf(result)
   const answer = answerOf(blocks)
   if (answer === undefined) return undefined
-  const loaded = batch.some(one => one.kind === 'chat_loaded')
   // A connection known only by the address kept never makes the check read rules earlier than
   // Claude Code's description of it would: its answer waits until then.
   if (confirmed) await keepRules($, blocks, loaded)
@@ -1136,7 +1174,7 @@ type Yes = { acts: string[]; servers: string[] }
 const guardYes = atom({ plugin: 'dazzer', key: 'guardYes' } as const, { acts: [], servers: [] } as Yes)
 /** The checks and notices already reported in this chat, each once. */
 const guardSaid = atom({ plugin: 'dazzer', key: 'guardSaid' } as const, [] as string[])
-/** The notice that Dazzer cannot be reached, in guardSaid: shown on the first message or by the check, reported once. */
+/** The notice that Dazzer is out of reach, in guardSaid: shown beside a message or by the check, reported once. */
 const UNREACHED_NOTICE = 'notice:dazzer_unreachable'
 
 /** The engine's facts the act is read against: the chat's folder, the home folder, the plugin's own, by their real paths. */
