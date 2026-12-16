@@ -318,8 +318,12 @@ if (RUN_DIRECTLY) {
       if (cases.length > 0) writeJunit(`mod-${gate.id}.xml`, gate.id, cases);
     }
 
+    // The exit code alone is a gate's verdict. A passing gate may still have something to tell, on
+    // output lines that start "note ": those are shown under its ok line, the rest is not, and a note
+    // never changes the verdict.
     if (run.status === 0) {
       process.stdout.write(`ok   ${gate.id.padEnd(20)} ${gate.name}\n`);
+      for (const line of (run.stdout ?? "").split("\n")) if (line.startsWith("note ")) process.stdout.write(`     ${line}\n`);
       continue;
     }
     failed.push(gate.id);
