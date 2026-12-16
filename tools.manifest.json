@@ -441,9 +441,12 @@
         "proven": "watched on a clean Codex, for the retired plugin's connection"
       },
       "copilot": {
-        "when": "unknown",
-        "where": "terminal",
-        "note": "Copilot's page says a server added this way is available at once, with no restart. When its sign-in appears for Dazzer has not been watched; for the retired plugin's connection it appeared the next time Copilot started (10 Aug 2026).",
+        "when": "own-step",
+        "kind": "run",
+        "where": "copilot",
+        "command": "/mcp auth dazzer",
+        "note": "Typed in Copilot. Opens Dazzer's sign-in in your browser, and Dazzer reconnects by itself afterwards. Copilot's page says a server added this way is available at once, with no restart.",
+        "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference (read 14 Dec 2026: /mcp auth <server-name> opens a browser sign-in, and the server reconnects afterwards)",
         "proven": null
       },
       "devin": {
@@ -458,13 +461,13 @@
       "antigravity": {
         "when": "unknown",
         "where": "antigravity",
-        "note": "Antigravity's page says remote servers sign in through automatic OAuth flows; when the sign-in appears for Dazzer has not been watched. If asking it what your Brain knows comes back with anything other than real records, it is not signed in.",
+        "note": "Antigravity does not sign in on its own. In the terminal: /mcp, choose dazzer marked [Auth Needed], Authenticate, and paste the code. In the app: Customizations > Installed > MCP Servers > Authenticate, paste the code, Submit (antigravity.google/docs/mcp, read 14 Dec 2026). If asking it what your Brain knows comes back with anything other than real records, it is not signed in.",
         "proven": null
       },
       "cursor": {
         "when": "unknown",
         "where": "cursor",
-        "note": "Grok Build's page says it supports OAuth for servers that need it; when the sign-in appears for Dazzer has not been watched.",
+        "note": "Grok Build's page names no sign-in command for a server added by hand; it signs in with its own OAuth flow (docs.grok.com/build/agents-window/mcp, read 14 Dec 2026). When the sign-in appears for Dazzer has not been watched.",
         "proven": null
       }
     }
