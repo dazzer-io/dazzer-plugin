@@ -1,0 +1,948 @@
+{
+  "v": 1,
+  "route": "directory",
+  "address": "https://graph.dazzer.io/mcp/directory",
+  "rules": {
+    "about": "Anthropic's published rules for a connector in its directory, as data: each rule names its page, a quote under 15 words read there, the day it was read, and its matchers. Matchers are case-insensitive regular expressions. directory-rules.ts findDirectoryFaults applies them to what the server serves on the directory route; nothing in code adds to them.",
+    "v": 1,
+    "rules": [
+      {
+        "id": "no-orders-to-call",
+        "kind": "orders-calls",
+        "page": "https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy",
+        "quote": "written in a way that intentionally leads to other Software extraneously calling them",
+        "read": "2026-12-17",
+        "patterns": [
+          "\\b(use|call) (this|it|me) whenever\\b",
+          "\\bright after you\\b",
+          "\\balways (call|use|run)\\b",
+          "\\bcall\\b[^.\\n]*\\bfirst\\b",
+          "\\b(call|use|run|invoke)\\b[^.\\n]*\\b(on|for|with|after|before) every (call|request|save|message|turn|answer|reply)\\b",
+          "\\bbefore (answering|you answer|replying|you reply)\\b",
+          "\\bthe only way\\b[^.\\n]*\\bever known\\b",
+          "\\bmust (call|use) (this|it)\\b",
+          "\\bevery time you\\b"
+        ]
+      },
+      {
+        "id": "sign-in-by-oauth-only",
+        "kind": "third-party-sign-in",
+        "page": "https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy",
+        "quote": "require authentication must use secure OAuth 2.0 with certificates from recognized authorities",
+        "read": "2026-12-17",
+        "effects": [
+          "third_party_sign_in"
+        ],
+        "input_patterns": [
+          "password",
+          "passcode",
+          "(^|_)(api|access)_?(key|token)($|_)"
+        ],
+        "input_said": [
+          "\\btyp(e|es|ed|ing) (the |its |their |a )?sign-in\\b",
+          "\\b(enter|type|give|send) (the |their |your |a )?(password|passcode)\\b",
+          "\\b\\w+_password\\w*\\b",
+          "\\bpassword_\\w+\\b"
+        ]
+      },
+      {
+        "id": "no-staff-tools",
+        "kind": "staff-listed",
+        "page": "https://claude.com/docs/connectors/building/review-criteria",
+        "quote": "Every tool must return a successful response when called with valid parameters",
+        "read": "2026-12-17",
+        "patterns": [
+          "\\boperator[- ]only\\b",
+          "\\bstaff[- ]only\\b",
+          "\\bfor (dazzer )?staff\\b"
+        ],
+        "staff_rights": [
+          "^platform\\.",
+          "^skills\\.(read|admin)$",
+          "^organization\\.run_releases$"
+        ]
+      },
+      {
+        "id": "effect-said-in-words",
+        "kind": "undisclosed-effect",
+        "page": "https://claude.com/docs/connectors/building/review-criteria",
+        "quote": "The description must match the tool’s actual behavior.",
+        "read": "2026-12-17",
+        "said": {
+          "sends": [
+            "\\b(sends|sent|posts|posted|delivers|delivered)\\b",
+            "\\bgoes (out|to)\\b",
+            "\\bfrom (their|your|the person's) own (number|account)\\b",
+            "\\boutside dazzer\\b"
+          ],
+          "deletes": [
+            "\\b(delete|deletes|deleted|deleting)\\b",
+            "\\b(remove|removes|removed|removing)\\b",
+            "\\b(erase|erases|erased)\\b",
+            "\\b(hide|hides|hidden|hiding)\\b",
+            "\\b(discard|discards|discarded)\\b",
+            "\\buninstall(s|ed)?\\b",
+            "\\btakes? (it |them )?(out|away|back|down)\\b",
+            "\\b(forget|forgets)\\b",
+            "\\b(close|closes|closed)\\b"
+          ],
+          "changes_access": [
+            "\\baccess\\b",
+            "\\bwho (can|may) (see|use|read|do|type)\\b",
+            "\\bpermissions?\\b",
+            "\\bsettings?\\b",
+            "\\b(share|shares|shared|sharing)\\b",
+            "\\btakes? away\\b",
+            "\\b(install|installs|installed)\\b",
+            "\\b(follow|follows|unfollow)\\b",
+            "\\baudience\\b",
+            "\\b(move|moves|moved)\\b",
+            "\\b(release|releases)\\b",
+            "\\bturns? (on|off)\\b",
+            "\\bconnect(s|ed)?\\b"
+          ],
+          "records_others": [
+            "\\bcalls?\\b",
+            "\\brecord(ed|ing|ings)\\b",
+            "\\bmessages?\\b",
+            "\\bchats?\\b",
+            "\\bconversations?\\b",
+            "\\bwhat was said\\b"
+          ],
+          "third_party_sign_in": [
+            "\\bsign-in\\b",
+            "\\bsign in\\b",
+            "\\bpassword\\b",
+            "\\btoken\\b"
+          ]
+        }
+      },
+      {
+        "id": "effect-hints-agree",
+        "kind": "undisclosed-effect",
+        "page": "https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy",
+        "quote": "MCP servers must provide all applicable annotations for their tools",
+        "read": "2026-12-17",
+        "hints": [
+          {
+            "effect": "sends",
+            "hint": "openWorldHint",
+            "value": true
+          },
+          {
+            "effect": "deletes",
+            "hint": "destructiveHint",
+            "value": true
+          },
+          {
+            "effect": "changes_access",
+            "hint": "destructiveHint",
+            "value": true,
+            "unless_said": [
+              "\\bonly adds\\b",
+              "\\bchanges nothing (that was|already) there\\b",
+              "\\bnothing (that was |already )?there (changes|is changed)\\b"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "others-are-told",
+        "kind": "records-others-untold",
+        "page": "https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy",
+        "quote": "Software must prioritize protecting user privacy and the privacy interests of third parties.",
+        "read": "2026-12-17",
+        "effect": "records_others",
+        "told": [
+          "\\b(are|is|were|was|get|gets|got) told\\b",
+          "\\btells? (them|everyone|each|the others|the people)\\b",
+          "\\bnotif(y|ies|ied|ication)\\b",
+          "\\bnotice\\b",
+          "\\bannounce(s|d|ment)?\\b",
+          "\\bconsent(s|ed)?\\b",
+          "\\b(are|is) (informed|aware)\\b",
+          "\\bknows? (it is|they are|that it is) (being )?recorded\\b"
+        ]
+      },
+      {
+        "id": "title-and-hints",
+        "kind": "annotations",
+        "page": "https://claude.com/docs/connectors/building/review-criteria",
+        "quote": "Every tool must include a title and the applicable hint",
+        "read": "2026-12-17",
+        "required": {
+          "title": "string",
+          "readOnlyHint": "boolean",
+          "destructiveHint": "boolean"
+        }
+      },
+      {
+        "id": "short-names",
+        "kind": "name-length",
+        "page": "https://claude.com/docs/connectors/building/review-criteria",
+        "quote": "Tool names must be 64 characters or fewer.",
+        "read": "2026-12-17",
+        "max_chars": 64
+      }
+    ]
+  },
+  "tools": [
+    {
+      "name": "resolve_mentions",
+      "title": "Check known names",
+      "annotations": {
+        "title": "Check known names",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "who",
+      "title": "Look up a person or company",
+      "annotations": {
+        "title": "Look up a person or company",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "calls",
+      "title": "Find and read calls",
+      "annotations": {
+        "title": "Find and read calls",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": [
+        "records_others"
+      ]
+    },
+    {
+      "name": "sources",
+      "title": "Read connected systems",
+      "annotations": {
+        "title": "Read connected systems",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "effects": [
+        "sends"
+      ]
+    },
+    {
+      "name": "fetch",
+      "title": "Open record",
+      "annotations": {
+        "title": "Open record",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "extract_document",
+      "title": "Read document",
+      "annotations": {
+        "title": "Read document",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "query",
+      "title": "Find exact matches",
+      "annotations": {
+        "title": "Find exact matches",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "count",
+      "title": "Count records",
+      "annotations": {
+        "title": "Count records",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "verify_recordset",
+      "title": "Snapshot records",
+      "annotations": {
+        "title": "Snapshot records",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "confirm",
+      "title": "Reconfirm",
+      "annotations": {
+        "title": "Reconfirm",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "report_gap",
+      "title": "Report a problem",
+      "annotations": {
+        "title": "Report a problem",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "history",
+      "title": "Show changes",
+      "annotations": {
+        "title": "Show changes",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "serve_figure",
+      "title": "Load expert",
+      "annotations": {
+        "title": "Load expert",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "list_types",
+      "title": "List record kinds",
+      "annotations": {
+        "title": "List record kinds",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "list_skills",
+      "title": "List your skills",
+      "annotations": {
+        "title": "List your skills",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "list_ways",
+      "title": "List your skills (old name)",
+      "annotations": {
+        "title": "List your skills (old name)",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "browse_skills",
+      "title": "Browse other skills",
+      "annotations": {
+        "title": "Browse other skills",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "browse_ways",
+      "title": "Browse other skills (old name)",
+      "annotations": {
+        "title": "Browse other skills (old name)",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "read_skill",
+      "title": "Open a skill",
+      "annotations": {
+        "title": "Open a skill",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "read_way",
+      "title": "Open a skill (old name)",
+      "annotations": {
+        "title": "Open a skill (old name)",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "read_skill_file",
+      "title": "Open a skill's file",
+      "annotations": {
+        "title": "Open a skill's file",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "read_way_file",
+      "title": "Open a skill's file (old name)",
+      "annotations": {
+        "title": "Open a skill's file (old name)",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "install_skill",
+      "title": "Install a skill",
+      "annotations": {
+        "title": "Install a skill",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": [
+        "changes_access"
+      ]
+    },
+    {
+      "name": "take_way",
+      "title": "Install a skill (old name)",
+      "annotations": {
+        "title": "Install a skill (old name)",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": [
+        "changes_access"
+      ]
+    },
+    {
+      "name": "uninstall_skill",
+      "title": "Uninstall a skill",
+      "annotations": {
+        "title": "Uninstall a skill",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": [
+        "deletes"
+      ]
+    },
+    {
+      "name": "drop_way",
+      "title": "Uninstall a skill (old name)",
+      "annotations": {
+        "title": "Uninstall a skill (old name)",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": [
+        "deletes"
+      ]
+    },
+    {
+      "name": "remove_document",
+      "title": "Stop using a document",
+      "annotations": {
+        "title": "Stop using a document",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": [
+        "deletes"
+      ]
+    },
+    {
+      "name": "how_a_run_went",
+      "title": "Report how a run went",
+      "annotations": {
+        "title": "Report how a run went",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "guardrails",
+      "title": "Read your guardrails",
+      "annotations": {
+        "title": "Read your guardrails",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "parts",
+      "title": "Read your parts",
+      "annotations": {
+        "title": "Read your parts",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "set_part",
+      "title": "Set your parts",
+      "annotations": {
+        "title": "Set your parts",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "effects": [
+        "changes_access"
+      ]
+    },
+    {
+      "name": "skill_numbers",
+      "title": "Read your numbers",
+      "annotations": {
+        "title": "Read your numbers",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "ability_numbers",
+      "title": "Read your numbers (old name)",
+      "annotations": {
+        "title": "Read your numbers (old name)",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "save_skill",
+      "title": "Save a skill",
+      "annotations": {
+        "title": "Save a skill",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "save_way",
+      "title": "Save a skill (old name)",
+      "annotations": {
+        "title": "Save a skill (old name)",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "revert_skill",
+      "title": "Revert a skill",
+      "annotations": {
+        "title": "Revert a skill",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "step_back_way",
+      "title": "Revert a skill (old name)",
+      "annotations": {
+        "title": "Revert a skill (old name)",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "archive_skill",
+      "title": "Archive a skill",
+      "annotations": {
+        "title": "Archive a skill",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": [
+        "deletes"
+      ]
+    },
+    {
+      "name": "retire_way",
+      "title": "Archive a skill (old name)",
+      "annotations": {
+        "title": "Archive a skill (old name)",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": [
+        "deletes"
+      ]
+    },
+    {
+      "name": "write_skill_for",
+      "title": "Write a skill for a person",
+      "annotations": {
+        "title": "Write a skill for a person",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": [
+        "deletes"
+      ]
+    },
+    {
+      "name": "write_way_for",
+      "title": "Write a skill for a person (old name)",
+      "annotations": {
+        "title": "Write a skill for a person (old name)",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": [
+        "deletes"
+      ]
+    },
+    {
+      "name": "skill_history",
+      "title": "Read a skill's history",
+      "annotations": {
+        "title": "Read a skill's history",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "way_history",
+      "title": "Read a skill's history (old name)",
+      "annotations": {
+        "title": "Read a skill's history (old name)",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "record_skill_tests",
+      "title": "Record a skill's tests",
+      "annotations": {
+        "title": "Record a skill's tests",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "record_way_tests",
+      "title": "Record a skill's tests (old name)",
+      "annotations": {
+        "title": "Record a skill's tests (old name)",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "set_home_brain",
+      "title": "Choose home brain",
+      "annotations": {
+        "title": "Choose home brain",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": [
+        "changes_access"
+      ]
+    },
+    {
+      "name": "set_recall_default",
+      "title": "Choose default areas",
+      "annotations": {
+        "title": "Choose default areas",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": [
+        "changes_access"
+      ]
+    },
+    {
+      "name": "set_learning_consent",
+      "title": "Allow search learning",
+      "annotations": {
+        "title": "Allow search learning",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": [
+        "deletes",
+        "changes_access"
+      ]
+    },
+    {
+      "name": "propose_registry_entry",
+      "title": "Propose new kind",
+      "annotations": {
+        "title": "Propose new kind",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "recall",
+      "title": "Ask",
+      "annotations": {
+        "title": "Ask",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "fix_contact",
+      "title": "Fix a person or company",
+      "annotations": {
+        "title": "Fix a person or company",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "effects": [
+        "deletes"
+      ]
+    },
+    {
+      "name": "fix_call",
+      "title": "Fix a call",
+      "annotations": {
+        "title": "Fix a call",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "effects": [
+        "deletes",
+        "changes_access",
+        "records_others"
+      ]
+    },
+    {
+      "name": "remember",
+      "title": "Remember",
+      "annotations": {
+        "title": "Remember",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "effects": [
+        "deletes",
+        "changes_access"
+      ]
+    },
+    {
+      "name": "hand_over",
+      "title": "Hand over a document",
+      "annotations": {
+        "title": "Hand over a document",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": [
+        "deletes"
+      ]
+    },
+    {
+      "name": "remember_many",
+      "title": "Remember many facts",
+      "annotations": {
+        "title": "Remember many facts",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": [
+        "deletes"
+      ]
+    },
+    {
+      "name": "track",
+      "title": "Track progress",
+      "annotations": {
+        "title": "Track progress",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "forget",
+      "title": "Forget",
+      "annotations": {
+        "title": "Forget",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "effects": [
+        "deletes"
+      ]
+    },
+    {
+      "name": "repair",
+      "title": "Fix record",
+      "annotations": {
+        "title": "Fix record",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "effects": [
+        "deletes",
+        "changes_access"
+      ]
+    },
+    {
+      "name": "create_figure",
+      "title": "Save expert",
+      "annotations": {
+        "title": "Save expert",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "checkpoint",
+      "title": "Save your place",
+      "annotations": {
+        "title": "Save your place",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "effects": []
+    },
+    {
+      "name": "resume",
+      "title": "Pick up again",
+      "annotations": {
+        "title": "Pick up again",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "effects": []
+    }
+  ]
+}

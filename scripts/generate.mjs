@@ -18,6 +18,9 @@
  * source/directory.json's openai, kept apart, it writes docs/submission/openai.md, the page OpenAI's
  * plugin directory filing is made from, and refuses other than five positive and three negative test
  * cases, a demo link with neither a link nor the owner's question, or a listing field over the form's length.
+ * From source/directory-facts.json, Dazzer's export of what it serves Anthropic's directory, it writes
+ * store/claude's server address and the section of both READMEs naming each tool that can change
+ * something, and refuses a filed server URL or tool list that differs from it.
  *
  * Either way it also fails on a file under plugins/ that nobody writes, and on generated files that
  * break what a host needs: the reminders tools.manifest.json promises each tool, the keys each host
@@ -293,6 +296,10 @@ const PLANTS = [
   ["six categories", "source/directory.json", directoryField("categories", (field) => { delete field.owner; field.value = ["a", "b", "c", "d", "e", "f"]; field.source = "invented"; }), "categories must be a list of 1 to 5"],
   ["a tool missing from the directory's list", "source/directory.json", jsonDoc((doc) => doc.tools.customer.pop()), "the tool list differs from the tools the server's own wording file names"],
   ["a tool the server does not name", "source/directory.json", jsonDoc((doc) => doc.tools.customer.push({ name: "quillpad", title: "Write quillpad" })), "not on the server: quillpad (Write quillpad)"],
+  ["a tool the directory address does not serve", "source/directory.json", jsonDoc((doc) => doc.tools.customer.push({ name: "quillpad", title: "Write quillpad" })), "not served there: quillpad (Write quillpad)"],
+  ["a connector filed at another address than the directory's", "source/directory.json", directoryField("serverUrl", (field) => (field.value = "https://graph.dazzer.io/mcp")), "serverUrl is https://graph.dazzer.io/mcp, and source/directory-facts.json serves the directory at"],
+  ["a draft over its answer's length", "source/directory.json", jsonDoc((doc) => (Array.isArray(doc.drafts) && doc.drafts[0] ? void (doc.drafts[0].text = "D".repeat(2001)) : false)), "a draft needs the id of an answer that is the owner's to give"],
+  ["a tool effect the README has no words for", "source/words.json", jsonDoc((doc) => (doc.toolEffects?.effects?.sends ? void delete doc.toolEffects.effects.sends : false)), "has no words for it"],
   ["the submission page edited by hand", "docs/submission/anthropic.md", (text) => (text ? `${text}One more line.\n` : null), "docs/submission/anthropic.md differs from what the generator writes"],
   ["the OpenAI filing: a sixth positive test case", "source/directory.json", openaiReview((fields) => void fields.push({ case: "positive", owner: "Which scenario?" })), "the OpenAI filing: 6 positive test cases, and the form takes exactly 5"],
   ["the OpenAI filing: two negative test cases", "source/directory.json", openaiReview((fields) => { const at = fields.findIndex((field) => field.case === "negative"); if (at < 0) return false; fields.splice(at, 1); }), "the OpenAI filing: 2 negative test cases, and the form takes exactly 3"],
@@ -352,7 +359,8 @@ const PLANTS = [
   ["Anthropic's store copy naming hooks in its manifest", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, jsonDoc((doc) => void (doc.hooks = "./hooks/hooks.json")), "names hooks", STORE_COPY],
   ["Anthropic's layout left in the open store copy", `${STORE_OPEN}/.mcp.json`, '{ "mcpServers": {} }\n', "Anthropic's layout belongs in store/claude", STORE_COPY],
   ["a second server in the open store copy", `${STORE_OPEN}/mcp.json`, jsonDoc((doc) => (doc.mcpServers ? void (doc.mcpServers.quillpad = { type: "streamable-http", url: "https://quillpad.example/mcp" }) : false)), "declares 2 servers", STORE_COPY],
-  ["a server other than Dazzer's in Anthropic's store copy", `${STORE_CLAUDE}/.mcp.json`, swap('"url": "https://graph.dazzer.io/mcp"', '"url": "https://graph.dazzer.example/mcp"'), "declares https://graph.dazzer.example/mcp", STORE_COPY],
+  ["a server other than Dazzer's in Anthropic's store copy", `${STORE_CLAUDE}/.mcp.json`, swap('"url": "https://graph.dazzer.io/mcp/directory"', '"url": "https://graph.dazzer.example/mcp"'), "declares https://graph.dazzer.example/mcp", STORE_COPY],
+  ["Anthropic's store copy at the open copy's address", `${STORE_CLAUDE}/.mcp.json`, swap('"url": "https://graph.dazzer.io/mcp/directory"', '"url": "https://graph.dazzer.io/mcp"'), "declares https://graph.dazzer.io/mcp", STORE_COPY],
   ["Anthropic's store copy's server sending no install route", `${STORE_CLAUDE}/.mcp.json`, jsonDoc((doc) => (doc.mcpServers?.dazzer?.headers ? void delete doc.mcpServers.dazzer.headers["X-Dazzer-Distribution"] : false)), "sends no install route"],
   ["Anthropic's store copy's server sending another version", `${STORE_CLAUDE}/.mcp.json`, jsonDoc((doc) => (doc.mcpServers?.dazzer?.headers ? void (doc.mcpServers.dazzer.headers["X-Dazzer-Plugin-Version"] = "9.9.9") : false)), "not the plugin's"],
   ["Anthropic's store copy giving its server the open layout's type", `${STORE_CLAUDE}/.mcp.json`, swap('"type": "http"', '"type": "streamable-http"'), "gives its server type", STORE_COPY],
@@ -360,7 +368,7 @@ const PLANTS = [
   ["an Anthropic store copy file missing", `${STORE_CLAUDE}/.mcp.json`, GONE, "is missing, so the store that reads this layout cannot take the copy", STORE_COPY],
   ["the two store copies on different versions", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, jsonDoc((doc) => void (doc.version = "9.9.9")), "disagree on version", STORE_COPY],
   ["the two store copies on different names", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, jsonDoc((doc) => void (doc.name = "quillpad")), "disagree on name", STORE_COPY],
-  ["the two store copies on different servers", `${STORE_OPEN}/mcp.json`, swap('"url": "https://graph.dazzer.io/mcp"', '"url": "https://graph.dazzer.example/mcp"'), "the two copies disagree on the server", STORE_COPY],
+  ["the two store copies on different servers", `${STORE_OPEN}/mcp.json`, swap('"dazzer": {', '"quillpad": {'), "the two copies disagree on the server", STORE_COPY],
   ["Anthropic's store copy with no LICENSE", `${STORE_CLAUDE}/LICENSE`, GONE, "list no plugin without a licence", STORE_COPY],
   ["the open store copy with no LICENSE", `${STORE_OPEN}/LICENSE`, GONE, "list no plugin without a licence", STORE_COPY],
   ["Anthropic's store README under the word floor", `${STORE_CLAUDE}/README.md`, "# Dazzer\n\nA memory for your AI.\n", "a store listing needs a README of at least 40", STORE_COPY],
@@ -696,6 +704,31 @@ if (typeof manifest.store?.route !== "string" || !/^[a-z]+$/.test(manifest.store
 if (!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(manifest.version)) {
   refusals.push(`source/manifest.json: version ${JSON.stringify(manifest.version)} must be three whole numbers, like 1.2.3`);
 }
+// What Dazzer serves Anthropic's directory: source/directory-facts.json, written by Dazzer's own
+// export, pinned in source/directory.json's facts and held to Anthropic's rules by
+// scripts/checks/check-directory-rules.mjs. Anthropic's copy connects at its address, and the plugin's
+// README and Anthropic's copy's name, from it, each tool that can change something and what it can do.
+const FACTS = "source/directory-facts.json";
+let facts;
+try {
+  facts = readJson(FACTS);
+  if (typeof facts?.address !== "string" || !Array.isArray(facts.tools)) throw new Error("it names no address or no tools");
+} catch (error) {
+  refusals.push(`${FACTS} cannot be read: ${error.message}`);
+  facts = { tools: [] };
+}
+const EFFECT_WORDS = words.toolEffects?.effects ?? {};
+const effectLines = [];
+for (const tool of facts.tools) {
+  const effects = Array.isArray(tool?.effects) ? tool.effects : [];
+  for (const effect of effects) if (typeof EFFECT_WORDS[effect] !== "string") refusals.push(`${FACTS} gives ${tool?.name} the effect ${effect}, and source/words.json's toolEffects.effects has no words for it`);
+  if (effects.length > 0) effectLines.push(`- **${tool.title}**, \`${tool.name}\`: ${effects.map((effect) => EFFECT_WORDS[effect]).join("; ")}.`);
+}
+const recordsOthers = facts.tools.filter((tool) => tool?.effects?.includes("records_others")).map((tool) => `\`${tool.name}\``);
+const toolEffects = (words.toolEffects?.lines ?? [])
+  .join("\n")
+  .replace("${tools}", () => effectLines.join("\n"))
+  .replace("${recordsOthers}", () => new Intl.ListFormat("en-GB", { type: "conjunction" }).format(recordsOthers));
 if (refusals.length > 0) {
   for (const line of refusals) process.stderr.write(`${line}\n`);
   process.exit(1);
@@ -1015,6 +1048,7 @@ for (const plugin of manifest.plugins) {
       .replace("${skills}", () => skillList)
       .replace("${sends}", () => sendList)
       .replace("${hooks}", () => hookList)
+      .replace("${toolEffects}", () => toolEffects)
       .replace("${startupHold}", () => String(HOLD.seconds));
     files.set(`${dir}/README.md`, `${readme}\n`);
     // The rulebook's skills, byte for byte as Dazzer's export wrote them; digest.json stamps them and
@@ -1104,15 +1138,18 @@ emit(
   json({ ...base(storePlugin), description: STORE.description, icon: "./.claude-plugin/icon.png", privacyPolicyUrl: STORE.openai.privacyPolicyURL }, { inline: MANIFESTS.claude.inline }),
   storeShape([...BASE_KEYS, "icon", "privacyPolicyUrl"], STORE_CLAUDE),
 );
-emit(`${STORE_CLAUDE}/.mcp.json`, json({ mcpServers: { [manifest.connection.name]: { type: "http", url: manifest.connection.url, headers: STORE_HEADERS } } }), storeShape(["mcpServers"], STORE_CLAUDE));
+// Anthropic's copy connects at the address Dazzer serves its directory on, the same server and sign-in.
+emit(`${STORE_CLAUDE}/.mcp.json`, json({ mcpServers: { [manifest.connection.name]: { type: "http", url: facts.address, headers: STORE_HEADERS } } }), storeShape(["mcpServers"], STORE_CLAUDE));
 // With the main icon gone, the logo-file check below says so plainly instead of a read crashing here.
 if (existsSync(join(ROOT, CLAUDE_ICON_FILE))) {
   files.set(`${STORE_OPEN}/assets/logo.png`, readFileSync(join(ROOT, CLAUDE_ICON_FILE)));
   files.set(STORE_ICON_FILE, readFileSync(join(ROOT, CLAUDE_ICON_FILE)));
 }
-const storeReadme = `${words.storeReadme
+// Each copy's README names the address it connects at; only Anthropic's carries the directory's tools.
+const storeReadme = (server, effects) => `${words.storeReadme
   .join("\n")
-  .replace("${server}", () => manifest.connection.url)
+  .replace("${server}", () => server)
+  .replace("${toolEffects}\n\n", () => (effects ? `${effects}\n\n` : ""))
   .replace("${skills}", () => rulebook.skills.map((skill) => `  - \`${skill.name}\`: ${words.skillGlosses[skill.name]}`).join("\n"))
   .replace("${privacy}", () => STORE.openai.privacyPolicyURL)
   .replace("${support}", () => STORE.openai.supportURL)
@@ -1122,7 +1159,7 @@ const storeReadme = `${words.storeReadme
 const LICENSE_TEXT = existsSync(join(ROOT, "LICENSE")) ? readFileSync(join(ROOT, "LICENSE"), "utf8") : undefined;
 for (const folder of [STORE_OPEN, STORE_CLAUDE]) {
   if (LICENSE_TEXT !== undefined) files.set(`${folder}/LICENSE`, LICENSE_TEXT);
-  files.set(`${folder}/README.md`, storeReadme);
+  files.set(`${folder}/README.md`, folder === STORE_CLAUDE ? storeReadme(facts.address, toolEffects) : storeReadme(manifest.connection.url, ""));
   for (const skill of rulebook.skills) {
     files.set(`${folder}/skills/${skill.name}/SKILL.md`, readFileSync(join(ROOT, "source", "rulebook", skill.name, "SKILL.md"), "utf8"));
   }
@@ -1724,6 +1761,26 @@ if (typeof wording.customerToolsEndAt !== "string") {
     } else wordingNote = `; ${named.length} customer tools match the server's wording file`;
   }
 }
+// The connector filed is what Dazzer serves on the directory route: its address, and its tools in the
+// order the export lists them, each with its title.
+const serverUrl = fieldsOf(directory).find((field) => field.id === "serverUrl")?.value;
+if (serverUrl !== facts.address) problems.push(`${DIRECTORY}: serverUrl is ${serverUrl}, and ${FACTS} serves the directory at ${facts.address}`);
+const pairs = (list) => list.map((tool) => `${tool?.name} (${tool?.title})`);
+const [served, filedTools] = [pairs(facts.tools), pairs(listedTools)];
+if (JSON.stringify(served) !== JSON.stringify(filedTools)) {
+  problems.push(
+    `${DIRECTORY}: the tool list differs from the tools ${FACTS} says the directory address serves; ` +
+      `missing: ${served.filter((t) => !filedTools.includes(t)).join(", ") || "none"}; not served there: ${filedTools.filter((t) => !served.includes(t)).join(", ") || "none"}`,
+  );
+}
+// A draft is offered for an answer that is the owner's to give, never filled in for them, and within its limit.
+const owedFields = new Map(fieldsOf(directory).filter((field) => "owner" in field).map((field) => [field.id, field]));
+for (const draft of directory.drafts ?? []) {
+  const limit = LISTING_LIMITS[draft?.id];
+  if (!owedFields.has(draft?.id) || !filled(draft?.text) || !filled(draft?.source) || (limit !== undefined && draft.text.length > limit)) {
+    problems.push(`${DIRECTORY}: a draft needs the id of an answer that is the owner's to give, its text within that answer's limit and where it came from: ${draft?.id}`);
+  }
+}
 
 /** The page the owner submits from: one section per portal step, what they still give listed first. */
 const submissionPage = (doc) => {
@@ -1744,6 +1801,10 @@ const submissionPage = (doc) => {
     "",
     ...owed.map((field) => `- **${field.label}**: ${field.owner}`),
   ];
+  if ((doc.drafts ?? []).length > 0) {
+    lines.push("", "## Drafts you may use", "");
+    for (const draft of doc.drafts) lines.push(`- **${owedFields.get(draft.id)?.label ?? draft.id}** (${draft.text.length.toLocaleString("en-GB")} characters): ${draft.text}  \n  _From: ${draft.source}_`);
+  }
   if ((doc.beforeYouSubmit ?? []).length > 0) {
     lines.push("", "## Before you submit", "");
     for (const note of doc.beforeYouSubmit) lines.push(`- ${note.finding}  \n  > ${note.says}  \n  _From: ${note.source}_`);
@@ -1754,7 +1815,7 @@ const submissionPage = (doc) => {
       lines.push("", `### ${n + 1}.${i + 1} ${step.step}`, "", `> ${step.says}`, "");
       for (const field of step.fields ?? []) lines.push(answer(field));
       if (step.tools) {
-        lines.push(`These are the ${listedTools.length} tools a customer's AI sees, read from the server's own wording file. Each needs a title and a read-only or destructive mark on the server, or the portal flags it.`, "");
+        lines.push(`These are the ${listedTools.length} tools Dazzer serves at the address above, as ${FACTS} names them. Each needs a title and a read-only or destructive mark on the server, or the portal flags it.`, "");
         lines.push("| Tool | Title |", "| --- | --- |", ...listedTools.map((tool) => `| \`${tool.name}\` | ${tool.title} |`));
       }
       if ((step.fields ?? []).length === 0 && !step.tools) lines.push("Nothing to type: check what the earlier steps hold, then submit.");

@@ -130,6 +130,8 @@ const GATES = [
   // Structure only: on 14 Dec 2026 it passed a copy whose description gave the web address
   // Anthropic's directory refused, so the words are store-copy's, from store.readers.
   { id: "store-validate", name: "Claude Code's plugin validate passes Anthropic's store copy", validate: true },
+  // What Dazzer serves Anthropic's directory, held to Anthropic's rules as Dazzer exported them.
+  { id: "directory-rules", name: "Anthropic's store copy matches what Dazzer serves its directory, by its rules", ...CHECK("check-directory-rules") },
   { id: "archives", name: "the store zips carry what their stores take, byte-equal each pack", ...CHECK("check-archives") },
 
   // What installs on a person's machine.
@@ -159,9 +161,9 @@ const RUNS_ON = { "dazzer-plate": "dazzer" };
 const pluginOf = (entry) => RUNS_ON[entry] ?? entry;
 
 /** The suites that must be there: found tests that vanish would otherwise just stop running. */
-const REQUIRED = ["capture-sweep", "own-place", "dazzer-plate", "core-in-plugin"];
+const REQUIRED = ["capture-sweep", "own-place", "dazzer-plate", "core-in-plugin", "directory-rules-plants"];
 /** The required suites that are folders, which a shell-suites run leaves out. */
-const FOLDER_SUITES = ["dazzer-plate", "core-in-plugin"];
+const FOLDER_SUITES = ["dazzer-plate", "core-in-plugin", "directory-rules-plants"];
 
 /** The cases the sweep suite keeps, each the kind that once hid a defect. */
 const SWEEP_CASES = {

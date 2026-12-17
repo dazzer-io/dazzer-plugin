@@ -21,7 +21,7 @@ There are two submissions, the connector first, then the plugin. Each section be
 - **Sponsored content**: Does the connector carry sponsored content?
 - **Ran every tool yourself**: Have you run every tool in the Tools step, as a custom connector in Claude or through MCP Inspector? The portal asks you to confirm it.
 - **Seven acknowledgments**: Do you accept all seven acknowledgments as the portal words them? Only you can tick them.
-- **Reads or stores personal data**: Does the plugin read or store personal data? (It carries Dazzer's rulebook skills and adds Dazzer's server by its address, https://graph.dazzer.io/mcp; it runs nothing before each message.)
+- **Reads or stores personal data**: Does the plugin read or store personal data? (It carries Dazzer's rulebook skills and adds Dazzer's server by its address, https://graph.dazzer.io/mcp/directory; it runs nothing before each message.)
 - **Sends data to services other than its connectors**: Does the plugin send data anywhere other than Dazzer's connector?
 - **How long it keeps data**: How long is data kept?
 - **Intended for people under 18**: Is Dazzer intended for people under 18?
@@ -30,9 +30,14 @@ There are two submissions, the connector first, then the plugin. Each section be
 - **How new versions reach the directory**: GitHub push webhook (needs admin access to the repository) or scheduled check only?
 - **Auto-publish passing versions**: Should passing versions publish themselves, or wait for you to select Publish?
 
+## Drafts you may use
+
+- **Description** (880 characters): Dazzer is a shared memory for you and your team's AI. It keeps what your team decides and learns in your Dazzer Brain, each record with one current answer and where it came from, so Claude can find what was settled, read the calls Dazzer recorded, save new decisions and facts, correct or forget what no longer holds, and track work. You sign in with your Dazzer account. Some tools change things: forgetting or correcting a record hides or replaces it, and settings tools change who can see a record or which areas Claude reads by default. One tool reads systems you connected to Dazzer, outside Dazzer itself. Calls recorded by Dazzer's meeting bot or Mac recorder carry a notice posted in the meeting chat before recording; Dazzer's iPhone recorder tells the other people nothing. WhatsApp tools are not offered in this version. You need a Dazzer account; access is by request.  
+  _From: drafted for the directory resubmission of 17 Dec 2026 from source/directory-facts.json and how Dazzer's recorders tell people; yours to keep, change or drop_
+
 ## Before you submit
 
-- The plugin filed here, store/claude, declares one server in its .mcp.json: Dazzer's, at https://graph.dazzer.io/mcp, the address the connector submission gives, so it is a plugin that references the connector when you pair the two listings.  
+- The plugin filed here, store/claude, declares one server in its .mcp.json: Dazzer's, at https://graph.dazzer.io/mcp/directory, the address the connector submission gives, so it is a plugin that references the connector when you pair the two listings.  
   > **Pairing with your plugin**: when the connector and a plugin bundle that references it are submitted from the same organization, you can pair the two listings  
   _From: https://claude.com/docs/directory/publish.md_
 - Connect your GitHub account on claude.ai in the organization you submit from, with push access to dazzer-io/dazzer-plugin.  
@@ -47,60 +52,80 @@ The publish page: "For your own product, make two submissions: the server as an 
 
 > Connect the server you're submitting, by pasting its `https://` URL or choosing a custom connector you've already added to Claude.
 
-- **Server URL**: https://graph.dazzer.io/mcp  
-  _From: source/manifest.json connection.url_
+- **Server URL**: https://graph.dazzer.io/mcp/directory  
+  _From: source/directory-facts.json address, the route Dazzer serves Anthropic's directory on_
 - **Users connect to different URLs**: No: everyone connects to the one URL above  
-  _From: source/manifest.json names one connection URL_
+  _From: source/directory-facts.json names one address_
 
 ### 1.2 Tools
 
 > Your server's tools, prompts, and resources sync automatically from the connected server, grouped by whether their annotations declare them read-only or write. If any tools are flagged for missing titles or annotations, fix them on your server before submitting.
 
-These are the 41 tools a customer's AI sees, read from the server's own wording file. Each needs a title and a read-only or destructive mark on the server, or the portal flags it.
+These are the 61 tools Dazzer serves at the address above, as source/directory-facts.json names them. Each needs a title and a read-only or destructive mark on the server, or the portal flags it.
 
 | Tool | Title |
 | --- | --- |
-| `recall` | Ask |
-| `remember` | Remember |
-| `track` | Track progress |
-| `forget` | Forget |
-| `confirm` | Reconfirm |
-| `repair` | Fix record |
-| `report_gap` | Report bad answer |
 | `resolve_mentions` | Check known names |
 | `who` | Look up a person or company |
-| `fix_contact` | Fix a person or company |
-| `fix_call` | Fix a call |
 | `calls` | Find and read calls |
-| `conversations` | Read your conversations |
 | `sources` | Read connected systems |
-| `connect` | Connect a system |
-| `query` | Find exact matches |
 | `fetch` | Open record |
-| `count` | Count records |
-| `history` | Show changes |
-| `list_types` | List record kinds |
 | `extract_document` | Read document |
+| `query` | Find exact matches |
+| `count` | Count records |
 | `verify_recordset` | Snapshot records |
-| `checkpoint` | Save your place |
-| `resume` | Pick up again |
+| `confirm` | Reconfirm |
+| `report_gap` | Report a problem |
+| `history` | Show changes |
+| `serve_figure` | Load expert |
+| `list_types` | List record kinds |
+| `list_skills` | List your skills |
+| `list_ways` | List your skills (old name) |
+| `browse_skills` | Browse other skills |
+| `browse_ways` | Browse other skills (old name) |
+| `read_skill` | Open a skill |
+| `read_way` | Open a skill (old name) |
+| `read_skill_file` | Open a skill's file |
+| `read_way_file` | Open a skill's file (old name) |
+| `install_skill` | Install a skill |
+| `take_way` | Install a skill (old name) |
+| `uninstall_skill` | Uninstall a skill |
+| `drop_way` | Uninstall a skill (old name) |
+| `remove_document` | Stop using a document |
+| `how_a_run_went` | Report how a run went |
+| `guardrails` | Read your guardrails |
+| `parts` | Read your parts |
+| `set_part` | Set your parts |
+| `skill_numbers` | Read your numbers |
+| `ability_numbers` | Read your numbers (old name) |
+| `save_skill` | Save a skill |
+| `save_way` | Save a skill (old name) |
+| `revert_skill` | Revert a skill |
+| `step_back_way` | Revert a skill (old name) |
+| `archive_skill` | Archive a skill |
+| `retire_way` | Archive a skill (old name) |
+| `write_skill_for` | Write a skill for a person |
+| `write_way_for` | Write a skill for a person (old name) |
+| `skill_history` | Read a skill's history |
+| `way_history` | Read a skill's history (old name) |
+| `record_skill_tests` | Record a skill's tests |
+| `record_way_tests` | Record a skill's tests (old name) |
 | `set_home_brain` | Choose home brain |
 | `set_recall_default` | Choose default areas |
 | `set_learning_consent` | Allow search learning |
-| `create_figure` | Save expert |
-| `serve_figure` | Load expert |
-| `list_ways` | List your ways |
-| `browse_ways` | Browse other ways |
-| `read_way` | Open a way |
-| `read_way_file` | Open a way's file |
-| `how_a_run_went` | Report how a run went |
-| `computer_report` | Report what the computer saw |
-| `ability_numbers` | Read your numbers |
-| `take_way` | Take a way |
-| `drop_way` | Drop a way |
-| `remove_document` | Stop using a document |
+| `propose_registry_entry` | Propose new kind |
+| `recall` | Ask |
+| `fix_contact` | Fix a person or company |
+| `fix_call` | Fix a call |
+| `remember` | Remember |
 | `hand_over` | Hand over a document |
 | `remember_many` | Remember many facts |
+| `track` | Track progress |
+| `forget` | Forget |
+| `repair` | Fix record |
+| `create_figure` | Save expert |
+| `checkpoint` | Save your place |
+| `resume` | Pick up again |
 
 ### 1.3 Listing
 
@@ -204,7 +229,7 @@ The publish page: "then the plugin bundle whose skills teach Claude how to use i
 
 > On the **Data handling** step, answer each question: whether the plugin reads or stores personal data, whether it sends data to services other than its declared connectors, how long it keeps data, and whether it's intended for people under 18.
 
-- **Reads or stores personal data**: **Yours to give.** Does the plugin read or store personal data? (It carries Dazzer's rulebook skills and adds Dazzer's server by its address, https://graph.dazzer.io/mcp; it runs nothing before each message.)
+- **Reads or stores personal data**: **Yours to give.** Does the plugin read or store personal data? (It carries Dazzer's rulebook skills and adds Dazzer's server by its address, https://graph.dazzer.io/mcp/directory; it runs nothing before each message.)
 - **Sends data to services other than its connectors**: **Yours to give.** Does the plugin send data anywhere other than Dazzer's connector?
 - **How long it keeps data**: **Yours to give.** How long is data kept?
 - **Intended for people under 18**: **Yours to give.** Is Dazzer intended for people under 18?

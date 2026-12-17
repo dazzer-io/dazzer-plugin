@@ -58,6 +58,8 @@
     "",
     "${hooks}",
     "",
+    "${toolEffects}",
+    "",
     "## How to add it",
     "",
     "Plugins are on every Claude plan, and so are custom connectors, though a Free plan holds only one ([plugins](https://support.claude.com/en/articles/13837440-use-plugins-in-claude), [connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), read 13 Dec 2026). In Claude, on the web or in the desktop app:",
@@ -88,6 +90,8 @@
     "",
     "You need a Dazzer account; ask for access at [dazzer.io](https://dazzer.io). The first time your AI uses Dazzer, your app opens Dazzer's sign-in page. Sign in with your Dazzer account, and your AI is connected.",
     "",
+    "${toolEffects}",
+    "",
     "## Privacy and support",
     "",
     "What your AI reads from Dazzer and saves to it goes to Dazzer, and nowhere else. Dazzer's privacy policy says how it is kept.",
@@ -100,6 +104,31 @@
     "",
     "The Dazzer name and logo, including the icon this plugin carries, are trademarks of Dazzer Ltd. and are not licensed under MIT. You are welcome to use the name to refer to this plugin, but not in a way that suggests Dazzer endorses you, your product or your service."
   ],
+  "toolEffects": {
+    "lines": [
+      "## What Dazzer's tools can change",
+      "",
+      "In Dazzer as Anthropic's directory offers it, these tools reach outside Dazzer, delete or hide, change access or settings, or read calls that hold what other people said. Each line gives the title your app shows, the tool's name, and what it can do.",
+      "",
+      "${tools}",
+      "",
+      "### How people on a recorded call are told",
+      "",
+      "${recordsOthers} read calls Dazzer recorded. How the other people on a call are told depends on what recorded it:",
+      "",
+      "- Dazzer's meeting bot joins under a name that says it is recording, and posts a notice in the meeting chat before it starts. Anyone who types stop in that chat removes it and deletes the recording.",
+      "- Dazzer's Mac recorder, for Zoom, Microsoft Teams and Google Meet, posts a notice in the meeting chat before it records, and again for people who join later. If it cannot post, it still records, and tells you to tell the others yourself.",
+      "- Dazzer's iPhone recorder tells the other people nothing; you start each recording yourself.",
+      "",
+      "Dazzer's WhatsApp tools are not offered in Anthropic's directory version."
+    ],
+    "effects": {
+      "sends": "reaches a system outside Dazzer",
+      "deletes": "deletes or hides",
+      "changes_access": "changes who can see or do what, or a setting",
+      "records_others": "reads recorded calls, which hold what other people said"
+    }
+  },
   "skillGlosses": {
     "capturing-what-settles": "when your AI keeps what was decided or learned",
     "checking-before-answering": "how your AI answers from what you have recorded",
