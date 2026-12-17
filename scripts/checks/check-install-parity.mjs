@@ -69,9 +69,10 @@ function commandsDeclared(manifest, findings) {
     collect([step], `installConnection.${id}`);
     if (step?.alternative) collect([step.alternative], `installConnection.${id}.alternative`);
   }
-  // The sign-in is printed on the page too, so it is declared here or the two drift apart.
+  // The sign-in is printed on the page too, so it is declared here or the two drift apart. Every
+  // sign-in with a command to run counts, whatever its `when`: a command shown as the way to start a
+  // sign-in that may also appear on its own is still a command a person runs.
   for (const [id, step] of Object.entries(manifest.installConnection?.signInByTool ?? {})) {
-    if (step?.when !== "own-step") continue;
     collect([step], `signIn.${id}`);
   }
   // And so is getting a current version. It is a thing a person RUNS, so it is a thing a screen
