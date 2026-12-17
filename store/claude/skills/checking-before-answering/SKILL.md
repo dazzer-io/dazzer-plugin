@@ -3,7 +3,7 @@ name: "checking-before-answering"
 description: "How Dazzer answers from what is recorded: one live answer per question, the whole picture for a topic, the record for a name. It covers anchoring each claim in a returned record and what an empty answer means. It applies whenever a claim rests on the memory."
 metadata:
   dazzer-rulebook: "brain.retrieval.protocol"
-  dazzer-pin: "51eefb489b035535b3cbf7336f4c869cca10420b"
+  dazzer-pin: "7662c54aae714518dcfd9ee97a4a42e6f4b446d6"
 ---
 
 # What you may rely on
@@ -19,7 +19,7 @@ metadata:
 6. Recall again as the work moves — a new topic, a surprising finding, and always when your user says a decision was already made (that's a recall, never memory).
 7. Before you conclude "not recorded", widen the recall — loosen the words or ask by meaning; only a search wide enough to have found it makes an absence real.
 8. A live decision on your point binds — follow it, or say openly you disagree and mark it `disputes`; never quietly work around it.
-9. When two records could each be the answer, the person chooses between them — the choice is never made for them.
+9. When two records could each be the answer, take the likely one and say which in one short line the person can correct. List both only when they are truly tied.
 10. `conversations` reads the chats the person follows. A person's plate comes back from `recall` in plain words, and those words are shown to the person as they come.
 
 ## Naming what you mean
