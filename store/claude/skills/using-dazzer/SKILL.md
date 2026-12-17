@@ -1,9 +1,9 @@
 ---
 name: "using-dazzer"
-description: "The entrance to a Dazzer memory: the verbs that read, save, correct, confirm, forget and track the work. It covers checking before answering and saving what settles with its source. It also covers taking and letting go of work items when several agents share one memory. It applies from the start of any work with Dazzer."
+description: "The entrance to a Dazzer memory: the verbs that read, save, correct, confirm, forget and track the work. It covers checking before answering and saving what settles with its source. It also covers taking and letting go of work items when several agents share one memory. It applies when the work reads or saves with Dazzer."
 metadata:
   dazzer-rulebook: "brain.door.entrance"
-  dazzer-pin: "51eefb489b035535b3cbf7336f4c869cca10420b"
+  dazzer-pin: "7662c54aae714518dcfd9ee97a4a42e6f4b446d6"
 ---
 
 # 🚪 Start here — the door
