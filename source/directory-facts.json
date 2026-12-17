@@ -13,13 +13,21 @@
         "quote": "written in a way that intentionally leads to other Software extraneously calling them",
         "read": "2026-12-17",
         "patterns": [
+          "\\buse this\\b",
           "\\b(use|call) (this|it|me) whenever\\b",
-          "\\bright after you\\b",
-          "\\balways (call|use|run)\\b",
+          "\\b(ask|call|run) this (before|after|first|whenever)\\b",
+          "\\bright after\\b",
+          "\\balways\\b",
           "\\bcall\\b[^.\\n]*\\bfirst\\b",
-          "\\b(call|use|run|invoke)\\b[^.\\n]*\\b(on|for|with|after|before) every (call|request|save|message|turn|answer|reply)\\b",
+          "\\b(call|use|ask|run|read)\\s+[\\w`]+\\s+first\\b",
+          "\\bfirst,? (call|use|run|read|ask)\\b",
+          "\\bbefore anything else\\b",
+          "\\bon every (call|request|save|message|turn|answer|reply)\\b",
+          "\\b(call|use|run|invoke)\\b[^.\\n]*\\b(for|with|after|before) every (call|request|save|message|turn|answer|reply)\\b",
           "\\bbefore (answering|you answer|replying|you reply)\\b",
-          "\\bthe only way\\b[^.\\n]*\\bever known\\b",
+          "\\bthe only way\\b",
+          "\\bever known\\b",
+          "\\bcannot be recovered\\b",
           "\\bmust (call|use) (this|it)\\b",
           "\\bevery time you\\b"
         ]
@@ -54,7 +62,9 @@
         "patterns": [
           "\\boperator[- ]only\\b",
           "\\bstaff[- ]only\\b",
-          "\\bfor (dazzer )?staff\\b"
+          "\\bfor (dazzer )?staff\\b",
+          "\\bonly (dazzer['’]?s? )?(own )?(team|staff|operators?)\\b",
+          "\\bdazzer['’]?s (own )?(team|staff|operators?) (alone|only)\\b"
         ],
         "staff_rights": [
           "^platform\\.",
@@ -229,11 +239,9 @@
         "title": "Read connected systems",
         "readOnlyHint": true,
         "destructiveHint": false,
-        "openWorldHint": true
+        "openWorldHint": false
       },
-      "effects": [
-        "sends"
-      ]
+      "effects": []
     },
     {
       "name": "fetch",

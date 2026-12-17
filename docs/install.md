@@ -363,10 +363,11 @@ run), an update step, and how to remove the plugin.
 Two folders in this repository are copies of the Dazzer plugin for the stores that review plugins by
 hand. `store/dazzer/` is the open copy, read by OpenAI's directory (ChatGPT and Codex), VS Code,
 Grok Build, Perplexity and Kiro. `store/claude/` is the copy filed in Anthropic's directory; its
-server entry points at the same address as the Dazzer connector, `https://graph.dazzer.io/mcp`, as
-Anthropic asks of a plugin. If you already have Dazzer connected in Claude, you don't need it. Each
-copy carries the same rulebook skills, adds Dazzer by its address and runs no hooks or scripts, so
-none of the notes above arrive through it. `store/claude/` may gain those notes in a later update,
+server entry points at the same address as the Dazzer connector in that directory,
+`https://graph.dazzer.io/mcp/directory`, as Anthropic asks of a plugin. It is the same server and
+sign-in as every other Dazzer connection. If you already have Dazzer connected in Claude, you don't
+need it. Each copy carries the same rulebook skills, adds Dazzer by its address and runs no hooks or
+scripts, so none of the notes above arrive through it. `store/claude/` may gain those notes in a later update,
 once Anthropic has verified Dazzer; `store/dazzer/` never will. Neither is in this repository's
 Claude store list, so nothing above installs them; once a store lists one, take it from that store.
 

@@ -39,10 +39,9 @@ What each of its hooks in Claude Code sees and changes:
 
 ## What Dazzer's tools can change
 
-In Dazzer as Anthropic's directory offers it, these tools reach outside Dazzer, delete or hide, change access or settings, or read calls that hold what other people said. Each line gives the title your app shows, the tool's name, and what it can do.
+In Dazzer as Anthropic's directory offers it, these are the tools that can change or remove something, reach outside Dazzer, or read calls that hold what other people said. Each line gives the title your app shows, the tool's name, and what it can do.
 
 - **Find and read calls**, `calls`: reads recorded calls, which hold what other people said.
-- **Read connected systems**, `sources`: reaches a system outside Dazzer.
 - **Install a skill**, `install_skill`: changes who can see or do what, or a setting.
 - **Install a skill (old name)**, `take_way`: changes who can see or do what, or a setting.
 - **Uninstall a skill**, `uninstall_skill`: deletes or hides.
