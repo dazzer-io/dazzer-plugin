@@ -20,7 +20,7 @@ You need a Dazzer account; ask for access at [dazzer.io](https://dazzer.io). The
 
 ## Privacy and support
 
-What your AI reads from Dazzer and saves to it goes to Dazzer, and nowhere else. Dazzer's privacy policy says how it is kept.
+Your AI app sends Dazzer what it asks Dazzer to find or save, and receives Dazzer's answer. What the app and its model provider do with your conversation is governed by their own terms, not by Dazzer's privacy policy, which says how Dazzer keeps what it receives.
 
 - Privacy policy: https://dazzer.io/privacy
 - Support: https://dazzer.io/support

@@ -94,7 +94,7 @@
     "",
     "## Privacy and support",
     "",
-    "What your AI reads from Dazzer and saves to it goes to Dazzer, and nowhere else. Dazzer's privacy policy says how it is kept.",
+    "Your AI app sends Dazzer what it asks Dazzer to find or save, and receives Dazzer's answer. What the app and its model provider do with your conversation is governed by their own terms, not by Dazzer's privacy policy, which says how Dazzer keeps what it receives.",
     "",
     "- Privacy policy: ${privacy}",
     "- Support: ${support}",
@@ -108,7 +108,7 @@
     "lines": [
       "## What Dazzer's tools can change",
       "",
-      "In Dazzer as Anthropic's directory offers it, these are the tools that can change or remove something, reach outside Dazzer, or read calls that hold what other people said. Each line gives the title your app shows, the tool's name, and what it can do.",
+      "In Dazzer as Anthropic's directory offers it, each tool below can ${effects}. Each line gives the title your app shows, the tool's name, and what it can do.",
       "",
       "${tools}",
       "",
@@ -116,17 +116,37 @@
       "",
       "${recordsOthers} read calls Dazzer recorded. How the other people on a call are told depends on what recorded it:",
       "",
+      "${told}",
+      "",
+      "${route}"
+    ],
+    "effects": {
+      "sends": {
+        "line": "reaches a system outside Dazzer",
+        "lead": "reach outside Dazzer"
+      },
+      "deletes": {
+        "line": "deletes or hides",
+        "lead": "delete or hide something"
+      },
+      "changes_access": {
+        "line": "changes who can see or do what, or a setting",
+        "lead": "change access or settings"
+      },
+      "records_others": {
+        "line": "reads recorded calls, which hold what other people said",
+        "lead": "read recorded calls that hold what other people said"
+      }
+    },
+    "told": [
       "- Dazzer's meeting bot joins under a name that says it is recording, and posts a notice in the meeting chat before it starts. Anyone who types stop in that chat removes it and deletes the recording.",
       "- Dazzer's Mac recorder, for Zoom, Microsoft Teams and Google Meet, posts a notice in the meeting chat before it records, and again for people who join later. If it cannot post, it still records, and tells you to tell the others yourself.",
       "- Dazzer's iPhone recorder tells the other people nothing; you start each recording yourself.",
-      "",
-      "Dazzer's WhatsApp tools are not offered in Anthropic's directory version."
+      "- Adding a call from a recording file tells the other people nothing."
     ],
-    "effects": {
-      "sends": "reaches a system outside Dazzer",
-      "deletes": "deletes or hides",
-      "changes_access": "changes who can see or do what, or a setting",
-      "records_others": "reads recorded calls, which hold what other people said"
+    "route": {
+      "claude": "Dazzer's WhatsApp tools are not offered in Anthropic's directory version.",
+      "plugin": "This list is what Dazzer offers in Anthropic's directory. Connected at `https://graph.dazzer.io/mcp`, as the steps below add it, Dazzer also offers its WhatsApp tools, which read the WhatsApp Business chats you chose to follow and send replies from your own number on your yes or a rule you confirmed, and a tool that connects other systems to Dazzer. WhatsApp tells the other people in those chats nothing: no notice, and no label on what is sent."
     }
   },
   "skillGlosses": {

@@ -12,11 +12,17 @@
  *   - a tool that sends, deletes, changes access or reads other people's recordings or messages
  *     (contract C3's effects) not named, with its title on the same line, in store/claude's README;
  *   - tools that read other people's recordings with a README that says nothing the
- *     records-others-untold rule reads as telling those people;
- *   - listing text the copy ships (its README and its plugin.json description) that orders calls, by
- *     the orders-calls rule's patterns, read case-insensitively as the facts say;
+ *     records-others-untold rule reads as telling those people, or that leaves out any of
+ *     source/words.json's toolEffects.told, how each recorder tells them;
+ *   - listing text the copy ships (its README and its plugin.json description), or a listing text
+ *     drafted in source/directory.json's drafts, that orders calls, by the orders-calls rule's
+ *     patterns, read case-insensitively as the facts say;
  *   - a server in store/claude/.mcp.json at another address than the facts'.
  * The patterns are the facts' own: none is copied here, so the server's rules and this check are one.
+ *
+ * And in both store copies, a claim about where data goes broader than Dazzer's privacy page: each
+ * pattern source/manifest.json's store.privacy refuses, in a copy's README or any string of its
+ * manifest. A copy once said what the AI reads and saves goes to Dazzer and nowhere else.
  */
 
 import { createHash } from "node:crypto";
@@ -30,12 +36,17 @@ const COPY = join(REPO_ROOT, "store", "claude");
 const README = join(COPY, "README.md");
 const LISTING = join(COPY, ".claude-plugin", "plugin.json");
 const SERVERS = join(COPY, ".mcp.json");
+const WORDS = join(REPO_ROOT, "source", "words.json");
+const MANIFEST = join(REPO_ROOT, "source", "manifest.json");
+/** Every string in this JSON, with the path of keys that holds it. */
+const strings = (value, at = "") =>
+  typeof value === "string" ? [[at, value]] : value !== null && typeof value === "object" ? Object.entries(value).flatMap(([key, child]) => strings(child, at ? `${at}.${key}` : key)) : [];
 /** The effects a listing must disclose (contract C3); third_party_sign_in is refused outright. */
 const DISCLOSED = ["sends", "deletes", "changes_access", "records_others"];
 
 runGate({
   id: "directory-rules",
-  rule: "source/directory-facts.json matches its pin, offers no third-party sign-in or staff tool, and store/claude names every tool that sends, deletes, changes access or records others, says how recorded people are told, orders no calls, and connects at the facts' address",
+  rule: "source/directory-facts.json matches its pin, offers no third-party sign-in or staff tool, and store/claude names every tool that sends, deletes, changes access or records others, says how recorded people are told, orders no calls, and connects at the facts' address, and neither store copy claims more about where data goes than the privacy page",
   assert(findings) {
     const fail = (file, message, line) => findings.push({ file: rel(file), message, line });
     if (!exists(FACTS)) return fail(FACTS, "is missing, so nothing says what Dazzer serves Anthropic's directory");
@@ -83,12 +94,19 @@ runGate({
       if (reading.length > 0 && !(rule.told ?? []).some((source) => matcher(source).test(readme))) {
         fail(README, `says nothing of how people on a recording are told, and ${reading.join(", ")} read their recordings (${rule.page})`);
       }
+      // Every way a call comes to be recorded, as the words say each tells the people on it.
+      const told = readJson(WORDS, findings)?.toolEffects?.told;
+      if (reading.length > 0 && !(Array.isArray(told) && told.length > 0)) fail(WORDS, "toolEffects.told says nothing of how each recorder tells the people on a call");
+      for (const line of reading.length > 0 && Array.isArray(told) ? told : []) {
+        if (!readme.includes(line)) fail(README, `leaves out how one recorder tells the people on a call: ${JSON.stringify(line)}: run node scripts/generate.mjs`);
+      }
     }
 
     // (e) No listing text the copy ships orders a call.
     const orders = ofKind("orders-calls").flatMap((rule) => (rule.patterns ?? []).map((source) => ({ rule, pattern: matcher(source) })));
     const listing = exists(LISTING) ? readJson(LISTING, findings) : undefined;
-    const texts = [...lines(readme).map(({ n, text }) => [README, text, n]), [LISTING, typeof listing?.description === "string" ? listing.description : "", undefined]];
+    const drafts = [].concat(readJson(PIN, findings)?.drafts ?? []).map((draft) => [PIN, `${draft?.id}: ${draft?.text}`, undefined]);
+    const texts = [...lines(readme).map(({ n, text }) => [README, text, n]), [LISTING, typeof listing?.description === "string" ? listing.description : "", undefined], ...drafts];
     for (const [file, text, n] of texts) {
       for (const { rule, pattern } of orders) {
         const found = text.match(pattern);
@@ -101,6 +119,24 @@ runGate({
     if (servers.length === 0) fail(SERVERS, `declares no server, and the directory is served at ${facts.address}`);
     for (const [key, server] of servers) {
       if (server?.url !== facts.address) fail(SERVERS, `declares ${key} at ${server?.url}, and source/directory-facts.json serves the directory at ${facts.address}`);
+    }
+
+    // (g) Neither copy claims more about where data goes than Dazzer's privacy page.
+    const store = readJson(MANIFEST, findings)?.store;
+    const privacy = store?.privacy;
+    const claims = [].concat(privacy?.refuses ?? []).map(matcher);
+    if (claims.length === 0) fail(MANIFEST, "store.privacy refuses nothing, so no copy's data claim is held to the privacy page");
+    for (const folder of Object.values(store?.folders ?? {})) {
+      const dir = join(REPO_ROOT, folder);
+      const manifests = ["plugin.json", ".claude-plugin/plugin.json"].map((path) => join(dir, path)).filter(exists);
+      const said = [
+        ...(exists(join(dir, "README.md")) ? lines(read(join(dir, "README.md"))).map(({ n, text }) => [join(dir, "README.md"), text, n]) : []),
+        ...manifests.flatMap((file) => strings(readJson(file, findings) ?? {}).map(([, text]) => [file, text, undefined])),
+      ];
+      for (const [file, text, n] of said) {
+        const found = claims.map((pattern) => text.match(pattern)).find(Boolean);
+        if (found) fail(file, `claims ${JSON.stringify(found[0])} of where data goes, and ${privacy.page} says: "${privacy.says}"`, n);
+      }
     }
   },
 });

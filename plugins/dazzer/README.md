@@ -39,7 +39,7 @@ What each of its hooks in Claude Code sees and changes:
 
 ## What Dazzer's tools can change
 
-In Dazzer as Anthropic's directory offers it, these are the tools that can change or remove something, reach outside Dazzer, or read calls that hold what other people said. Each line gives the title your app shows, the tool's name, and what it can do.
+In Dazzer as Anthropic's directory offers it, each tool below can delete or hide something, change access or settings, or read recorded calls that hold what other people said. Each line gives the title your app shows, the tool's name, and what it can do.
 
 - **Find and read calls**, `calls`: reads recorded calls, which hold what other people said.
 - **Install a skill**, `install_skill`: changes who can see or do what, or a setting.
@@ -70,8 +70,9 @@ In Dazzer as Anthropic's directory offers it, these are the tools that can chang
 - Dazzer's meeting bot joins under a name that says it is recording, and posts a notice in the meeting chat before it starts. Anyone who types stop in that chat removes it and deletes the recording.
 - Dazzer's Mac recorder, for Zoom, Microsoft Teams and Google Meet, posts a notice in the meeting chat before it records, and again for people who join later. If it cannot post, it still records, and tells you to tell the others yourself.
 - Dazzer's iPhone recorder tells the other people nothing; you start each recording yourself.
+- Adding a call from a recording file tells the other people nothing.
 
-Dazzer's WhatsApp tools are not offered in Anthropic's directory version.
+This list is what Dazzer offers in Anthropic's directory. Connected at `https://graph.dazzer.io/mcp`, as the steps below add it, Dazzer also offers its WhatsApp tools, which read the WhatsApp Business chats you chose to follow and send replies from your own number on your yes or a rule you confirmed, and a tool that connects other systems to Dazzer. WhatsApp tells the other people in those chats nothing: no notice, and no label on what is sent.
 
 ## How to add it
 

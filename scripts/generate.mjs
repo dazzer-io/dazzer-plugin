@@ -721,14 +721,23 @@ const EFFECT_WORDS = words.toolEffects?.effects ?? {};
 const effectLines = [];
 for (const tool of facts.tools) {
   const effects = Array.isArray(tool?.effects) ? tool.effects : [];
-  for (const effect of effects) if (typeof EFFECT_WORDS[effect] !== "string") refusals.push(`${FACTS} gives ${tool?.name} the effect ${effect}, and source/words.json's toolEffects.effects has no words for it`);
-  if (effects.length > 0) effectLines.push(`- **${tool.title}**, \`${tool.name}\`: ${effects.map((effect) => EFFECT_WORDS[effect]).join("; ")}.`);
+  for (const effect of effects) {
+    if (typeof EFFECT_WORDS[effect]?.line !== "string" || typeof EFFECT_WORDS[effect]?.lead !== "string") refusals.push(`${FACTS} gives ${tool?.name} the effect ${effect}, and source/words.json's toolEffects.effects has no words for it`);
+  }
+  if (effects.length > 0) effectLines.push(`- **${tool.title}**, \`${tool.name}\`: ${effects.map((effect) => EFFECT_WORDS[effect]?.line).join("; ")}.`);
 }
+// The lead names exactly the effects the list holds, in the words' order.
+const effectsListed = Object.keys(EFFECT_WORDS).filter((effect) => facts.tools.some((tool) => tool?.effects?.includes(effect)));
 const recordsOthers = facts.tools.filter((tool) => tool?.effects?.includes("records_others")).map((tool) => `\`${tool.name}\``);
-const toolEffects = (words.toolEffects?.lines ?? [])
-  .join("\n")
-  .replace("${tools}", () => effectLines.join("\n"))
-  .replace("${recordsOthers}", () => new Intl.ListFormat("en-GB", { type: "conjunction" }).format(recordsOthers));
+/** The section naming each tool that can change something; `route` says what the copy it is in connects to. */
+const toolEffects = (route) =>
+  (words.toolEffects?.lines ?? [])
+    .join("\n")
+    .replace("${effects}", () => new Intl.ListFormat("en-US", { type: "disjunction" }).format(effectsListed.map((effect) => EFFECT_WORDS[effect].lead)))
+    .replace("${tools}", () => effectLines.join("\n"))
+    .replace("${recordsOthers}", () => new Intl.ListFormat("en-GB", { type: "conjunction" }).format(recordsOthers))
+    .replace("${told}", () => (words.toolEffects?.told ?? []).join("\n"))
+    .replace("${route}", () => words.toolEffects?.route?.[route] ?? "");
 if (refusals.length > 0) {
   for (const line of refusals) process.stderr.write(`${line}\n`);
   process.exit(1);
@@ -1048,7 +1057,7 @@ for (const plugin of manifest.plugins) {
       .replace("${skills}", () => skillList)
       .replace("${sends}", () => sendList)
       .replace("${hooks}", () => hookList)
-      .replace("${toolEffects}", () => toolEffects)
+      .replace("${toolEffects}", () => toolEffects("plugin"))
       .replace("${startupHold}", () => String(HOLD.seconds));
     files.set(`${dir}/README.md`, `${readme}\n`);
     // The rulebook's skills, byte for byte as Dazzer's export wrote them; digest.json stamps them and
@@ -1159,7 +1168,7 @@ const storeReadme = (server, effects) => `${words.storeReadme
 const LICENSE_TEXT = existsSync(join(ROOT, "LICENSE")) ? readFileSync(join(ROOT, "LICENSE"), "utf8") : undefined;
 for (const folder of [STORE_OPEN, STORE_CLAUDE]) {
   if (LICENSE_TEXT !== undefined) files.set(`${folder}/LICENSE`, LICENSE_TEXT);
-  files.set(`${folder}/README.md`, folder === STORE_CLAUDE ? storeReadme(facts.address, toolEffects) : storeReadme(manifest.connection.url, ""));
+  files.set(`${folder}/README.md`, folder === STORE_CLAUDE ? storeReadme(facts.address, toolEffects("claude")) : storeReadme(manifest.connection.url, ""));
   for (const skill of rulebook.skills) {
     files.set(`${folder}/skills/${skill.name}/SKILL.md`, readFileSync(join(ROOT, "source", "rulebook", skill.name, "SKILL.md"), "utf8"));
   }

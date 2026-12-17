@@ -20,7 +20,7 @@ You need a Dazzer account; ask for access at [dazzer.io](https://dazzer.io). The
 
 ## What Dazzer's tools can change
 
-In Dazzer as Anthropic's directory offers it, these are the tools that can change or remove something, reach outside Dazzer, or read calls that hold what other people said. Each line gives the title your app shows, the tool's name, and what it can do.
+In Dazzer as Anthropic's directory offers it, each tool below can delete or hide something, change access or settings, or read recorded calls that hold what other people said. Each line gives the title your app shows, the tool's name, and what it can do.
 
 - **Find and read calls**, `calls`: reads recorded calls, which hold what other people said.
 - **Install a skill**, `install_skill`: changes who can see or do what, or a setting.
@@ -51,12 +51,13 @@ In Dazzer as Anthropic's directory offers it, these are the tools that can chang
 - Dazzer's meeting bot joins under a name that says it is recording, and posts a notice in the meeting chat before it starts. Anyone who types stop in that chat removes it and deletes the recording.
 - Dazzer's Mac recorder, for Zoom, Microsoft Teams and Google Meet, posts a notice in the meeting chat before it records, and again for people who join later. If it cannot post, it still records, and tells you to tell the others yourself.
 - Dazzer's iPhone recorder tells the other people nothing; you start each recording yourself.
+- Adding a call from a recording file tells the other people nothing.
 
 Dazzer's WhatsApp tools are not offered in Anthropic's directory version.
 
 ## Privacy and support
 
-What your AI reads from Dazzer and saves to it goes to Dazzer, and nowhere else. Dazzer's privacy policy says how it is kept.
+Your AI app sends Dazzer what it asks Dazzer to find or save, and receives Dazzer's answer. What the app and its model provider do with your conversation is governed by their own terms, not by Dazzer's privacy policy, which says how Dazzer keeps what it receives.
 
 - Privacy policy: https://dazzer.io/privacy
 - Support: https://dazzer.io/support
