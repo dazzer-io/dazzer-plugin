@@ -40,12 +40,10 @@ a set point in a chat, such as its start.
 The plugins install from a marketplace, the plugin store your tool installs from. Here it is the
 list of plugins in this repository, and its name in your tool is `dazzer`.
 
-**Signing in.** On a Claude account, adding the connector opens Dazzer's sign-in. In the other
-tools, each tool's section gives the sign-in its own page documents. Devin asks on its own the
-first time Dazzer is used, and Claude Code shows a notice when it starts. In the others, you start
-the sign-in yourself. The sign-in
-opens Dazzer's sign-in page in your browser and uses the Dazzer account your browser is signed in
-to, without asking which. To use a different account, sign out of Dazzer in your browser first, or
+**Signing in.** On a Claude account, adding the connector opens Dazzer's sign-in. Otherwise, each
+tool's section below says when its sign-in appears and how to start it, as that tool's own page
+documents. The sign-in opens Dazzer's sign-in page in your browser and uses the Dazzer account your
+browser is signed in to, without asking which. To use a different account, sign out of Dazzer in your browser first, or
 what your AI saves lands in the wrong Brain.
 
 At the end of each tool's section, **Not yet confirmed** names any step not yet watched working in
@@ -142,7 +140,8 @@ tail ~/.claude/plugins/data/dazzer-dazzer/capture/receipts.jsonl
 desktop app (only the test kit has run it, on Claude Code 2.1.326); how long the first message's
 wait takes in the desktop app (timed only in terminal chats:
 [the timing runs](how-it-works.md#the-first-message-of-a-chat)); that Claude Code asks for no
-second sign-in; whether Claude Code asks you to approve the plugin before it runs; whether adding
+second sign-in; the sign-in for Dazzer added by its address (the notice at start, `/mcp` and
+`claude mcp login dazzer`, written from Claude Code's own page, not yet run); whether Claude Code asks you to approve the plugin before it runs; whether adding
 the plugin asks you to confirm its options; and that the retired plugins are removed on their own.
 The checks under [Check it worked](#check-it-worked) show what reached your AI.
 
@@ -188,8 +187,9 @@ On a computer without a browser, add `--no-browser` to that line.
 tail ~/.codex/plugins/data/dazzer-dazzer/capture/receipts.jsonl
 ```
 
-**Not yet confirmed:** the connection step (written from Codex's own page, not yet run), that
-Codex runs any of the plugin's hooks, an update step, and how to remove the plugin.
+**Not yet confirmed:** the connection step (written from Codex's own page, not yet run), the
+sign-in with `--no-browser`, that Codex runs any of the plugin's hooks, an update step, and how to
+remove the plugin.
 
 ## ChatGPT app
 
@@ -219,8 +219,10 @@ link, so **run that line again after every update**.
 
 The prompt to save and the note after compaction do not reach the AI in Copilot.
 
-**Sign in.** Copilot's page says a server added this way is ready at once, with no restart. Start
-the sign-in by typing this in Copilot:
+**Sign in.** Copilot's page says a server added this way is ready at once, with no restart. When
+its sign-in appears for Dazzer has not been watched; for the retired plugin's connection, it
+appeared on its own the next time Copilot started (10 Aug 2026). If it does not appear, start the
+sign-in by typing this in Copilot:
 
 ```text
 /mcp auth dazzer

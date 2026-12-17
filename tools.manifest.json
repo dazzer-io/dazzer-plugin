@@ -428,7 +428,7 @@
       "claude-code": {
         "when": "during-install",
         "where": "claude-account",
-        "note": "Adding the connector opens Dazzer's sign-in. That one sign-in is meant to serve Claude chat, Cowork and Claude Code on the same account; that Claude Code needs no second one has not yet been watched. With the typed alternative, type /mcp in Claude Code, choose dazzer, and sign in.",
+        "note": "Adding the connector opens Dazzer's sign-in. That one sign-in is meant to serve Claude chat, Cowork and Claude Code on the same account; that Claude Code needs no second one has not yet been watched. With the typed alternative, Claude Code shows a notice at start that a server needs sign-in: type /mcp in Claude Code, choose dazzer, and sign in, or run claude mcp login dazzer in a terminal (code.claude.com/docs/en/mcp, read 14 Dec 2026). That sign-in has not been watched either.",
         "proven": null
       },
       "codex": {
@@ -436,16 +436,16 @@
         "kind": "run",
         "where": "terminal",
         "command": "codex mcp login dazzer",
-        "note": "Nothing appears when the connection is added. Without this the first thing that reaches your Brain fails, quietly.",
+        "note": "Nothing appears when the connection is added. Without this the first thing that reaches your Brain fails, quietly. On a computer without a browser, add --no-browser; that has not been watched.",
         "source": "https://developers.openai.com/codex/mcp (read 2 Dec 2026: \"For a server that supports OAuth, run codex mcp login <server-name>\")",
         "proven": "watched on a clean Codex, for the retired plugin's connection"
       },
       "copilot": {
-        "when": "own-step",
+        "when": "unknown",
         "kind": "run",
         "where": "copilot",
         "command": "/mcp auth dazzer",
-        "note": "Typed in Copilot. Opens Dazzer's sign-in in your browser, and Dazzer reconnects by itself afterwards. Copilot's page says a server added this way is available at once, with no restart.",
+        "note": "Typed in Copilot. Opens Dazzer's sign-in in your browser, and Dazzer reconnects by itself afterwards. Copilot's page says a server added this way is available at once, with no restart. When its sign-in appears for Dazzer has not been watched; for the retired plugin's connection it appeared the next time Copilot started (10 Aug 2026).",
         "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference (read 14 Dec 2026: /mcp auth <server-name> opens a browser sign-in, and the server reconnects afterwards)",
         "proven": null
       },
@@ -459,9 +459,12 @@
         "proven": null
       },
       "antigravity": {
-        "when": "unknown",
+        "when": "own-step",
+        "kind": "choose",
         "where": "antigravity",
+        "label": "Authenticate",
         "note": "Antigravity does not sign in on its own. In the terminal: /mcp, choose dazzer marked [Auth Needed], Authenticate, and paste the code. In the app: Customizations > Installed > MCP Servers > Authenticate, paste the code, Submit (antigravity.google/docs/mcp, read 14 Dec 2026). If asking it what your Brain knows comes back with anything other than real records, it is not signed in.",
+        "source": "https://antigravity.google/docs/mcp (read 14 Dec 2026)",
         "proven": null
       },
       "cursor": {
