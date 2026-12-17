@@ -3,7 +3,7 @@ name: "handing-over-documents"
 description: "How a whole document reaches the memory and is read back. It covers handing over writing that was read with its description, sending a file or folder over the web, and reading one back quoted. It also covers a later draft superseding an earlier one, and taking a document out of use."
 metadata:
   dazzer-rulebook: "brain.documents.protocol"
-  dazzer-pin: "51eefb489b035535b3cbf7336f4c869cca10420b"
+  dazzer-pin: "7662c54aae714518dcfd9ee97a4a42e6f4b446d6"
 ---
 
 # Documents — handing one over, reading it back, taking it out of use

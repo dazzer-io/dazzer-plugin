@@ -1,9 +1,9 @@
 ---
 name: "talking-with-the-person"
-description: "How output is written for its reader: the reader named first, the answer or next action leading, plain words sized to the need. It covers jargon and padding left out, and one clear recommendation once the call is clear. It applies to every message, report and saved record."
+description: "How output is written for its reader: the reader named first, the answer or next action leading, plain words sized to the need. It covers jargon and padding left out, and one clear recommendation once the call is clear. It applies when the work reads or saves with Dazzer."
 metadata:
   dazzer-rulebook: "brain.communication.protocol"
-  dazzer-pin: "51eefb489b035535b3cbf7336f4c869cca10420b"
+  dazzer-pin: "7662c54aae714518dcfd9ee97a4a42e6f4b446d6"
 ---
 
 # How to write your output

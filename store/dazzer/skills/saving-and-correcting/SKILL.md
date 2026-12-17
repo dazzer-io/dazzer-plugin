@@ -1,9 +1,9 @@
 ---
 name: "saving-and-correcting"
-description: "How a record is saved and changed: one live answer per claim, a correction that replaces rather than duplicates, and subjects that only gather. Every fact carries a quoted source and its connections. It applies to every save and every correction."
+description: "How a record is saved and changed: one live answer per claim, a correction that replaces rather than duplicates, and subjects that only gather. Every fact carries a quoted source and its connections. It applies when the work saves or corrects a record with Dazzer."
 metadata:
   dazzer-rulebook: "brain.write.protocol"
-  dazzer-pin: "51eefb489b035535b3cbf7336f4c869cca10420b"
+  dazzer-pin: "7662c54aae714518dcfd9ee97a4a42e6f4b446d6"
 ---
 
 # Saving and changing records
