@@ -7,6 +7,11 @@
  * Compared by COMMAND rather than by heading, on purpose. A heading is prose and gets
  * reworded; the command is the thing somebody actually runs, and it is what breaks when
  * these two disagree. The removal steps are left out: docs-truth holds those.
+ *
+ * The guide's "The store copy" section also states the server a store copy declares. A sentence there
+ * naming one copy's folder and an address in backticks states that copy's server, and it must be an
+ * address the copy's own server file declares: the guide once kept saying Anthropic's copy was at the
+ * open address after that copy moved to the directory's.
  */
 
 import { join } from "node:path";
@@ -14,6 +19,18 @@ import { REPO_ROOT, exists, read, readJson, rel, runGate } from "./lib/gate.mjs"
 
 const MANIFEST = join(REPO_ROOT, "tools.manifest.json");
 const INSTALL_DOC = join(REPO_ROOT, "docs", "install.md");
+const STORE = join(REPO_ROOT, "source", "manifest.json");
+/** Where a store copy declares its servers, in either layout. */
+const SERVER_FILES = ["mcp.json", ".mcp.json"];
+
+/** The text under "## The store copy", up to the next "## " heading; empty when there is none. */
+function storeSection(text) {
+  const start = text.search(/^## The store copy\s*$/m);
+  if (start === -1) return "";
+  const rest = text.slice(start).split("\n").slice(1).join("\n");
+  const end = rest.search(/^## /m);
+  return end === -1 ? rest : rest.slice(0, end);
+}
 
 /** The page without its removal section, which carries commands that are not install steps. */
 function installSteps(text) {
@@ -97,7 +114,7 @@ function commandsDeclared(manifest, findings) {
 runGate({
   id: "install-parity",
   purpose: "The install commands in docs/install.md and in the manifest are one set.",
-  rule: "every command docs/install.md shows is declared, and every declared command is shown",
+  rule: "every command docs/install.md shows is declared, every declared command is shown, and every server it states for a store copy is the one that copy declares",
   assert(findings) {
     const manifest = readJson(MANIFEST, findings);
     if (manifest === undefined) return;
@@ -132,6 +149,25 @@ runGate({
           file: rel(MANIFEST),
           message: `${d.where} declares "${d.command}" but docs/install.md does not show it. One of the two is telling somebody the wrong thing.`,
         });
+      }
+    }
+
+    // Each server the guide states for a store copy is the one that copy declares.
+    const folders = Object.values(readJson(STORE, findings)?.store?.folders ?? {});
+    for (const sentence of storeSection(read(INSTALL_DOC)).replace(/\s+/g, " ").split(/\.\s+/)) {
+      const addresses = [...sentence.matchAll(/`(https:\/\/[^`\s]+)`/g)].map((match) => match[1]);
+      if (addresses.length === 0) continue;
+      const named = folders.filter((folder) => sentence.includes(`\`${folder}/\``));
+      if (named.length !== 1) {
+        findings.push({ file: rel(INSTALL_DOC), message: `The store copy states ${addresses.join(", ")} in a sentence naming ${named.length} store copies, so which copy's server it is cannot be read: "${sentence}"` });
+        continue;
+      }
+      const file = SERVER_FILES.map((name) => join(REPO_ROOT, named[0], name)).find(exists);
+      const declared = Object.values((file ? readJson(file, findings) : undefined)?.mcpServers ?? {}).map((server) => server?.url);
+      for (const address of addresses) {
+        if (!declared.includes(address)) {
+          findings.push({ file: rel(INSTALL_DOC), message: `The store copy says ${named[0]}/ is at ${address}, and ${file ? rel(file) : `${named[0]}/'s server file`} declares ${declared.join(", ") || "no server"}` });
+        }
       }
     }
 

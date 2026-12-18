@@ -17,7 +17,9 @@
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -229,4 +231,27 @@ test("The store copy links the latest release and names both plugin files by pat
   }
   const fixed = text.match(/dazzer-(?:claude|open)-\d[\w.-]*\.zip/);
   assert.equal(fixed, null, `${FAILS}: The store copy in docs/install.md names a fixed version, ${fixed?.[0]}, which goes stale with the next release`);
+});
+
+/** check-install-parity run on a copy of this tree, its guide edited by `edit`. */
+function parityOnCopy(edit) {
+  const copy = mkdtempSync(join(tmpdir(), "dazzer-install-parity-"));
+  try {
+    for (const part of ["docs", "source", "store", "scripts", "tools.manifest.json"]) cpSync(join(ROOT, part), join(copy, part), { recursive: true });
+    const guide = join(copy, "docs", "install.md");
+    writeFileSync(guide, edit(readFileSync(guide, "utf8")));
+    const run = spawnSync(process.execPath, [join(copy, "scripts", "checks", "check-install-parity.mjs")], { cwd: copy, encoding: "utf8", env: { ...process.env, DAZZER_REPO_ROOT: copy } });
+    return { status: run.status, said: `${run.stdout}${run.stderr}` };
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
+}
+
+test("The store copy states each copy's server as that copy declares it, and a guide stating another is refused", () => {
+  const clean = parityOnCopy((text) => text);
+  assert.equal(clean.status, 0, clean.said);
+  const declared = JSON.parse(readFileSync(join(ROOT, "store", "claude", ".mcp.json"), "utf8")).mcpServers.dazzer.url;
+  const planted = parityOnCopy((text) => text.replace(`\`${declared}\``, "`https://graph.dazzer.example/mcp`"));
+  assert.equal(planted.status, 1, `the guide stating another server for store/claude/ passed check-install-parity:\n${planted.said}`);
+  assert.ok(planted.said.includes("The store copy says store/claude/ is at https://graph.dazzer.example/mcp"), planted.said);
 });

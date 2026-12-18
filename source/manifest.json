@@ -1,5 +1,5 @@
 {
-  "version": "1.3.16",
+  "version": "1.3.17",
   "marketplace": "dazzer",
   "publisher": {
     "name": "Dazzer",
@@ -137,6 +137,13 @@
         ]
       }
     ],
+    "privacy": {
+      "why": "What the store copies say of where data goes is held to Dazzer's live privacy page and nothing broader: a copy once said what the AI reads and saves goes to Dazzer and nowhere else, while the page says the AI app and its model provider follow their own terms. scripts/checks/check-directory-rules.mjs refuses each pattern below in either copy's README and manifest strings.",
+      "page": "https://dazzer.io/privacy",
+      "read": "2026-12-05",
+      "says": "What the tool and its model provider do with your conversation is governed by their own terms, not by this policy.",
+      "refuses": ["\\bnowhere else\\b", "\\bonly (?:to|with|in) Dazzer\\b", "\\b(?:goes|go|is sent|are sent|stays?|is kept|are kept) only\\b", "\\bnever leaves?\\b", "\\bno ?one else\\b"]
+    },
     "description": "Dazzer for your AI: a memory you and your team's AI tools read from and save to. It connects your AI to Dazzer, where you sign in with your Dazzer account, and adds Dazzer's rules for using it as skills. It runs no hooks or scripts on your computer.",
     "openai": {
       "shortDescription": "Memory your AI reads and saves",

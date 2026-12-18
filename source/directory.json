@@ -22,6 +22,11 @@
       "on": "2026-12-05"
     }
   ],
+  "facts": {
+    "about": "What Dazzer serves on the directory route, as Dazzer's own export wrote it: its address, Anthropic's rules as data, and each tool with its title, hints and effects. The SHA-256 pins the file's bytes; scripts/checks/check-directory-rules.mjs refuses a file that differs, and the generator writes the README sections and checks the tool list and server URL here against it.",
+    "file": "source/directory-facts.json",
+    "sha256": "6c728a3ee8a1d7340b8372734853b25760898e96709a74d704d4e2e26f402eff"
+  },
   "owner": {
     "id": "account",
     "label": "Claude account the listings sit on",
@@ -29,7 +34,7 @@
   },
   "beforeYouSubmit": [
     {
-      "finding": "The plugin filed here, store/claude, declares one server in its .mcp.json: Dazzer's, at https://graph.dazzer.io/mcp, the address the connector submission gives, so it is a plugin that references the connector when you pair the two listings.",
+      "finding": "The plugin filed here, store/claude, declares one server in its .mcp.json: Dazzer's, at https://graph.dazzer.io/mcp/directory, the address the connector submission gives, so it is a plugin that references the connector when you pair the two listings.",
       "says": "**Pairing with your plugin**: when the connector and a plugin bundle that references it are submitted from the same organization, you can pair the two listings",
       "source": "https://claude.com/docs/directory/publish.md"
     },
@@ -37,6 +42,13 @@
       "finding": "Connect your GitHub account on claude.ai in the organization you submit from, with push access to dazzer-io/dazzer-plugin.",
       "says": "It uses the GitHub account you connected to claude.ai in the organization you're submitting from, and asks GitHub whether that account can push to the repository.",
       "source": "https://claude.com/docs/plugins/submit.md"
+    }
+  ],
+  "drafts": [
+    {
+      "id": "description",
+      "text": "Dazzer is a shared memory for you and your team's AI. It keeps what your team decides and learns in your Dazzer Brain, each record with one current answer and where it came from, so Claude can find what was settled, read the calls Dazzer recorded, save new decisions and facts, correct or forget what no longer holds, and track work. You sign in with your Dazzer account. Some tools change things: forgetting or correcting a record hides or replaces it, and Remember, Fix record and Fix a call can change who can see a record. Dazzer's meeting bot and Mac recorder post a notice in the meeting chat before recording; if the Mac recorder cannot post, it keeps recording and asks you to tell the others. Dazzer's iPhone recorder, and calls added from a recording file, tell the other people nothing. WhatsApp tools are not offered in this version. You need a Dazzer account; access is by request.",
+      "source": "drafted for the directory resubmission of 17 Dec 2026 from source/directory-facts.json and how Dazzer's recorders tell people; yours to keep, change or drop"
     }
   ],
   "submissions": [
@@ -51,14 +63,14 @@
             {
               "id": "serverUrl",
               "label": "Server URL",
-              "value": "https://graph.dazzer.io/mcp",
-              "source": "source/manifest.json connection.url"
+              "value": "https://graph.dazzer.io/mcp/directory",
+              "source": "source/directory-facts.json address, the route Dazzer serves Anthropic's directory on"
             },
             {
               "id": "urls",
               "label": "Users connect to different URLs",
               "value": "No: everyone connects to the one URL above",
-              "source": "source/manifest.json names one connection URL"
+              "source": "source/directory-facts.json names one address"
             }
           ]
         },
@@ -148,7 +160,7 @@
               "id": "readWrite",
               "label": "Reads data, writes data, or both",
               "value": "Both: it reads (Ask, Find exact matches) and writes (Remember, Track progress, Forget).",
-              "source": "the server's tool wording file, the tool titles in the Tools step"
+              "source": "source/directory-facts.json, the tool titles in the Tools step"
             }
           ]
         },
@@ -295,7 +307,7 @@
             {
               "id": "personalData",
               "label": "Reads or stores personal data",
-              "owner": "Does the plugin read or store personal data? (It carries Dazzer's rulebook skills and adds Dazzer's server by its address, https://graph.dazzer.io/mcp; it runs nothing before each message.)"
+              "owner": "Does the plugin read or store personal data? (It carries Dazzer's rulebook skills and adds Dazzer's server by its address, https://graph.dazzer.io/mcp/directory; it runs nothing before each message.)"
             },
             {
               "id": "otherServices",
@@ -350,39 +362,7 @@
     }
   ],
   "tools": {
-    "wording": {
-      "repository": "the server's repository",
-      "customerToolsEndAt": "// ── Ours, not a customer's"
-    },
     "customer": [
-      {
-        "name": "recall",
-        "title": "Ask"
-      },
-      {
-        "name": "remember",
-        "title": "Remember"
-      },
-      {
-        "name": "track",
-        "title": "Track progress"
-      },
-      {
-        "name": "forget",
-        "title": "Forget"
-      },
-      {
-        "name": "confirm",
-        "title": "Reconfirm"
-      },
-      {
-        "name": "repair",
-        "title": "Fix record"
-      },
-      {
-        "name": "report_gap",
-        "title": "Report bad answer"
-      },
       {
         "name": "resolve_mentions",
         "title": "Check known names"
@@ -392,64 +372,176 @@
         "title": "Look up a person or company"
       },
       {
-        "name": "fix_contact",
-        "title": "Fix a person or company"
-      },
-      {
-        "name": "fix_call",
-        "title": "Fix a call"
-      },
-      {
         "name": "calls",
         "title": "Find and read calls"
-      },
-      {
-        "name": "conversations",
-        "title": "Read your conversations"
       },
       {
         "name": "sources",
         "title": "Read connected systems"
       },
       {
-        "name": "connect",
-        "title": "Connect a system"
-      },
-      {
-        "name": "query",
-        "title": "Find exact matches"
-      },
-      {
         "name": "fetch",
         "title": "Open record"
-      },
-      {
-        "name": "count",
-        "title": "Count records"
-      },
-      {
-        "name": "history",
-        "title": "Show changes"
-      },
-      {
-        "name": "list_types",
-        "title": "List record kinds"
       },
       {
         "name": "extract_document",
         "title": "Read document"
       },
       {
+        "name": "query",
+        "title": "Find exact matches"
+      },
+      {
+        "name": "count",
+        "title": "Count records"
+      },
+      {
         "name": "verify_recordset",
         "title": "Snapshot records"
       },
       {
-        "name": "checkpoint",
-        "title": "Save your place"
+        "name": "confirm",
+        "title": "Reconfirm"
       },
       {
-        "name": "resume",
-        "title": "Pick up again"
+        "name": "report_gap",
+        "title": "Report a problem"
+      },
+      {
+        "name": "history",
+        "title": "Show changes"
+      },
+      {
+        "name": "serve_figure",
+        "title": "Load expert"
+      },
+      {
+        "name": "list_types",
+        "title": "List record kinds"
+      },
+      {
+        "name": "list_skills",
+        "title": "List your skills"
+      },
+      {
+        "name": "list_ways",
+        "title": "List your skills (old name)"
+      },
+      {
+        "name": "browse_skills",
+        "title": "Browse other skills"
+      },
+      {
+        "name": "browse_ways",
+        "title": "Browse other skills (old name)"
+      },
+      {
+        "name": "read_skill",
+        "title": "Open a skill"
+      },
+      {
+        "name": "read_way",
+        "title": "Open a skill (old name)"
+      },
+      {
+        "name": "read_skill_file",
+        "title": "Open a skill's file"
+      },
+      {
+        "name": "read_way_file",
+        "title": "Open a skill's file (old name)"
+      },
+      {
+        "name": "install_skill",
+        "title": "Install a skill"
+      },
+      {
+        "name": "take_way",
+        "title": "Install a skill (old name)"
+      },
+      {
+        "name": "uninstall_skill",
+        "title": "Uninstall a skill"
+      },
+      {
+        "name": "drop_way",
+        "title": "Uninstall a skill (old name)"
+      },
+      {
+        "name": "remove_document",
+        "title": "Stop using a document"
+      },
+      {
+        "name": "how_a_run_went",
+        "title": "Report how a run went"
+      },
+      {
+        "name": "guardrails",
+        "title": "Read your guardrails"
+      },
+      {
+        "name": "parts",
+        "title": "Read your parts"
+      },
+      {
+        "name": "set_part",
+        "title": "Set your parts"
+      },
+      {
+        "name": "skill_numbers",
+        "title": "Read your numbers"
+      },
+      {
+        "name": "ability_numbers",
+        "title": "Read your numbers (old name)"
+      },
+      {
+        "name": "save_skill",
+        "title": "Save a skill"
+      },
+      {
+        "name": "save_way",
+        "title": "Save a skill (old name)"
+      },
+      {
+        "name": "revert_skill",
+        "title": "Revert a skill"
+      },
+      {
+        "name": "step_back_way",
+        "title": "Revert a skill (old name)"
+      },
+      {
+        "name": "archive_skill",
+        "title": "Archive a skill"
+      },
+      {
+        "name": "retire_way",
+        "title": "Archive a skill (old name)"
+      },
+      {
+        "name": "write_skill_for",
+        "title": "Write a skill for a person"
+      },
+      {
+        "name": "write_way_for",
+        "title": "Write a skill for a person (old name)"
+      },
+      {
+        "name": "skill_history",
+        "title": "Read a skill's history"
+      },
+      {
+        "name": "way_history",
+        "title": "Read a skill's history (old name)"
+      },
+      {
+        "name": "record_skill_tests",
+        "title": "Record a skill's tests"
+      },
+      {
+        "name": "record_way_tests",
+        "title": "Record a skill's tests (old name)"
       },
       {
         "name": "set_home_brain",
@@ -464,52 +556,24 @@
         "title": "Allow search learning"
       },
       {
-        "name": "create_figure",
-        "title": "Save expert"
+        "name": "propose_registry_entry",
+        "title": "Propose new kind"
       },
       {
-        "name": "serve_figure",
-        "title": "Load expert"
+        "name": "recall",
+        "title": "Ask"
       },
       {
-        "name": "list_ways",
-        "title": "List your ways"
+        "name": "fix_contact",
+        "title": "Fix a person or company"
       },
       {
-        "name": "browse_ways",
-        "title": "Browse other ways"
+        "name": "fix_call",
+        "title": "Fix a call"
       },
       {
-        "name": "read_way",
-        "title": "Open a way"
-      },
-      {
-        "name": "read_way_file",
-        "title": "Open a way's file"
-      },
-      {
-        "name": "how_a_run_went",
-        "title": "Report how a run went"
-      },
-      {
-        "name": "computer_report",
-        "title": "Report what the computer saw"
-      },
-      {
-        "name": "ability_numbers",
-        "title": "Read your numbers"
-      },
-      {
-        "name": "take_way",
-        "title": "Take a way"
-      },
-      {
-        "name": "drop_way",
-        "title": "Drop a way"
-      },
-      {
-        "name": "remove_document",
-        "title": "Stop using a document"
+        "name": "remember",
+        "title": "Remember"
       },
       {
         "name": "hand_over",
@@ -518,6 +582,30 @@
       {
         "name": "remember_many",
         "title": "Remember many facts"
+      },
+      {
+        "name": "track",
+        "title": "Track progress"
+      },
+      {
+        "name": "forget",
+        "title": "Forget"
+      },
+      {
+        "name": "repair",
+        "title": "Fix record"
+      },
+      {
+        "name": "create_figure",
+        "title": "Save expert"
+      },
+      {
+        "name": "checkpoint",
+        "title": "Save your place"
+      },
+      {
+        "name": "resume",
+        "title": "Pick up again"
       }
     ]
   },
