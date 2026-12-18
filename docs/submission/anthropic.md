@@ -155,7 +155,7 @@ These are the 61 tools Dazzer serves at the address above, as source/directory-f
 - **What users need before they connect**: A seat in a Dazzer account. Anyone without one asks at https://dazzer.io/request-access.  
   _From: the goal (anyone with a seat) and the live request-access page_
 - **Reads data, writes data, or both**: Both: it reads (Ask, Find exact matches) and writes (Remember, Track progress, Forget).  
-  _From: the server's tool wording file, the tool titles in the Tools step_
+  _From: source/directory-facts.json, the tool titles in the Tools step_
 
 ### 1.5 Company
 

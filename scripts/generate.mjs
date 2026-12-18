@@ -13,8 +13,8 @@
  *
  * It also writes docs/submission/anthropic.md, the page the directory submission is made from, from
  * source/directory.json, and refuses an answer there that is empty and not marked as the owner's to
- * give, one over the portal's length, or a tool list that differs from the server's own wording file
- * (found through DAZZER_TOOL_WORDING; unset, the result says the list was not compared). From
+ * give, one over the portal's length, or a tool list that differs from the tools
+ * source/directory-facts.json says the directory address serves. From
  * source/directory.json's openai, kept apart, it writes docs/submission/openai.md, the page OpenAI's
  * plugin directory filing is made from, and refuses other than five positive and three negative test
  * cases, a demo link with neither a link nor the owner's question, or a listing field over the form's length.
@@ -294,8 +294,7 @@ const PLANTS = [
   ["a one-liner over its length", "source/directory.json", directoryField("oneLiner", (field) => { delete field.owner; field.value = "D".repeat(201); field.source = "invented"; }), "oneLiner is 201 characters, over the portal's 200"],
   ["a description over its length", "source/directory.json", directoryField("description", (field) => { delete field.owner; field.value = "D".repeat(2001); field.source = "invented"; }), "description is 2001 characters, over the portal's 2000"],
   ["six categories", "source/directory.json", directoryField("categories", (field) => { delete field.owner; field.value = ["a", "b", "c", "d", "e", "f"]; field.source = "invented"; }), "categories must be a list of 1 to 5"],
-  ["a tool missing from the directory's list", "source/directory.json", jsonDoc((doc) => doc.tools.customer.pop()), "the tool list differs from the tools the server's own wording file names"],
-  ["a tool the server does not name", "source/directory.json", jsonDoc((doc) => doc.tools.customer.push({ name: "quillpad", title: "Write quillpad" })), "not on the server: quillpad (Write quillpad)"],
+  ["a tool missing from the directory's list", "source/directory.json", jsonDoc((doc) => doc.tools.customer.pop()), "the tool list differs from the tools source/directory-facts.json says the directory address serves; missing: "],
   ["a tool the directory address does not serve", "source/directory.json", jsonDoc((doc) => doc.tools.customer.push({ name: "quillpad", title: "Write quillpad" })), "not served there: quillpad (Write quillpad)"],
   ["a connector filed at another address than the directory's", "source/directory.json", directoryField("serverUrl", (field) => (field.value = "https://graph.dazzer.io/mcp")), "serverUrl is https://graph.dazzer.io/mcp, and source/directory-facts.json serves the directory at"],
   ["a draft over its answer's length", "source/directory.json", jsonDoc((doc) => (Array.isArray(doc.drafts) && doc.drafts[0] ? void (doc.drafts[0].text = "D".repeat(2001)) : false)), "a draft needs the id of an answer that is the owner's to give"],
@@ -440,21 +439,6 @@ if (process.argv.includes("--selftest")) {
   const scratch = mkdtempSync(join(tmpdir(), "dazzer-generate-selftest-"));
   const failures = [];
   let copies = 0;
-  // An invented server wording file naming the untouched tree's customer tools, then one of Dazzer's
-  // own, so the tool comparison is proven here even where the server's repository is not beside this one.
-  const WORDING_FIXTURE = join(scratch, "tool-wording.ts");
-  const ownTools = JSON.parse(readFileSync(join(ROOT, "source", "directory.json"), "utf8")).tools;
-  writeFileSync(
-    WORDING_FIXTURE,
-    [
-      "export const TOOL_WORDING = {",
-      ...ownTools.customer.map((tool) => `  ${tool.name}: {\n    title: ${JSON.stringify(tool.title)},\n    description: "Invented.",\n  },`),
-      `  ${ownTools.wording.customerToolsEndAt}`,
-      '  quillpad_ops: {\n    title: "Show quillpads",\n    description: "Invented.",\n  },',
-      "};",
-      "",
-    ].join("\n"),
-  );
   const GENERATOR = "scripts/generate.mjs";
   const run = (name, plant, checker = GENERATOR) => {
     const copy = join(scratch, String((copies += 1)));
@@ -471,7 +455,7 @@ if (process.argv.includes("--selftest")) {
       }
     }
     const args = checker === GENERATOR ? [join(copy, GENERATOR), "--check"] : [join(copy, checker)];
-    const result = spawnSync(process.execPath, args, { cwd: copy, encoding: "utf8", env: { ...process.env, DAZZER_REPO_ROOT: copy, DAZZER_TOOL_WORDING: WORDING_FIXTURE } });
+    const result = spawnSync(process.execPath, args, { cwd: copy, encoding: "utf8", env: { ...process.env, DAZZER_REPO_ROOT: copy } });
     return { said: `${result.stdout}${result.stderr}`, status: result.status };
   };
   try {
@@ -1709,13 +1693,6 @@ const DIRECTORY = "source/directory.json";
 const SUBMISSION_PAGE = "docs/submission/anthropic.md";
 const LISTING_LIMITS = { name: 100, oneLiner: 200, description: 2000 };
 const CATEGORIES = { min: 1, max: 5 };
-/**
- * The server's own wording file is read from DAZZER_TOOL_WORDING alone: where it sits in the server's
- * repository is that repository's business, and this public one does not name it. Unset or missing,
- * the tool list is not compared, and the result says so rather than passing quietly.
- */
-const WORDING_FILE = process.env.DAZZER_TOOL_WORDING;
-let wordingNote = "";
 const directory = existsSync(join(ROOT, DIRECTORY)) ? parse(DIRECTORY, readFileSync(join(ROOT, DIRECTORY), "utf8")) : (problems.push(`${DIRECTORY} is missing`), {});
 const filled = (value) => (Array.isArray(value) ? value.length > 0 && value.every(filled) : typeof value === "string" && value.trim() !== "");
 const fieldsOf = (doc) => [doc.owner, ...(doc.submissions ?? []).flatMap((s) => (s.steps ?? []).flatMap((step) => step.fields ?? []))].filter(Boolean);
@@ -1738,40 +1715,10 @@ for (const note of directory.beforeYouSubmit ?? []) if (!filled(note?.finding) |
 const ids = new Set(fieldsOf(directory).map((field) => field.id));
 for (const id of [...Object.keys(LISTING_LIMITS), "categories"]) if (!ids.has(id)) problems.push(`${DIRECTORY} has no "${id}" field, which the portal's Listing step asks for`);
 
-// The tool list is the server's: every ability in its wording file before the line that starts the
-// ones that are Dazzer's own, each with its title.
-const wording = directory.tools?.wording ?? {};
 const listedTools = Array.isArray(directory.tools?.customer) ? directory.tools.customer : (problems.push(`${DIRECTORY}: tools.customer must list the customer tools`), []);
-const wordingFile = WORDING_FILE && existsSync(WORDING_FILE) ? WORDING_FILE : undefined;
-if (typeof wording.customerToolsEndAt !== "string") {
-  problems.push(`${DIRECTORY}: tools.wording must name the line the server's wording file ends its customer tools at`);
-} else if (wordingFile === undefined) {
-  wordingNote = `; tool list NOT compared: set DAZZER_TOOL_WORDING to the server's wording file`;
-} else {
-  const text = readFileSync(wordingFile, "utf8");
-  const start = text.indexOf("export const TOOL_WORDING = {");
-  const end = text.indexOf(wording.customerToolsEndAt);
-  if (start < 0 || end < start) {
-    problems.push(`${wordingFile} has no TOOL_WORDING list ending its customer tools at ${JSON.stringify(wording.customerToolsEndAt)}, so the customer tools cannot be read`);
-  } else {
-    const body = text.slice(start, end);
-    const named = [...body.matchAll(/^ {2}([a-z_]+): \{\n {4}title: "([^"]+)"/gm)].map(([, name, title]) => ({ name, title }));
-    const entries = (body.match(/^ {2}[a-z_]+: \{/gm) ?? []).length;
-    if (entries !== named.length) problems.push(`${wordingFile}: ${entries} customer tools, and a title could be read for ${named.length}`);
-    const show = (list) => list.map((tool) => `${tool?.name} (${tool?.title})`).join(", ");
-    if (JSON.stringify(named) !== JSON.stringify(listedTools.map((tool) => ({ name: tool?.name, title: tool?.title })))) {
-      const want = new Set(named.map((tool) => show([tool])));
-      const have = new Set(listedTools.map((tool) => show([tool])));
-      problems.push(
-        `${DIRECTORY}: the tool list differs from the tools the server's own wording file names (${wordingFile}); ` +
-          `missing: ${[...want].filter((t) => !have.has(t)).join(", ") || "none"}; not on the server: ${[...have].filter((t) => !want.has(t)).join(", ") || "none"}` +
-          `${[...want].every((t) => have.has(t)) && [...have].every((t) => want.has(t)) ? "; the order differs" : ""}`,
-      );
-    } else wordingNote = `; ${named.length} customer tools match the server's wording file`;
-  }
-}
 // The connector filed is what Dazzer serves on the directory route: its address, and its tools in the
-// order the export lists them, each with its title.
+// order the export lists them, each with its title. The export is the one list: the server's whole
+// wording file also names the tools the directory route withholds, so it is never compared here.
 const serverUrl = fieldsOf(directory).find((field) => field.id === "serverUrl")?.value;
 if (serverUrl !== facts.address) problems.push(`${DIRECTORY}: serverUrl is ${serverUrl}, and ${FACTS} serves the directory at ${facts.address}`);
 const pairs = (list) => list.map((tool) => `${tool?.name} (${tool?.title})`);
@@ -1940,4 +1887,4 @@ if (problems.length > 0) {
   if (check) process.stdout.write("  Fix what is named (most often in source/), then run: node scripts/generate.mjs\n");
   process.exit(1);
 }
-process.stdout.write(check ? `ok   generated (${files.size} files match source/${wordingNote})\n` : `${files.size} files match source/${wordingNote}\n`);
+process.stdout.write(check ? `ok   generated (${files.size} files match source/)\n` : `${files.size} files match source/\n`);

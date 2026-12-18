@@ -160,7 +160,7 @@
               "id": "readWrite",
               "label": "Reads data, writes data, or both",
               "value": "Both: it reads (Ask, Find exact matches) and writes (Remember, Track progress, Forget).",
-              "source": "the server's tool wording file, the tool titles in the Tools step"
+              "source": "source/directory-facts.json, the tool titles in the Tools step"
             }
           ]
         },
@@ -362,10 +362,6 @@
     }
   ],
   "tools": {
-    "wording": {
-      "repository": "the server's repository",
-      "customerToolsEndAt": "// ── Ours, not a customer's"
-    },
     "customer": [
       {
         "name": "resolve_mentions",
