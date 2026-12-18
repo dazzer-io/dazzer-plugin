@@ -24,9 +24,10 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const PAGE = readFileSync(join(ROOT, "docs", "install.md"), "utf8");
+const SIGN_IN_FACTS = JSON.parse(readFileSync(join(ROOT, "tools.manifest.json"), "utf8")).installConnection.signInByTool;
 /** The task's failure sentence, opening every message, so a red run says what it was for. */
 const FAILS =
-  "a tool's sign-in in docs/install.md is not the vendor's documented action, or the guide does not link dazzer.io/connect and the latest release's plugin files";
+  "a tool's sign-in in docs/install.md is not the vendor's documented action, or the guide does not link dazzer.io/connect and the latest release's plugin files; or the install guide shows a sign-in step its install facts do not name, a sign-in step not watched working is missing from that tool's Not yet confirmed, or Before you start states one tool's sign-in behaviour";
 
 /** The text under a "## heading", up to the next "## " heading. */
 function section(heading) {
@@ -48,10 +49,45 @@ function signIn(heading) {
   return rest.slice(0, end === -1 ? undefined : end);
 }
 
-/** Each tool's sign-in: what its paragraph must give, and what it must no longer say. */
+/** A section's **Not yet confirmed:** paragraph, up to the next bold label. */
+function notYetConfirmed(heading) {
+  const text = section(heading);
+  const start = text.indexOf("**Not yet confirmed:**");
+  assert.notEqual(start, -1, `${FAILS}: the ${heading} section of docs/install.md has no **Not yet confirmed:** paragraph`);
+  const rest = text.slice(start + "**Not yet confirmed:**".length);
+  const end = rest.search(/^\*\*/m);
+  return rest.slice(0, end === -1 ? undefined : end);
+}
+
+/** Text with each run of whitespace as one space, so a step wrapped across lines still reads as one. */
+const flat = (text) => text.replace(/\s+/g, " ");
+
+/** What a paragraph shows a person to type or add: each fenced line and each code span. */
+function stepsShown(paragraph) {
+  const out = [];
+  const prose = [];
+  let fenced = false;
+  for (const line of paragraph.split("\n")) {
+    if (line.trimStart().startsWith("```")) {
+      fenced = !fenced;
+      continue;
+    }
+    if (!fenced) prose.push(line);
+    else if (line.trim().length > 0) out.push(line.trim());
+  }
+  for (const [, span] of prose.join("\n").matchAll(/`([^`]+)`/g)) out.push(flat(span).trim());
+  return out;
+}
+
+/**
+ * Each tool's sign-in: its id in tools.manifest.json, the name a person reads, what its paragraph must
+ * give, and what it must no longer say.
+ */
 const TOOLS = [
   {
     heading: "Claude Code",
+    id: "claude-code",
+    name: "Claude Code",
     gives: [
       ["`/mcp`", "typing /mcp in Claude Code"],
       ["claude mcp login dazzer", "the terminal command claude mcp login dazzer"],
@@ -60,6 +96,8 @@ const TOOLS = [
   },
   {
     heading: "Codex",
+    id: "codex",
+    name: "Codex",
     gives: [
       ["codex mcp login dazzer", "the command codex mcp login dazzer"],
       ["--no-browser", "the --no-browser option for a computer without a browser"],
@@ -67,6 +105,8 @@ const TOOLS = [
   },
   {
     heading: "GitHub Copilot",
+    id: "copilot",
+    name: "Copilot",
     gives: [
       ["/mcp auth dazzer", "the command /mcp auth dazzer"],
       [/reconnects/i, "that the server reconnects by itself after the sign-in"],
@@ -75,11 +115,15 @@ const TOOLS = [
   },
   {
     heading: "Grok Build (formerly Cursor)",
+    id: "cursor",
+    name: "Grok Build",
     gives: [[/names no sign-in command/i, "plainly that Grok Build's page names no sign-in command"]],
     never: [[/if it asks/i, "the unbacked advice to restart and sign in if it asks"]],
   },
   {
     heading: "Antigravity",
+    id: "antigravity",
+    name: "Antigravity",
     gives: [
       ["`/mcp`", "typing /mcp in Antigravity's terminal"],
       ["Auth Needed", "the server marked Auth Needed"],
@@ -92,6 +136,8 @@ const TOOLS = [
   },
   {
     heading: "Devin",
+    id: "devin",
+    name: "Devin",
     gives: [
       ["devin mcp login dazzer", "the command devin mcp login dazzer"],
       [/first time/i, "that Devin asks by itself the first time Dazzer is used"],
@@ -111,6 +157,59 @@ for (const { heading, gives, never = [] } of TOOLS) {
     }
   });
 }
+
+test("every tool with install facts for its sign-in has a section held here", () => {
+  assert.deepEqual(
+    TOOLS.map((t) => t.id).sort(),
+    Object.keys(SIGN_IN_FACTS).sort(),
+    `${FAILS}: the tools held here are not the tools tools.manifest.json gives a sign-in for, so one tool's sign-in goes unchecked`,
+  );
+});
+
+for (const { heading, id } of TOOLS) {
+  test(`${heading}: every sign-in step the guide shows is named in its install facts`, () => {
+    const facts = SIGN_IN_FACTS[id];
+    assert.ok(facts, `${FAILS}: tools.manifest.json gives no sign-in for ${id}`);
+    for (const step of stepsShown(signIn(heading))) {
+      assert.ok(
+        [facts.command, facts.note].some((said) => typeof said === "string" && flat(said).includes(step)),
+        `${FAILS}: the ${heading} sign-in in docs/install.md shows "${step}", which signInByTool.${id} in tools.manifest.json names in neither its command nor its note`,
+      );
+    }
+  });
+
+  test(`${heading}: a sign-in step not watched working is named under Not yet confirmed`, () => {
+    const facts = SIGN_IN_FACTS[id];
+    const unconfirmed = flat(notYetConfirmed(heading));
+    if (typeof facts?.proven !== "string" || facts.proven.length === 0) {
+      assert.ok(
+        unconfirmed.includes("the sign-in"),
+        `${FAILS}: no ${heading} sign-in has been watched working (signInByTool.${id}.proven is ${JSON.stringify(facts?.proven)}), and its Not yet confirmed in docs/install.md does not name the sign-in`,
+      );
+      return;
+    }
+    // What was watched is the entry's command; any other step the guide shows beside it was not.
+    for (const step of stepsShown(signIn(heading)).filter((s) => s !== facts.command)) {
+      assert.ok(
+        unconfirmed.includes(step),
+        `${FAILS}: the ${heading} sign-in in docs/install.md shows "${step}", which was not watched working (only "${facts.command}" was), and its Not yet confirmed does not name it`,
+      );
+    }
+  });
+}
+
+test("Before you start's Signing in names no single tool, so each tool's sign-in lives in its own section", () => {
+  const text = section("Before you start");
+  const start = text.indexOf("**Signing in.**");
+  assert.notEqual(start, -1, `${FAILS}: Before you start in docs/install.md has no **Signing in.** paragraph`);
+  const paragraph = flat(text.slice(start).split(/\n\s*\n/)[0]);
+  for (const { name } of TOOLS) {
+    assert.ok(
+      !paragraph.includes(name),
+      `${FAILS}: Before you start's Signing in paragraph in docs/install.md names ${name}; that tool's sign-in belongs in its own section, where it can be held to its install facts`,
+    );
+  }
+});
 
 test("Before you start links the steps Dazzer has tried live", () => {
   assert.ok(
