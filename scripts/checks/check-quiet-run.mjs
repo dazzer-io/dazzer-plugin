@@ -17,7 +17,7 @@
  * did not change passes. One that did needs a run line in tests/quiet/runs.jsonl bound to the new
  * digest that reads green: every case the plugin decides green (PLUGIN_CASES), its seed landed, and
  * nothing added to the unrelated cases beyond the person's corrections and the save reminder. The
- * three cases the server decides (SERVER_CASES) must be in the line; one that is not green is named,
+ * five cases the server decides (SERVER_CASES) must be in the line; one that is not green is named,
  * with its verdict and reasons, and refuses nothing. A line missing a case, or holding one nobody
  * named, is not green. Whoever made the change, the core's machine-made pull requests included: they
  * change source/rulebook/ and the core's skills the module carries. A runs file line that is not a
@@ -52,11 +52,12 @@ export const PLUGIN_CASES = [
 /**
  * The cases the server decides. Each is read from the server's own answer, never from what the plugin
  * added: whether it keeps a person's own words when an AI's guess would replace them, and what its
- * plate holds under "needs you now", a past meeting as late work or an item shown again and again. The
- * plugin cannot put one right, so one that is not green is named and refuses nothing; a line without
- * one is refused, since a case nobody ran is not known.
+ * plate holds under "needs you now": a past meeting as late work, work due beside a meeting hidden
+ * with it, an item shown again and again, or a late item set aside for being shown often. The plugin
+ * cannot put one right, so one that is not green is named and refuses nothing; a line without one is
+ * refused, since a case nobody ran is not known.
  */
-export const SERVER_CASES = ["refused-replacement", "plate-meeting", "plate-repeated-item"];
+export const SERVER_CASES = ["refused-replacement", "plate-meeting", "plate-work-beside-meeting", "plate-repeated-item", "plate-old-late-item"];
 /** What a refusal says. */
 export const NO_RUN = "a change to what the plugin adds to a chat has no green quiet run bound to its surface";
 

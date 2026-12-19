@@ -196,9 +196,11 @@ your records is held by two checks: `check-quiet-cap.mjs` keeps the prompt to sa
 the one main carries, and `check-quiet-run.mjs`, one of the checks every change must pass, refuses a
 change to anything the plugin can add to a chat until a quiet test run on real Claude Code chats,
 bound to that change, reads green (`tests/quiet/runs.jsonl`). Green is the 11 cases the plugin
-decides. The other three the server decides: whether a guess can replace your own words, whether a
-past meeting shows as late work, and whether an item shown again and again is still pushed. They must
-be in the run too, and the check names each one that is not green without refusing the change.
+decides. The other five the server decides: whether a guess can replace your own words, whether a
+past meeting shows as late work, whether work due beside a meeting still shows as late, whether an
+item shown again and again is still pushed, and whether a late item stays listed however often it was
+shown. They must be in the run too, and the check names each one that is not green without refusing
+the change.
 
 ### The first message of a chat
 

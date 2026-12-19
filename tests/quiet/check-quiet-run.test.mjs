@@ -2,7 +2,7 @@
  * @purpose Holds the release guard on what the plugin adds to a chat (scripts/checks/check-quiet-run.mjs)
  * to its promise: a change to its surface, however the file joins it, is refused until a green quiet
  * run is bound to the new surface's digest, and a change outside it needs none. Green is every case
- * the plugin decides; the three the server decides must be in the line, and are named when they are
+ * the plugin decides; the five the server decides must be in the line, and are named when they are
  * not green. Its proof is a release attempt seen failing: fixtures/changed-no-run.json, a made-up
  * plugin whose module's imported helper changed with no run bound to it. Every name and run here is
  * made up.
@@ -40,7 +40,7 @@ const PLUGINS = [
   "record-handed-over-hebrew",
   "save-ask-when-settled",
 ];
-const SERVERS = ["refused-replacement", "plate-meeting", "plate-repeated-item"];
+const SERVERS = ["refused-replacement", "plate-meeting", "plate-work-beside-meeting", "plate-repeated-item", "plate-old-late-item"];
 /** Every case green, but the ones a test changes; a case given as undefined is left out of the line. */
 const cases = (change = {}) => ({ ...Object.fromEntries([...PLUGINS, ...SERVERS].map((name) => [name, { verdict: "green", why: [] }])), ...change });
 const red = (why) => ({ verdict: "red", why: [why] });
@@ -88,10 +88,23 @@ test("the server's cases not green let it through, each named with its verdict a
   };
   const all = read({
     verdict: "red",
-    cases: cases({ "refused-replacement": red("person_word_replaced"), "plate-meeting": red("meeting_shown_late"), "plate-repeated-item": unknown("plate_unreadable") }),
+    cases: cases({
+      "refused-replacement": red("person_word_replaced"),
+      "plate-meeting": red("meeting_shown_late"),
+      "plate-work-beside-meeting": unknown("plate_unreadable"),
+      "plate-repeated-item": unknown("plate_unreadable"),
+      "plate-old-late-item": red("old_item_shown_late"),
+    }),
   });
-  assert.equal(all.length, 3, "quiet run: the server's cases that are not green were not each named once");
-  for (const [at, said] of [/refused-replacement reads red \(person_word_replaced\)/, /plate-meeting reads red \(meeting_shown_late\)/, /plate-repeated-item reads unknown \(plate_unreadable\)/].entries()) assert.match(all[at], said);
+  assert.equal(all.length, 5, "quiet run: the server's cases that are not green were not each named once");
+  for (const [at, said] of [
+    /refused-replacement reads red \(person_word_replaced\)/,
+    /plate-meeting reads red \(meeting_shown_late\)/,
+    /plate-work-beside-meeting reads unknown \(plate_unreadable\)/,
+    /plate-repeated-item reads unknown \(plate_unreadable\)/,
+    /plate-old-late-item reads red \(old_item_shown_late\)/,
+  ].entries())
+    assert.match(all[at], said);
   for (const name of SERVERS) {
     for (const [verdict, one] of [["red", red("made_up_reason")], ["unknown", unknown("made_up_reason")]]) {
       const notes = read({ verdict, cases: cases({ [name]: one }) });
