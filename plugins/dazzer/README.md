@@ -37,6 +37,43 @@ What each of its hooks in Claude Code sees and changes:
 - `skill.prompt` notes, when one of this plugin's own skills is opened, its name and how it was opened: typed by you, through the Skill tool, before the chat's first message, or not known; and, when one of your own skills Dazzer served in this chat is opened, its name and Dazzer's key for it, with no version; and, for either, how many characters and lines the skill's text adds. The skill's text passes unchanged.
 - `command.run` notes when /plugin or /reload-plugins runs, so the next chat's report can say its plugin reached a newer version by a plugin command rather than Claude Code's own refresh. Every command passes unchanged.
 
+## What Dazzer's tools can change
+
+In Dazzer as Anthropic's directory offers it, each tool below can delete or hide something, change access or settings, or read recorded calls that hold what other people said. Each line gives the title your app shows, the tool's name, and what it can do.
+
+- **Find and read calls**, `calls`: reads recorded calls, which hold what other people said.
+- **Install a skill**, `install_skill`: changes who can see or do what, or a setting.
+- **Install a skill (old name)**, `take_way`: changes who can see or do what, or a setting.
+- **Uninstall a skill**, `uninstall_skill`: deletes or hides.
+- **Uninstall a skill (old name)**, `drop_way`: deletes or hides.
+- **Stop using a document**, `remove_document`: deletes or hides.
+- **Set your parts**, `set_part`: changes who can see or do what, or a setting.
+- **Archive a skill**, `archive_skill`: deletes or hides.
+- **Archive a skill (old name)**, `retire_way`: deletes or hides.
+- **Write a skill for a person**, `write_skill_for`: deletes or hides.
+- **Write a skill for a person (old name)**, `write_way_for`: deletes or hides.
+- **Choose home brain**, `set_home_brain`: changes who can see or do what, or a setting.
+- **Choose default areas**, `set_recall_default`: changes who can see or do what, or a setting.
+- **Allow search learning**, `set_learning_consent`: deletes or hides; changes who can see or do what, or a setting.
+- **Fix a person or company**, `fix_contact`: deletes or hides.
+- **Fix a call**, `fix_call`: deletes or hides; changes who can see or do what, or a setting; reads recorded calls, which hold what other people said.
+- **Remember**, `remember`: deletes or hides; changes who can see or do what, or a setting.
+- **Hand over a document**, `hand_over`: deletes or hides.
+- **Remember many facts**, `remember_many`: deletes or hides.
+- **Forget**, `forget`: deletes or hides.
+- **Fix record**, `repair`: deletes or hides; changes who can see or do what, or a setting.
+
+### How people on a recorded call are told
+
+`calls` and `fix_call` read calls Dazzer recorded. How the other people on a call are told depends on what recorded it:
+
+- Dazzer's meeting bot joins under a name that says it is recording, and posts a notice in the meeting chat before it starts. Anyone who types stop in that chat removes it and deletes the recording.
+- Dazzer's Mac recorder, for Zoom, Microsoft Teams and Google Meet, posts a notice in the meeting chat before it records, and again for people who join later. If it cannot post, it still records, and tells you to tell the others yourself.
+- Dazzer's iPhone recorder tells the other people nothing; you start each recording yourself.
+- Adding a call from a recording file tells the other people nothing.
+
+This list is what Dazzer offers in Anthropic's directory. Connected at `https://graph.dazzer.io/mcp`, as the steps below add it, Dazzer also offers its WhatsApp tools, which read the WhatsApp Business chats you chose to follow and send replies from your own number on your yes or a rule you confirmed, and a tool that connects other systems to Dazzer. WhatsApp tells the other people in those chats nothing: no notice, and no label on what is sent.
+
 ## How to add it
 
 Plugins are on every Claude plan, and so are custom connectors, though a Free plan holds only one ([plugins](https://support.claude.com/en/articles/13837440-use-plugins-in-claude), [connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), read 13 Dec 2026). In Claude, on the web or in the desktop app:

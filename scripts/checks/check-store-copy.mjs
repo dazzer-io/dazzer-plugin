@@ -30,8 +30,10 @@
  * folder. Until that update, a hook or a script here is refused as well; the update lifts the
  * refusal for store/claude only, here, and store/dazzer never gains them.
  *
- * Both copies agree on name, version and Dazzer's one server, each carries a licence and a README of
- * at least 40 words, each manifest carries the listing fields its directory reads (store/claude an
+ * Both copies agree on name, version and the name of Dazzer's one server, which store/dazzer declares
+ * at source/manifest.json's connection.url and store/claude at the address Dazzer serves Anthropic's
+ * directory on, source/directory-facts.json's address (the same server and sign-in). Each carries a
+ * licence and a README of at least 40 words, each manifest carries the listing fields its directory reads (store/claude an
  * https privacyPolicyUrl, store/dazzer the open listing's logo, composerIcon and https privacyPolicyURL), and
  * neither is ever offered in this repository's Claude store list, .claude-plugin/marketplace.json,
  * where a copy's own server would outrank the account's Dazzer connector and ask for a second sign-in
@@ -160,10 +162,12 @@ runGate({
       return;
     }
 
-    // Each copy: its layout's manifest and its one server.
+    // Each copy: its layout's manifest and its one server, at the address that copy is filed for.
+    const factsFile = join(REPO_ROOT, "source", "directory-facts.json");
+    const directoryAddress = exists(factsFile) ? readJson(factsFile, findings)?.address : undefined;
     const copies = [
-      { dir: join(REPO_ROOT, folders.open), manifest: "plugin.json", servers: "mcp.json", type: "streamable-http" },
-      { dir: join(REPO_ROOT, folders.claude), manifest: ".claude-plugin/plugin.json", servers: ".mcp.json", type: "http" },
+      { dir: join(REPO_ROOT, folders.open), manifest: "plugin.json", servers: "mcp.json", type: "streamable-http", url: manifest.connection?.url, from: "source/manifest.json's connection" },
+      { dir: join(REPO_ROOT, folders.claude), manifest: ".claude-plugin/plugin.json", servers: ".mcp.json", type: "http", url: directoryAddress, from: "source/directory-facts.json's directory address" },
     ].map((copy) => {
       const at = (path) => join(copy.dir, path);
       for (const file of walk(copy.dir)) {
@@ -188,8 +192,8 @@ runGate({
           findings.push({ file: rel(at(copy.servers)), message: `declares ${servers.length} servers; the store copy declares Dazzer's one, and the directories take one` });
         }
         for (const [key, server] of servers) {
-          if (server?.url !== manifest.connection?.url || key !== manifest.connection?.name) {
-            findings.push({ file: rel(at(copy.servers)), message: `declares ${server?.url} as "${key}", and source/manifest.json's connection is ${manifest.connection?.url} as "${manifest.connection?.name}"` });
+          if (server?.url !== copy.url || key !== manifest.connection?.name) {
+            findings.push({ file: rel(at(copy.servers)), message: `declares ${server?.url} as "${key}", and ${copy.from} is ${copy.url} as "${manifest.connection?.name}"` });
           }
           if (server?.type !== copy.type) findings.push({ file: rel(at(copy.servers)), message: `gives its server type ${JSON.stringify(server?.type)}, and this layout's is "${copy.type}"` });
         }
@@ -238,7 +242,8 @@ runGate({
         }
       }
     }
-    if (open.server && claude.server && open.server !== claude.server) {
+    // One server by name; each copy's address is held above.
+    if (open.server && claude.server && open.entries[0][0] !== claude.entries[0][0]) {
       findings.push({ file: rel(claude.at(claude.servers)), message: `the two copies disagree on the server: ${claude.server} here, ${open.server} in ${rel(open.at(open.servers))}` });
     }
 

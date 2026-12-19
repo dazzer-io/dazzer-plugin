@@ -74,7 +74,6 @@ function writeCore(copy, ways) {
 /** Runs the copy's generator on the copy; what it printed and how it ended. */
 function run(copy, ...args) {
   const env = { ...process.env, DAZZER_REPO_ROOT: copy };
-  delete env.DAZZER_TOOL_WORDING;
   const result = spawnSync(process.execPath, [join(copy, GENERATOR), ...args], { cwd: copy, encoding: "utf8", env });
   return { said: `${result.stdout}${result.stderr}`, status: result.status };
 }
