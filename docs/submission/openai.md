@@ -35,7 +35,7 @@ Each section below is one step of that page, in its order, with its own words fi
 
 - **Organization and project**: **Yours to give.** Which OpenAI organization and project will own the plugin, and are you its owner or a member with Apps Management Write?
 - **Developer identity**: **Yours to give.** Is the business verification done in the organization's settings, so the directory shows Dazzer's company name? Choose that verified identity here.
-- **Plugin ZIP**: dist/dazzer-open-1.3.17.zip  
+- **Plugin ZIP**: dist/dazzer-open-1.4.0.zip  
   _From: made by `node scripts/pack.mjs` from store/dazzer; dist/ is never committed_
 
 ## 2. Review checks and resolve issues
