@@ -11,5 +11,8 @@
     {"glob": "plugins/dazzer/types/*.d.ts", "reason": "type declarations, never run"},
     {"glob": "scripts/**/*.mjs", "reason": "the repository's own check machinery, run in CI and never installed on a user's machine"},
     {"glob": "source/core/**", "reason": "the source copy of Dazzer's core skills, which scripts/generate.mjs mirrors into plugins/dazzer/skills; never run from here"}
+  ],
+  "records": [
+    {"glob": "tests/quiet/runs.jsonl", "reason": "each line is a past live run of the quiet test, bound to the plugin version it tested; a past run's version is history, never where the version is set"}
   ]
 }

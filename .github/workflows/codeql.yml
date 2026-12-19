@@ -26,7 +26,7 @@ permissions: {}
 
 jobs:
   codeql:
-    uses: dazzer-io/.github/.github/workflows/codeql.yml@10e020929cd2787d43e92ba59143b9de9ce4d166 # dazzer-io/.github main, 10 Dec 2026
+    uses: dazzer-io/.github/.github/workflows/codeql.yml@d98f9f9d1518bc3d8282ac5082655362af9f5fcf # dazzer-io/.github main, 19 Dec 2026
     permissions:
       contents: read
       actions: read
