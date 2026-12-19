@@ -249,17 +249,28 @@ describe("the lines from Dazzer's answer", () => {
     return w.contexts[0]!.slice(1, -1)
   }
 
-  test('changes and own versions standing in: each a line, names shared in one; own skills not served is not said', { options: NO_PLATE }, async ($, on) => {
+  /** On full, when the answer says the person's own skills are not served (own_served false): source/words.json's startNotServed, as main says it. */
+  const NOT_SERVED = '[Dazzer] Your own skills are not served in this chat.'
+  /** What the proof says when a person on full loses the line main gives when their own skills are not served. */
+  const NOT_SERVED_DROPPED = 'putback startNotServed: on full, own_served false no longer says the own skills are not served'
+
+  test('changes, own versions standing in and own skills not served: each a line, names shared in one', { options: NO_PLATE }, async ($, on) => {
     const lines = await linesFor($, on, {
       core: { on: 'on' },
       changed_since_last_chat: [{ key: 'weekly-review', from: '3', to: '4' }, { key: 'meeting-notes', from: '1', to: '2' }],
       own_shadowing_core: [{ key: 'voice' }, { key: 'proof' }],
       own_served: false,
     })
-    expect(lines, WRONG).toEqual([
+    expect(lines, NOT_SERVED_DROPPED).toEqual([
       named(W.startChanged!, 'weekly-review, meeting-notes'),
       named(W.startShadowing!, 'voice, proof'),
+      NOT_SERVED,
     ])
+    expect(W.startNotServed, `${NOT_SERVED_DROPPED}: source/words.json does not hold it`).toBe(NOT_SERVED)
+  })
+
+  test('own skills not served is said alone too, and only when the answer says false', { options: NO_PLATE }, async ($, on) => {
+    expect(await linesFor($, on, { core: { on: 'on' }, own_served: false }), NOT_SERVED_DROPPED).toEqual([NOT_SERVED])
   })
 
   test('rules that could not be read take the place of the changes, never beside them', { options: NO_PLATE }, async ($, on) => {

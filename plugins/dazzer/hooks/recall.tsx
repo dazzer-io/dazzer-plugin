@@ -59,7 +59,9 @@
 // one line saying Dazzer is not confirmed yet and is asked from the next message. With no such server,
 // or a listed Dazzer that none of the chat's calls has reached yet, it gets one line saying Dazzer is
 // out of reach (outOfReach), in place of the line asking the AI to call recall, once a chat, and that
-// showing is reported once Dazzer answers, shared with the check on each act. A Dazzer that refused
+// showing is reported once Dazzer answers, shared with the check on each act. On full, a listed
+// Dazzer's line says instead that the start-up lookup did not run and recall is still available
+// (LOOKUP_NOT_RUN), once a chat and not reported: the AI's own connection may still reach it. A Dazzer that refused
 // for a sign-in gets the sign-in line. On quiet the chat's load must have gone unanswered too: one
 // failed or slow recall still adds nothing.
 //
@@ -123,6 +125,12 @@ const CONNECT_LINE =
 /** When Dazzer waits for the person to sign in: source/words.json's signInLine. */
 const SIGN_IN_LINE =
   '[Dazzer] Dazzer is added in this chat but not signed in, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat to sign in to it: from /mcp, or on their Claude account under Customize > Connectors, Dazzer, Connect.'
+/**
+ * On full, once a chat, in place of the fixed line when Dazzer is listed and none of the chat's calls
+ * has come back: a statement, not an order, since the plugin's lookup and the AI's own connection are
+ * separate paths, so the plugin cannot say Dazzer is out of reach: source/words.json's lookupNotRun.
+ */
+const LOOKUP_NOT_RUN = "[Dazzer] Dazzer's start-up lookup didn't run; recall is still available."
 /** On full, the thread this chat keeps its place under: source/words.json's threadLine, the thread in place of ${thread}. */
 const THREAD_LINE = '[Dazzer] This chat keeps its own place under thread "${thread}": pass that thread to every checkpoint, and to resume after a reset.'
 
@@ -569,7 +577,11 @@ async function beside(
   if (quiet && 'words' in asked && foundNothing(asked.words)) recalled = { ...recalled, lines: [] }
   if (!('words' in asked) && (await outOfReach($, quiet))) {
     const waits = whyUnlisted(tools, await engineServers($), await knownServers($)) === 'sign-in'
-    const instead = !waits ? await unreachedLine($) : quiet ? await firstTold($, [SIGN_IN_LINE]) : [SIGN_IN_LINE]
+    // On full the AI may still reach Dazzer on its own connection, so it is told the lookup did not
+    // run, once a chat, and no out-of-reach showing is noted; quiet keeps the out-of-reach line.
+    let instead: string[]
+    if (waits) instead = quiet ? await firstTold($, [SIGN_IN_LINE]) : [SIGN_IN_LINE]
+    else instead = quiet ? await unreachedLine($) : await firstTold($, [LOOKUP_NOT_RUN])
     if (instead.length > 0) recalled = { ...recalled, lines: instead }
   }
   // A failed resume already adds nothing; on quiet, neither does one saying the thread has no saved place.
@@ -680,7 +692,7 @@ async function reportsBeside($: EngineInterface, tools: readonly ToolInfo[]): Pr
 const SPEAKING = 'speaking'
 /** The memory's default for everyone who has not chosen, as Dazzer's answer to this chat's load named it; null when it named none. */
 const speakingDefault = atom({ plugin: 'dazzer', key: 'speakingDefault' } as const, null as Speaking | null)
-/** The lines this chat has had on quiet, where each comes once a chat: the connect line and the sign-in line. */
+/** The lines this chat has had once a chat: on quiet the connect line and the sign-in line, on full the start-up lookup line. */
 const toldOnce = atom({ plugin: 'dazzer', key: 'toldOnce' } as const, [] as string[])
 /** Whether any call to Dazzer has come back in this chat, an error included. */
 const reached = atom({ plugin: 'dazzer', key: 'reached' } as const, false as boolean)

@@ -140,6 +140,12 @@ describe('the reminders module', () => {
   /** The line when Dazzer is out of reach, once a chat: source/words.json's startUnreached. */
   const START_UNREACHED = '[Dazzer] Dazzer is out of reach, so your skills are missing here, and your rules are not checked.'
   /**
+   * On full, in the out-of-reach line's place when Dazzer is listed and none of the chat's calls has
+   * reached it: a statement, since the plugin's lookup and the AI's own connection are separate paths,
+   * so "out of reach" can be false: source/words.json's lookupNotRun.
+   */
+  const LOOKUP_NOT_RUN = "[Dazzer] Dazzer's start-up lookup didn't run; recall is still available."
+  /**
    * A first message's line when a Dazzer is present but not ready once its wait ends, and not waiting
    * for a sign-in: source/words.json's startUnconfirmed.
    */
@@ -443,9 +449,21 @@ describe('the reminders module', () => {
   const shownIn = (calls: readonly Call[]) => calls.filter(call => call.tool === 'computer_report').flatMap(call => call.args.events as { kind: string; notice?: string }[]).filter(one => one.kind === 'notice_shown')
   const contexts = (r: Reminders) => r.sent.map(one => one.context)
 
+  /** What the proof says when a person on full is told Dazzer is out of reach where only the plugin's own lookup failed. */
+  const LOOKUP_ORDER = 'putback lookupNotRun: on full, a failed or late start-up lookup still says Dazzer is out of reach'
+
+  test('the start-up lookup line is the one source/words.json holds, and states, never orders', () => {
+    const said = (words as unknown as Record<string, string>).lookupNotRun
+    expect(said, `${LOOKUP_ORDER}: source/words.json does not hold it`).toBe(LOOKUP_NOT_RUN)
+  })
+
   for (const mode of ['full', 'quiet'] as const) {
     /** What full adds and quiet leaves out. */
     const onFull = (...lines: string[]) => (mode === 'full' ? lines : [])
+    /** The once-a-chat line for a listed Dazzer none of the chat's calls has reached: on full a statement that the lookup did not run, on quiet out of reach, as before. */
+    const LISTED_UNREACHED = mode === 'full' ? LOOKUP_NOT_RUN : START_UNREACHED
+    /** What the proof says when the line for a listed Dazzer not reached is not the one its mode gives. */
+    const LISTED_WRONG = mode === 'full' ? LOOKUP_ORDER : NOT_TOLD
 
     test(`out of reach, on ${mode}, none found: the first message says so, and no later one does`, { options: NO_HOLD }, async ($, on) => {
       const r = reminders(on, () => OTHER_TOOLS, () => said('never'), undefined, mode)
@@ -464,12 +482,13 @@ describe('the reminders module', () => {
       }, undefined, mode)
       await send($, 'Hello')
       await send($, 'Again')
-      expect(contexts(r), `${NOT_TOLD}: ${JSON.stringify(contexts(r))}`).toEqual([[START_UNREACHED, ...onFull(THREAD)], onFull(RECALL_LINE)])
+      expect(contexts(r), `${LISTED_WRONG}: ${JSON.stringify(contexts(r))}`).toEqual([[LISTED_UNREACHED, ...onFull(THREAD)], onFull(RECALL_LINE)])
       away = false
       await send($, 'Now?')
       await send($, 'And now?')
       expect(contexts(r).slice(2), `${NOT_TOLD}: ${JSON.stringify(contexts(r))}`).toEqual([['Recorded: nothing new.'], ['Recorded: nothing new.']])
-      expect(shownIn(reachedIt).map(one => one.notice), `${NOT_TOLD}: its showing was not reported once`).toEqual(['dazzer_unreachable'])
+      // On full the out-of-reach line was not shown, so no showing of it is reported.
+      expect(shownIn(reachedIt).map(one => one.notice), `${LISTED_WRONG}: its showing was not reported once, or reported unshown`).toEqual(mode === 'full' ? [] : ['dazzer_unreachable'])
     })
 
     test(`out of reach, on ${mode}, listed and never answering: the first message says so once its calls run out of time`, { options: NO_HOLD }, async ($, on) => {
@@ -480,7 +499,7 @@ describe('the reminders module', () => {
       expect(r.calls.map(call => call.tool).sort(), `${NOT_TOLD}: the calls never went`).toEqual(['computer_report', 'recall'])
       await runFor(r, 31_000)
       await first
-      expect(contexts(r), `${NOT_TOLD}: ${JSON.stringify(contexts(r))}`).toEqual([[START_UNREACHED, ...onFull(THREAD)]])
+      expect(contexts(r), `${LISTED_WRONG}: ${JSON.stringify(contexts(r))}`).toEqual([[LISTED_UNREACHED, ...onFull(THREAD)]])
     })
 
     test(`out of reach, on ${mode}, confirmed only after the first message, then refusing every call: the message it is first asked about says so, once`, { options: NO_HOLD }, async ($, on) => {
@@ -489,7 +508,7 @@ describe('the reminders module', () => {
       await describeServer($, 'dazzer', DAZZER_ORIGIN, ['recall', 'computer_report'])
       await send($, 'Again')
       await send($, 'And again')
-      expect(contexts(r), `${NOT_TOLD}: ${JSON.stringify(contexts(r))}`).toEqual([onFull(RECALL_LINE, START_UNCONFIRMED, THREAD), [START_UNREACHED], onFull(RECALL_LINE)])
+      expect(contexts(r), `${LISTED_WRONG}: ${JSON.stringify(contexts(r))}`).toEqual([onFull(RECALL_LINE, START_UNCONFIRMED, THREAD), [LISTED_UNREACHED], onFull(RECALL_LINE)])
     })
 
     test(`out of reach, on ${mode}, a recall that fails while the chat's load is answered, or the other way round, is not out of reach`, { options: NO_HOLD }, async ($, on) => {
@@ -528,7 +547,7 @@ describe('the reminders module', () => {
       const r = reminders(on, () => ACCOUNT_TOOLS, () => REFUSED_CALL, undefined, mode)
       await send($, 'Hello')
       await send($, 'Again')
-      expect(contexts(r), `${NOT_TOLD}: ${JSON.stringify(contexts(r))}`).toEqual([onFull(START_UNREACHED, THREAD), onFull(RECALL_LINE)])
+      expect(contexts(r), `${LISTED_WRONG}: ${JSON.stringify(contexts(r))}`).toEqual([onFull(LOOKUP_NOT_RUN, THREAD), onFull(RECALL_LINE)])
     })
   }
 
@@ -1080,12 +1099,12 @@ describe('the reminders module', () => {
     expect(result, refused('the hook did not return what the description became')).toEqual({ description: 'described: recall' })
   })
 
-  test("a Dazzer call that rejects keeps the person's text, adds the fixed line, or on the chat's first call the out-of-reach one, and passes the message on once", WATCHED, async ($, on) => {
+  test("a Dazzer call that rejects keeps the person's text, adds the fixed line, or on the chat's first call the start-up lookup one, and passes the message on once", WATCHED, async ($, on) => {
     const b = beneath(on, () => ({ refuse: 'connection reset' }))
     const result = await $.prompt.submit(TYPED as never)
     expect(b.errors, refused('the hook failed and Claude Code reported a hook error')).toEqual([])
-    expect(b.passed, refused('the message was not passed on once, with its text and the out-of-reach line')).toEqual([{ ...TYPED, context: [START_UNREACHED, THREAD] }])
-    expect(result, refused('the hook did not return what the message became')).toEqual({ text: `taken: ${TYPED.text}`, context: [START_UNREACHED, THREAD] })
+    expect(b.passed, refused('the message was not passed on once, with its text and the start-up lookup line')).toEqual([{ ...TYPED, context: [LOOKUP_NOT_RUN, THREAD] }])
+    expect(result, refused('the hook did not return what the message became')).toEqual({ text: `taken: ${TYPED.text}`, context: [LOOKUP_NOT_RUN, THREAD] })
     const again = await $.prompt.submit(TYPED as never)
     expect(b.errors, refused('the hook failed and Claude Code reported a hook error')).toEqual([])
     expect(b.passed.slice(1), refused('the message was not passed on once, with its text and the fixed line')).toEqual([{ ...TYPED, context: [RECALL_LINE] }])
