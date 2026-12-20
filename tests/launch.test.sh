@@ -60,6 +60,18 @@ refused() {
 
 printf 'shell under test: %s\n' "$SHELL_UNDER_TEST"
 
+# --- how it is stored ---------------------------------------------------------------------------
+
+# A skill starts the launcher directly, `<plugin root>/scripts/launch.sh ...`, because Claude Code
+# asks for approval at every `sh <file>` whatever allow rule is set. A direct call runs only with the
+# executable bit, and a released copy carries the mode git stores, so the stored mode is read as well
+# as the one on this disk.
+STORED="$(git -C "$HERE/.." ls-files -s -- plugins/dazzer/scripts/launch.sh | cut -d' ' -f1)"
+problems=""
+[ "$STORED" = "100755" ] || problems="$problems; launch.sh is not stored executable: git stores mode ${STORED:-nothing}, expected 100755"
+[ -x "$SUBJECT" ] || problems="$problems; launch.sh is not executable on this disk"
+verdict "the-launcher-is-stored-executable" "$problems"
+
 # The program: it prints each argument on a line, and exits with the code its first one names.
 mkdir -p "$ROOT/way/scripts"
 PROGRAM="$ROOT/way/scripts/count lanterns.py"
