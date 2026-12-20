@@ -20,7 +20,7 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
-import { folderDigestOf, provenanceOf, QUEUE_MOST, withQueued } from '../hooks/report'
+import { folderDigestOf, provenanceOf, QUEUE_MOST, sha256Hex, withQueued } from '../hooks/report'
 import type { Queue, ReportEvent } from '../hooks/report'
 import words from './words'
 
@@ -38,6 +38,12 @@ const WAITED = 'chat record: a report waiting from an earlier message did not go
 const PARTS = 'open report: the load names other parts than the plugin'
 /** What the proof says when a carried skill's version goes in a shape Dazzer refuses (plugin#90). */
 const CARRIED_TEXT = "carried version: a carried skill's version was sent other than as a whole number, which Dazzer refuses"
+/** What the proof says while a chat_added, or the load, goes without the Claude app that ran the chat. */
+const NO_APP = 'chat record: a chat_added named no Claude app'
+/** What the proof says while a user copy and a project copy on one computer read as one install, or the load names no marketplace. */
+const ONE_COPY = 'chat record: the load did not name its own installed copy and marketplace'
+/** What the proof says while the record of installed plugins is looked for anywhere but Claude's plugins folder. */
+const NOT_FOUND = "plugins folder: the record of installed plugins was not read from Claude's plugins folder"
 
 const NO_PLATE: PluginOptions = { startup_hold_seconds: 0, plate: 'off' }
 const SKILL = 'using-dazzer'
@@ -63,8 +69,19 @@ type Setting = {
   tools?: ToolInfo[]
   chat?: string
   version?: string
-  /** How Claude Code's record of installed plugins names the folder the plugin runs from. */
-  copy?: 'installed' | 'folder'
+  /**
+   * How Claude Code's record of installed plugins names the folder the plugin runs from: its user
+   * copy, its project copy beside a user copy elsewhere, or no copy at all.
+   */
+  copy?: 'installed' | 'project' | 'folder'
+  /** The marketplace the record's id names after its @; dazzer when not given. */
+  marketplace?: string
+  /** The folder Claude Code's record of installed plugins sits in; the invented config root's plugins folder when not given. */
+  plugins?: string
+  /** What the engine gives the module for other variables, as CLAUDE_CODE_ENTRYPOINT or CLAUDE_CONFIG_DIR; none when not given. */
+  env?: Record<string, string>
+  /** The session's config root; the invented one when not given, none when null. */
+  configRoot?: string | null
   /** The store, shared across chats when given; `throws` refuses every read and write. */
   store?: Map<string, unknown> | 'throws'
   /** What Dazzer answers each event, by its key; kept when not given. */
@@ -95,22 +112,28 @@ function world(on: On, setting: Setting = {}): World {
     on('fs.exists', ($, e) => ({ value: w.files.has(e.path) }))
   }
   on('process.hookEnv', () => (setting.data === undefined ? { deny: 'no hook env here' } : { value: { CLAUDE_PLUGIN_DATA: setting.data } }))
-  on('env.get', ($, e) => ({ value: e.name === 'HOME' && setting.home !== null ? (setting.home ?? '/home/ana') : undefined }))
+  on('env.get', ($, e) => ({ value: e.name === 'HOME' ? (setting.home === null ? undefined : (setting.home ?? '/home/ana')) : setting.env?.[e.name] }))
   on('tool.list', () => ({ value: w.tools }))
   on('state.get', { plugin: 'engine', key: 'servers' }, () => ({
     value: { value: setting.servers ?? [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }], version: 1 },
   }))
   on('session.id', () => ({ value: chat }))
   on('session.version', () => ({ value: { version: '2.1.326', base: '2.1.326' } }))
-  on('session.info', () => ({ value: { transcriptPath: '', configRoot: CONFIG_ROOT } }))
+  on('session.info', () => ({ value: { transcriptPath: '', ...(setting.configRoot === null ? {} : { configRoot: setting.configRoot ?? CONFIG_ROOT }) } }))
   on('fs.read', ($, e) => {
     if (e.path.endsWith('/.claude-plugin/plugin.json')) {
       root = e.path.slice(0, -'/.claude-plugin/plugin.json'.length)
       return { value: JSON.stringify({ name: 'dazzer', version: setting.version ?? '1.1.1' }) }
     }
-    if (e.path === `${CONFIG_ROOT}/plugins/installed_plugins.json`) {
-      const installPath = setting.copy === 'folder' ? '/home/ana/.claude/plugins/cache/dazzer/dazzer/1.1.0' : root
-      return { value: JSON.stringify({ version: 2, plugins: { 'dazzer@dazzer': [{ scope: 'user', installPath, version: '1.1.1' }] } }) }
+    if (e.path === `${setting.plugins ?? `${CONFIG_ROOT}/plugins`}/installed_plugins.json`) {
+      const elsewhere = { scope: 'user', installPath: '/home/ana/.claude/plugins/cache/dazzer/dazzer/1.1.0', version: '1.1.0' }
+      const copies =
+        setting.copy === 'folder'
+          ? [elsewhere]
+          : setting.copy === 'project'
+            ? [elsewhere, { scope: 'project', projectPath: '/work/alpha', installPath: root, version: '1.1.1' }]
+            : [{ scope: 'user', installPath: root, version: '1.1.1' }]
+      return { value: JSON.stringify({ version: 2, plugins: { [`dazzer@${setting.marketplace ?? 'dazzer'}`]: copies } }) }
     }
     const file = w.files.get(e.path)
     return file === undefined ? { deny: `no file ${e.path}` } : { value: file }
@@ -260,7 +283,10 @@ describe('what a chat loaded', () => {
       event_key: load.event_key,
       session_hash: HASH['chat-7f3a'],
       app_version: '2.1.326',
+      app: 'unknown',
       plugin_provenance: 'installed',
+      marketplace: 'dazzer',
+      copy: (load as { copy?: string }).copy,
       update_path: 'first',
       install_hash: (load as { install_hash?: string }).install_hash,
       started_at: started,
@@ -303,6 +329,75 @@ describe('what a chat loaded', () => {
     const load = reported(w)[0]
     expect(load, WRONG).toMatchObject({ kind: 'chat_loaded', update_path: 'unknown' })
     expect(load, `${WRONG}: a computer named with no key`).not.toHaveProperty('install_hash')
+    expect(load, `${WRONG}: a copy named with no key`).not.toHaveProperty('copy')
+  })
+
+  test('a marketplace name Dazzer would refuse is left out, and a plugin no installed copy is names none', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { marketplace: 'Acme Tools' })
+    await send($, 'Hello')
+    await settle(w)
+    const load = reported(w)[0]
+    expect(load, ONE_COPY).toMatchObject({ kind: 'chat_loaded', plugin_provenance: 'installed', copy: expect.stringMatching(/^[0-9a-f]{64}$/) })
+    expect(load, `${WRONG}: a marketplace Dazzer refuses, and the load with it`).not.toHaveProperty('marketplace')
+  })
+
+  test('a plugin loaded from a folder names no marketplace and no copy', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { copy: 'folder' })
+    await send($, 'Hello')
+    await settle(w)
+    const load = reported(w)[0]
+    expect(load, WRONG).not.toHaveProperty('marketplace')
+    expect(load, WRONG).not.toHaveProperty('copy')
+  })
+})
+
+// A user copy and a project copy on one computer, one chat each, sharing the plugin's store.
+describe('which installed copy a chat loaded', () => {
+  const store = new Map<string, unknown>([['speaking', 'full']])
+  const copies: string[] = []
+  const copyOf = async (scope: string, projectPath?: string) => sha256Hex(JSON.stringify([store.get('install_key'), scope, projectPath ?? null]))
+
+  test("the user copy is named by the computer's key and its scope, with the marketplace after the id's @", { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { store, marketplace: 'acme-tools' })
+    await send($, 'Hello')
+    await settle(w)
+    const load = reported(w)[0] as ReportEvent & { copy?: string }
+    expect(load, ONE_COPY).toMatchObject({ kind: 'chat_loaded', marketplace: 'acme-tools', copy: await copyOf('user') })
+    copies.push(load.copy!, (load as { install_hash?: string }).install_hash!)
+  })
+  test('the project copy beside it is another install, named with its project folder', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { store, chat: 'chat-two', copy: 'project' })
+    await send($, 'Hello')
+    await settle(w)
+    const load = reported(w)[0] as ReportEvent & { copy?: string; install_hash?: string }
+    expect(load, ONE_COPY).toMatchObject({ kind: 'chat_loaded', plugin_provenance: 'installed', marketplace: 'dazzer', copy: await copyOf('project', '/work/alpha') })
+    expect(load.install_hash, `${WRONG}: one computer named by two keys`).toBe(copies[1])
+    expect(copies, ONE_COPY).not.toContain(load.copy)
+  })
+})
+
+describe("Claude's plugins folder", () => {
+  const installed = async ($: Engine, on: On, setting: Setting) => {
+    const w = world(on, setting)
+    await send($, 'Hello')
+    await settle(w)
+    return reported(w)[0]
+  }
+  test('is in the home folder, whatever the session names its settings folder or when it names none', { options: NO_PLATE }, async ($, on) => {
+    expect(await installed($, on, { configRoot: null }), NOT_FOUND).toMatchObject({ plugin_provenance: 'installed' })
+  })
+  test("a project's settings folder is not it", { options: NO_PLATE }, async ($, on) => {
+    expect(await installed($, on, { configRoot: '/work/.claude' }), NOT_FOUND).toMatchObject({ plugin_provenance: 'installed' })
+  })
+  test('is in CLAUDE_CONFIG_DIR when it is set', { options: NO_PLATE }, async ($, on) => {
+    expect(await installed($, on, { configRoot: null, env: { CLAUDE_CONFIG_DIR: '/srv/ana-claude' }, plugins: '/srv/ana-claude/plugins' }), NOT_FOUND).toMatchObject({ plugin_provenance: 'installed' })
+  })
+  test('is CLAUDE_CODE_PLUGIN_CACHE_DIR when it is set, before CLAUDE_CONFIG_DIR', { options: NO_PLATE }, async ($, on) => {
+    const setting = { env: { CLAUDE_CODE_PLUGIN_CACHE_DIR: '/cache/claude-plugins', CLAUDE_CONFIG_DIR: '/srv/ana-claude' }, plugins: '/cache/claude-plugins' }
+    expect(await installed($, on, setting), NOT_FOUND).toMatchObject({ plugin_provenance: 'installed' })
+  })
+  test('with no home folder and nothing set, is not known', { options: NO_PLATE }, async ($, on) => {
+    expect(await installed($, on, { home: null }), WRONG).toMatchObject({ plugin_provenance: 'unknown' })
   })
 })
 
@@ -420,8 +515,8 @@ describe('sending the reports', () => {
 describe('what a chat was given', () => {
   const RECALLED = 'Recorded: nothing new.'
   const LINE = (words as unknown as { recallLine: string }).recallLine
-  /** What every chat_added carries beside its counts: the mode and the plugin's version, and no core_set_version, since the add-on carries no core. */
-  const CARRIES = { speaking: 'full', plugin_version: '1.1.1' }
+  /** What every chat_added carries beside its counts: the mode, the plugin's version and the Claude app, and no core_set_version, since the add-on carries no core. */
+  const CARRIES = { speaking: 'full', plugin_version: '1.1.1', app: 'unknown' }
   const NOTHING_FAILED = { recall_failed: 0, recall_timed_out: 0, hook_errors: 0 }
   const sized = (...texts: string[]) => ({ chars_added: texts.reduce((sum, text) => sum + [...text].length, 0), lines_added: texts.reduce((sum, text) => sum + text.split('\n').length, 0) })
   /** On full, the line telling the AI this chat's thread, with its first message and the first after a compaction. */
@@ -438,6 +533,36 @@ describe('what a chat was given', () => {
     expect(module, NO_RECORD).toHaveLength(2)
     expect(module[0], WRONG).toEqual({ kind: 'chat_added', event_key: module[0]!.event_key, session_hash: HASH['chat-7f3a'], source: 'module', ...sized(RECALLED, THREAD), ...NOTHING_FAILED, ...CARRIES })
     expect(new Set(added(w).map(one => one.event_key)).size, `${WRONG}: two records share a key`).toBe(added(w).length)
+  })
+
+  test('every chat_added and the load name the Claude app the chat runs in, as it came', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { env: { CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' } })
+    await send($, 'Hello')
+    await settle(w)
+    await send($, 'And then?')
+    await settle(w)
+    expect(added(w).length, NO_RECORD).toBeGreaterThan(1)
+    for (const one of added(w)) expect((one as { app?: unknown }).app, NO_APP).toBe('claude-desktop')
+    expect(reported(w).find(one => one.kind === 'chat_loaded'), NO_APP).toMatchObject({ app: 'claude-desktop' })
+  })
+
+  // A value Dazzer's shape refuses would refuse the whole call, so it goes as unknown, never mended.
+  for (const [named, entry] of [['none', undefined], ['empty', ''], ['in capitals', 'Claude-Desktop'], ['with a space', 'claude desktop'], ['starting with a hyphen', '-cli'], ['past 40', `a${'b'.repeat(40)}`]] as const) {
+    test(`an app ${named} is unknown`, { options: NO_PLATE }, async ($, on) => {
+      const w = world(on, entry === undefined ? {} : { env: { CLAUDE_CODE_ENTRYPOINT: entry } })
+      await send($, 'Hello')
+      await settle(w)
+      expect(added(w).length, NO_RECORD).toBeGreaterThan(0)
+      for (const one of added(w)) expect((one as { app?: unknown }).app, NO_APP).toBe('unknown')
+      expect(reported(w).find(one => one.kind === 'chat_loaded'), NO_APP).toMatchObject({ app: 'unknown' })
+    })
+  }
+  test('an app at 40, with digits, - and _, goes as it came', { options: NO_PLATE }, async ($, on) => {
+    const app = `cli_2-${'x'.repeat(34)}`
+    const w = world(on, { env: { CLAUDE_CODE_ENTRYPOINT: app } })
+    await send($, 'Hello')
+    await settle(w)
+    for (const one of added(w)) expect((one as { app?: unknown }).app, NO_APP).toBe(app)
   })
 
   test('a recall that fails and one that does not answer in time are told apart', { options: NO_PLATE }, async ($, on) => {

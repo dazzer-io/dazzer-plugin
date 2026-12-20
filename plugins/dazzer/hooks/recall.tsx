@@ -98,8 +98,8 @@ import { launchCommand, launchKey, launchRunOf, programsOf, ranOf, servedOf, VER
 import type { LaunchRun, Program, Served } from './launch'
 import { answersAQuestion, bareName, originOf, recallSkips, typedOpenOf } from './prompt-origin'
 import type { Origin } from './prompt-origin'
-import { answerOf, BATCH_MOST, fencedName, installedIdOf, provenanceOf, QUEUE_MOST, REPORT_TOOL, routeOf, sha256Hex, sizeOf, spoolLinesOf, templateVersionOf, updatePathOf, withQueued } from './report'
-import type { ChatAdded, LastChat, OldFolder, Provenance, Queue, ReportEvent, Speaking, Unkeyed, UpdatePath } from './report'
+import { answerOf, appOf, BATCH_MOST, copyHashOf, copyOf, fencedName, marketplaceOf, pluginsRootOf, provenanceOf, QUEUE_MOST, REPORT_TOOL, routeOf, sha256Hex, sizeOf, spoolLinesOf, templateVersionOf, updatePathOf, withQueued } from './report'
+import type { ChatAdded, Copy, LastChat, OldFolder, Provenance, Queue, ReportEvent, Speaking, Unkeyed, UpdatePath } from './report'
 import { carriedOf, coreParts, correctionLines, correctionsOf, linesFromDazzer, ownWayOf, ownWaysOf, speakingOf, START_UNCONFIRMED, START_UNREACHED, startLines } from './start'
 import type { Correction, OwnWay } from './start'
 import type { ServerFacts } from '../types'
@@ -845,15 +845,32 @@ async function pluginVersion($: EngineInterface): Promise<string | undefined> {
   }
 }
 
-/** Where the plugin came from: the engine's id for it in its own record of installed plugins. */
-async function pluginProvenance($: EngineInterface): Promise<Provenance> {
+/** The Claude app that ran this chat, as the engine names it. */
+async function chatApp($: EngineInterface): Promise<string> {
   try {
-    const { configRoot } = await $.session.info()
-    if (configRoot === undefined) return 'unknown'
-    const record = JSON.parse(await $.fs.read(`${configRoot}/plugins/installed_plugins.json`))
-    return provenanceOf(installedIdOf(record, $.plugin.name, $.plugin.root))
+    return appOf(await $.env.get('CLAUDE_CODE_ENTRYPOINT'))
   } catch {
-    return 'unknown'
+    return appOf(undefined)
+  }
+}
+
+/**
+ * Where the plugin came from, and the installed copy it is: the engine's record for it in its own
+ * record of installed plugins, in Claude's plugins folder.
+ */
+async function pluginProvenance($: EngineInterface): Promise<{ provenance: Provenance; copy?: Copy }> {
+  try {
+    // The engine lists the variables a module reads from their literal names, so each is named here.
+    const root = pluginsRootOf({
+      CLAUDE_CODE_PLUGIN_CACHE_DIR: await $.env.get('CLAUDE_CODE_PLUGIN_CACHE_DIR'),
+      CLAUDE_CONFIG_DIR: await $.env.get('CLAUDE_CONFIG_DIR'),
+      HOME: await $.env.get('HOME'),
+    })
+    if (root === undefined) return { provenance: 'unknown' }
+    const copy = copyOf(JSON.parse(await $.fs.read(`${root}/installed_plugins.json`)), $.plugin.name, $.plugin.root)
+    return copy === undefined ? { provenance: 'unknown' } : { provenance: provenanceOf(copy.id), copy }
+  } catch {
+    return { provenance: 'unknown' }
   }
 }
 
@@ -870,7 +887,7 @@ async function skillsCarried($: EngineInterface): Promise<{ name: string }[]> {
  * This computer's hashed key and how the plugin reached `version` since the last chat of the same
  * provenance here, which this chat then becomes; a store that cannot be read says unknown.
  */
-async function installFacts($: EngineInterface, provenance: Provenance, version: string | undefined, sessionHash: string): Promise<{ install_hash?: string; update_path: UpdatePath }> {
+async function installFacts($: EngineInterface, provenance: Provenance, copy: Copy | undefined, version: string | undefined, sessionHash: string): Promise<{ install_hash?: string; copy?: string; update_path: UpdatePath }> {
   try {
     let key = await $.store.get(INSTALL_KEY)
     if (typeof key !== 'string') {
@@ -881,7 +898,7 @@ async function installFacts($: EngineInterface, provenance: Provenance, version:
     const lasts = (kept !== null && typeof kept === 'object' ? kept : {}) as Record<string, LastChat>
     const updatePath = updatePathOf(Object.hasOwn(lasts, provenance) ? lasts[provenance] : undefined, version)
     if (version !== undefined) await $.store.set(LAST_CHAT, { ...lasts, [provenance]: { plugin_version: version, session_hash: sessionHash } })
-    return { install_hash: await sha256Hex(String(key)), update_path: updatePath }
+    return { install_hash: await sha256Hex(String(key)), ...(copy === undefined ? {} : { copy: await copyHashOf(String(key), copy) }), update_path: updatePath }
   } catch {
     return { update_path: 'unknown' }
   }
@@ -915,8 +932,9 @@ async function oldFolder($: EngineInterface): Promise<OldFolder | undefined> {
 /** Queues what this chat loaded: the plugin, where it came from, how it got here, what it carries. */
 async function queueLoad($: EngineInterface): Promise<void> {
   const version = await pluginVersion($)
-  const provenance = await pluginProvenance($)
-  const facts = await installFacts($, provenance, version, await sha256Hex(await $.session.id()))
+  const { provenance, copy } = await pluginProvenance($)
+  const facts = await installFacts($, provenance, copy, version, await sha256Hex(await $.session.id()))
+  const marketplace = provenance === 'installed' && copy !== undefined ? marketplaceOf(copy.id) : undefined
   let appVersion: string | undefined
   try {
     appVersion = (await $.session.version()).version
@@ -928,7 +946,9 @@ async function queueLoad($: EngineInterface): Promise<void> {
   await queueReport($, {
     kind: 'chat_loaded',
     ...(appVersion === undefined ? {} : { app_version: appVersion }),
+    app: await chatApp($),
     plugin_provenance: provenance,
+    ...(marketplace === undefined ? {} : { marketplace }),
     ...facts,
     ...(started === null ? {} : { started_at: started }),
     parts: [...(version === undefined ? [] : [{ name: `plugin:${$.plugin.name}`, version }]), ...coreParts()],
@@ -962,6 +982,7 @@ async function queueAdded($: EngineInterface, source: ChatAdded['source'], added
     ...(dropped > 0 ? { queue_dropped: dropped } : {}),
     speaking: speaking ?? (await speakingKept($)),
     plugin_version: version,
+    app: await chatApp($),
     ...(core === undefined ? {} : { core_set_version: Number(core.version) }),
   })
 }

@@ -380,7 +380,11 @@ recognise. So each tool reads its own file, with the same words:
   with your next message, beside its question to recall and waiting no longer than it, so a report
   whose timer never ran is not lost. A chat's report says the plugin's
   version, whether it was installed or loaded from a folder (`unknown` when Claude Code's own record
-  of installed plugins does not name the folder it runs from), how it reached that version (the
+  of installed plugins, `installed_plugins.json` in Claude's plugins folder, does not name the folder
+  it runs from; that folder is `CLAUDE_CODE_PLUGIN_CACHE_DIR`, else `plugins` in `CLAUDE_CONFIG_DIR`,
+  else in `~/.claude`), for an installed copy the marketplace it came from and the copy it is, named
+  by a hash of the random key below with its scope and project folder, so a copy for you and a copy
+  for a project on one computer are two installs, how it reached that version (the
   first chat here, the same version, Claude Code's own refresh, after `/plugin` or
   `/reload-plugins`, or not known), Claude Code's version, when the chat started, and the names of
   the skills the plugin carries: carried, never said to be loaded, since a skill loads only when it is opened. Each open
@@ -398,7 +402,11 @@ recognise. So each tool reads its own file, with the same words:
   prompt to save, each with the characters and lines it added, whether the question to recall (or,
   for the saved place, its question) failed or ran out of its 30 seconds, how many of the hook's own
   steps failed, how many waiting reports were let go since the last such report, whether the chat
-  was on quiet or full, and the plugin's version. The prompt to save leaves its
+  was on quiet or full, and the plugin's version. Every report of what a chat loaded and every
+  `chat_added` also says which Claude app ran the chat, as Claude Code names it in
+  `CLAUDE_CODE_ENTRYPOINT` (`claude-desktop` in the desktop app's Code tab), sent as it came when it
+  is lowercase letters, digits, `-` and `_`, at most 40, and `unknown` otherwise or when there is
+  none: never guessed. The prompt to save leaves its
   counts on your computer (see [What is stored on your machine](#what-is-stored-on-your-machine))
   and the module reads them with your next message, since no hook calls a server; when it can find
   neither the folder Claude Code gives the plugin nor your home folder, it counts that as one of the
