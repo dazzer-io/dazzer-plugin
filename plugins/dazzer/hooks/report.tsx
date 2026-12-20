@@ -11,7 +11,9 @@
 // the module adds to, a resume after a compaction, a skill body opened and each run of the save
 // reminder, kept by Dazzer whatever the core switch; and the guard's
 // (hooks/guard.tsx): verdict, each act it held or noted, with the act's class and whether it ran;
-// check_could_not_run; notice_shown; and program_ran, the launcher's. Every event names its chat
+// check_could_not_run; notice_shown; and program_ran, the launcher's. chat_loaded and chat_added
+// name the Claude app that ran the chat, as the engine's CLAUDE_CODE_ENTRYPOINT names it, and
+// chat_loaded the installed copy, by a hash with the computer's key. Every event names its chat
 // only by a hash of the session id, and a computer only by a hash of a random key the plugin made
 // there. No word of a chat crosses: an act is named by its fingerprint and its tool, an answer by
 // yes, no or unclear and the code of the word list that judged it.
@@ -44,7 +46,13 @@ type Keyed = { event_key: string; session_hash: string }
 export type ChatLoaded = Keyed & {
   kind: 'chat_loaded'
   app_version?: string
+  /** The Claude app that ran the chat, as appOf reads it. */
+  app: string
   plugin_provenance: Provenance
+  /** The marketplace the installed copy came from: its id's part after @, when Dazzer can keep it. */
+  marketplace?: string
+  /** The installed copy the chat loaded: sha256 of the computer's key, the copy's scope and its project folder. */
+  copy?: string
   update_path: UpdatePath
   started_at?: string
   install_hash?: string
@@ -90,6 +98,8 @@ export type ChatAdded = Keyed & {
   /** The mode the boundary obeyed: quiet adds only the person's corrections and a recall that found something. */
   speaking: Speaking
   plugin_version: string
+  /** The Claude app that ran the chat, as appOf reads it. */
+  app: string
   /** Never sent: the add-on carries no core (docs/decisions/0006). */
   core_set_version?: number
 }
@@ -170,19 +180,56 @@ export function provenanceOf(id: string | undefined): Provenance {
   return from === '' || from === 'builtin' || from === 'skills-dir' || from === 'synced' ? 'unknown' : 'installed'
 }
 
+/** One installed copy of a plugin: the engine's id for it, its scope and, for a project's copy, the project's folder. */
+export type Copy = { id: string; scope?: string; projectPath?: string }
+
 /**
- * The engine's id for the plugin loaded from `root`, read from its own record of installed plugins
- * (`installed_plugins.json`: each id with the folders it is installed in); undefined when no
- * installed copy is that folder, as for a plugin loaded with --plugin-dir.
+ * The installed copy the plugin loaded from `root` is, read from the engine's own record of
+ * installed plugins (`installed_plugins.json`: each id with the copies it is installed as);
+ * undefined when no installed copy is that folder, as for a plugin loaded with --plugin-dir.
  */
-export function installedIdOf(record: unknown, name: string, root: string): string | undefined {
+export function copyOf(record: unknown, name: string, root: string): Copy | undefined {
   const plugins = (record as { plugins?: Record<string, unknown> } | null)?.plugins
   if (plugins === null || typeof plugins !== 'object') return undefined
   for (const [id, copies] of Object.entries(plugins)) {
     if (!id.startsWith(`${name}@`) || !Array.isArray(copies)) continue
-    if (copies.some(copy => (copy as { installPath?: unknown } | null)?.installPath === root)) return id
+    const copy = copies.find(one => (one as { installPath?: unknown } | null)?.installPath === root) as { scope?: unknown; projectPath?: unknown } | undefined
+    if (copy === undefined) continue
+    return { id, ...(typeof copy.scope === 'string' ? { scope: copy.scope } : {}), ...(typeof copy.projectPath === 'string' ? { projectPath: copy.projectPath } : {}) }
   }
   return undefined
+}
+
+/**
+ * Claude's plugins folder, where its record of installed plugins sits (code.claude.com/docs/en/env-vars):
+ * CLAUDE_CODE_PLUGIN_CACHE_DIR, else the plugins folder in CLAUDE_CONFIG_DIR, else in ~/.claude;
+ * undefined with none of them. Not the session's config root, which may name a project's settings
+ * folder or be absent. An empty value counts as unset.
+ */
+export function pluginsRootOf(env: { CLAUDE_CODE_PLUGIN_CACHE_DIR?: string; CLAUDE_CONFIG_DIR?: string; HOME?: string }): string | undefined {
+  if (env.CLAUDE_CODE_PLUGIN_CACHE_DIR) return env.CLAUDE_CODE_PLUGIN_CACHE_DIR
+  if (env.CLAUDE_CONFIG_DIR) return `${env.CLAUDE_CONFIG_DIR}/plugins`
+  return env.HOME ? `${env.HOME}/.claude/plugins` : undefined
+}
+
+/** The shapes Dazzer keeps an app and a marketplace in: a name outside them refuses the whole call. */
+const APP = /^[a-z0-9][a-z0-9_-]{0,39}$/
+const MARKETPLACE = /^[a-z0-9][a-z0-9:_-]{0,63}$/
+
+/** The Claude app that ran the chat: CLAUDE_CODE_ENTRYPOINT as it came when Dazzer can keep it, else unknown; never mapped or guessed. */
+export function appOf(entry: string | undefined): string {
+  return entry !== undefined && APP.test(entry) ? entry : 'unknown'
+}
+
+/** The marketplace an installed copy's id names after its @, when Dazzer can keep it. */
+export function marketplaceOf(id: string): string | undefined {
+  const name = id.slice(id.lastIndexOf('@') + 1)
+  return MARKETPLACE.test(name) ? name : undefined
+}
+
+/** The name of one installed copy on this computer, so a user copy and a project copy are two installs. */
+export async function copyHashOf(installKey: string, copy: Copy): Promise<string> {
+  return sha256Hex(JSON.stringify([installKey, copy.scope ?? null, copy.projectPath ?? null]))
 }
 
 /** A version's three numbers; undefined for one not spelled as three whole numbers. */
