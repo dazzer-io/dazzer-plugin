@@ -28,6 +28,13 @@ const PROJECT_VAR = "CLAUDE_PROJECT_DIR";
  * path, nothing set at run time, no "..", no fallback. It is the one form Anthropic's plugin
  * directory can confirm stays the same after it is checked (its R7); a folder found from the
  * script's own place, or a root held in a variable of our own, is one it cannot.
+ *
+ * One fallback stands beside that form, and only beside it: the launcher and way-files.sh are run
+ * by the person's AI through the Bash tool, where no host is known to name the plugin's folder, and
+ * a setting put before their command keeps a saved "always allow" from ever matching it. So when
+ * ${CLAUDE_PLUGIN_ROOT}/<the file> is not there, each reads its sibling as "${0%/*}/<the file's
+ * name>", the script's own folder with no parent step. Nothing here needs to let that through: it
+ * names no root variable and no shipped file's whole path, so no rule below reads it.
  */
 const SHIPPED_ROOT = "${CLAUDE_PLUGIN_ROOT}/";
 const SCRIPTED_PLUGIN = "plugins/dazzer";

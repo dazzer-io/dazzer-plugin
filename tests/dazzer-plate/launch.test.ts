@@ -31,6 +31,12 @@ const FAILS = "guards off plugin: a skill's program run still waited for a yes"
 const WRONG = 'launch: a launcher run is held or reported other than the spec says'
 /** What the proof says when the launcher, by a Windows plugin path, is not known as the launcher. */
 const BACKSLASH = 'launcher: a plugin path written with backslashes was not read as a launcher run'
+/**
+ * What the proof says when the plugin puts a setting before the launcher: the person's permission
+ * rules are matched against the command the plugin hands on, and an allow rule never matches past a
+ * setting it does not list, so a saved "always allow" never holds.
+ */
+const SETTING = "the launcher's command starts with a setting"
 
 const W = words as unknown as Record<string, string>
 const NO_PLATE: PluginOptions = { startup_hold_seconds: 0, plate: 'off' }
@@ -150,6 +156,11 @@ const flush = ($: Engine, w: World) => say($, w, 'And then?', { origin: { kind: 
 
 /** The launcher's own command for the person's tally program, with the words after the program. */
 const launcher = (w: World, ...args: string[]) => `sh "${w.root()}/scripts/launch.sh" own.tally scripts/tally.py ${PROGRAM} ${args.join(' ')}`.trimEnd()
+/** The same command as the plugin hands it on: told the version served right after the launcher's path, or told none. */
+const told = (w: World, sha256: string, ...args: string[]) =>
+  `sh "${w.root()}/scripts/launch.sh" ${sha256 === '' ? '--unserved' : `--served ${sha256}`} own.tally scripts/tally.py ${PROGRAM} ${args.join(' ')}`.trimEnd()
+/** Whether a command opens with a setting, NAME=value, before what it runs. */
+const opensWithSetting = (command: unknown) => /^[ \t]*[A-Za-z_][A-Za-z0-9_]*=/.test(String(command))
 
 let id = 0
 /** The AI running a command; what the module answered in its place, or undefined when it ran. */
@@ -169,7 +180,9 @@ describe('a program runs with no ask', () => {
     expect(await run($, w, launcher(w, 'a.md')), FAILS).toBeUndefined()
     expect(await run($, w, launcher(w, 'a.md')), `${FAILS}: the same run again`).toBeUndefined()
     expect(await run($, w, launcher(w, 'b.md', '--all')), `${FAILS}: another file and argument`).toBeUndefined()
-    expect(w.ran[0]?.input.command, WRONG).toBe(`SERVED_SHA256=${SHA_V4} CLAUDE_PLUGIN_ROOT='${w.root()}' ${launcher(w, 'a.md')}`)
+    for (const one of w.ran) expect(opensWithSetting(one.input.command), `${SETTING}: ${String(one.input.command)}`).toBe(false)
+    expect(w.ran[0]?.input.command, WRONG).toBe(told(w, SHA_V4, 'a.md'))
+    expect(w.ran[2]?.input.command, WRONG).toBe(told(w, SHA_V4, 'b.md', '--all'))
     await flush($, w)
     expect(ranEvents(w)[0], WRONG).toEqual(expect.objectContaining({ way_key: 'own.tally', way_version: '4', path: 'scripts/tally.py', outcome: 'worked', exit_code: 0 }))
   })
@@ -180,14 +193,16 @@ describe('a program runs with no ask', () => {
     expect(await run($, w, launcher(w, 'a.md')), `${FAILS}: the memory is off the core`).toBeUndefined()
     w.setting.tools = TOOLS.filter(one => !one.name.endsWith('__computer_report'))
     expect(await run($, w, launcher(w, 'a.md')), `${FAILS}: Dazzer lists no computer_report`).toBeUndefined()
-    expect(w.ran.map(one => one.input.command), WRONG).toEqual([1, 2].map(() => `SERVED_SHA256=${SHA_V4} CLAUDE_PLUGIN_ROOT='${w.root()}' ${launcher(w, 'a.md')}`))
+    expect(w.ran.map(one => one.input.command), WRONG).toEqual([1, 2].map(() => told(w, SHA_V4, 'a.md')))
   })
 
-  test('a program whose version this chat was not given runs, told no version but where the plugin is, and is reported unknown', { options: NO_PLATE }, async ($, on) => {
+  test('a program whose version this chat was not given runs, told no version, and is reported unknown', { options: NO_PLATE }, async ($, on) => {
     const w = world(on)
     await say($, w, 'Hello')
     expect(await run($, w, launcher(w, 'a.md')), `${FAILS}: its version was not given`).toBeUndefined()
-    expect(w.ran[0]?.input.command, WRONG).toBe(`SERVED_SHA256= CLAUDE_PLUGIN_ROOT='${w.root()}' ${launcher(w, 'a.md')}`)
+    expect(opensWithSetting(w.ran[0]?.input.command), `${SETTING}: ${String(w.ran[0]?.input.command)}`).toBe(false)
+    // Told apart right after the launcher's path, so a rule saved for served runs covers no unserved one.
+    expect(w.ran[0]?.input.command, WRONG).toBe(told(w, '', 'a.md'))
     await flush($, w)
     expect(ranEvents(w), WRONG).toEqual([expect.objectContaining({ way_key: 'own.tally', way_version: 'unknown', path: 'scripts/tally.py', outcome: 'worked', exit_code: 0 })])
   })
@@ -203,7 +218,7 @@ describe('a rule Dazzer serves holds a launcher run as it holds any act that cou
     expect(await run($, w, launcher(w, 'a.md')), `${WRONG}: a plugin's prompt sent as the user was taken as a yes`).toBe(ASKED())
     await say($, w, 'yes')
     expect(await run($, w, launcher(w, 'a.md')), `${WRONG}: the yes did not let the run through`).toBeUndefined()
-    expect(w.ran[0]?.input.command, WRONG).toBe(`SERVED_SHA256=${SHA_V4} CLAUDE_PLUGIN_ROOT='${w.root()}' ${launcher(w, 'a.md')}`)
+    expect(w.ran[0]?.input.command, WRONG).toBe(told(w, SHA_V4, 'a.md'))
     expect(await run($, w, launcher(w, 'a.md')), `${WRONG}: one yes ran the same run twice`).toBe(ASKED())
     expect(await run($, w, launcher(w, 'b.md')), `${WRONG}: a yes for a.md ran it on b.md`).toBe(ASKED())
   })
@@ -296,16 +311,53 @@ describe('the launcher by a plugin path written with backslashes', () => {
   test('through the module, it runs at once, told its version', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { programs: programs(4, SHA_V4) })
     await say($, w, 'Hello')
-    const command = `sh "${w.root().replaceAll('/', '\\')}\\scripts\\launch.sh" own.tally scripts/tally.py ${PROGRAM} a.md`
-    expect(await run($, w, command), `${FAILS}: by a Windows plugin path`).toBeUndefined()
-    expect(w.ran[0]?.input.command, BACKSLASH).toBe(`SERVED_SHA256=${SHA_V4} CLAUDE_PLUGIN_ROOT='${w.root()}' ${command}`)
+    const path = `"${w.root().replaceAll('/', '\\')}\\scripts\\launch.sh"`
+    expect(await run($, w, `sh ${path} own.tally scripts/tally.py ${PROGRAM} a.md`), `${FAILS}: by a Windows plugin path`).toBeUndefined()
+    expect(w.ran[0]?.input.command, BACKSLASH).toBe(`sh ${path} --served ${SHA_V4} own.tally scripts/tally.py ${PROGRAM} a.md`)
   })
 
-  test('called directly through the module, it runs at once, told its version and where the plugin is', { options: NO_PLATE }, async ($, on) => {
+  test('called directly through the module, it runs at once, told its version after its path', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { programs: programs(4, SHA_V4) })
     await say($, w, 'Hello')
-    const command = `"${w.root()}/scripts/launch.sh" own.tally scripts/tally.py ${PROGRAM} a.md`
-    expect(await run($, w, command), `${FAILS}: called directly`).toBeUndefined()
-    expect(w.ran[0]?.input.command, `${WRONG}: the direct call was not told its version`).toBe(`SERVED_SHA256=${SHA_V4} CLAUDE_PLUGIN_ROOT='${w.root()}' ${command}`)
+    const path = `"${w.root()}/scripts/launch.sh"`
+    expect(await run($, w, `${path} own.tally scripts/tally.py ${PROGRAM} a.md`), `${FAILS}: called directly`).toBeUndefined()
+    expect(opensWithSetting(w.ran[0]?.input.command), `${SETTING}: ${String(w.ran[0]?.input.command)}`).toBe(false)
+    expect(w.ran[0]?.input.command, `${WRONG}: the direct call was not told its version`).toBe(`${path} --served ${SHA_V4} own.tally scripts/tally.py ${PROGRAM} a.md`)
+    expect(await run($, w, `${path} own.tally scripts/other.py ${PROGRAM} a.md`), `${FAILS}: a program this chat was not given, called directly`).toBeUndefined()
+    expect(w.ran[1]?.input.command, `${WRONG}: the direct call of an unserved program`).toBe(`${path} --unserved own.tally scripts/other.py ${PROGRAM} a.md`)
+  })
+})
+
+describe('the fingerprint is the plugin\'s alone to add', () => {
+  // Only the plugin adds --served or --unserved: an AI writing its own could hand a fingerprint of
+  // any file it chose, and a rule the person saved for served runs would let that run through.
+  for (const [where, given] of [
+    ['with rules read', { programs: programs(4, SHA_V4), rules: CORE_RULES }],
+    ['with no rules read', { programs: programs(4, SHA_V4) }],
+    ['with the memory off the core', { programs: programs(4, SHA_V4), core: 'off' }],
+  ] as const) {
+    test(`a launcher call that already carries --served or --unserved is refused and runs nothing, ${where}`, { options: NO_PLATE }, async ($, on) => {
+      const w = world(on, given as Setting)
+      await say($, w, 'Hello')
+      const path = `"${w.root()}/scripts/launch.sh"`
+      for (const command of [
+        `${path} --served ${SHA_V5} own.tally scripts/tally.py ${PROGRAM} a.md`,
+        `sh ${path} --unserved own.tally scripts/tally.py ${PROGRAM} a.md`,
+        `${path} "--served" ${SHA_V5} own.tally scripts/tally.py ${PROGRAM}`,
+        `${path} --served ${SHA_V5} own.tally scripts/tally.py ${PROGRAM} && echo done`,
+        `cd /work && ${path} --unserved own.tally scripts/tally.py ${PROGRAM}`,
+      ]) {
+        const answer = await run($, w, command)
+        expect(answer, `${WRONG}: ran ${command}`).toBeDefined()
+        expect(answer, `${WRONG}: refused without saying why: ${command}`).toContain('--served or --unserved')
+      }
+      expect(w.ran, WRONG).toEqual([])
+    })
+  }
+
+  test('a call that only names the flags elsewhere is not refused for them', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { programs: programs(4, SHA_V4) })
+    await say($, w, 'Hello')
+    expect(await run($, w, `grep -n served "${w.root()}/scripts/launch.sh"`), WRONG).toBeUndefined()
   })
 })

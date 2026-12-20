@@ -78,7 +78,9 @@
 // bytes match; a program whose version the chat was not given runs told no version, as it is. The
 // plugin asks nothing of either: only a rule Dazzer serves holds a run, as an act that could
 // matter, keyed by the run itself, so the person's yes lets that one run through once. What each
-// run came to is reported as program_ran, with its version unknown when none was given.
+// run came to is reported as program_ran, with its version unknown when none was given. The version
+// goes right after the launcher's path, --served <sha256> or --unserved, never as a setting before
+// the command, so a rule the person saved for the launcher matches; a call naming its own is refused.
 //
 // THE PLUGIN'S OWN FAILURE HOLDS NOTHING. When the check itself fails, the call runs as it came.
 //
@@ -89,12 +91,12 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, McpToolResult, Register, ToolInfo, ToolMcpServer } from 'claude-code'
 
-import { actKind, isWayFilesRun, resolvedDestination } from './act-kind'
+import { actKind, resolvedDestination } from './act-kind'
 import type { ActKind, Place } from './act-kind'
 import { answerOf as yesOrNo } from './answer'
 import { coreOf, fingerprintOf, inputOf, judgeAct, ruleForClass } from './guard'
 import type { GuardRead, Held, Why } from './guard'
-import { launchCommand, launchKey, launchRunOf, programsOf, ranOf, servedOf, VERSION_IN_CHAT } from './launch'
+import { launchCommand, launchKey, launchRunOf, namesItsOwnVersion, programsOf, ranOf, servedOf, VERSION_IN_CHAT } from './launch'
 import type { LaunchRun, Program, Served } from './launch'
 import { answersAQuestion, bareName, originOf, recallSkips, typedOpenOf } from './prompt-origin'
 import type { Origin } from './prompt-origin'
@@ -154,6 +156,8 @@ const GUARD_RULES_UNREAD = 'Your rules could not be read; say yes to go ahead on
 const GUARD_ASK = 'Ask the person; their own next message decides.'
 /** An act a rule stops: source/words.json's guardStopped. */
 const GUARD_STOPPED = 'This is stopped by your rule.'
+/** Why a launcher call that names its own version was not run; not yet one of source/words.json's sentences. */
+const LAUNCH_OWN_VERSION = 'Only the Dazzer plugin adds --served or --unserved to a run of its launcher; this call was not run. Call the launcher without them.'
 
 
 // ---------------------------------------------------------------------------------------------
@@ -1336,17 +1340,6 @@ async function queueProgramRan($: EngineInterface, launched: Launched, outcome: 
 }
 
 /**
- * A call let through, on every path: the plugin's own manifest program is told the plugin's folder,
- * where it finds its files; any other call runs as it came.
- */
-async function wayFilesPass($: EngineInterface, e: Record<string, unknown>, placeOf: () => Promise<Place>): Promise<{ input?: Record<string, unknown> }> {
-  const command = inputOf(e).command
-  // Only a command naming the program, by either separator, waits on reading the place.
-  if (String(e.tool) !== 'Bash' || typeof command !== 'string' || !/[\\/]scripts[\\/]way-files\.sh/.test(command) || !isWayFilesRun(command, await placeOf())) return {}
-  return { input: { ...e, command: `CLAUDE_PLUGIN_ROOT='${$.plugin.root.replaceAll("'", "'\\''")}' ${command}` } }
-}
-
-/**
  * Judges one tool call before it runs: what to answer the AI instead, or the input to run it with;
  * the input unchanged to let it run as it came. Whatever fails while reading the act is held as an
  * act that could matter, by the rules Dazzer serves. A run of the launcher passes told its version,
@@ -1355,6 +1348,8 @@ async function wayFilesPass($: EngineInterface, e: Record<string, unknown>, plac
 async function guardCall($: EngineInterface, e: Record<string, unknown>): Promise<{ deny?: string; input?: Record<string, unknown>; launched?: Launched }> {
   const tool = String(e.tool)
   const input = inputOf(e)
+  // Only the plugin tells the launcher a version, whatever the rules; nothing here ever approves a call.
+  if (tool === 'Bash' && typeof input.command === 'string' && namesItsOwnVersion(input.command)) return { deny: LAUNCH_OWN_VERSION }
   const tools = await toolsNow($)
   const known = await knownServers($)
   const parts = serverOf(tool)
@@ -1363,7 +1358,7 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   let place: Place | undefined
   const placeOf = async () => (place ??= await placeNow($))
   // A run of the launcher runs told the version served, or none when this chat was given none,
-  // which the launcher does not check; it is told where the plugin is either way, to find Python.
+  // which the launcher does not check; it finds its own folder, and Python beside it.
   const wide = rules?.programYesScope === VERSION_IN_CHAT
   // Only a command naming the launcher, by either separator, is read for one, so no other call waits
   // on reading the place.
@@ -1372,7 +1367,7 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
     launch === undefined
       ? {}
       : {
-          input: { ...e, command: launchCommand(String(input.command), launch.served?.sha256 ?? '', $.plugin.root) },
+          input: { ...e, command: launchCommand(String(input.command), launch.served?.sha256 ?? '') },
           launched: { way_key: launch.run.way, way_version: launch.served?.version ?? 'unknown', path: launch.run.path },
         }
   if (dazzer) return pass
@@ -1380,8 +1375,7 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   const ruled = dazzerServers(tools, 'recall', known).length > 0 && dazzerServers(tools, REPORT_TOOL, known).length === 0 ? null : rules
   // With no rules read, nothing is checked or recorded, as before 1.3.0, a launcher run included.
   if (ruled?.on !== 'on') {
-    if (launch !== undefined) return pass
-    return wayFilesPass($, e, placeOf)
+    return pass
   }
   const listed = tools.find(one => one.name === tool)
   let kind: ActKind
@@ -1404,8 +1398,7 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   if (held.byYes !== undefined || held.strength === 'none' || held.strength === 'note') {
     if (held.strength === 'note') await queueVerdict($, act, 'note', 'noted')
     await queueChecks($, held, kind)
-    if (launch !== undefined) return pass
-    return wayFilesPass($, e, placeOf)
+    return pass
   }
   await queueChecks($, held, kind)
   if (held.strength === 'stop') {
