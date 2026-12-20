@@ -156,7 +156,7 @@ const GUARD_RULES_UNREAD = 'Your rules could not be read; say yes to go ahead on
 const GUARD_ASK = 'Ask the person; their own next message decides.'
 /** An act a rule stops: source/words.json's guardStopped. */
 const GUARD_STOPPED = 'This is stopped by your rule.'
-/** Why a launcher call that names its own version was not run; not yet one of source/words.json's sentences. */
+/** Why a launcher call that names its own version was not run: source/words.json's launchOwnVersion. */
 const LAUNCH_OWN_VERSION = 'Only the Dazzer plugin adds --served or --unserved to a run of its launcher; this call was not run. Call the launcher without them.'
 
 

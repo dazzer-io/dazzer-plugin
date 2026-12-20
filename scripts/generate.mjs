@@ -754,7 +754,7 @@ const mcpToolHooks = (node) =>
  */
 const MODULE = "./recall.tsx";
 /** The words the module must carry exactly as source/words.json writes them. */
-const MODULE_WORDS = ["recallHook", "recallLine", "connectLine", "signInLine", "threadLine", "lookupNotRun", "reportRefusal", "guardCouldMatter", "guardWaits", "guardUnreached", "guardRulesUnread", "guardAsk", "guardStopped"];
+const MODULE_WORDS = ["recallHook", "recallLine", "connectLine", "signInLine", "threadLine", "lookupNotRun", "reportRefusal", "guardCouldMatter", "guardWaits", "guardUnreached", "guardRulesUnread", "guardAsk", "guardStopped", "launchOwnVersion"];
 /** The words the lines a chat starts with must carry, in hooks/start.tsx, exactly as source/words.json writes them. */
 const START_WORDS = ["startUnreached", "startUnconfirmed", "startChanged", "startShadowing", "startNotServed", "startFromDazzer", "startCouldNotCheck", "startCorrections"];
 /** The words the launcher says, each with the file that says it, exactly as source/words.json writes them. */

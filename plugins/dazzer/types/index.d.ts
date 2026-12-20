@@ -26,7 +26,7 @@ export type GuardRead = {
 
 /** What every report carries: its own key and its chat (hooks/report.tsx's Keyed). */
 export type Keyed = { event_key: string; session_hash: string }
-/** One report queued for Dazzer: hooks/report.tsx's ReportEvent, each member as it is there. */
+/** One report queued for Dazzer, as hooks/report.tsx's ReportEvent has it, each member as it is there. */
 export type ReportEvent =
   | (Keyed & {
       kind: 'chat_loaded'

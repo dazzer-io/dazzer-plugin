@@ -349,7 +349,7 @@ describe('the fingerprint is the plugin\'s alone to add', () => {
       ]) {
         const answer = await run($, w, command)
         expect(answer, `${WRONG}: ran ${command}`).toBeDefined()
-        expect(answer, `${WRONG}: refused without saying why: ${command}`).toContain('--served or --unserved')
+        expect(answer, `${WRONG}: refused without saying why: ${command}`).toContain(W.launchOwnVersion)
       }
       expect(w.ran, WRONG).toEqual([])
     })
