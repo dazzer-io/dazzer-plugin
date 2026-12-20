@@ -1,5 +1,5 @@
 {
-  "tests": ["tests/*.test.sh", "tests/dazzer-plate/*.test.ts", "tests/dazzer-plate/*.test.tsx", "tests/core-in-plugin/*.test.mjs", "tests/directory-rules-plants/*.test.mjs", "tests/quiet/*.test.mjs", "tests/release/*.test.mjs"],
+  "tests": ["tests/*.test.sh", "tests/dazzer-plate/*.test.ts", "tests/dazzer-plate/*.test.tsx", "tests/core-in-plugin/*.test.mjs", "tests/directory-rules-plants/*.test.mjs", "tests/consent-wording/*.test.mjs", "tests/quiet/*.test.mjs", "tests/release/*.test.mjs"],
   "runtime": [
     {"glob": "plugins/dazzer/hooks/*.ts", "report": null, "runner": "claude plugin test"},
     {"glob": "plugins/dazzer/hooks/*.tsx", "report": null, "runner": "claude plugin test"},
