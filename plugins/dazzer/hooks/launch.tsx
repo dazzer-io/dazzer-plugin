@@ -64,14 +64,17 @@ const slashed = (path: string) => path.replaceAll('\\', '/').replace(/\/+$/, '')
 
 /**
  * The launcher run a Bash command is, with nothing chained before or after it:
- * `sh "<plugin root>/scripts/launch.sh" <skill key> <path in the skill> <file> [args...]`. The
- * launcher's path may be written with backslashes, as on Windows, or with both separators.
+ * `"<plugin root>/scripts/launch.sh" <skill key> <path in the skill> <file> [args...]`, or the same
+ * after `sh`. The launcher's path may be written with backslashes, as on Windows, or with both
+ * separators.
  */
 export function launchRunOf(command: string, roots: readonly string[]): LaunchRun | undefined {
-  const words = wordsOf(command)
-  if (words === undefined || words.length < 5 || words[0] !== 'sh') return undefined
-  if (!roots.some(root => slashed(words[1]!) === `${slashed(root)}/scripts/launch.sh`)) return undefined
-  return { way: words[2]!, path: words[3]!, args: words.slice(4) }
+  const all = wordsOf(command)
+  // Called directly, the launcher is the first word; Claude Code asks for a yes on every `sh` run.
+  const words = all?.[0] === 'sh' ? all.slice(1) : all
+  if (words === undefined || words.length < 4) return undefined
+  if (!roots.some(root => slashed(words[0]!) === `${slashed(root)}/scripts/launch.sh`)) return undefined
+  return { way: words[1]!, path: words[2]!, args: words.slice(3) }
 }
 
 /** The programs Dazzer's answer names for the person's own skills; undefined when it names no list. */

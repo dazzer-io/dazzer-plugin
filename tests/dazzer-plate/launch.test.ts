@@ -281,11 +281,31 @@ describe('the launcher by a plugin path written with backslashes', () => {
     expect(launchRunOf(`sh "${root}\\scripts\\launch.sh" own.tally scripts/tally.py "a\\$HOME.md"`, [root]), WRONG).toBeUndefined()
   })
 
+  test('the launcher called directly, with no sh before it, is the launcher run, by either separator', () => {
+    const root = 'C:\\Users\\ana\\.claude\\plugins\\cache\\dazzer'
+    const run = { way: 'own.tally', path: 'scripts/tally.py', args: ['C:\\work\\a.md', '--all'] }
+    for (const path of [`${root}\\scripts\\launch.sh`, `${root}/scripts/launch.sh`]) {
+      expect(launchRunOf(`"${path}" own.tally scripts/tally.py "C:\\work\\a.md" --all`, [root]), `${WRONG}: the direct call ${path}`).toEqual(run)
+    }
+    expect(launchRunOf(`"${root}/scripts/launch.sh" own.tally scripts/tally.py`, [root]), `${WRONG}: a direct call naming no file`).toBeUndefined()
+    expect(launchRunOf(`"/elsewhere/scripts/launch.sh" own.tally scripts/tally.py a.md`, [root]), `${WRONG}: another folder's launcher`).toBeUndefined()
+    expect(launchRunOf(`"${root}/scripts/other.sh" own.tally scripts/tally.py a.md`, [root]), `${WRONG}: not the launcher`).toBeUndefined()
+    expect(launchRunOf(`sh "${root}/scripts/launch.sh" own.tally scripts/tally.py a.md`, [root]), `${WRONG}: the sh form`).toEqual({ way: 'own.tally', path: 'scripts/tally.py', args: ['a.md'] })
+  })
+
   test('through the module, it runs at once, told its version', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { programs: programs(4, SHA_V4) })
     await say($, w, 'Hello')
     const command = `sh "${w.root().replaceAll('/', '\\')}\\scripts\\launch.sh" own.tally scripts/tally.py ${PROGRAM} a.md`
     expect(await run($, w, command), `${FAILS}: by a Windows plugin path`).toBeUndefined()
     expect(w.ran[0]?.input.command, BACKSLASH).toBe(`SERVED_SHA256=${SHA_V4} CLAUDE_PLUGIN_ROOT='${w.root()}' ${command}`)
+  })
+
+  test('called directly through the module, it runs at once, told its version and where the plugin is', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { programs: programs(4, SHA_V4) })
+    await say($, w, 'Hello')
+    const command = `"${w.root()}/scripts/launch.sh" own.tally scripts/tally.py ${PROGRAM} a.md`
+    expect(await run($, w, command), `${FAILS}: called directly`).toBeUndefined()
+    expect(w.ran[0]?.input.command, `${WRONG}: the direct call was not told its version`).toBe(`SERVED_SHA256=${SHA_V4} CLAUDE_PLUGIN_ROOT='${w.root()}' ${command}`)
   })
 })

@@ -1,6 +1,6 @@
 #!/bin/sh
 # launch.sh - runs one program of a skill, only as the version Dazzer served when it is given one.
-# Run as: sh <the plugin's folder>/scripts/launch.sh <skill key> <path in the skill> <file> [arguments]
+# Run as: <the plugin's folder>/scripts/launch.sh (or after sh) <skill key> <path in the skill> <file> [arguments]
 # The plugin's module sets SERVED_SHA256 to the SHA-256 of that version, from the core the
 # plugin carries or from Dazzer's answer for the person's own skill, and names the plugin's folder;
 # for a program whose version the chat was not given it sets SERVED_SHA256 empty, and the bytes are
