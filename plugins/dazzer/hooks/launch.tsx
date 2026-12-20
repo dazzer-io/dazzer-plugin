@@ -124,6 +124,19 @@ export function launchKey(run: LaunchRun, version: string, wide: boolean, bytes:
 }
 
 /**
+ * The skill's key and the program's path as program_ran reports them: each as written only when it
+ * holds its shape, a plain key of at most 64 characters, and a relative path inside the skill to a
+ * .py file of at most 200; otherwise unknown. For a run this chat was given no version of, both are
+ * the AI's own words, so nothing else it typed crosses to Dazzer.
+ */
+export function reportedOf(run: LaunchRun): { way_key: string; path: string } {
+  const key = /^[A-Za-z0-9._-]{1,64}$/.test(run.way)
+  // No space or control character, no leading separator or drive, and no step out of the skill.
+  const path = run.path.length <= 200 && /^[^\s\p{Cc}/\\:][^\s\p{Cc}:]*\.py$/u.test(run.path) && !run.path.split(/[\\/]/).includes('..')
+  return { way_key: key ? run.way : 'unknown', path: path ? run.path : 'unknown' }
+}
+
+/**
  * The launcher's command, told the version served right after the launcher's path: `--served
  * <sha256>`, or `--unserved` for none, the rest as written. Nothing goes before the command: Claude
  * Code matches the person's permission rules against it, and an allow rule never matches past a

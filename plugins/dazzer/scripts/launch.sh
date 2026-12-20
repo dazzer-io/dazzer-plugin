@@ -45,8 +45,9 @@ case "$file" in
     ;;
 esac
 finder="${CLAUDE_PLUGIN_ROOT}/scripts/find-python.sh"
-# With no plugin folder named, the finder is the one shipped beside this script.
-[ -f "$finder" ] || finder="${0%/*}/find-python.sh"
+# With no plugin folder named, the finder is the one shipped beside this script, its folder cut at
+# either separator, as a Windows path is written with backslashes.
+[ -f "$finder" ] || finder="${0%[/\\]*}/find-python.sh"
 # shellcheck disable=SC1090 # the finder ships beside this script, and the lint reads it on its own
 . "$finder"
 if [ -z "$PYTHON" ]; then

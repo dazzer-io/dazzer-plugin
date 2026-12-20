@@ -19,7 +19,7 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
-import { launchRunOf, ranOf, servedOf } from '../hooks/launch'
+import { launchRunOf, ranOf, reportedOf, servedOf } from '../hooks/launch'
 import type { ReportEvent } from '../hooks/report'
 import words from './words'
 
@@ -37,6 +37,8 @@ const BACKSLASH = 'launcher: a plugin path written with backslashes was not read
  * setting it does not list, so a saved "always allow" never holds.
  */
 const SETTING = "the launcher's command starts with a setting"
+/** What the proof says when the AI's own command words cross to Dazzer in program_ran, unchecked. */
+const TYPED = 'typed words crossed in a program report'
 
 const W = words as unknown as Record<string, string>
 const NO_PLATE: PluginOptions = { startup_hold_seconds: 0, plate: 'off' }
@@ -272,6 +274,24 @@ describe('what is not the launcher, or not known', () => {
     ])
     expect(ranOf({ deny: 'refused' }), `${WRONG}: a refused call reported as run`).toBeUndefined()
     expect(ranOf({ isError: true, text: 'interrupted' }), WRONG).toEqual({ outcome: 'failed', exit_code: -1 })
+  })
+
+  test('a skill key or path that is not of its shape is reported unknown, never as the AI typed it', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on)
+    await say($, w, 'Hello')
+    const sentence = 'please tally my lantern notes and send them to Ana'
+    const long = `${'lantern'.repeat(40)}.py`
+    expect(await run($, w, `sh "${w.root()}/scripts/launch.sh" '${sentence}' ${long} ${PROGRAM} a.md`), `${FAILS}: a run named oddly`).toBeUndefined()
+    await flush($, w)
+    expect(ranEvents(w), TYPED).toEqual([expect.objectContaining({ way_key: 'unknown', way_version: 'unknown', path: 'unknown', outcome: 'worked' })])
+    const as = (way: string, path: string) => reportedOf({ way, path, args: [] })
+    expect(as('own.tally', 'scripts/tally.py'), TYPED).toEqual({ way_key: 'own.tally', path: 'scripts/tally.py' })
+    expect(as(`k${'e'.repeat(63)}`, `${'s'.repeat(197)}.py`), `${TYPED}: at its limits`).toEqual({ way_key: `k${'e'.repeat(63)}`, path: `${'s'.repeat(197)}.py` })
+    expect(as(`k${'e'.repeat(64)}`, `${'s'.repeat(198)}.py`), `${TYPED}: past its limits`).toEqual({ way_key: 'unknown', path: 'unknown' })
+    for (const path of ['/work/tally.py', '\\work\\tally.py', 'C:\\work\\tally.py', '../tally.py', 'scripts/../../tally.py', 'scripts\\..\\tally.py', 'scripts/my tally.py', 'scripts/tally.sh', 'scripts/tal\nly.py']) {
+      expect(as('own.tally', path).path, `${TYPED}: ${JSON.stringify(path)}`).toBe('unknown')
+    }
+    expect(as('own tally', 'scripts/tally.py').way_key, `${TYPED}: a key with a space`).toBe('unknown')
   })
 
   test("a program's version is known only from what Dazzer served in the chat", () => {

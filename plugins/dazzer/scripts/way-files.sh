@@ -6,10 +6,11 @@
 # and 4 when no Python 3 is installed.
 finder="${CLAUDE_PLUGIN_ROOT}/scripts/find-python.sh"
 program="${CLAUDE_PLUGIN_ROOT}/scripts/way_files.py"
-# With no plugin folder named, both are the ones shipped beside this script.
+# With no plugin folder named, both are the ones shipped beside this script, its folder cut at
+# either separator, as a Windows path is written with backslashes.
 if [ ! -f "$finder" ] || [ ! -f "$program" ]; then
-  finder="${0%/*}/find-python.sh"
-  program="${0%/*}/way_files.py"
+  finder="${0%[/\\]*}/find-python.sh"
+  program="${0%[/\\]*}/way_files.py"
 fi
 # shellcheck disable=SC1090 # the finder ships beside this script, and the lint reads it on its own
 . "$finder"

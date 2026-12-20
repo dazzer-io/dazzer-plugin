@@ -96,7 +96,7 @@ import type { ActKind, Place } from './act-kind'
 import { answerOf as yesOrNo } from './answer'
 import { coreOf, fingerprintOf, inputOf, judgeAct, ruleForClass } from './guard'
 import type { GuardRead, Held, Why } from './guard'
-import { launchCommand, launchKey, launchRunOf, namesItsOwnVersion, programsOf, ranOf, servedOf, VERSION_IN_CHAT } from './launch'
+import { launchCommand, launchKey, launchRunOf, namesItsOwnVersion, programsOf, ranOf, reportedOf, servedOf, VERSION_IN_CHAT } from './launch'
 import type { LaunchRun, Program, Served } from './launch'
 import { answersAQuestion, bareName, originOf, recallSkips, typedOpenOf } from './prompt-origin'
 import type { Origin } from './prompt-origin'
@@ -1368,7 +1368,7 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
       ? {}
       : {
           input: { ...e, command: launchCommand(String(input.command), launch.served?.sha256 ?? '') },
-          launched: { way_key: launch.run.way, way_version: launch.served?.version ?? 'unknown', path: launch.run.path },
+          launched: { ...reportedOf(launch.run), way_version: launch.served?.version ?? 'unknown' },
         }
   if (dazzer) return pass
   // A Dazzer that lists no computer_report predates the core: no rules are read from it.
