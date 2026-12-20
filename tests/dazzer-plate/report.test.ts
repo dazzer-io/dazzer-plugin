@@ -22,8 +22,6 @@ import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 import { folderDigestOf, provenanceOf, QUEUE_MOST, withQueued } from '../hooks/report'
 import type { Queue, ReportEvent } from '../hooks/report'
-import { CORE_CARRIED } from '../hooks/core-carried'
-import { coreParts } from '../hooks/start'
 import words from './words'
 
 declare function setTimeout(run: () => void, ms: number): unknown
@@ -36,12 +34,10 @@ const WRONG = 'open report: what the plugin reports differs from what the comput
 const NO_RECORD = 'chat record: a message the module added text to queued no chat_added'
 /** What the proof says while what an earlier message queued waits for a timer that may never fire. */
 const WAITED = 'chat record: a report waiting from an earlier message did not go with the next one'
-/** What the proof says when the load names other parts than the plugin and the core it carries. */
-const PARTS = 'open report: the load names other parts than the plugin and the core it carries'
-/** The core part a chat's load names, read from the generated record itself rather than from start's
- * coreParts(): none while the plugin carries no core. */
-const CARRIED = CORE_CARRIED as unknown as { version: number }
-const CORE_PART = CARRIED.version > 0 ? [{ name: 'core', version: String(CARRIED.version) }] : []
+/** What the proof says when the load names a part beside the plugin: the add-on carries only Dazzer's rules, never a core. */
+const PARTS = 'open report: the load names other parts than the plugin'
+/** What the proof says when a carried skill's version goes in a shape Dazzer refuses (plugin#90). */
+const CARRIED_TEXT = "carried version: a carried skill's version was sent other than as a whole number, which Dazzer refuses"
 
 const NO_PLATE: PluginOptions = { startup_hold_seconds: 0, plate: 'off' }
 const SKILL = 'using-dazzer'
@@ -124,7 +120,8 @@ function world(on: On, setting: Setting = {}): World {
       ? { value: [SKILL, 'keeping-your-place'].map(name => ({ name, kind: 'dir', size: 0, mtimeMs: 0, isLink: false })) }
       : { deny: `no folder ${e.path}` },
   )
-  const store = setting.store ?? new Map<string, unknown>()
+  // A computer Dazzer last told full, as most of these tests read every line the module adds.
+  const store = setting.store ?? new Map<string, unknown>([['speaking', 'full']])
   on('store.get', ($, e) => (store === 'throws' ? { deny: 'the store is unavailable' } : { value: store.get(e.key) }))
   on('store.set', ($, e) => {
     if (store === 'throws') return { deny: 'the store is unavailable' }
@@ -257,7 +254,7 @@ describe('what a chat loaded', () => {
     for (const one of sent) expect(one.session_hash, `${WRONG}: an event without its chat`).toBe(HASH['chat-7f3a'])
     expect(new Set(sent.map(one => one.event_key)).size, `${WRONG}: two events share a key`).toBe(2)
     const { parts, ...load } = sent[0] as ReportEvent & { parts?: unknown }
-    expect(parts, PARTS).toEqual([{ name: 'plugin:dazzer', version: '1.1.1' }, ...CORE_PART])
+    expect(parts, PARTS).toEqual([{ name: 'plugin:dazzer', version: '1.1.1' }])
     expect(load, WRONG).toEqual({
       kind: 'chat_loaded',
       event_key: load.event_key,
@@ -271,6 +268,19 @@ describe('what a chat loaded', () => {
     })
     expect((load as { install_hash?: string }).install_hash, `${WRONG}: the computer is not named by a hash`).toMatch(/^[0-9a-f]{64}$/)
     expect(await waiting($, w), `${WRONG}: what Dazzer kept still waits`).toEqual([])
+  })
+
+  test("a carried skill's version goes only as the whole number Dazzer keeps, and Dazzer's rules carry none", { options: NO_PLATE }, async ($, on) => {
+    const w = world(on)
+    await typed($, SKILL)
+    await send($, 'Hello')
+    await settle(w)
+    const sent = reported(w) as (ReportEvent & { skills_carried?: object[] })[]
+    const named = [...(sent.find(one => one.kind === 'chat_loaded')?.skills_carried ?? []), ...sent.filter(one => one.kind === 'skill_opened')]
+    expect(named.length, NOT_QUEUED).toBe(3)
+    const versions = named.filter(one => 'version' in one).map(one => (one as { version?: unknown }).version)
+    for (const version of versions) expect(Number.isInteger(version) && (version as number) > 0, `${CARRIED_TEXT}: ${JSON.stringify(version)}`).toBe(true)
+    expect(versions, `${WRONG}: a version for one of Dazzer's rules, which the add-on carries with none`).toEqual([])
   })
 
   test('a plugin no installed copy is, as with --plugin-dir, says where it came from is not known', { options: NO_PLATE }, async ($, on) => {
@@ -410,11 +420,12 @@ describe('sending the reports', () => {
 describe('what a chat was given', () => {
   const RECALLED = 'Recorded: nothing new.'
   const LINE = (words as unknown as { recallLine: string }).recallLine
-  /** What every chat_added carries beside its counts: the mode and the versions. */
-  const core = coreParts()[0]
-  const CARRIES = { speaking: 'full', plugin_version: '1.1.1', ...(core === undefined ? {} : { core_set_version: Number(core.version) }) }
+  /** What every chat_added carries beside its counts: the mode and the plugin's version, and no core_set_version, since the add-on carries no core. */
+  const CARRIES = { speaking: 'full', plugin_version: '1.1.1' }
   const NOTHING_FAILED = { recall_failed: 0, recall_timed_out: 0, hook_errors: 0 }
-  const sized = (text: string) => ({ chars_added: [...text].length, lines_added: text.split('\n').length })
+  const sized = (...texts: string[]) => ({ chars_added: texts.reduce((sum, text) => sum + [...text].length, 0), lines_added: texts.reduce((sum, text) => sum + text.split('\n').length, 0) })
+  /** On full, the line telling the AI this chat's thread, with its first message and the first after a compaction. */
+  const THREAD = (words as unknown as { threadLine: string }).threadLine.replace('${thread}', 'chat-7f3a')
   const from = (w: World, source: string) => added(w).filter(one => one.source === source)
 
   test('each message the module adds to queues one chat_added with what it added, the mode and the versions', { options: NO_PLATE }, async ($, on) => {
@@ -425,7 +436,7 @@ describe('what a chat was given', () => {
     await settle(w)
     const module = from(w, 'module')
     expect(module, NO_RECORD).toHaveLength(2)
-    expect(module[0], WRONG).toEqual({ kind: 'chat_added', event_key: module[0]!.event_key, session_hash: HASH['chat-7f3a'], source: 'module', ...sized(RECALLED), ...NOTHING_FAILED, ...CARRIES })
+    expect(module[0], WRONG).toEqual({ kind: 'chat_added', event_key: module[0]!.event_key, session_hash: HASH['chat-7f3a'], source: 'module', ...sized(RECALLED, THREAD), ...NOTHING_FAILED, ...CARRIES })
     expect(new Set(added(w).map(one => one.event_key)).size, `${WRONG}: two records share a key`).toBe(added(w).length)
   })
 
@@ -455,7 +466,7 @@ describe('what a chat was given', () => {
     await settle(w)
     expect(from(w, 'resume'), NO_RECORD).toEqual([expect.objectContaining({ source: 'resume', ...sized(RECALLED), ...NOTHING_FAILED, ...CARRIES })])
     expect(from(w, 'module'), `${WRONG}: the resume was counted with the module's own lines`).toHaveLength(2)
-    expect(from(w, 'module')[1], WRONG).toMatchObject(sized(RECALLED))
+    expect(from(w, 'module')[1], WRONG).toMatchObject(sized(RECALLED, THREAD))
   })
 
   test("a skill body opened is a chat_added of its own; another plugin's skill is not", { options: NO_PLATE }, async ($, on) => {

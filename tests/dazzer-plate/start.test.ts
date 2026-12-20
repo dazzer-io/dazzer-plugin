@@ -2,11 +2,13 @@
 // the report of the chat's load goes with the first message, and the lines from Dazzer's answer join
 // that message; a server offering recall that may be Dazzer, listed but not yet confirmed once the
 // wait ends, gets one line saying Dazzer is not confirmed yet, and is sent nothing unless it matches
-// the Dazzer this computer last confirmed; with no such server, one line saying it cannot be reached,
+// the Dazzer this computer last confirmed; with no such server, one line saying it is out of reach,
 // its showing reported once Dazzer answers; the person's own corrections Dazzer handed over, under
 // one heading, only when the same answer says the memory is on the core and no later answer says
 // it is not, each on a line of its own after a fixed "- ", once, with the first message whose
-// answer has come, and again after a compaction; what a kept Dazzer let go is put back ahead of the
+// answer has come, and again after a compaction; the lines of an answer that missed the first message
+// go once, with the first message after it has come, and the ones Dazzer wrote about the person's
+// skills go on quiet too; what a kept Dazzer let go is put back ahead of the
 // rest, and an answer it gives meanwhile is kept; and an open of one of the person's own skills
 // Dazzer served is reported with its chat and no version.
 //
@@ -22,7 +24,6 @@ import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 import { toolsPrintOf } from '../hooks/recall'
-import { CORE_CARRIED } from '../hooks/core-carried'
 import { correctionLines } from '../hooks/start'
 import type { ReportEvent } from '../hooks/report'
 import words from './words'
@@ -33,17 +34,19 @@ declare function setTimeout(run: () => void, ms: number): unknown
 const NO_LOAD = 'start: the first message carried no load report'
 /** What the rest of this file says when a line or a report is wrong. */
 const WRONG = 'start: what the first message says differs from what Dazzer answered'
-/** What the proof says when the load names other parts than the plugin and the core it carries. */
-const PARTS = 'start: the load names other parts than the plugin and the core it carries'
-/** The core part a chat's load names, read from the generated record itself rather than from start's
- * coreParts(): none while the plugin carries no core. */
-const CARRIED = CORE_CARRIED as unknown as { version: number }
-const CORE_PART = CARRIED.version > 0 ? [{ name: 'core', version: String(CARRIED.version) }] : []
+/** What the proof says when the start lines of an answer that missed the first message never reach a later one, or reach two. */
+const LATE_START = "late start lines: a slow first answer's start lines were dropped"
+/** What the proof says when the lines Dazzer wrote about the person's skills are not said once, whatever the mode. */
+const TOLD = "start lines: Dazzer's own lines about the person's skills were not said once, as it wrote them"
+/** What the proof says when the load names a part beside the plugin: the add-on carries only Dazzer's rules, never a core. */
+const PARTS = 'start: the load names other parts than the plugin'
 
 const W = words as unknown as Record<string, string>
 const NO_PLATE: PluginOptions = { startup_hold_seconds: 0, plate: 'off' }
 const CHAT_HASH = 'cd6d09b43f2fb1f08a92567877d0e8dfe9f5be09466950710c31247dd0556676'
 const RECALLED = 'Recorded: nothing new.'
+/** On full, the line telling the AI this chat's thread, last on its first message and the first after a compaction. */
+const THREAD = W.threadLine!.replace('${thread}', 'chat-7f3a')
 
 const tool = (name: string, mcp = true, description = name): ToolInfo => ({ name, description, mcp })
 const DAZZER = [tool('Read', false), tool('mcp__claude_ai_Dazzer__recall'), tool('mcp__claude_ai_Dazzer__computer_report')]
@@ -71,7 +74,11 @@ type World = {
   loadOnly?: boolean
 }
 
-function world(on: On, reply: Record<string, unknown> = {}, tools: ToolInfo[] = DAZZER, servers: Server[] = ACCOUNT_CONNECTED, store = new Map<string, unknown>()): World {
+/** The computer's store, holding the mode Dazzer last told it: full, as this file's tests read every line; quiet.test.ts holds quiet. */
+const toldFull = () => new Map<string, unknown>([['speaking', 'full']])
+const toldQuiet = () => new Map<string, unknown>([['speaking', 'quiet']])
+
+function world(on: On, reply: Record<string, unknown> = {}, tools: ToolInfo[] = DAZZER, servers: Server[] = ACCOUNT_CONNECTED, store = toldFull()): World {
   const w: World = { calls: [], contexts: [], clock: mock.clock(on, { now: Date.parse('2026-12-05T09:00:00Z') }), tools, servers, reply, byServer: {}, store, release: () => {} }
   on('tool.list', () => ({ value: w.tools }))
   on('state.get', { plugin: 'engine', key: 'servers' }, () => ({ value: { value: w.servers, version: 1 } }))
@@ -120,6 +127,11 @@ const send = ($: Engine, text: string, kind: 'composer' | 'sdk' = 'composer') =>
 /** Every event the module sent to Dazzer's computer_report. */
 const reported = (w: World) => w.calls.filter(call => call.tool === 'computer_report').flatMap(call => call.args.events as ReportEvent[])
 const named = (sentence: string, names: string) => sentence.replace('${names}', names)
+/** A line Dazzer wrote, as the AI reads it. */
+const fromDazzer = (line: string) => `[Dazzer] ${line}`
+/** The two lines Dazzer's answer to a load may hold about the person's skills: a first chat, and a skill taken away. */
+const FIRST_CHAT = 'Your Dazzer skills arrive in your next chat.'
+const TAKEN = 'Cedar Supply took quote-follow-up away from your skills.'
 
 /** Two corrections as Dazzer hands them over, newest first, one with no name and one with spaces the plugin must keep. */
 const HANDED = [
@@ -140,8 +152,8 @@ describe("the first message carries the chat's load", () => {
     await send($, 'Hello')
     expect(reported(w).map(one => one.kind), NO_LOAD).toEqual(['chat_loaded'])
     expect(reported(w)[0], NO_LOAD).toMatchObject({ session_hash: CHAT_HASH })
-    expect((reported(w)[0] as { parts?: unknown }).parts, PARTS).toEqual([{ name: 'plugin:dazzer', version: '1.1.1' }, ...CORE_PART])
-    expect(w.contexts[0], NO_LOAD).toEqual([RECALLED, named(W.startChanged!, 'weekly-review')])
+    expect((reported(w)[0] as { parts?: unknown }).parts, PARTS).toEqual([{ name: 'plugin:dazzer', version: '1.1.1' }])
+    expect(w.contexts[0], NO_LOAD).toEqual([RECALLED, named(W.startChanged!, 'weekly-review'), THREAD])
     await settle(w)
     // What waited: the skill opened and its body, and what the message was given.
     expect(reported(w).map(one => one.kind), `${WRONG}: what waited did not go once the message had gone on`).toEqual(['chat_loaded', 'skill_opened', 'chat_added', 'chat_added'])
@@ -151,14 +163,14 @@ describe("the first message carries the chat's load", () => {
   })
 
   test('a Dazzer that has not answered the load when the wait ends: the message goes on, and the load goes with the next', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { core: { on: 'on' }, rules: [], own_served: false })
+    const w = world(on, { core: { on: 'on' }, rules: [], changed_since_last_chat: [{ key: 'weekly-review', from: '3', to: '4' }], chat_lines: [TAKEN] })
     w.held = new Promise<void>(resolve => {
       w.release = resolve
     })
     const first = send($, 'Hello')
     for (let second = 0; second <= 30; second++) await settle(w).then(() => w.clock.advance(999))
     await first
-    expect(w.contexts[0], `${WRONG}: a line came from an answer that never arrived`).toEqual([RECALLED])
+    expect(w.contexts[0], `${WRONG}: a line came from an answer that never arrived`).toEqual([RECALLED, THREAD])
     w.held = undefined
     w.release()
     await settle(w)
@@ -166,6 +178,66 @@ describe("the first message carries the chat's load", () => {
     await send($, 'And then?')
     await settle(w)
     expect(reported(w).slice(before).map(one => one.kind), `${WRONG}: the load was let go`).toEqual(['chat_loaded', 'chat_added'])
+    // The answer came with 'And then?', so the message after it carries its start lines, as the first
+    // would have, and the one after that does not.
+    for (const text of ['Now?', 'Again?']) {
+      await send($, text)
+      await settle(w)
+    }
+    expect(w.contexts.slice(1), `${LATE_START}: ${JSON.stringify(w.contexts)}`).toEqual([[RECALLED], [RECALLED, named(W.startChanged!, 'weekly-review'), fromDazzer(TAKEN)], [RECALLED]])
+  })
+
+  test("on quiet, a slow first answer's lines about the person's skills still come once, and none of the others", { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { core: { on: 'on' }, rules: [], changed_since_last_chat: [{ key: 'weekly-review', from: '3', to: '4' }], chat_lines: [TAKEN] }, DAZZER, ACCOUNT_CONNECTED, toldQuiet())
+    w.held = new Promise<void>(resolve => {
+      w.release = resolve
+    })
+    const first = send($, 'Hello')
+    for (let second = 0; second <= 30; second++) await settle(w).then(() => w.clock.advance(999))
+    await first
+    w.held = undefined
+    w.release()
+    for (const text of ['And then?', 'Now?', 'Again?']) {
+      await settle(w)
+      await send($, text)
+    }
+    expect(w.contexts, `${LATE_START}: ${JSON.stringify(w.contexts)}`).toEqual([[RECALLED], [RECALLED], [RECALLED, fromDazzer(TAKEN)], [RECALLED]])
+  })
+
+  test('a compaction brings back no start line', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { core: { on: 'on' }, rules: [], changed_since_last_chat: [{ key: 'weekly-review', from: '3', to: '4' }], chat_lines: [TAKEN] })
+    on('session.compact', () => ({ messages: [SUMMARY] }))
+    await send($, 'Hello')
+    await settle(w)
+    await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
+    await send($, 'Where were we?')
+    expect(w.contexts, `${WRONG}: ${JSON.stringify(w.contexts)}`).toEqual([[RECALLED, named(W.startChanged!, 'weekly-review'), fromDazzer(TAKEN), THREAD], [RECALLED, THREAD]])
+  })
+})
+
+describe("the lines Dazzer wrote about the person's skills", () => {
+  for (const [mode, store, after] of [['full', toldFull, [THREAD]], ['quiet', toldQuiet, []]] as const) {
+    for (const [what, line] of [['a first chat', FIRST_CHAT], ['a skill taken away', TAKEN]] as const) {
+      test(`on ${mode}, ${what}: said with the first message, and not again`, { options: NO_PLATE }, async ($, on) => {
+        const w = world(on, { core: { on: 'on' }, rules: [], chat_lines: [line] }, DAZZER, ACCOUNT_CONNECTED, store())
+        await send($, 'Hello')
+        await settle(w)
+        await send($, 'And then?')
+        expect(w.contexts, `${TOLD}: ${JSON.stringify(w.contexts)}`).toEqual([[RECALLED, fromDazzer(line), ...after], [RECALLED]])
+      })
+    }
+  }
+
+  test('each stays on one line under the [Dazzer] mark, each once, and what is no line is left out', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { core: { on: 'on' }, rules: [], chat_lines: ['Cedar\nSupply took  it\u202e away.', 'Cedar Supply took it away.', ' ', 7, null] })
+    await send($, 'Hello')
+    expect(w.contexts[0], TOLD).toEqual([RECALLED, fromDazzer('Cedar Supply took it away.'), THREAD])
+  })
+
+  test('an answer whose chat_lines is no list adds nothing', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { core: { on: 'on' }, rules: [], chat_lines: 'Cedar' })
+    await send($, 'Hello')
+    expect(w.contexts[0], TOLD).toEqual([RECALLED, THREAD])
   })
 })
 
@@ -173,8 +245,14 @@ describe("the lines from Dazzer's answer", () => {
   const linesFor = async ($: Engine, on: On, reply: Record<string, unknown>) => {
     const w = world(on, reply)
     await send($, 'Hello')
-    return w.contexts[0]!.slice(1)
+    expect(w.contexts[0]!.at(-1), `${WRONG}: the first message did not end with the thread line`).toBe(THREAD)
+    return w.contexts[0]!.slice(1, -1)
   }
+
+  /** On full, when the answer says the person's own skills are not served (own_served false): source/words.json's startNotServed, as main says it. */
+  const NOT_SERVED = '[Dazzer] Your own skills are not served in this chat.'
+  /** What the proof says when a person on full loses the line main gives when their own skills are not served. */
+  const NOT_SERVED_DROPPED = 'putback startNotServed: on full, own_served false no longer says the own skills are not served'
 
   test('changes, own versions standing in and own skills not served: each a line, names shared in one', { options: NO_PLATE }, async ($, on) => {
     const lines = await linesFor($, on, {
@@ -183,11 +261,16 @@ describe("the lines from Dazzer's answer", () => {
       own_shadowing_core: [{ key: 'voice' }, { key: 'proof' }],
       own_served: false,
     })
-    expect(lines, WRONG).toEqual([
+    expect(lines, NOT_SERVED_DROPPED).toEqual([
       named(W.startChanged!, 'weekly-review, meeting-notes'),
       named(W.startShadowing!, 'voice, proof'),
-      W.startNotServed,
+      NOT_SERVED,
     ])
+    expect(W.startNotServed, `${NOT_SERVED_DROPPED}: source/words.json does not hold it`).toBe(NOT_SERVED)
+  })
+
+  test('own skills not served is said alone too, and only when the answer says false', { options: NO_PLATE }, async ($, on) => {
+    expect(await linesFor($, on, { core: { on: 'on' }, own_served: false }), NOT_SERVED_DROPPED).toEqual([NOT_SERVED])
   })
 
   test('rules that could not be read take the place of the changes, never beside them', { options: NO_PLATE }, async ($, on) => {
@@ -231,7 +314,7 @@ describe("the person's own corrections", () => {
   test('the first message carries them under the heading, exactly and in order; a later message does not', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { core: { on: 'on' }, rules: [], corrections: HANDED })
     await send($, 'Hello')
-    expect(w.contexts[0], `${MISSING}: ${JSON.stringify(w.contexts[0])}`).toEqual([RECALLED, PRINTED])
+    expect(w.contexts[0], `${MISSING}: ${JSON.stringify(w.contexts[0])}`).toEqual([RECALLED, PRINTED, THREAD])
     await settle(w)
     await send($, 'And then?')
     expect(w.contexts[1], `${WRONG}: a later message carried the corrections again`).toEqual([RECALLED])
@@ -244,7 +327,7 @@ describe("the person's own corrections", () => {
     test(`${none} adds nothing`, { options: NO_PLATE }, async ($, on) => {
       const w = world(on, reply)
       await send($, 'Hello')
-      expect(w.contexts[0], `${WRONG}: ${JSON.stringify(w.contexts[0])}`).toEqual([RECALLED])
+      expect(w.contexts[0], `${WRONG}: ${JSON.stringify(w.contexts[0])}`).toEqual([RECALLED, THREAD])
     })
   }
 
@@ -255,7 +338,7 @@ describe("the person's own corrections", () => {
     await settle(w)
     await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
     await send($, 'Where were we?')
-    expect(w.contexts[1], `${WRONG}: the first message after a compaction did not carry the corrections: ${JSON.stringify(w.contexts[1])}`).toEqual([RECALLED, PRINTED])
+    expect(w.contexts[1], `${WRONG}: the first message after a compaction did not carry the corrections: ${JSON.stringify(w.contexts[1])}`).toEqual([RECALLED, PRINTED, THREAD])
     await settle(w)
     await send($, 'And then?')
     expect(w.contexts[2], `${WRONG}: a message after the pick-up carried the corrections again`).toEqual([RECALLED])
@@ -384,12 +467,12 @@ describe("the person's own corrections", () => {
   })
 })
 
-describe('Dazzer cannot be reached', () => {
+describe('Dazzer out of reach', () => {
   test('with nothing in the tools or the engine list that is or may be Dazzer, the first message says so, and its showing is reported once', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { core: { on: 'on' }, rules: [] }, [tool('Read', false), SEND_MAIL], [{ name: 'gmail', scope: 'user', state: 'connected' }])
     await send($, 'Hello')
     // Alone: beside it, the line asking the AI to call recall would say the opposite.
-    expect(w.contexts[0], `${WRONG}: ${JSON.stringify(w.contexts[0])}`).toEqual([W.startUnreached])
+    expect(w.contexts[0], `${WRONG}: ${JSON.stringify(w.contexts[0])}`).toEqual([W.startUnreached, THREAD])
     // A send while Dazzer cannot be reached is not held: no rules were read to check it against.
     await $.tool.call({ tool: SEND_MAIL.name, tool_use_id: 't1', to: ['dana@example.com'], subject: 'Plan', body: 'The plan.' } as never)
     await send($, 'And then?')
@@ -418,7 +501,7 @@ describe('Dazzer not yet confirmed', () => {
     await send($, 'Hello')
     const first = JSON.stringify(w.contexts[0])
     expect(w.contexts[0]!.includes(W.startUnreached!), `${UNCONFIRMED}: ${first}`).toBe(false)
-    expect(w.contexts[0], `${UNCONFIRMED}: ${first}`).toEqual([W.recallLine, W.startUnconfirmed])
+    expect(w.contexts[0], `${UNCONFIRMED}: ${first}`).toEqual([W.recallLine, W.startUnconfirmed, THREAD])
     // Its name alone never makes it Dazzer: nothing is sent before its address is described.
     expect(w.calls, `${WRONG}: a server only named dazzer was sent something`).toEqual([])
 
@@ -476,7 +559,7 @@ describe('a chat an agent starts, on a computer whose Dazzer the plugin has conf
   const keptOf = async (tools: readonly ToolInfo[]) => ({ server: 'dazzer', tools: await toolsPrintOf('dazzer', tools) })
   /** One chat on this computer, with its own store: the terminal Dazzer kept, unless `kept` is false, and the tools listed, connected. */
   async function chat(on: On, tools: ToolInfo[] = TERMINAL, kept = true): Promise<World> {
-    const store = new Map<string, unknown>()
+    const store = toldFull()
     if (kept) store.set('known_dazzer', await keptOf(TERMINAL))
     const w = world(on, RULED, tools, CONNECTED, store)
     on('tool.describe', ($, e) => ({ description: e.description }))
@@ -510,7 +593,7 @@ describe('a chat an agent starts, on a computer whose Dazzer the plugin has conf
   test('an agent chat, its connection matching the Dazzer kept, reports its start once its first message has gone on, and the AI is told nothing new', { options: NO_PLATE }, async ($, on) => {
     const w = await chat(on)
     await send($, 'Summarise the plan', 'sdk')
-    expect(w.contexts[0], `${AGENT}: what the AI reads changed`).toEqual([W.recallLine, W.startUnconfirmed])
+    expect(w.contexts[0], `${AGENT}: what the AI reads changed`).toEqual([W.recallLine, W.startUnconfirmed, THREAD])
     expect(w.calls, `${AGENT}: the message waited on Dazzer`).toEqual([])
     await settle(w)
     expect(reported(w).map(one => one.kind), AGENT).toEqual(['chat_loaded', 'chat_added'])
@@ -542,7 +625,7 @@ describe('a chat an agent starts, on a computer whose Dazzer the plugin has conf
       await send($, 'Hello', 'sdk')
       await settle(w)
       expect(w.calls, `${AGENT}: a connection not matching the Dazzer kept (${change}) was sent the load`).toEqual([])
-      expect(w.contexts[0], `${AGENT}: what the AI reads changed`).toEqual([W.recallLine, W.startUnconfirmed])
+      expect(w.contexts[0], `${AGENT}: what the AI reads changed`).toEqual([W.recallLine, W.startUnconfirmed, THREAD])
     })
   }
 

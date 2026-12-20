@@ -1,7 +1,10 @@
 ---
-status: accepted
+status: superseded by 0006-the-add-on-carries-only-the-rules.md
 date: 2026-12-05
 ---
+
+> Superseded by [decision 0006](0006-the-add-on-carries-only-the-rules.md): the add-on carries only
+> Dazzer's rules, and nothing reads `source/core/`.
 
 # The core rides in the plugin: generated in full, never written by hand
 

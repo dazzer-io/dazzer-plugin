@@ -1,0 +1,22 @@
+{
+  "about": "A made-up plugin whose module's imported helper changed, with no quiet run bound to the new surface: the release check-quiet-run.mjs must refuse.",
+  "base": {
+    "plugins/dazzer/hooks/hooks.json": "{\"modules\":[\"./recall.tsx\"],\"hooks\":{\"UserPromptSubmit\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"sh \\\"${CLAUDE_PLUGIN_ROOT}/scripts/remind.sh\\\"\"}]}]}}\n",
+    "plugins/dazzer/hooks/recall.tsx": "import { lineOf } from './lines'\nexport const register = () => lineOf('Hello')\n",
+    "plugins/dazzer/hooks/lines.ts": "export const lineOf = (text: string) => `[Dazzer] ${text}`\n",
+    "plugins/dazzer/scripts/remind.sh": "#!/bin/sh\nprintf 'Keep what settled.'\n",
+    "source/words.json": "{\n  \"remindLine\": \"[Dazzer] Keep what settled.\"\n}\n",
+    "source/rulebook/using-dazzer/SKILL.md": "# Using Dazzer\n",
+    "tests/notes.md": "Outside the surface.\n"
+  },
+  "head": {
+    "plugins/dazzer/hooks/hooks.json": "{\"modules\":[\"./recall.tsx\"],\"hooks\":{\"UserPromptSubmit\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"sh \\\"${CLAUDE_PLUGIN_ROOT}/scripts/remind.sh\\\"\"}]}]}}\n",
+    "plugins/dazzer/hooks/recall.tsx": "import { lineOf } from './lines'\nexport const register = () => lineOf('Hello')\n",
+    "plugins/dazzer/hooks/lines.ts": "export const lineOf = (text: string) => `[Dazzer] ${text}, and a word more on every message`\n",
+    "plugins/dazzer/scripts/remind.sh": "#!/bin/sh\nprintf 'Keep what settled.'\n",
+    "source/words.json": "{\n  \"remindLine\": \"[Dazzer] Keep what settled.\"\n}\n",
+    "source/rulebook/using-dazzer/SKILL.md": "# Using Dazzer\n",
+    "tests/notes.md": "Outside the surface.\n"
+  },
+  "runs": ""
+}

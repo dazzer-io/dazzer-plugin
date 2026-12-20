@@ -151,6 +151,9 @@ const GATES = [
   // What a stranger can read: Gates runs the shared leak check, pinned, on every change.
   { id: "leak-gate", name: "Gates waits on the pinned leak check", ...CHECK("check-leak-gate") },
   { id: "public-text", name: "public text names no internal decision, person or private path", ...CHECK("check-public-text") },
+
+  // What the plugin adds to a chat: a change to it ships only with a green quiet run bound to it.
+  { id: "quiet-run", name: "a change to what the plugin adds has a green quiet run", ...CHECK("check-quiet-run") },
 ];
 
 /**
@@ -317,8 +320,12 @@ if (RUN_DIRECTLY) {
       if (cases.length > 0) writeJunit(`mod-${gate.id}.xml`, gate.id, cases);
     }
 
+    // The exit code alone is a gate's verdict. A passing gate may still have something to tell, on
+    // output lines that start "note ": those are shown under its ok line, the rest is not, and a note
+    // never changes the verdict.
     if (run.status === 0) {
       process.stdout.write(`ok   ${gate.id.padEnd(20)} ${gate.name}\n`);
+      for (const line of (run.stdout ?? "").split("\n")) if (line.startsWith("note ")) process.stdout.write(`     ${line}\n`);
       continue;
     }
     failed.push(gate.id);
