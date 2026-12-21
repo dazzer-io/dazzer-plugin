@@ -1,5 +1,7 @@
 // The Dazzer plugin's contract: what the reminders keep for a session, kept under the plugin's own name.
 
+import type { Control, Roster } from '../hooks/control'
+
 /**
  * What a server's tool description said of the server (Claude Code's `tool.describe`, its
  * `mcpServer`): the transport, and the address where the host states one. How Dazzer is told apart
@@ -33,6 +35,14 @@ declare module 'claude-code' {
       hadMessage: boolean
       /** How many compactions of the main conversation its pick-up has not yet reached the AI for; 0 for none. */
       compacted: number
+      /**
+       * Whether Dazzer is on in this chat, which workspace it uses and whether its line is open; null
+       * until the person first presses the control. Kept with the conversation, so a reopened chat and
+       * a fork have it back.
+       */
+      control: Control | null
+      /** The person's workspaces on each Dazzer connection, as it last listed them; none until one has. */
+      rosters: Roster[]
     }
   }
 }

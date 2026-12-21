@@ -245,6 +245,8 @@ const PLANTS = [
   ["the launcher saying other words than source", "source/words.json", swap('"launchMismatch": "This program is not', '"launchMismatch": "This file is not'), `does not carry source/words.json's "launchMismatch"`],
   ["the README not saying the launcher runs as the version served, checked by its SHA-256", "source/words.json", swap("in this chat, checked by its SHA-256, or,", "in this chat, or,"), "the module runs programs through the launcher", README_DISCLOSES],
   ["own-place.sh run again beside the module", "scripts/generate.mjs", swap(NEXT_CHECKPOINT, `\n        SessionStart: [{ hooks: [{ type: "command", command: script("own-place.sh") }] }],${NEXT_CHECKPOINT}`), "runs own-place.sh beside the module"],
+  ["the control drawing other words than source", "source/words.json", swap('"choose": "Choose a workspace"', '"choose": "Pick a workspace"'), `does not carry source/words.json's "control.choose"`],
+  ["the control telling the AI other words than source", "source/words.json", swap('"controlOff": "Dazzer is off in this chat;', '"controlOff": "Dazzer is off;'), `does not carry source/words.json's "controlOff"`],
   ["the module dropped where the checkpoint names the thread", "scripts/generate.mjs", swap(MODULE_LINE, ""), "no module there tells the model that thread"],
   ["the thread line not word for word in the module", RECALL, swap("pass that thread to every checkpoint, and to resume after a reset.'", "pass that thread to every checkpoint.'"), `does not carry source/words.json's "threadLine"`],
   ["a reminders file with no shape", "scripts/generate.mjs", swap("\n  shape: { may: [reminders.name]", "\n  unshaped: { may: [reminders.name]"), "dazzer-antigravity/hooks.json has no list of the keys its host accepts"],
@@ -755,8 +757,11 @@ const MODULE = "./recall.tsx";
 const MODULE_WORDS = ["recallHook", "recallLine", "connectLine", "signInLine", "threadLine", "lookupNotRun", "reportRefusal", "guardCouldMatter", "guardWaits", "guardUnreached", "guardRulesUnread", "guardAsk", "guardStopped"];
 /** The words the lines a chat starts with must carry, in hooks/start.tsx, exactly as source/words.json writes them. */
 const START_WORDS = ["startUnreached", "startUnconfirmed", "startChanged", "startShadowing", "startNotServed", "startFromDazzer", "startCouldNotCheck", "startCorrections"];
-/** The words the launcher says, each with the file that says it, exactly as source/words.json writes them. */
+/** The words Dazzer's control says to the AI, in hooks/control.tsx, exactly as source/words.json writes them; every word it draws is under "control" there. */
+const CONTROL_WORDS = ["controlOff", "controlWaits", "controlName", "controlElsewhere", "controlBack", "controlAsk", "controlLanded"];
+/** The words the launcher and the save reminder's script say, each with the file that says it, exactly as source/words.json writes them. */
 const LAUNCH_WORDS = [
+  ["plugins/dazzer/scripts/capture-sweep.sh", "checkpointSince"],
   ["plugins/dazzer/scripts/launch.sh", "launchMismatch"],
   ["plugins/dazzer/scripts/launch.sh", "launchNotPython"],
   ["plugins/dazzer/scripts/launch.sh", "launchNoPython"],
@@ -1137,6 +1142,7 @@ const HAND_WRITTEN = new Set([
   "plugins/dazzer/hooks/prompt-origin.ts",
   "plugins/dazzer/hooks/report.tsx",
   "plugins/dazzer/hooks/start.tsx",
+  "plugins/dazzer/hooks/control.tsx",
   "plugins/dazzer/hooks/launch.tsx",
   "plugins/dazzer/scripts/launch.sh",
   "plugins/dazzer/hooks/guard.tsx",
@@ -1411,10 +1417,23 @@ if (startSource === undefined) {
     else if (!code.includes(`'${words[key]}'`) && !code.includes(`"${words[key]}"`)) problems.push(`${START_PATH} does not carry source/words.json's "${key}" word for word, so what the AI reads drifts from the words kept in source`);
   }
 }
+const CONTROL_PATH = `plugins/${reminders.name}/hooks/control.tsx`;
+const controlSource = textOf(CONTROL_PATH);
+if (controlSource === undefined) {
+  problems.push(`${CONTROL_PATH} is missing, and the control in the chat is drawn from it`);
+} else {
+  const code = controlSource.split("\n").filter((line) => !line.trimStart().startsWith("//")).join("\n");
+  const said = [...CONTROL_WORDS.map((key) => [key, words[key]]), ...Object.entries(words.control ?? {}).map(([key, word]) => [`control.${key}`, word])];
+  if (said.length === CONTROL_WORDS.length) problems.push(`source/words.json has no "control", the words ${CONTROL_PATH} draws`);
+  for (const [key, word] of said) {
+    if (typeof word !== "string") problems.push(`source/words.json has no "${key}", which ${CONTROL_PATH} says`);
+    else if (!code.includes(`= '${word}'`)) problems.push(`${CONTROL_PATH} does not carry source/words.json's "${key}" word for word, so what the person or the AI reads drifts from the words kept in source`);
+  }
+}
 for (const [path, key] of LAUNCH_WORDS) {
   const source = textOf(path);
   const code = source?.split("\n").filter((line) => !/^\s*(\/\/|#)/.test(line)).join("\n");
-  if (code === undefined) problems.push(`${path} is missing, and the launcher runs from it`);
+  if (code === undefined) problems.push(`${path} is missing, and what it says comes from it`);
   else if (typeof words[key] !== "string") problems.push(`source/words.json has no "${key}", a sentence ${path} says`);
   else if (!code.includes(`"${words[key]}"`)) problems.push(`${path} does not carry source/words.json's "${key}" word for word, so what the AI reads drifts from the words kept in source`);
 }

@@ -11,10 +11,11 @@
 // the module adds to, a resume after a compaction, a skill body opened and each run of the save
 // reminder, kept by Dazzer whatever the core switch; and the guard's
 // (hooks/guard.tsx): verdict, each act it held or noted, with the act's class and whether it ran;
-// check_could_not_run; notice_shown; and program_ran, the launcher's. Every event names its chat
-// only by a hash of the session id, and a computer only by a hash of a random key the plugin made
-// there. No word of a chat crosses: an act is named by its fingerprint and its tool, an answer by
-// yes, no or unclear and the code of the word list that judged it.
+// check_could_not_run; notice_shown; and program_ran, the launcher's; and control_act, each act on
+// Dazzer's control in the chat (hooks/control.tsx), always to the person's home workspace. Every event
+// names its chat only by a hash of the session id, and a computer only by a hash of a random key the
+// plugin made there. No word of a chat crosses: an act is named by its fingerprint and its tool, an
+// answer by yes, no or unclear and the code of the word list that judged it.
 //
 // A VERDICT KEPT BEFORE ANY RULE COULD BE READ waits with no rule (guardrail null) until Dazzer's
 // answer names the rules; it is then kept on the rule that applies to its act's class, or let go
@@ -38,8 +39,11 @@ export type Provenance = 'installed' | 'inline' | 'unknown'
 /** How the plugin reached the version this chat runs. */
 export type UpdatePath = 'first' | 'none' | 'background' | 'by_command' | 'unknown'
 
-/** What every event carries: its own key, so a retry is kept once, and its chat. */
-type Keyed = { event_key: string; session_hash: string }
+/**
+ * What every event carries: its own key, so a retry is kept once, and its chat. `to` is the plugin's
+ * own, never sent as part of it: the one workspace it goes to; none is the person's default in Dazzer.
+ */
+type Keyed = { event_key: string; session_hash: string; to?: number }
 
 export type ChatLoaded = Keyed & {
   kind: 'chat_loaded'
@@ -119,9 +123,19 @@ export type NoticeShown = Keyed & { kind: 'notice_shown'; notice: 'dazzer_unreac
 /** A program the launcher ran, or refused. */
 export type ProgramRan = Keyed & { kind: 'program_ran'; way_key: string; way_version: string; path: string; outcome: 'worked' | 'refused_mismatch' | 'failed'; exit_code: number }
 
-export type ReportEvent = ChatLoaded | SkillOpened | ChatAdded | Verdict | CheckCouldNotRun | NoticeShown | ProgramRan
+/** One act on Dazzer's control in a chat that took effect, or that it was shown that day: a fixed word, never one of the chat's. */
+export type ControlAct = Keyed & {
+  kind: 'control_act'
+  act: 'shown' | 'closed' | 'reopened' | 'turned_off' | 'turned_on' | 'picked'
+  at: string
+  plugin_version: string
+  /** Only with shown: how many workspaces the menu could offer. */
+  workspaces_listed?: number
+}
+
+export type ReportEvent = ChatLoaded | SkillOpened | ChatAdded | Verdict | CheckCouldNotRun | NoticeShown | ProgramRan | ControlAct
 /** An event before it is keyed to its chat. */
-export type Unkeyed = ReportEvent extends infer E ? (E extends ReportEvent ? Omit<E, 'event_key' | 'session_hash'> : never) : never
+export type Unkeyed = ReportEvent extends infer E ? (E extends ReportEvent ? Omit<E, 'event_key' | 'session_hash' | 'to'> : never) : never
 
 /** The chat's queue: the events waiting, how many it has made, for each event's key, and how many it let go since the last chat_added took the count. */
 export type Queue = { events: ReportEvent[]; made: number; dropped?: number }

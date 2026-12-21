@@ -91,7 +91,7 @@ is_valid_tap() {
 # byte a fired prompt prints, for the cases that hold each host's words. Set EXPECT_RECEIPT to
 # name words the run log must carry, for a quiet case whose only trace is that line. Set SPOOL_OF
 # to the chat whose spool is the point, and EXPECT_SPOOL to every line it must hold, or to "none"
-# for no spool at all.
+# for no spool at all. Set FAILS_AS to the words a failure of the case says first.
 GROUP=""
 EXPECT_STATE=""
 EXPECT_RECEIPT=""
@@ -100,6 +100,7 @@ EXPECT_SPOOL=""
 EXPECT_ENVELOPE=""
 FORBID_ENVELOPE=""
 EXPECT_EXACT=""
+FAILS_AS=""
 # The line the task names for a save reminder that added to a chat, or failed, and left no count for
 # Claude Code's module to report.
 SPOOL_RECORD_LINE="chat record: the save reminder added to a chat or failed and spooled no count"
@@ -175,6 +176,7 @@ case_run() {
     fi
   fi
 
+  [ -z "$problems" ] || [ -z "$FAILS_AS" ] || problems="; $FAILS_AS$problems"
   if [ -z "$problems" ]; then
     PASS=$((PASS + 1))
     printf 'ok   %s\n' "$id"
@@ -272,6 +274,81 @@ GROUP="one-session-across-a-reset"
 case_run "shrink:fires-before-the-reset" fire "$(payload s1 "$BIG")"
 case_run "shrink:quiet-right-after-the-reset" silent "$(payload s1 "$SMALL")"
 case_run "shrink:fires-again-once-work-resumes" fire "$(payload s1 "$MID")"
+GROUP=""
+
+# --- the control: what the person did with Dazzer in this chat ----------------
+# Claude Code's module keeps a file beside the spool for a chat whose control was pressed. Its first
+# line is all this script reads: "on" or "off", and how many times Dazzer was turned off or on or its
+# workspace changed. A chat with none is as ever, which every other case here holds.
+OFF_LINE="an off chat asks Dazzer nothing: the save reminder asked past its threshold"
+RESTART_LINE="the save reminder asked for what was said before the change"
+SINCE_CHANGE="since Dazzer was last turned on or given another workspace in this chat"
+control_note() { mkdir -p "$ROOT/case-$GROUP/data/capture" && printf '%s\n{"made":"up"}\n' "$2" > "$ROOT/case-$GROUP/data/capture/$1.control"; }
+control_state() { # id, what must hold, words when it does not
+  if [ "$2" -eq 0 ]; then
+    PASS=$((PASS + 1))
+    printf 'ok   %s\n' "$1"
+  else
+    FAIL=$((FAIL + 1))
+    printf 'FAIL %s - %s\n' "$1" "$3"
+  fi
+}
+
+GROUP="one-chat-turned-off"
+FAILS_AS="$OFF_LINE"
+control_note k1 "off 1"
+EXPECT_RECEIPT='"reason":"turned-off"'
+case_run "control:off-past-the-threshold" silent "$(payload k1 "$BIG")"
+case_run "control:off-stays-off-as-the-chat-grows" silent "$(payload k1 "$(transcript $((DEFAULT_THRESHOLD * 8)))")"
+EXPECT_RECEIPT=""
+FAILS_AS=""
+[ ! -e "$ROOT/case-$GROUP/data/capture/k1.last" ]; control_state "control:off-counts-nothing-as-asked" $? "it recorded a count while Dazzer was off"
+case_run "control:another-chat-is-asked-as-ever" fire "$(payload k2 "$BIG")"
+
+# On again: what was said while it was off, and before, is never asked for; what comes after is, and
+# the words ask for no more than that.
+FAILS_AS="$RESTART_LINE"
+control_note k1 "on 2"
+EXPECT_RECEIPT='"reason":"counting-again"'
+case_run "control:on-again-starts-the-count-here" silent "$(payload k1 "$BIG")"
+EXPECT_RECEIPT=""
+case_run "control:quiet-until-new-work-builds-up" silent "$(payload k1 "$(transcript $((DEFAULT_THRESHOLD * 4 + DEFAULT_THRESHOLD / 4)))")"
+EXPECT_ENVELOPE="$SINCE_CHANGE"
+FORBID_ENVELOPE="since the last save"
+case_run "control:asks-only-for-what-came-after" fire "$(payload k1 "$(transcript $((DEFAULT_THRESHOLD * 5)))")"
+case_run "control:and-again-later-in-the-same-words" fire "$(payload k1 "$(transcript $((DEFAULT_THRESHOLD * 7)))")"
+EXPECT_ENVELOPE=""
+FORBID_ENVELOPE=""
+FAILS_AS=""
+GROUP=""
+
+GROUP="one-chat-that-changed-workspace"
+control_note k3 "on 0"
+EXPECT_ENVELOPE="since the last save"
+case_run "control:a-line-only-closed-changes-nothing" fire "$(payload k3 "$MID")"
+EXPECT_ENVELOPE=""
+FAILS_AS="$RESTART_LINE"
+control_note k3 "on 1"
+case_run "control:the-change-starts-the-count-again" silent "$(payload k3 "$BIG")"
+FAILS_AS=""
+GROUP=""
+
+# Fail-open: a line nobody knows, one half written and one that cannot be read all ask nothing.
+for line in "" "on" "on " "on x" "ON 2" "off" "restart" "on 1 2"; do
+  GROUP="control-unknown"
+  control_note k4 "$line"
+  case_run "control:an-unknown-line-asks-nothing" silent "$(payload k4 "$BIG")"
+done
+GROUP="control-a-folder"
+mkdir -p "$ROOT/case-$GROUP/data/capture/k5.control"
+case_run "control:a-folder-in-its-place-asks-nothing" silent "$(payload k5 "$BIG")"
+GROUP="control-cannot-record"
+control_note k6 "on 1"
+mkdir -p "$ROOT/case-$GROUP/data/capture/k6.last"
+EXPECT_RECEIPT='"reason":"cannot-record"'
+case_run "control:a-count-it-cannot-start-again-asks-nothing" silent "$(payload k6 "$BIG")"
+EXPECT_RECEIPT=""
+[ ! -e "$ROOT/case-$GROUP/data/capture/k6.seen" ]; control_state "control:a-count-it-cannot-start-again-is-tried-again" $? "the change was taken as seen with the count not started again"
 GROUP=""
 
 # --- setting: a mistyped knob must fall back, never misbehave ----------------

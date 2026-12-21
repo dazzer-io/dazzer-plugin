@@ -333,7 +333,7 @@ describe('how the plugin reached its version, across four chats', () => {
 })
 
 describe('sending the reports', () => {
-  test('the call is the one the README lists: computer_report with the events, on a message', { options: NO_PLATE }, async ($, on) => {
+  test('the call is the first the README lists: computer_report with the events and no workspace named, on a message', { options: NO_PLATE }, async ($, on) => {
     const w = world(on)
     await send($, 'Hello')
     await settle(w)
@@ -341,7 +341,10 @@ describe('sending the reports', () => {
     const calls = w.calls.filter(call => call.tool !== 'recall')
     // The load goes with the message and what the message was given once it has gone on: one call, made twice.
     const shapes = [...new Set(calls.map(call => JSON.stringify({ tool: call.tool, args: Object.keys(call.args) })))].map(one => JSON.parse(one))
-    expect(shapes, WRONG).toEqual(listed.filter(one => one.when.includes('prompt.submit')).map(one => ({ tool: one.tool, args: Object.keys(one.args) })))
+    const all = listed.filter(one => one.when.includes('prompt.submit')).map(one => ({ tool: one.tool, args: Object.keys(one.args) }))
+    // The second names a workspace, for the control in the desktop app (control.test.tsx): none here has one.
+    expect(all, WRONG).toEqual([{ tool: 'computer_report', args: ['events'] }, { tool: 'computer_report', args: ['events', 'workspace_id'] }])
+    expect(shapes, WRONG).toEqual(all.slice(0, 1))
     expect([...new Set(calls.map(call => call.server))], WRONG).toEqual(['claude_ai_Dazzer'])
   })
 

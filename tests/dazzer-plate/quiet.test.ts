@@ -118,6 +118,21 @@ const added = (w: World) =>
 const toldQuiet = () => new Map<string, unknown>([['speaking', 'quiet']])
 const toldFull = () => new Map<string, unknown>([['speaking', 'full']])
 
+describe('the control adds no word for the AI', () => {
+  const ADDED = 'quiet: Dazzer\'s control in the desktop app added words to a chat'
+  const FOOT = { plugin: 'dazzer', component: 'SessionMode', surface: 'desktop', props: { modes: [] } }
+  test('drawn in a chat on quiet, a message that has nothing to do with Dazzer gets nothing', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { recall: () => ({ words: NOTHING, speaking: 'quiet' }), store: toldQuiet(), load: { workspaces: { home: 412, list: [{ workspace_id: 412, name: 'Northwind' }], named_by: { workspace: ['recall'], workspace_id: [] } } } })
+    const foot = (await $.ui.mount(FOOT as never)) as unknown as { drawn: () => Promise<unknown> }
+    await settle(w)
+    await settle(w)
+    expect(JSON.stringify(await foot.drawn()), ADDED).toContain('Dazzer on · Northwind')
+    await send($, 'Rename the variables in this file')
+    await send($, 'And the functions')
+    expect(w.contexts, ADDED).toEqual([[], []])
+  })
+})
+
 describe('a failed recall on quiet adds nothing', () => {
   test('a computer last told quiet: the first message gets no line when its recall fails, and the failure is recorded', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { recall: () => 'refused', store: toldQuiet() })

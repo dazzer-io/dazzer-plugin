@@ -11,7 +11,8 @@
  * submits nothing as the person, and a submission is refused outright. A module that reports a run
  * of the plugin's launcher (program_ran) must have the README say, in what its tool.call hook does,
  * that the launcher runs a program checked by its SHA-256 and that each run is reported to Dazzer
- * as program_ran. tests/dazzer-plate holds the same lists to the module as it runs:
+ * as program_ran, and one that reports a use of the control (control_act) must have what "reports" says
+ * name it, so a new kind of report is never sent unsaid. tests/dazzer-plate holds the same lists to the module as it runs:
  * plate.test.ts the sends, report.test.ts the reports, which go only to a Dazzer listing
  * computer_report.
  *
@@ -30,14 +31,23 @@ const README = join(PLUGIN, "README.md");
 const WORDS = join(REPO_ROOT, "source", "words.json");
 
 const FAILS =
-  "a call, argument value, value source or trigger the module makes differs from what the README says, the README names one the module does not make, the module submits a sentence as the person, or the README does not say the launcher runs a program checked by its SHA-256 and reports program_ran to Dazzer";
+  "a call, argument value, value source or trigger the module makes differs from what the README says, the README names one the module does not make, the module submits a sentence as the person, or the README does not say the launcher runs a program checked by its SHA-256 and reports program_ran to Dazzer, or that a use of the control is reported as control_act";
 
 /** The code that gives a value from outside the code, and that source's name in the list. */
 const SOURCES = {
   "e.text": "message",
   "await $.session.id()": "session",
   batch: "events",
+  to: "place",
 };
+
+/**
+ * The workspace a chat holds to, spread into a call as the field its tool takes it as. Dazzer names that
+ * field in its answer (hooks/control.tsx's ownPlace), so it is not in the code: a call to a tool not
+ * named here is refused until the list says what it sends.
+ */
+const PLACED = "...placed";
+const PLACED_AS = { recall: "workspace", resume: "workspace_id" };
 
 /** The function that sends a message too long for one question as its start and its end, and the words that say so. */
 const SHORTENS = /^messagePart\((.+)\)$/;
@@ -49,6 +59,8 @@ const HOOK_FINDINGS = { "prompt.submit": "N2", "tool.describe": "N3", "tool.call
 /** What the module reports of a launcher run, and the launcher it runs. */
 const LAUNCH_REPORT = "program_ran";
 const LAUNCHER = "launch.sh";
+/** What the module reports of each use of the control in a chat. */
+const CONTROL_REPORT = "control_act";
 
 // --- reading code ---------------------------------------------------------------------------
 
@@ -179,14 +191,18 @@ function moduleSends(findings) {
     return { unknown: e };
   }
 
-  /** An object literal's entries, each key with what it sends. */
-  function entriesOf(fn, objectExpr) {
+  /** An object literal's entries, each key with what it sends to `tool`. */
+  function entriesOf(fn, objectExpr, tool) {
     const text = objectExpr.trim();
     if (!text.startsWith("{")) return undefined;
     const code = blank(text);
     const out = {};
     for (const [s, e] of partsIn(code, 0)) {
       const part = squash(text.slice(s, e));
+      if (part === PLACED && PLACED_AS[tool] !== undefined && /\bconst placed = [^\n]*\bownPlace\(/.test(mod.code)) {
+        out[PLACED_AS[tool]] = { from: "picked" };
+        continue;
+      }
       const pair = part.includes(":") ? [part.slice(0, part.indexOf(":")).trim(), part.slice(part.indexOf(":") + 1)] : [part, part];
       out[pair[0]] = valueOf(fn, pair[1]);
     }
@@ -233,7 +249,7 @@ function moduleSends(findings) {
         say(m.index, `a Dazzer call whose tool or arguments this check cannot read back to where they are written (${JSON.stringify(tool)})`);
         continue;
       }
-      const entries = entriesOf(traced[0].fn, traced[0].expr);
+      const entries = entriesOf(traced[0].fn, traced[0].expr, tool);
       if (entries === undefined) say(m.index, `a Dazzer call to ${tool} whose arguments are not written as one object (${squash(traced[0].expr)})`);
       sends.push({ to: "dazzer", tool, args: entries ?? {}, when: triggersOf(end.fn, end.at), line: end.at });
     }
@@ -242,9 +258,9 @@ function moduleSends(findings) {
     const unknown = Object.entries(send.args ?? {}).filter(([, value]) => value?.unknown !== undefined);
     for (const [key, value] of unknown) say(send.line, `the call to ${send.tool} sends \`${key}\` from ${value.unknown}, a value the list cannot name (fixed, or one of ${[...new Set(Object.values(SOURCES))].join(", ")})`);
   }
-  // A run of the launcher is reported by its kind, written as a string in the module.
-  const launches = new RegExp(`kind:\\s*'${LAUNCH_REPORT}'`).test(mod.src);
-  return { sends, events: triggers.map((t) => t.label), launches, shortens: /=>\s*messagePart\(/.test(mod.code) };
+  // Each kind of report is written as a string in the module.
+  const reportsKind = (kind) => new RegExp(`kind:\\s*'${kind}'`).test(mod.src);
+  return { sends, events: triggers.map((t) => t.label), launches: reportsKind(LAUNCH_REPORT), controls: reportsKind(CONTROL_REPORT), shortens: /=>\s*messagePart\(/.test(mod.code) };
 }
 
 // --- the comparison -------------------------------------------------------------------------
@@ -262,7 +278,7 @@ runGate({
     const fail = (file, message) => findings.push({ file, message });
     const words = readJson(WORDS, findings) ?? {};
     const readme = exists(README) ? read(README) : "";
-    const { sends, events, launches, shortens } = moduleSends(findings);
+    const { sends, events, launches, controls, shortens } = moduleSends(findings);
     const listed = [...(Array.isArray(words.sends) ? words.sends : []), ...(Array.isArray(words.reports) ? words.reports : [])];
     const hooks = Array.isArray(words.hooks) ? words.hooks : [];
     if (!Array.isArray(words.sends)) fail(rel(WORDS), 'has no "sends" list, so the README cannot say what the module sends');
@@ -307,6 +323,10 @@ runGate({
 
     if (shortens && !listed.some((entry) => entry?.tool === "recall" && entry.says?.includes(SHORTENED))) {
       fail(rel(WORDS), `R1: the module shortens a message too long for one question, and what "sends" says of recall does not say it goes ${SHORTENED}`);
+    }
+
+    if (controls && !listed.some((entry) => entry?.tool === "computer_report" && entry.says?.includes(CONTROL_REPORT))) {
+      fail(rel(WORDS), `R4, R5: the module reports each use of the control as ${CONTROL_REPORT}, and what "reports" says of computer_report does not name it`);
     }
 
     // Every event the module registers is said, and nothing it does not register.

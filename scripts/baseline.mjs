@@ -38,7 +38,7 @@
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -140,6 +140,7 @@ const GATES = [
   { id: "rules-not-restated", name: "everything shipped is a trigger, never a rule", ...CHECK("check-rules-not-restated") },
   { id: "rulebook-copy", name: "the rulebook's skills are Dazzer's bytes", ...CHECK("check-rulebook-copy") },
   { id: "module-shape", name: "Anthropic's directory can read the hooks module", ...CHECK("check-module-shape") },
+  { id: "approved-look", name: "the control draws what its approved pictures were painted from", ...CHECK("check-look") },
 
   // What people are told, against what ships.
   { id: "docs-truth", name: "settings and removal steps match the code", ...CHECK("check-docs-truth") },
@@ -261,17 +262,24 @@ function testGates() {
   return gates;
 }
 
-/** Runs a mod's tests on a copy of its plugin folder, with the tests in the copy's tests/ folder. */
-function runMod(suite) {
-  const scratch = mkdtempSync(join(tmpdir(), "dazzer-mod-"));
-  try {
-    const plugin = pluginOf(suite);
-    const copy = join(scratch, plugin);
-    cpSync(join(ROOT, "plugins", plugin), copy, { recursive: true });
-    cpSync(join(TESTS, suite), join(copy, "tests"), { recursive: true });
+/** Runs a mod's tests on a copy of its plugin folder, with the tests in the copy's tests/ folder; tests/dazzer-plate/run.mjs runs one suite alone by it. */
+export function runMod(suite) {
+  return testPlugin(join(ROOT, "plugins", pluginOf(suite)), (tests) => {
+    cpSync(join(TESTS, suite), tests, { recursive: true });
     // The test runner loads only code and gives a test no file system, so the words the README is
     // written from reach the tests as a module: the module's suite holds its sends to them.
-    writeFileSync(join(copy, "tests", "words.ts"), `export default ${readFileSync(join(ROOT, "source", "words.json"), "utf8").trim()}\n`);
+    writeFileSync(join(tests, "words.ts"), `export default ${readFileSync(join(ROOT, "source", "words.json"), "utf8").trim()}\n`);
+  });
+}
+
+/** Runs `claude plugin test` on a copy of a plugin's folder, once `addTests` has filled the copy's tests/ folder; scripts/checks/lib/look.mjs draws by it. */
+export function testPlugin(folder, addTests) {
+  const scratch = mkdtempSync(join(tmpdir(), "dazzer-mod-"));
+  try {
+    const copy = join(scratch, basename(folder));
+    cpSync(folder, copy, { recursive: true });
+    mkdirSync(join(copy, "tests"), { recursive: true });
+    addTests(join(copy, "tests"));
     const { cmd, args } = claudeCode();
     // The runner is a whole Claude Code: kept from updating itself or reporting home mid-test.
     const env = { ...process.env, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" };
