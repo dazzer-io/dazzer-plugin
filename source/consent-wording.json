@@ -1,6 +1,5 @@
 {
   "from": {
-    "repository": "dazzer-io/dazzer",
     "commit": "49d09c85f360651f7a52722292b9d4d852c038e0",
     "export": "CONSENT_WORDING"
   },
