@@ -59,7 +59,7 @@ None of these holds a word of a chat or a workspace's name.
 ## How to turn it off
 
 - **In one chat**, in the Claude Code desktop app: press Dazzer's button under the message box. While it is off, the plugin sends Dazzer no word of the chat, adds nothing to it and keeps your AI from using Dazzer there. What the chat loaded still goes once, with no word of the chat, because Dazzer's answer brings your computer rules, which keep holding.
-- **Everywhere**: turn Dazzer off or remove it among your plugins, on your Claude account under **Customize > Plugins**, or with `/plugin` in Claude Code. The plugin then runs nothing.
+- **Everywhere**: turn Dazzer off, or remove it where there is no switch, on [your plugins page](https://claude.ai/customize/plugins), **Plugins** in Claude's sidebar, or **Customize > Plugins** where it still says Customize, or with `/plugin` in Claude Code. The plugin then runs nothing; removing it does not disconnect its connector.
 - **How much it adds** follows your setting in Dazzer, quiet or full. **The wait** on a chat's first message is **Startup hold** in `/config`; 0 is no wait.
 
 ## What Dazzer's tools can change

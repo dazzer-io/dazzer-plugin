@@ -60,24 +60,25 @@ there is no second thing to add. It asks for Dazzer's sign-in.
 On a Team or Enterprise plan, an Owner adds Dazzer for the organization first: under **Organization
 settings > Connectors**, **Browse connectors**, then **Add to your team**. Each member then adds Dazzer
 from the store. Where an Owner added it by hand before, it is already listed for the member, marked
-**Custom**: connect that one under **Customize > Connectors**, and that is the whole step.
+**Custom**: connect that one on [your connectors page](https://claude.ai/customize/connectors), **Plugins** in
+Claude's sidebar, or **Customize > Connectors** where it still says Customize, and that is the whole step.
 
 **By hand**, from this repository, in two adds, for people who need it that way. [Plugins](https://support.claude.com/en/articles/13837440-use-plugins-in-claude) and [custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) are on every Claude plan,
 though a Free plan holds only one custom connector (read 13 Dec 2026).
 
-1. **Add the connector.** Open **Customize > Connectors**, click **+ Add**, then **Add custom
-   connector**. Name it **Dazzer**, give it the address `https://graph.dazzer.io/mcp`, and click
-   **Add**. Then click **Connect**: Dazzer's sign-in opens, so sign in. Keep **Dazzer** in its
-   name: the plugin finds your connection by it.
-2. **Add the plugin.** Open **Customize > Plugins**, click **Add**, then **Add marketplace**, and
-   enter `dazzer-io/dazzer-plugin`. Then open the **Discover** tab, choose **Dazzer**, and click
-   **Add**. No GitHub account is needed: the repository is public.
+1. **Add the connector.** Open [your connectors page](https://claude.ai/customize/connectors), click **Add**,
+   then **Add custom connector**. Give the address `https://graph.dazzer.io/mcp` and the exact name
+   **Dazzer**, and click **Add**, then **Connect** if it is shown: Dazzer's sign-in opens, so sign in.
+   Keep **Dazzer** in its name: the plugin finds your connection by it.
+2. **Add the plugin.** Open [your plugins page](https://claude.ai/customize/plugins), click **Add**, then **Add
+   marketplace**, and enter `dazzer-io/dazzer-plugin`. Then choose **Dazzer** and click **Add**.
+   No GitHub account is needed: the repository is public.
 
 **By hand on a Team or Enterprise plan**, only an Owner adds a custom connector, once for everyone: under
 **Organization settings > Connectors**, click **Add**, choose **Custom**, then **Web**, name it
-exactly **Dazzer**, give it the same address, and click **Add**. Each member then opens **Customize >
-Connectors**, finds **Dazzer**, clicks **Connect** and signs in, and adds the plugin as in step 2. If
-the organization limits which marketplaces can be added, Claude refuses one it does not allow; the
+exactly **Dazzer**, give it the same address, and click **Add**. Each member then opens
+[their connectors page](https://claude.ai/customize/connectors), finds **Dazzer**, clicks **Connect** and signs in,
+and adds the plugin as in step 2. If the organization limits which marketplaces can be added, Claude refuses one it does not allow; the
 Owner says which are permitted.
 
 The plugin then reaches Claude Code from your account on its own, and updates itself.
@@ -421,9 +422,10 @@ Each release also attaches both copies as plugin files: `dazzer-claude-<version>
 
 ## Remove
 
-Added on your Claude account, from Claude's store or by hand: remove the Dazzer plugin under
-**Customize > Plugins**, and the connector under **Customize > Connectors** if you added one and want
-it gone too.
+Added on your Claude account, from Claude's store or by hand: remove the Dazzer plugin on
+[your plugins page](https://claude.ai/customize/plugins), **Plugins** in Claude's sidebar, or **Customize >
+Plugins** where it still says Customize. That does not disconnect its connector: if you want it gone
+too, remove it on [your connectors page](https://claude.ai/customize/connectors).
 
 Installed by the typed lines, in Claude Code, typed into its prompt. Remove the plugin:
 

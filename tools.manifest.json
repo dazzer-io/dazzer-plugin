@@ -44,7 +44,7 @@
       "id": "connectLine",
       "seenOn": "in Claude Code, beside each message, while no Dazzer connection is listed in the chat",
       "provesInstalled": true,
-      "text": "[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat how to connect it: on their Claude account, Customize > Connectors > + Add > Add custom connector, named Dazzer, at https://graph.dazzer.io/mcp, then Connect and sign in, and start a new chat; on a Team or Enterprise plan an Owner adds it first, under Organization settings > Connectors, and they then click Connect. With no Claude account, they run claude mcp add --transport http dazzer --scope user https://graph.dazzer.io/mcp in a terminal, then sign in from /mcp."
+      "text": "[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat how to connect it: on their Claude account, open https://claude.ai/customize/connectors (Plugins in the sidebar, or Customize > Connectors where it still says Customize), click Add, then Add custom connector, give the address https://graph.dazzer.io/mcp and the exact name Dazzer, click Add, then Connect if it is shown, sign in, and start a new chat; on a Team or Enterprise plan an Owner adds it first, under Organization settings > Connectors, and they then click Connect. With no Claude account, they run claude mcp add --transport http dazzer --scope user https://graph.dazzer.io/mcp in a terminal, then sign in from /mcp."
     },
     {
       "id": "resume",
@@ -93,9 +93,12 @@
             "label": "Dazzer"
           },
           "member": {
-            "kind": "choose",
+            "kind": "open",
             "where": "claude-account",
-            "from": "Customize > Connectors; then Connect",
+            "url": "https://claude.ai/customize/connectors",
+            "clicks": [
+              "Connect"
+            ],
             "label": "Dazzer"
           },
           "source": "https://claude.com/docs/plugins/overview.md and https://support.claude.com/en/articles/11176164 (read 22 Dec 2026)"

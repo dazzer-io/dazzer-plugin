@@ -73,19 +73,22 @@ Open [Dazzer in Claude's store](https://claude.com/marketplace/plugins/dazzer), 
 app, click **Add to Claude**, then **Add**. It asks for Dazzer's sign-in, and there is no second thing
 to add. On a Team or Enterprise plan, an Owner adds Dazzer for the organization first, under
 **Organization settings > Connectors**; where one already added it by hand, connect the one marked
-**Custom** under **Customize > Connectors**, and that is the whole step.
+**Custom** on [your connectors page](https://claude.ai/customize/connectors), **Plugins** in Claude's
+sidebar, or **Customize > Connectors** where it still says Customize, and that is the whole step.
 
 By hand instead, from this repository:
 
-1. Open **Customize > Connectors**, click **+ Add**, then **Add custom connector**. Name it
-   **Dazzer**, give it the address `https://graph.dazzer.io/mcp`, click **Add**, then **Connect**,
-   and sign in. Keep **Dazzer** in its name: the plugin finds your connection by it.
-2. Open **Customize > Plugins**, click **Add**, then **Add marketplace**, and enter
-   `dazzer-io/dazzer-plugin`. Then open the **Discover** tab, choose **Dazzer**, and click **Add**.
+1. Open [your connectors page](https://claude.ai/customize/connectors), click **Add**, then **Add custom
+   connector**. Give the address `https://graph.dazzer.io/mcp` and the exact name **Dazzer**, click
+   **Add**, then **Connect** if it is shown, and sign in. Keep **Dazzer** in
+   its name: the plugin finds your connection by it.
+2. Open [your plugins page](https://claude.ai/customize/plugins), click **Add**, then **Add marketplace**,
+   and enter `dazzer-io/dazzer-plugin`. Then choose **Dazzer** and click **Add**.
 
 By hand on a Team or Enterprise plan, an Owner adds the connector once, under **Organization settings >
-Connectors**; each member then finds **Dazzer** under **Customize > Connectors** and clicks
-**Connect**. The [install guide](docs/install.md#claude-code) has the steps.
+Connectors**; each member then finds **Dazzer** on
+[their connectors page](https://claude.ai/customize/connectors) and clicks **Connect**. The
+[install guide](docs/install.md#claude-code) has the steps.
 
 That is all. If you already have Dazzer connected, it goes on working as it is. Either way the plugin reaches Claude Code from your account on its own and updates itself. To use
 only the terminal, or Claude Code without a Claude account, see the

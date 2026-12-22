@@ -155,10 +155,10 @@ const RECALL_LINE =
   '[Dazzer] If no answer from Dazzer recall for this message is already in front of you, call Dazzer recall with this message before you answer, to see what this person and their team have recorded that applies to it.'
 /** When no Dazzer exists in the chat: source/words.json's connectLine. */
 const CONNECT_LINE =
-  '[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat how to connect it: on their Claude account, under Customize > Plugins, open Dazzer among their plugins and connect it there, then start a new chat; on a Team or Enterprise plan an Owner adds it for the organization first.'
+  '[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat how to connect it: on their Claude account, open https://claude.ai/customize/plugins (Plugins in the sidebar, or Customize > Plugins where it still says Customize), open Dazzer among their plugins and connect it there, then start a new chat; on a Team or Enterprise plan an Owner adds it for the organization first.'
 /** When Dazzer waits for the person to sign in: source/words.json's signInLine. */
 const SIGN_IN_LINE =
-  '[Dazzer] Dazzer is added in this chat but not signed in, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat to sign in to it: on their Claude account, under Customize > Plugins, open Dazzer among their plugins and connect it there.'
+  '[Dazzer] Dazzer is added in this chat but not signed in, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat to sign in to it: on their Claude account, open https://claude.ai/customize/plugins (Plugins in the sidebar, or Customize > Plugins where it still says Customize), open Dazzer among their plugins and connect it there.'
 /**
  * On full, once a chat, in place of the fixed line when Dazzer is listed and none of the chat's calls
  * has come back: a statement, not an order, since the plugin's lookup and the AI's own connection are

@@ -261,8 +261,8 @@ describe('the reminders module', () => {
     for (const one of r.sent.slice(1)) {
       expect(one.context).toHaveLength(1)
       expect(one.context[0]!.startsWith(CONNECT_START), `not the connect line: ${one.context[0]}`).toBe(true)
-      // The copy in Claude's store carries Dazzer's connection, so a second at that address is never told there.
-      if (COPY.isStore) expect(one.context[0], 'the store copy tells a person to add a second Dazzer').not.toMatch(/custom connector|https:/i)
+      // The copy in Claude's store carries Dazzer's connection, so a second at that address is never told there: the one address it gives is the person's own plugins page.
+      if (COPY.isStore) expect(one.context[0], 'the store copy tells a person to add a second Dazzer').not.toMatch(/custom connector|https:(?!\/\/claude\.ai\/customize\/plugins )/i)
       else expect(one.context[0]).toContain('https://graph.dazzer.io/mcp')
       expect(one.context[0], 'the connect line does not say an Owner adds it on a Team plan').toContain(COPY.isStore ? 'an Owner adds it for the organization first' : 'an Owner adds it first')
     }

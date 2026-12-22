@@ -26,7 +26,8 @@
  * Either way it also fails on a file under plugins/ that nobody writes, and on generated files that
  * break what a host needs: the reminders tools.manifest.json promises each tool, the keys each host
  * accepts, the [Dazzer] mark, and the paths a listing names. And on a Claude account step, here or in
- * the pages a person reads, naming "Settings > Connectors", a menu Claude does not have.
+ * the pages a person reads, naming "Settings > Connectors", a menu Claude does not have, or naming a
+ * page of the Claude account by its menu alone, with no address beside it.
  *
  * ONE WAY IN (docs/decisions/0003). The store offers the one plugin, dazzer, and Antigravity's
  * reminders package, and no connection. A plugin's own server in Claude Code outranks a claude.ai
@@ -330,10 +331,16 @@ const PLANTS = [
   ["a startup hold with no option in source", "source/manifest.json", swap('"option": "startup_hold_seconds"', '"option": "startup_hold"'), "declares no userConfig.startup_hold"],
   ["a startup hold whose default is over its most", "source/manifest.json", swap('"default": 4,', '"default": 12,'), "userConfig.startup_hold_seconds must be a number"],
   ["a startup hold with no word on where its numbers came from", "source/manifest.json", (text) => text.replace(/,\n {8}"from": "[^"]*"/, ""), "has no startupHold.from"],
-  ["the connector menu Claude does not have, in an account step", "tools.manifest.json", swap('"from": "Customize > Connectors; then Connect"', '"from": "Settings > Connectors; then Connect"'), 'tools.manifest.json names "Settings > Connectors"'],
-  ["the connector menu Claude does not have, in the plugin README", "source/words.json", swap("Open **Customize > Connectors**, click **+ Add**", "Open **Settings > Connectors**, click **+ Add**"), 'plugins/dazzer/README.md names "Settings > Connectors"'],
+  ["the connector menu Claude does not have, in an account step", "tools.manifest.json", swap('"from": "Organization settings > Connectors > Browse', '"from": "Settings > Connectors > Browse'), 'tools.manifest.json names "Settings > Connectors"'],
+  ["the connector menu Claude does not have, in the plugin README", "source/words.json", swap("Open [your connectors page](https://claude.ai/customize/connectors), click", "Open **Settings > Connectors**, click"), 'plugins/dazzer/README.md names "Settings > Connectors"'],
   ["a skill the README lists with no gloss", "source/words.json", jsonDoc((doc) => void delete doc.skillGlosses["talking-with-the-person"]), '"skillGlosses" gives no plain gloss for the skill talking-with-the-person'],
-  ["the connector menu Claude does not have, in the install guide", "docs/install.md", swap("Open **Customize > Connectors**, click **+ Add**", "Open **Settings > Connectors**, click **+ Add**"), 'docs/install.md names "Settings > Connectors"'],
+  ["the connector menu Claude does not have, in the install guide", "docs/install.md", swap("Open [your connectors page](https://claude.ai/customize/connectors), click", "Open **Settings > Connectors**, click"), 'docs/install.md names "Settings > Connectors"'],
+  ["the account's menu with no address beside it, in a reminder line", "source/words.json", swap("open https://claude.ai/customize/connectors (Plugins in the sidebar, or Customize > Connectors where it still says Customize)", "open Customize > Connectors"), 'source/words.json names "Customize > Connectors" without'],
+  ["the account's menu with no address beside it, in the store copy's reminder line", "source/words.json", swap("open https://claude.ai/customize/plugins (Plugins in the sidebar, or Customize > Plugins where it still says Customize), open Dazzer among their plugins and connect it there.", "under Customize > Plugins, open Dazzer."), 'store/claude/hooks/recall.tsx names "Customize > Plugins" without'],
+  ["the account's menu with no address beside it, in a README step", "source/words.json", swap("Open [your plugins page](https://claude.ai/customize/plugins), click", "Open **Customize > Plugins**, click"), 'plugins/dazzer/README.md names "Customize > Plugins" without'],
+  ["the account's menu with no address beside it, in the store copy's README", "source/words.json", swap("on [your plugins page](https://claude.ai/customize/plugins), **Plugins** in Claude's sidebar, or **Customize", "under **Customize"), 'store/claude/README.md names "Customize > Plugins" without'],
+  ["the account's menu with no address beside it, across two lines of the install guide", "docs/install.md", swap("on\n[your plugins page](https://claude.ai/customize/plugins), **Plugins** in Claude's sidebar, or **Customize >", "under\n**Customize >"), 'docs/install.md names "Customize > Plugins" without'],
+  ["the account's menu with no address beside it, in the facts file", "tools.manifest.json", swap('"url": "https://claude.ai/customize/connectors"', '"from": "Customize > Connectors"'), 'tools.manifest.json names "Customize > Connectors" without'],
   ["a settings page saying another default for the startup hold", "docs/how-it-works.md", swap("The default is 4 and", "The default is 2 and"), "does not say \"The default is 4 and the most is 10"],
   // The logo: each listing names Dazzer's own file, only where its host reads it, never in the store.
   ["a Claude listing with no logo, through source/", "source/manifest.json", swap('\n          "icon": "./.claude-plugin/icon.png",', ""), "the plugin's listing carries no Dazzer logo"],
@@ -1561,16 +1568,25 @@ for (const [id, step] of Object.entries(tools.installConnection?.byTool ?? {})) 
 }
 
 // --- the Claude account's own menu words -------------------------------------------------------
-// Anthropic's help page says a custom connector is added under "Customize > Connectors" (on a Team or
-// Enterprise plan, an Owner adds it under "Organization settings > Connectors"); the plugin's words
-// said "Settings > Connectors", and the web app copies them from here. So no step written here, nor
-// the pages a person reads, names that menu.
+// Claude is renaming "Customize" in its sidebar to "Plugins", plan by plan, so either name alone is a
+// menu many people do not have. The address opens the page under both names, so it is the way in and
+// the menu is named only beside it, in the same text: a paragraph or a list item on a page, a string in
+// a data file, a line of the module (support.claude.com/en/articles/17740565, read 22 Dec 2026). On a
+// Team or Enterprise plan an Owner adds a connector under "Organization settings > Connectors". The
+// plugin's words once said "Settings > Connectors", which no menu is, and the web app copies them here.
 const WRONG_MENU = /(?<!Organization )\bSettings > Connectors\b/;
-const ACCOUNT_PAGES = ["README.md", "docs/install.md"];
-for (const path of [...new Set([...files.keys(), ...ACCOUNT_PAGES])].filter((p) => p.endsWith(".md") || p === toolsPath)) {
+const ACCOUNT_MENU = /\bCustomize > (Connectors|Plugins)\b/g;
+const ACCOUNT_TEXTS = [...[...files.keys()].filter((path) => path.endsWith(".md")), toolsPath, "README.md", "docs/install.md", "source/words.json", `${STORE_CLAUDE}/README.md`, RECALL, `${STORE_CLAUDE}/hooks/recall.tsx`];
+const ACCOUNT_DATA = { "source/words.json": words, [toolsPath]: tools };
+const textsIn = (path, text) => (ACCOUNT_DATA[path] ? stringsIn(ACCOUNT_DATA[path]) : text.split(path.endsWith(".md") ? /\n\s*\n|\n(?=\s*(?:[-*]|\d+\.)\s)/ : "\n")).map((one) => one.replace(/\s+/g, " "));
+for (const path of new Set(ACCOUNT_TEXTS)) {
   const text = textOf(path);
-  if (text !== undefined && WRONG_MENU.test(text)) {
-    problems.push(`${path} names "Settings > Connectors", which Claude's menus do not have: a connector is added under Customize > Connectors, or on a Team or Enterprise plan under Organization settings > Connectors (support.claude.com, read 2 Dec 2026)`);
+  for (const one of text === undefined ? [] : textsIn(path, text)) {
+    if (WRONG_MENU.test(one)) problems.push(`${path} names "Settings > Connectors", which Claude's menus do not have: a connector is added at https://claude.ai/customize/connectors, or on a Team or Enterprise plan by an Owner under Organization settings > Connectors: "${one.trim().slice(0, 80)}"`);
+    for (const [menu, page] of one.matchAll(ACCOUNT_MENU)) {
+      const address = `https://claude.ai/customize/${page.toLowerCase()}`;
+      if (!one.includes(address)) problems.push(`${path} names "${menu}" without ${address} beside it, and many people's menu no longer says Customize: "${one.trim().slice(0, 80)}"`);
+    }
   }
 }
 
