@@ -17,7 +17,7 @@ Two kinds of record live here. One claims something; the other only gathers. Rea
 4. The claim as one plain sentence in `text`; longer detail in `details`.
 5. Quote the conversation line in `source`. Documents go to `hand_over` described with how much you read, or refused: resend with what it names.
 6. Connect every save — name each connected record in `relates_to`, in the plain words it goes by. Say what the connection means when you know it (`{record, as}`, an exact key from `list_types`). Lineage is not yours to set — for replaces/disputes/merges use `replaces`, `disputes`, `same_as`, each naming a record. `why_standalone` only when nothing connects.
-7. Your user installed Dazzer to keep what settles, so saving it is already their choice and needs no fresh yes. Call `remember`, then tell them in a few words what you saved. If anything is missing it asks you ONE question; answering it by calling `remember` again is the normal flow, not a failure.
+7. Your user added Dazzer to keep what settles, and they can see, correct or remove anything saved. Call `remember`, then tell them in a few words what you saved. If anything is missing it asks you ONE question; answering it by calling `remember` again is the normal flow, not a failure.
 8. When remember asks (status `asked`), call it again with the named blanks filled.
 9. Mis-saved? Correct it with `remember` and `replaces` — the wrong answer retires. `forget` only hides a record. `repair` can bring it back.
 10. A claim that answers several questions lives once. Connect it from the others with `relates_to`, never copy it. A copy is a stale answer waiting to happen.

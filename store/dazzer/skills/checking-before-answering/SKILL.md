@@ -20,7 +20,7 @@ metadata:
 7. Before you conclude "not recorded", widen the recall — loosen the words or ask by meaning; only a search wide enough to have found it makes an absence real.
 8. A live decision on your point binds — follow it, or say openly you disagree and mark it `disputes`; never quietly work around it.
 9. When two records could each be the answer, take the likely one and say which in one short line the person can correct. List both only when they are truly tied.
-10. `conversations` reads the chats the person follows. A person's plate comes back from `recall` in plain words, and those words are shown to the person as they come.
+10. Where `conversations` is offered, it reads the chats the person follows. A person's plate comes back from `recall` in plain words, and those words are shown to the person as they come.
 
 ## Naming what you mean
 Point `remember`, `confirm`, `forget` and `track` at what you mean in plain words. Nothing close is ever picked for you. Being asked which record you meant is the normal path, not a failure. A record matches only the exact name it was filed under. Only some kinds of record have a filed name. An everyday note has none. A work item matches the whole sentence it was recorded as, not its short name. A recall by name can return work items alongside records. Only asking for your open work returns work items on their own. Each result says which it is. Recall only returns what is currently true — replaced and forgotten records stay out. What it hands you is safe to rely on.
