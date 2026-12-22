@@ -1,0 +1,3 @@
+#!/bin/sh
+# Reads what this push would make public for private names, and refuses the push when it finds one.
+exec node "$(git rev-parse --show-toplevel)/scripts/leak-before-push.mjs" "$@"

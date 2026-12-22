@@ -76,6 +76,12 @@ test("the block hashes to its stamped sha256", () => {
   assert.equal(createHash("sha256").update(JSON.stringify(DATA.CONSENT_WORDING)).digest("hex"), DATA.sha256);
 });
 
+test("the stamp names no repository: this one is public, and the source is private", () => {
+  assert.deepEqual(Object.keys(DATA.from).sort(), ["commit", "export"], "the stamp says more than the commit and the export");
+  assert.match(DATA.from.commit, /^[0-9a-f]{40}$/);
+  assert.match(DATA.from.export, /^[A-Z_]+$/);
+});
+
 const DAZZER = process.env.DAZZER_REPO;
 test(
   "the block equals CONSENT_WORDING at the stamped commit",
