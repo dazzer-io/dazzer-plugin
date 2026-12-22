@@ -21,6 +21,7 @@ This repository is public. Every file, commit message and branch name is public.
 | `scripts/baseline.mjs`, `scripts/checks/` | The check script and the checks it runs. Plain Node, no dependencies. |
 | `tests/` | Every test. Nothing here installs. |
 | `package.json`, `package-lock.json`, `.npmrc` | For working here only: they pin the Claude Code that runs the module's tests, and `.npmrc` keeps Dependabot from writing a lock file that lacks one of its builds. Nothing in them installs with a plugin. |
+| `.githooks/` | The check that runs before a push leaves the computer. |
 | `docs/` | The install guide, how it works, and the decision records. |
 | `.github/` | The workflows, and `CODEOWNERS`, which makes the organisation's maintainer the reviewer of every file. |
 
@@ -50,6 +51,19 @@ SHELL_UNDER_TEST=bash node scripts/baseline.mjs --shell-suites
 - Any failure fails the run. Every file in `tests/` runs, and a check refuses a test or test data
   under `plugins/`, because everything there installs on people's machines.
 - Keep the checks free of dependencies. A check that validates structured data parses it.
+
+## Before the first push
+
+```sh
+git config core.hooksPath .githooks
+git config --global dazzer.leakKeyFile <the JSON file holding the leak check's key>
+```
+
+Everything pushed here is public at once, and stays in the history. With the first line set,
+`.githooks/pre-push` runs `scripts/leak-before-push.mjs` before anything is sent: it reads each new
+commit's files, file names and message, and the branch name, with the shared leak check at the commit
+`gates.yml` pins, and refuses the push when one holds a private name or could not be read. The key
+may be in `LEAK_CHECK_KEY` instead. Take a name out of every commit the refusal lists, not only the last.
 
 ## All test and example data is invented
 
