@@ -193,7 +193,7 @@ something:
   what the chat loaded does not reach it and neither does the question: one question that failed or
   ran out of time adds nothing;
 - no line on the chat's thread: the prompt to save names it when it runs;
-- what you changed with the button and the line, Dazzer turned on again or a workspace chosen, as on
+- what you changed on the line above the message box, Dazzer turned on again or a workspace chosen, as on
   full.
 
 The prompt to save rides as before. What a release may add to a chat that has nothing to do with
@@ -266,7 +266,7 @@ is named in your next chat. No line asks your AI to read a rule or a skill from 
 When Dazzer's answer says your memory uses Dazzer's core and hands over your own saved corrections,
 the first message also carries them under the heading `Your corrections:`, one to a line, each after
 a fixed `- ` and with its name and summary as Dazzer handed it over and in its order: Dazzer chooses
-and sizes the list, and the plugin trims nothing, adds no other words of Dazzer's to them and tells
+and sizes the list, at most your twenty newest, and the plugin trims nothing, adds no other words of Dazzer's to them and tells
 your AI nothing about them. The `- ` means no word handed over starts a line, where the plugin's own
 words go. Line breaks and other control characters become spaces, so each stays on its own line;
 direction controls (U+202A-U+202E, U+2066-U+2069) and marks (U+200E, U+200F, U+061C), zero-width
@@ -500,8 +500,10 @@ recognise. So each tool reads its own file, with the same words:
   added. Your AI cannot report in the
   plugin's place: its own call to `computer_report` is answered on your computer and sent nowhere.
   The same reports carry each verdict of the check on your AI's tool calls, with the tool's name but
-  not its connection's, never the call's input,
-  and, as `program_ran`, what each run of the plugin's launcher came to: run through it, a program
+  not its connection's, the rule and its strength, when it happened and, where the check could not
+  tell for sure, a fixed word for why, never the call's input; that a check could not run, once a chat
+  for each rule and reason; and, as `program_ran`, what each run of the plugin's launcher came to: run
+  through it, a program
   of one of your skills runs as the version Dazzer served, checked by its SHA-256, or, when this chat
   was not given its version, as it is, reported with its version unknown. The plugin asks nothing of
   a run on its own; only a rule of yours that Dazzer serves can hold one. With no rules of yours

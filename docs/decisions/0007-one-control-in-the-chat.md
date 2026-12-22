@@ -35,8 +35,8 @@ What should the chat itself show, and what must stay true of it?
 ## Decision Outcome
 
 Chosen: **option 3**. In the Claude Code desktop app, one button in Claude's own row under the message
-box and one line above it say whether Dazzer is on in this chat and which workspace it uses, and
-change both for that chat alone.
+box and one line above it say whether Dazzer is on in this chat and which workspace it uses. The
+button opens the line, and the line changes both, for that chat alone.
 
 It replaces 0004 on one point, that the plugin draws nothing in the chat and runs only the hooks its
 four things need. The pane stays gone: no `/plate`, no list of work, nothing sent in the person's

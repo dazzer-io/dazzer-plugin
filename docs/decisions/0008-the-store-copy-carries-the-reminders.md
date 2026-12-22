@@ -38,7 +38,7 @@ generator, with its types, a hooks file that lists the module and no command, an
 words. It holds no script.
 
 - **The module gives the save reminder only where `scripts/capture-sweep.sh` is not in the plugin.**
-  The words, the moment and the rules after a press on the button are the script's. What differs is
+  The words, the moment and the rules after a press on the line are the script's. What differs is
   the count: the module counts what it sees go by, each message it looks up and each tool call of the
   main chat, and never opens the chat's record. Where the script is there, or the module cannot tell,
   it says nothing, so nobody is reminded twice.
@@ -56,7 +56,7 @@ words. It holds no script.
   more before or after the script's.
 - Bad: the copy has no launcher, so a program of a person's own skill gets no version check and no
   report there.
-- Bad: nothing in the copy deletes the small file kept for each chat whose button was pressed.
+- Bad: nothing in the copy deletes the small file kept for each chat whose button or line was pressed.
 
 ### Confirmation
 

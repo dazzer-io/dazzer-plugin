@@ -24,7 +24,7 @@ yet tried.
 **[Dazzer, in Claude's store](https://claude.com/marketplace/plugins/dazzer)**. It carries the connection to
 your Brain and Dazzer's rules as skills, and in Claude Code it asks Dazzer what applies before each
 message, prompts your AI to save what settles, puts it back on track after a long chat is compacted,
-and draws a button that turns Dazzer off or on in a chat.
+and draws a control that turns Dazzer off or on in a chat.
 
 For people who need it by hand, this repository's Dazzer plugin does the same and carries no
 connection of its own, so it is two adds: **the Dazzer connector** on your Claude account, then **the

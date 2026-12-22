@@ -34,7 +34,7 @@ On a Claude account, one add from Claude's store, and no terminal:
 - **[Dazzer, in Claude's store](https://claude.com/marketplace/plugins/dazzer)** is the whole of it: the
   connection to your Brain, for chat, Cowork and Claude Code; Dazzer's rules as skills; and, in
   Claude Code, reminders that ask Dazzer what applies before each message, prompt your AI to save
-  what settles, and put it back on track after compaction, with a button that turns Dazzer off or on
+  what settles, and put it back on track after compaction, with a control that turns Dazzer off or on
   in a chat. On quiet, a setting you keep in Dazzer, the check before each message adds
   only your own corrections and what Dazzer found that applies
   ([how much it says](docs/how-it-works.md#how-much-it-says-in-claude-code)).
