@@ -256,7 +256,10 @@ type Desktop = Elements['desktop']
 /** Hands back a button or the menu as it was last drawn, while it shows and does the same (hooks/recall.tsx's keeper). */
 export type Keep = (element: RenderElement) => RenderElement
 
-/** The button in Claude's row under the message box, beside what is there already. */
+/**
+ * The button in Claude's row under the message box, beside what is there already. Only the look in use:
+ * the app draws every button it finds in that row, a hidden one too.
+ */
 export function drawButton({ Box, Button, Text }: Desktop, beneath: RenderElement, view: View, keep: Keep, onPress: () => void): RenderElement {
   const isOn = view.isConnected && view.isOn
   // A workspace named "Dazzer ..." does not say it twice.
@@ -280,7 +283,7 @@ export function drawLine(
   view: View,
   columns: number,
   keep: Keep,
-  does: { close: () => void; turn: () => void; pick: (value: string) => void },
+  does: { close: () => void; turn: (isOn: boolean) => void; pick: (value: string) => void },
 ): RenderElement {
   const isNarrow = columns < NARROW
   const here = isNarrow ? '' : HERE
@@ -296,16 +299,22 @@ export function drawLine(
       </Box>
     )
   }
+  // The switch as it looks on, or off. Both are always drawn, the one not in use hidden, so the one the app
+  // still shows after a turn takes a press, and each does what it says. `autoFocus`, the one in use first:
+  // a turn hides the one that held the keyboard, and the app hands it to the first so marked.
+  const power = (isOn: boolean) =>
+    keep(
+      <Button key={isOn ? 'power-on' : 'power-off'} plain autoFocus label={isOn ? TURN_OFF : TURN_ON} onPress={() => does.turn(!isOn)}>
+        <Box flexDirection="row" alignItems="center" height={1.4} paddingX={0.95} gap={1}>
+          <Svg source={toggle(isOn)} alt={isOn ? SWITCH_ON : SWITCH_OFF} width={28} height={16} />
+          <Text>{`${isOn ? LINE_ON : LINE_OFF}${here}`}</Text>
+        </Box>
+      </Button>,
+    )
   const row = (
     <Box flexDirection="row" alignItems="center" gap={1.4} marginLeft={-0.48} marginY={-0.4}>
-      {keep(
-        <Button key="power" plain label={view.isOn ? TURN_OFF : TURN_ON} onPress={does.turn}>
-          <Box flexDirection="row" alignItems="center" height={1.4} paddingX={0.95} gap={1}>
-            <Svg source={toggle(view.isOn)} alt={view.isOn ? SWITCH_ON : SWITCH_OFF} width={28} height={16} />
-            <Text>{`${view.isOn ? LINE_ON : LINE_OFF}${here}`}</Text>
-          </Box>
-        </Button>,
-      )}
+      {power(view.isOn)}
+      <Box display="none">{power(!view.isOn)}</Box>
       {view.menu !== undefined ? (
         keep(<Select key="workspace" label={WORKSPACE} value={view.menu.value} options={view.menu.options} onSelect={does.pick} />)
       ) : view.name !== undefined ? (

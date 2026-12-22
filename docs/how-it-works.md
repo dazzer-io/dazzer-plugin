@@ -357,14 +357,15 @@ list to choose from.
 ### Turning Dazzer off, or changing its workspace, in one chat
 
 In the Claude Code desktop app, one button under the message box says whether Dazzer is on in this
-chat and which of your workspaces it uses, as in `Dazzer on · Northwind`. One line above the box says
-the same, with a switch that turns Dazzer off or on, a menu of your workspaces and a mark that closes
-the line. Closing it changes nothing else, and the button opens it again. A press changes that chat
-alone; until you press, Dazzer is on, in the workspace your calls go to anyway. With Dazzer not
-connected they say so, and offer nothing to press but the close mark and the button. Nothing is drawn
-in the terminal or any other tool. It needs Claude Code 2.1.333 or later, and is tested on 2.1.339. An
-older Claude Code refuses the plugin's whole module, the question before each message and the pick-up
-after compaction included, until you update it.
+chat and which of your workspaces it uses, as in `Dazzer on · Northwind`. One line above the box
+says the same, with a switch that turns Dazzer off or on, a menu of your workspaces and a mark that
+closes the line. Only that mark closes it, and closing it changes nothing else. A press on the
+button opens the line, and changes nothing when it is open. A press changes that chat alone; until
+you press, Dazzer is on, in the workspace your calls go to anyway. With Dazzer not connected they
+say so, and offer nothing to press but the close mark and the button. Nothing is drawn in the
+terminal or any other tool. It needs Claude Code 2.1.333 or later, and is tested on 2.1.339. An
+older Claude Code refuses the plugin's whole module, the question before each message and the
+pick-up after compaction included, until you update it.
 
 What the button says is what happens: before a call to Dazzer goes, and again as it runs, the plugin
 reads the last thing you pressed. When it cannot read what this chat chose, it takes Dazzer as off

@@ -47,6 +47,9 @@ name. The other parts of 0004 stand, the rule on which connection is Dazzer amon
 - The button, the line and every guard read one value, the last press, kept with the conversation and
   in a small file of the chat's own. The guards read it as a call is made and again as it runs, since
   a press may come while the call waits for permission.
+- **A press does what it says.** The button opens the line and never closes it; only the close mark does.
+  Each look of the switch turns Dazzer the way it says, never to the opposite of what is stored, and both
+  looks are always drawn, one hidden, since Claude Code drops a press on a button its newest drawing lacks.
 - **Refuse, never rewrite.** Off, a call to Dazzer is refused. With a workspace chosen, a call that
   does not name it is refused, with its name, its number and how to name it. The plugin's own calls
   name it from the start.

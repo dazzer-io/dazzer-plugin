@@ -435,7 +435,7 @@
     },
     {
       "event": "ui.render",
-      "says": "draws, in the Claude Code desktop app alone, one button under the message box and one line above it, which say whether Dazzer is on in this chat and which workspace it uses, and, while it is off, that your workspace's rules still apply. A press turns Dazzer off or on, changes the workspace or closes the line, for that chat only; it is kept with the conversation and, as it is made, in a small file of the chat's own in the plugin's folder on your computer, which the prompt to save reads too. The first drawing with Dazzer connected sends what the chat loaded, for the list of your workspaces. Anything else drawn there passes unchanged."
+      "says": "draws, in the Claude Code desktop app alone, one button under the message box and one line above it, which say whether Dazzer is on in this chat and which workspace it uses, and, while it is off, that your workspace's rules still apply. A press turns Dazzer off or on, changes the workspace, or opens or closes the line, for that chat only; it is kept with the conversation and, as it is made, in a small file of the chat's own in the plugin's folder on your computer, which the prompt to save reads too. The first drawing with Dazzer connected sends what the chat loaded, for the list of your workspaces. Anything else drawn there passes unchanged."
     },
     {
       "event": "skill.prompt",

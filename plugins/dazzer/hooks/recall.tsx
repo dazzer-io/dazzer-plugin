@@ -1995,26 +1995,24 @@ async function drawn($: EngineInterface, view: View): Promise<void> {
   }
 }
 
-/** Each button and menu as last drawn, by chat, drawing and key, with what it showed and did. */
-const pressable = new Map<string, { said: string; element: RenderElement }>()
+/** Each look a button or the menu was drawn in, by chat, drawing, and what it shows and does. */
+const pressable = new Map<string, RenderElement>()
 
 /**
  * THE SAME ELEMENT WHILE NOTHING IT SHOWS OR DOES CHANGES. Claude Code hears a press only while the newest
  * drawing holds the very element pressed, and every change of what a drawing reads draws it again: one made
- * anew loses the press on the one still on screen. What each does goes by whether Dazzer is connected and
- * the line open, and the switch's also by its own label. A chat that cannot be told keeps none.
+ * anew loses the press on the one still on screen. What each does goes by whether Dazzer is connected,
+ * and the switch's also by its own label. A chat that cannot be told keeps none.
  */
 async function keeper($: EngineInterface, drawing: string, view: View): Promise<Keep> {
   const chat = await $.session.id().catch(() => undefined)
   return element => {
     if (chat === undefined || !('press' in element)) return element
-    const at = `${chat} ${drawing} ${element.props.key}`
     // `press` is the number Claude Code gives each element made.
-    const said = JSON.stringify([view.isConnected, view.isOpen, element], (field, value) => (field === 'press' ? undefined : value))
-    const last = pressable.get(at)
-    if (last?.said === said) return last.element
-    pressable.set(at, { said, element })
-    return element
+    const said = JSON.stringify([chat, drawing, view.isConnected, element], (field, value) => (field === 'press' ? undefined : value))
+    const kept = pressable.get(said) ?? element
+    pressable.set(said, kept)
+    return kept
   }
 }
 
@@ -2082,9 +2080,10 @@ async function countAct($: EngineInterface, act: ControlAct['act'], more: Pick<C
   }
 }
 
-/** Opens the line or closes it: Dazzer stays as it was. */
+/** Opens the line or closes it, where it is not so already: Dazzer stays as it was. */
 async function showLine($: EngineInterface, isConnected: boolean, isOpen: boolean): Promise<void> {
-  if ((await press($, () => ({ isOpen }))) !== undefined && isConnected) await countAct($, isOpen ? 'reopened' : 'closed')
+  const made = await press($, now => ((now.isOpen ?? isConnected) === isOpen ? {} : { isOpen }))
+  if (made !== undefined && isConnected) await countAct($, isOpen ? 'reopened' : 'closed')
 }
 
 /** Turns Dazzer off in this chat, or on, as the switch pressed said: a second press of it, or an old drawing's, changes nothing. */
@@ -2448,7 +2447,7 @@ export const register: Register = (on, options) => {
     try {
       const view = await viewNow($)
       await drawn($, view)
-      return drawButton($.ui.resolve(e), beneath, view, await keeper($, e.requestId, view), () => showLine($, view.isConnected, !view.isOpen))
+      return drawButton($.ui.resolve(e), beneath, view, await keeper($, e.requestId, view), () => showLine($, view.isConnected, true))
     } catch {
       return beneath
     }
@@ -2463,7 +2462,7 @@ export const register: Register = (on, options) => {
       if (view.isOpen) {
         return drawLine($.ui.resolve(e), view, e.props.bodyColumns, await keeper($, e.requestId, view), {
           close: () => showLine($, view.isConnected, false),
-          turn: () => turn($, !view.isOn),
+          turn: isOn => turn($, isOn),
           pick: value => pickWorkspace($, value),
         })
       }

@@ -49,6 +49,10 @@ const UNTOLD = 'control: the AI was not told, once, which workspace the person p
 const HIDDEN = 'control: the line is open and was not drawn'
 /** What this file says when a button drawn again no longer hears a press on the one still on screen. */
 const UNHEARD = 'control: a press on a button already on screen did nothing'
+/** What this file says when a look of the switch that may still be on screen no longer hears a press, or does not do what it says. */
+const DROPPED = 'control: a press on the switch still on screen did nothing'
+/** What this file says when the button does anything but open the line. */
+const SHUT = 'control: a press on the button closed the line'
 /** What this file says when a choice is not kept with the conversation. */
 const KEPT = 'control: the choice is not kept with the conversation'
 
@@ -269,7 +273,9 @@ async function open($: Engine, w: World, band: Record<string, unknown> = BAND): 
   const foot = (await $.ui.mount(FOOT as never)) as unknown as Drawing
   const line = (await $.ui.mount(band as never)) as unknown as Drawing
   await settle(w)
-  return { foot, line }
+  // `power` is the switch as the person sees it: of its two looks, the first drawn; the other is hidden.
+  const seen = async () => /"key":"(power[a-z-]*)"/.exec(JSON.stringify(await line.drawn()))?.[1] ?? 'power'
+  return { foot, line: { ...line, press: async at => line.press(at.key === 'power' ? { key: await seen() } : at) } }
 }
 
 /** What is drawn without what the engine numbers: who drew it, each press and what lies beneath. */
@@ -336,6 +342,21 @@ describe('what is drawn', () => {
   const switchOf = (isOn: boolean) =>
     `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="16" viewBox="0 0 28 16"><style>.t{fill:${isOn ? '#257de0' : '#00000033'}}@media (prefers-color-scheme:dark){.t{fill:${isOn ? '#257de0' : '#ffffff33'}}}</style><rect class="t" width="28" height="16" rx="8"/><circle cx="${isOn ? 20 : 8}" cy="8" r="6" fill="#fff"/></svg>`
   const close = { type: 'Button', props: { key: 'close', label: 'Close', role: 'dismiss' } }
+  const power = (isOn: boolean, said: string) => ({
+    type: 'Button',
+    props: { key: isOn ? 'power-on' : 'power-off', label: isOn ? 'Turn Dazzer off in this chat' : 'Turn Dazzer on in this chat', plain: true, autoFocus: true },
+    children: [
+      {
+        type: 'Box',
+        props: { flexDirection: 'row', alignItems: 'center', height: 1.4, paddingX: 0.95, gap: 1 },
+        children: [
+          { type: 'Svg', props: { source: switchOf(isOn), alt: isOn ? 'On' : 'Off', width: 28, height: 16 } },
+          { type: 'Text', children: [said] },
+        ],
+      },
+    ],
+  })
+  /** The line, with the switch's other look in it, hidden. */
   const line = (isOn: boolean, said: string, workspace: unknown[]) => ({
     type: 'Box',
     props: { flexDirection: 'row' },
@@ -344,20 +365,8 @@ describe('what is drawn', () => {
         type: 'Box',
         props: { flexDirection: 'row', alignItems: 'center', gap: 1.4, marginLeft: -0.48, marginY: -0.4 },
         children: [
-          {
-            type: 'Button',
-            props: { key: 'power', label: isOn ? 'Turn Dazzer off in this chat' : 'Turn Dazzer on in this chat', plain: true },
-            children: [
-              {
-                type: 'Box',
-                props: { flexDirection: 'row', alignItems: 'center', height: 1.4, paddingX: 0.95, gap: 1 },
-                children: [
-                  { type: 'Svg', props: { source: switchOf(isOn), alt: isOn ? 'On' : 'Off', width: 28, height: 16 } },
-                  { type: 'Text', children: [said] },
-                ],
-              },
-            ],
-          },
+          power(isOn, said),
+          { type: 'Box', props: { display: 'none' }, children: [power(!isOn, said.replace(isOn ? 'is on' : 'is off', isOn ? 'is off' : 'is on'))] },
           ...workspace,
         ],
       },
@@ -400,8 +409,9 @@ describe('what is drawn', () => {
     expect(bare(await ui.foot.drawn()), `${LOOK}: the close mark changed Dazzer`).toEqual(button('Dazzer on · Field Notes', true))
     await ui.foot.press({ key: 'dazzer' })
     expect(bare(await ui.line.drawn()), LOOK).toEqual(line(true, 'Dazzer is on in this chat', [menu('519', OPTIONS)]))
+    // Only the close mark closes it.
     await ui.foot.press({ key: 'dazzer' })
-    expect(JSON.stringify(await ui.line.drawn()), `${LOOK}: a second press left the line`).not.toContain('Workspace')
+    expect(bare(await ui.line.drawn()), SHUT).toEqual(line(true, 'Dazzer is on in this chat', [menu('519', OPTIONS)]))
   })
 
   test('a narrow window keeps the switch and the menu, with the short sentence, and off drops the clause', { options: NO_HOLD }, async ($, on) => {
@@ -418,7 +428,8 @@ describe('what is drawn', () => {
     expect(bare(await ui.foot.drawn()), LOOK).toEqual(button('Dazzer not connected', false))
     expect(JSON.stringify(await ui.line.drawn()), LOOK).not.toContain('not connected')
     await ui.foot.press({ key: 'dazzer' })
-    expect(bare(await ui.line.drawn()), LOOK).toEqual({
+    await ui.foot.press({ key: 'dazzer' })
+    expect(bare(await ui.line.drawn()), SHUT).toEqual({
       type: 'Box',
       props: { flexDirection: 'row' },
       children: [{ type: 'Box', props: { marginLeft: 0.48 }, children: [{ type: 'Text', children: ['Dazzer is not connected in this chat'] }] }, close],
@@ -513,20 +524,38 @@ describe('a button on screen hears a press after it is drawn again', () => {
     const first = await onScreen(ui)
     // What the chat keeps moves on, the AI being told of the pick, and nothing drawn changes.
     await send($, 'Hello')
-    expect(same(first, await redraw(ui)), UNHEARD).toEqual(['close', 'dazzer', 'power', 'workspace'])
+    expect(same(first, await redraw(ui)), UNHEARD).toEqual(['close', 'dazzer', 'power-off', 'power-on', 'workspace'])
 
     await ui.line.press({ key: 'power' })
     const off = await redraw(ui)
-    expect(same(first, off), `${UNHEARD}, or an old one was kept`).toEqual(['close', 'workspace'])
+    expect(same(first, off), `${UNHEARD}, or an old one was kept`).toEqual(['close', 'power-off', 'power-on', 'workspace'])
     expect(controlOf(w.writes.at(-1)!.value), `${KEPT}: pressed on a drawing made before`).toEqual({ ...picked(PERSONAL), isOn: false, changes: 2, presses: 3 })
 
-    // The button says the same with its line closed, and does the opposite.
+    // The button says and does the same with its line closed.
     await ui.line.press({ key: 'close' })
-    expect(same(off, await redraw(ui)), `${UNHEARD}, or an old one was kept`).toEqual([])
+    expect(same(off, await redraw(ui)), UNHEARD).toEqual(['dazzer'])
     await ui.foot.press({ key: 'dazzer' })
-    expect(Object.keys(await redraw(ui)).sort(), UNHEARD).toEqual(['close', 'dazzer', 'power', 'workspace'])
+    expect(Object.keys(await redraw(ui)).sort(), UNHEARD).toEqual(['close', 'dazzer', 'power-off', 'power-on', 'workspace'])
     await ui.line.press({ key: 'power' })
     expect(JSON.stringify(await ui.foot.drawn()), UNHEARD).toContain('Dazzer on · Personal')
+  })
+
+  test('the switch, in both its looks through every turn and another workspace, and each does what it says', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on)
+    const ui = await open($, w)
+    const first = await onScreen(ui)
+    const shown = Object.keys(first).find(key => key.startsWith('power'))!
+    const isOn = () => controlOf(w.writes.at(-1)!.value).isOn
+    await ui.line.press({ key: 'power' })
+    expect(same(first, await redraw(ui)), DROPPED).toContain(shown)
+    // The app still shows "Turn Dazzer off", pressed again: Dazzer is off already, and stays so.
+    await ui.line.press({ key: 'power-on' })
+    expect(isOn(), `${DROPPED}: it turned Dazzer back on`).toBe(false)
+    await ui.line.press({ key: 'power-off' })
+    await ui.line.press({ key: 'power-off' })
+    expect(isOn(), `${DROPPED}: it turned Dazzer back off`).toBe(true)
+    await ui.line.select({ key: 'workspace', value: String(PERSONAL) })
+    expect(same(first, await redraw(ui)), DROPPED).toEqual(['close', 'power-off', 'power-on'])
   })
 
   test('and none crosses to another drawing, or to another chat', { options: NO_HOLD }, async ($, on) => {
@@ -1195,7 +1224,10 @@ describe('what is kept, and what is counted', () => {
   test('each act that took effect once, shown once a day, in the shape Dazzer keeps, and never a workspace\'s name', { options: NO_HOLD }, async ($, on) => {
     const w = world(on)
     const ui = await open($, w)
+    // A press on the button with the line open is no change, before the first press that is one and after.
+    await ui.foot.press({ key: 'dazzer' })
     await ui.line.press({ key: 'close' })
+    await ui.foot.press({ key: 'dazzer' })
     await ui.foot.press({ key: 'dazzer' })
     await ui.line.press({ key: 'power' })
     await ui.line.press({ key: 'power' })
