@@ -104,9 +104,10 @@
 // on. A control that cannot be read is off. ON AGAIN, for the rest of that chat, each save the AI
 // makes is asked of the person first (asksFirst).
 // A WORKSPACE HELD TO, the person's pick or the one this chat showed when the default moved
-// (noteLanded): this module's calls name it, and an AI's call that does not is refused with the words
-// to send, never rewritten; both are looked at again as the call runs, since a press may come while its
-// permission waits. A picked one's own load is sent to it, so its corrections go with the next message
+// (noteLanded): the AI is told of a pick with the next message (backAgain), once, and again after a
+// compaction or a restart; this module's calls name it, and an AI's call that does not is refused with
+// the words to send, never rewritten; both are looked at again as the call runs, since a press may come
+// while its permission waits. A picked one's own load is sent to it, so its corrections go with the next message
 // and its rules hold beside the home one's; every yes and waiting question is cleared, and an answer
 // to what was asked under another choice is dropped. One that can no longer be reached makes every
 // such call wait. A report is bound when it is queued to where it goes, and no batch holds two places.
@@ -119,13 +120,13 @@
 
 
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, McpToolResult, Register, ToolCallResult, ToolInfo, ToolMcpServer } from 'claude-code'
+import type { EngineInterface, McpToolResult, Register, RenderElement, ToolCallResult, ToolInfo, ToolMcpServer } from 'claude-code'
 
 import { actKind, resolvedDestination } from './act-kind'
 import type { Place, ToolFacts } from './act-kind'
 import { answerOf as yesOrNo } from './answer'
-import { CONTROL_ASK, CONTROL_BACK, CONTROL_OFF, controlOf, drawButton, drawLine, holds, isOutOfReach, joinedRules, landedOf, noteOf, notedIn, ownPlace, rosterOf, UNREADABLE, UNTOUCHED, usedBy, viewOf, whereItWent, whyNotHere } from './control'
-import type { View } from './control'
+import { CONTROL_ASK, CONTROL_BACK, CONTROL_OFF, controlOf, drawButton, drawLine, holds, isOutOfReach, joinedRules, landedOf, noteOf, notedIn, ownPlace, pickedLine, rosterOf, UNREADABLE, UNTOUCHED, usedBy, viewOf, whereItWent, whyNotHere } from './control'
+import type { Keep, View } from './control'
 import { coreOf, fingerprintOf, inputOf, judgeAct, ruleForClass } from './guard'
 import type { Held } from './guard'
 import { launchCommand, launchKey, launchRunOf, namesItsOwnVersion, programsOf, ranOf, reportedOf, servedOf, VERSION_IN_CHAT } from './launch'
@@ -1978,15 +1979,42 @@ async function viewNow($: EngineInterface): Promise<View> {
  */
 async function drawn($: EngineInterface, view: View): Promise<void> {
   if (!view.isConnected) return
-  if ((await read($, rosters)).length === 0) {
-    if (await read($, opened)) return
-    $.clock.after(0, () => {
-      void openChat($).catch(() => undefined)
-    })
-  } else if ((await read($, shownOn)) !== (await timeNow($)).slice(0, 10)) {
-    $.clock.after(0, () => {
-      void noteShown($).catch(() => undefined)
-    })
+  try {
+    if ((await read($, rosters)).length === 0) {
+      if (await read($, opened)) return
+      $.clock.after(0, () => {
+        void openChat($).catch(() => undefined)
+      })
+    } else if ((await read($, shownOn)) !== (await timeNow($)).slice(0, 10)) {
+      $.clock.after(0, () => {
+        void noteShown($).catch(() => undefined)
+      })
+    }
+  } catch {
+    // Not asked or not counted this time: what the person opened is drawn all the same.
+  }
+}
+
+/** Each button and menu as last drawn, by chat, drawing and key, with what it showed and did. */
+const pressable = new Map<string, { said: string; element: RenderElement }>()
+
+/**
+ * THE SAME ELEMENT WHILE NOTHING IT SHOWS OR DOES CHANGES. Claude Code hears a press only while the newest
+ * drawing holds the very element pressed, and every change of what a drawing reads draws it again: one made
+ * anew loses the press on the one still on screen. What each does goes by whether Dazzer is connected and
+ * the line open, and the switch's also by its own label. A chat that cannot be told keeps none.
+ */
+async function keeper($: EngineInterface, drawing: string, view: View): Promise<Keep> {
+  const chat = await $.session.id().catch(() => undefined)
+  return element => {
+    if (chat === undefined || !('press' in element)) return element
+    const at = `${chat} ${drawing} ${element.props.key}`
+    // `press` is the number Claude Code gives each element made.
+    const said = JSON.stringify([view.isConnected, view.isOpen, element], (field, value) => (field === 'press' ? undefined : value))
+    const last = pressable.get(at)
+    if (last?.said === said) return last.element
+    pressable.set(at, { said, element })
+    return element
   }
 }
 
@@ -2077,19 +2105,27 @@ async function pickWorkspace($: EngineInterface, value: string): Promise<void> {
   await update($, guardWaiting, () => null)
   await update($, corrections, (): Correction[] => [])
   await update($, correctionsShown, () => false)
-  await press($, now => ({ pick: id, changes: now.changes + 1 }))
+  await press($, now => ({ pick: id, isPickTold: false, changes: now.changes + 1 }))
   // A load still waiting for the workspace before is not asked any more.
   await update($, reports, (queue): Queue => ({ ...queue, events: queue.events.filter(one => one.kind !== 'chat_loaded' || one.to === undefined) }))
   await queueLoad($, id)
   await countAct($, 'picked')
 }
 
-/** The line for the first message after Dazzer is turned on again, whatever it is, once. */
+/** The lines for the first message after Dazzer is turned on again, or the person picks a workspace, whatever it is, each once. */
 async function backAgain($: EngineInterface): Promise<string[]> {
   const now = await controlNow($)
-  if (!now.isOn || now.isTold) return []
-  await press($, () => ({ isTold: true }))
-  return [CONTROL_BACK]
+  if (!now.isOn) return []
+  const picked = now.pick !== null && now.isPickTold === false ? pickedLine(now.pick, (await update($, rosters, asItStands))[0]) : undefined
+  if (now.isTold && picked === undefined) return []
+  // Another picked meanwhile is told of with the message after.
+  await press($, last => ({ isTold: true, ...(picked === undefined || last.pick !== now.pick ? {} : { isPickTold: true }) }))
+  return [...(now.isTold ? [] : [CONTROL_BACK]), ...(picked === undefined ? [] : [picked])]
+}
+
+/** After a compaction or a restart the AI may no longer hold the line on the picked workspace: the next message gives it again. */
+async function tellPickAgain($: EngineInterface): Promise<void> {
+  await press($, now => (now.isPickTold === true ? { isPickTold: false } : {}))
 }
 
 /**
@@ -2100,7 +2136,9 @@ async function backAgain($: EngineInterface): Promise<string[]> {
  */
 async function carryOver($: EngineInterface, was: Control, chat: string, hasWords: boolean): Promise<void> {
   if (was.presses === 0 || (!hasWords && was.isOn && was.pick === null)) return
-  await noteControl($, hasWords && was !== UNREADABLE ? was : { ...UNTOUCHED, isOn: was.isOn, pick: was.pick, changes: 1, presses: 1 }, chat)
+  // Whatever of this chat's words it carries, the line on the picked workspace may not be among them.
+  const isPickTold = was.isPickTold === null ? null : false
+  await noteControl($, hasWords && was !== UNREADABLE ? { ...was, isPickTold } : { ...UNTOUCHED, isOn: was.isOn, pick: was.pick, isPickTold, changes: 1, presses: 1 }, chat)
 }
 
 /**
@@ -2300,13 +2338,14 @@ export const register: Register = (on, options) => {
   })
 
   // A compaction of the main conversation: the next message with Dazzer listed carries its answer to
-  // resume, and the next message, on full, the thread line.
+  // resume, and the next message, on full, the thread line, and the workspace the person picked.
   on('session.compact', async ($, e, next) => {
     const done = await next(e)
     try {
       if (e.agentId === undefined && !('skip' in done)) {
         await update($, compacted, was => was + 1)
         await update($, threadDue, () => true)
+        await tellPickAgain($)
       }
     } catch {
       // The compaction stands whatever happens here.
@@ -2339,6 +2378,11 @@ export const register: Register = (on, options) => {
       await update($, threadDue, () => true)
     } catch {
       // The first message still tells it.
+    }
+    try {
+      await tellPickAgain($)
+    } catch {
+      // A call that names another workspace is still refused with the words to send.
     }
     return next(e)
   })
@@ -2404,7 +2448,7 @@ export const register: Register = (on, options) => {
     try {
       const view = await viewNow($)
       await drawn($, view)
-      return drawButton($.ui.resolve(e), beneath, view, () => showLine($, view.isConnected, !view.isOpen))
+      return drawButton($.ui.resolve(e), beneath, view, await keeper($, e.requestId, view), () => showLine($, view.isConnected, !view.isOpen))
     } catch {
       return beneath
     }
@@ -2417,7 +2461,7 @@ export const register: Register = (on, options) => {
       const view = await viewNow($)
       await drawn($, view)
       if (view.isOpen) {
-        return drawLine($.ui.resolve(e), view, e.props.bodyColumns, {
+        return drawLine($.ui.resolve(e), view, e.props.bodyColumns, await keeper($, e.requestId, view), {
           close: () => showLine($, view.isConnected, false),
           turn: () => turn($, !view.isOn),
           pick: value => pickWorkspace($, value),

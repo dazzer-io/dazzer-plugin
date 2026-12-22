@@ -811,7 +811,7 @@ const STORE_WORDS = [
 /** The words the lines a chat starts with must carry, in hooks/start.tsx, exactly as source/words.json writes them. */
 const START_WORDS = ["startUnreached", "startUnconfirmed", "startChanged", "startShadowing", "startNotServed", "startFromDazzer", "startCouldNotCheck", "startCorrections"];
 /** The words Dazzer's control says to the AI, in hooks/control.tsx, exactly as source/words.json writes them; every word it draws is under "control" there. */
-const CONTROL_WORDS = ["controlOff", "controlWaits", "controlName", "controlElsewhere", "controlBack", "controlAsk", "controlLanded"];
+const CONTROL_WORDS = ["controlOff", "controlWaits", "controlName", "controlElsewhere", "controlBack", "controlPicked", "controlAsk", "controlLanded"];
 /** The words the launcher and the save reminder's script say, each with the file that says it, exactly as source/words.json writes them. */
 const LAUNCH_WORDS = [
   ["plugins/dazzer/scripts/capture-sweep.sh", "checkpointSince"],

@@ -32,6 +32,8 @@ export type Control = {
   wasOff: boolean
   /** The AI was told so since Dazzer was last turned on again. */
   isTold: boolean
+  /** Whether the AI was told which workspace the person picked, since the pick or the last compaction or restart; null while the person has picked none. */
+  isPickTold: boolean | null
   /** How many times Dazzer was turned off or on, or its workspace changed: the save reminder starts again at each. */
   changes: number
   /** How many times any of this changed, so the later of two copies is known. */

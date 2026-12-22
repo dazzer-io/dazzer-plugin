@@ -38,6 +38,8 @@ const CONTROL_NAME = 'This chat uses the Dazzer workspace "${name}" (number ${id
 const CONTROL_ELSEWHERE = 'This Dazzer tool works only in "${acts}", and this chat uses "${name}", so this was not done; only the person chooses another workspace, in the Dazzer line above the message box.'
 /** With the first message after Dazzer is turned on again: source/words.json's controlBack. */
 export const CONTROL_BACK = '[Dazzer] Dazzer was off for part of this chat and is on again; please leave whatever was said while it was off out of lookups and saves.'
+/** With the first message after the person picks a workspace: source/words.json's controlPicked. */
+const CONTROL_PICKED = '[Dazzer] The person chose the Dazzer workspace "${name}" (number ${id}) for this chat, so name it in every Dazzer call. Earlier Dazzer answers in this chat may come from another workspace.'
 /** What the person is asked before a save, once Dazzer was off in the chat: source/words.json's controlAsk. */
 export const CONTROL_ASK = 'Dazzer was off earlier in this chat; allow this save only if it holds what was said since.'
 /** Beside a save that went elsewhere than the button says: source/words.json's controlLanded. */
@@ -61,7 +63,7 @@ const CHOOSE = 'Choose a workspace'
 const CLOSE = 'Close'
 
 /** A chat nobody touched: on, in the person's own default workspace. */
-export const UNTOUCHED: Control = { isOn: true, pick: null, isOpen: null, wasOff: false, isTold: true, changes: 0, presses: 0 }
+export const UNTOUCHED: Control = { isOn: true, pick: null, isOpen: null, wasOff: false, isTold: true, isPickTold: null, changes: 0, presses: 0 }
 /** A chat whose control cannot be read. */
 export const UNREADABLE: Control = { ...UNTOUCHED, isOn: false }
 
@@ -70,7 +72,7 @@ const isWorkspaceId = (value: unknown): value is number => typeof value === 'num
 /** The control a chat kept: untouched when it kept none, off when what it kept is not one. */
 export function controlOf(kept: unknown): Control {
   if (kept === null || kept === undefined) return UNTOUCHED
-  const { isOn, pick, isOpen, wasOff, isTold, changes, presses } = kept as Record<string, unknown>
+  const { isOn, pick, isOpen, wasOff, isTold, isPickTold, changes, presses } = kept as Record<string, unknown>
   const whole =
     typeof isOn === 'boolean' &&
     (pick === null || isWorkspaceId(pick)) &&
@@ -79,7 +81,10 @@ export function controlOf(kept: unknown): Control {
     typeof isTold === 'boolean' &&
     Number.isSafeInteger(changes) &&
     Number.isSafeInteger(presses)
-  return whole ? { isOn, pick, isOpen, wasOff, isTold, changes: changes as number, presses: presses as number } : UNREADABLE
+  // One kept before the AI was told of a pick says nothing of it: it is told now. A workspace held to
+  // with nothing changed is one the person never picked (noteLanded).
+  const pickTold = typeof isPickTold === 'boolean' || isPickTold === null ? isPickTold : pick === null || changes === 0 ? null : false
+  return whole ? { isOn, pick, isOpen, wasOff, isTold, isPickTold: pickTold, changes: changes as number, presses: presses as number } : UNREADABLE
 }
 
 /** The chat's own file: a first line for the save reminder (capture-sweep.sh), on or off and the count of changes, and the control whole. */
@@ -171,6 +176,11 @@ export function whyNotHere(pick: number, roster: Roster | undefined, tool: strin
   return filled(CONTROL_NAME, { name: nameOf(roster, pick), id: String(pick), field })
 }
 
+/** The line telling the AI which workspace the person picked; undefined while the list does not hold it, so its name is not known and no call can go there. */
+export function pickedLine(pick: number, roster: Roster | undefined): string | undefined {
+  return roster === undefined || !holds(roster, pick) ? undefined : filled(CONTROL_PICKED, { name: nameOf(roster, pick), id: String(pick) })
+}
+
 /** The line for a save that landed elsewhere than the chat shows; undefined when it did not, or either is not known. */
 export function whereItWent(control: Control, rosters: readonly Roster[], server: string, blocks: readonly string[]): string | undefined {
   const landed = landedOf(blocks)
@@ -243,8 +253,11 @@ const ACCENT = 'permission'
 
 type Desktop = Elements['desktop']
 
+/** Hands back a button or the menu as it was last drawn, while it shows and does the same (hooks/recall.tsx's keeper). */
+export type Keep = (element: RenderElement) => RenderElement
+
 /** The button in Claude's row under the message box, beside what is there already. */
-export function drawButton({ Box, Button, Text }: Desktop, beneath: RenderElement, view: View, onPress: () => void): RenderElement {
+export function drawButton({ Box, Button, Text }: Desktop, beneath: RenderElement, view: View, keep: Keep, onPress: () => void): RenderElement {
   const isOn = view.isConnected && view.isOn
   // A workspace named "Dazzer ..." does not say it twice.
   const where = isOn && view.name !== undefined ? ` · ${view.name.replace(/^Dazzer\s+(?=\S)/, '')}` : ''
@@ -252,9 +265,11 @@ export function drawButton({ Box, Button, Text }: Desktop, beneath: RenderElemen
   return (
     <Box>
       {beneath}
-      <Button key="dazzer" label={words} onPress={onPress}>
-        {isOn ? <Text color={ACCENT}>{words}</Text> : words}
-      </Button>
+      {keep(
+        <Button key="dazzer" label={words} onPress={onPress}>
+          {isOn ? <Text color={ACCENT}>{words}</Text> : words}
+        </Button>,
+      )}
     </Box>
   )
 }
@@ -264,11 +279,12 @@ export function drawLine(
   { Box, Button, Select, Text, Svg }: Desktop,
   view: View,
   columns: number,
+  keep: Keep,
   does: { close: () => void; turn: () => void; pick: (value: string) => void },
 ): RenderElement {
   const isNarrow = columns < NARROW
   const here = isNarrow ? '' : HERE
-  const close = <Button key="close" role="dismiss" label={CLOSE} onPress={does.close} />
+  const close = keep(<Button key="close" role="dismiss" label={CLOSE} onPress={does.close} />)
   // Nothing to switch and nothing to pick until it is connected: say so, and offer neither.
   if (!view.isConnected) {
     return (
@@ -282,14 +298,16 @@ export function drawLine(
   }
   const row = (
     <Box flexDirection="row" alignItems="center" gap={1.4} marginLeft={-0.48} marginY={-0.4}>
-      <Button key="power" plain label={view.isOn ? TURN_OFF : TURN_ON} onPress={does.turn}>
-        <Box flexDirection="row" alignItems="center" height={1.4} paddingX={0.95} gap={1}>
-          <Svg source={toggle(view.isOn)} alt={view.isOn ? SWITCH_ON : SWITCH_OFF} width={28} height={16} />
-          <Text>{`${view.isOn ? LINE_ON : LINE_OFF}${here}`}</Text>
-        </Box>
-      </Button>
+      {keep(
+        <Button key="power" plain label={view.isOn ? TURN_OFF : TURN_ON} onPress={does.turn}>
+          <Box flexDirection="row" alignItems="center" height={1.4} paddingX={0.95} gap={1}>
+            <Svg source={toggle(view.isOn)} alt={view.isOn ? SWITCH_ON : SWITCH_OFF} width={28} height={16} />
+            <Text>{`${view.isOn ? LINE_ON : LINE_OFF}${here}`}</Text>
+          </Box>
+        </Button>,
+      )}
       {view.menu !== undefined ? (
-        <Select key="workspace" label={WORKSPACE} value={view.menu.value} options={view.menu.options} onSelect={does.pick} />
+        keep(<Select key="workspace" label={WORKSPACE} value={view.menu.value} options={view.menu.options} onSelect={does.pick} />)
       ) : view.name !== undefined ? (
         <Text>{view.name}</Text>
       ) : null}

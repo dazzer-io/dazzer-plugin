@@ -50,6 +50,9 @@ name. The other parts of 0004 stand, the rule on which connection is Dazzer amon
 - **Refuse, never rewrite.** Off, a call to Dazzer is refused. With a workspace chosen, a call that
   does not name it is refused, with its name, its number and how to name it. The plugin's own calls
   name it from the start.
+- **The AI is told of a choice, once.** The next message after the person chooses a workspace carries one
+  line with its name and number, and so does the next after a compaction or a restart. Without it, an AI
+  asked which workspace it uses answered with the one from before.
 - What cannot be read is off. A chosen workspace that cannot be reached makes calls wait, and none
   falls back to the home one.
 - On again, each save the AI makes in that chat asks the person first, since what was said while
@@ -64,7 +67,7 @@ name. The other parts of 0004 stand, the rule on which connection is Dazzer amon
 - Good: a person sees whether Dazzer is on in a chat, and can keep one chat out of it or in another
   workspace.
 - Good: no call is changed after it was reviewed, so auto mode keeps working with a workspace chosen.
-- Bad: an AI's first call after a workspace is chosen is often refused once, then sent again.
+- Bad: an AI's call that leaves the chosen workspace out is refused, then sent again.
 - Bad: the control needs Claude Code 2.1.333 or later, and is tested on 2.1.339. Claude Code refuses a
   whole module that names an event it does not know, and this one names `tool.run`, new in 2.1.326, and
   `session.load`, new in 2.1.333. An older Claude Code loses the module, reminders included, until it is

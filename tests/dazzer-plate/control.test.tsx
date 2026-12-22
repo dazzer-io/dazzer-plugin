@@ -43,6 +43,12 @@ const LOAD = "control: the chat's load did not go once, as the chat opened"
 const COUNT = 'control: an act on the control was counted wrongly'
 /** What this file says when a surface other than the desktop app is touched. */
 const ELSEWHERE = 'control: another surface than the desktop app drew or did something new'
+/** What this file says when the AI is not told, once, which workspace the person picked. */
+const UNTOLD = 'control: the AI was not told, once, which workspace the person picked'
+/** What this file says when the open line is not drawn. */
+const HIDDEN = 'control: the line is open and was not drawn'
+/** What this file says when a button drawn again no longer hears a press on the one still on screen. */
+const UNHEARD = 'control: a press on a button already on screen did nothing'
 /** What this file says when a choice is not kept with the conversation. */
 const KEPT = 'control: the choice is not kept with the conversation'
 
@@ -257,7 +263,7 @@ async function settle(w: World): Promise<void> {
 const FOOT = { plugin: 'dazzer', component: 'SessionMode', surface: 'desktop', props: { modes: [] } }
 const BAND = { plugin: 'dazzer', component: 'AbovePrompt', surface: 'desktop', props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 20, bodyColumns: 100, scroll: { bodyRows: 20, offset: 0 }, view: {} } }
 
-type Drawing = { drawn: () => Promise<unknown>; press: (at: { key: string }) => Promise<void>; select: (at: { key: string; value: string }) => Promise<void> }
+type Drawing = { drawn: () => Promise<unknown>; redraw: (props?: unknown) => Promise<void>; press: (at: { key: string }) => Promise<void>; select: (at: { key: string; value: string }) => Promise<void> }
 /** The desktop chat opened: its button and its line drawn, and what drawing them set going done. */
 async function open($: Engine, w: World, band: Record<string, unknown> = BAND): Promise<{ foot: Drawing; line: Drawing }> {
   const foot = (await $.ui.mount(FOOT as never)) as unknown as Drawing
@@ -313,7 +319,7 @@ function sentNothingElse(w: World, since = 0): void {
 }
 
 const off = (more: Partial<Control> = {}): Control => ({ ...UNTOUCHED, isOn: false, changes: 1, presses: 1, ...more })
-const picked = (pick: number, more: Partial<Control> = {}): Control => ({ ...UNTOUCHED, pick, changes: 1, presses: 1, ...more })
+const picked = (pick: number, more: Partial<Control> = {}): Control => ({ ...UNTOUCHED, pick, isPickTold: true, changes: 1, presses: 1, ...more })
 /** Dazzer turned off and on again here, and the AI told so. */
 const backOn = (more: Partial<Control> = {}): Control => ({ ...UNTOUCHED, wasOff: true, changes: 2, presses: 3, ...more })
 /** The sentence a call that does not name the picked workspace is answered with. */
@@ -477,6 +483,66 @@ describe('what is drawn', () => {
   test('every word drawn or said is the one source/words.json holds', { options: NO_HOLD }, async ($, on) => {
     const said = (words as unknown as { control: Record<string, string> }).control
     expect([said.on, said.off, said.notConnected, said.lineOn, said.lineOff, said.lineNotConnected, said.here, said.lineRules, said.choose], LOOK).toEqual(['Dazzer on', 'Dazzer off', 'Dazzer not connected', 'Dazzer is on', 'Dazzer is off', 'Dazzer is not connected', ' in this chat', "Your workspace's rules still apply", 'Choose a workspace'])
+  })
+})
+
+/**
+ * Claude Code sends a press to the handle of the element pressed, and hears it only while the newest
+ * drawing holds that very element: one made anew takes a new handle, though it shows the same.
+ */
+describe('a button on screen hears a press after it is drawn again', () => {
+  /** Where a press on each button, or a pick in the menu, is sent, by its key. */
+  const heard = (tree: unknown): Record<string, number> => {
+    if (tree === null || typeof tree !== 'object') return {}
+    const { props, press, children } = tree as { props?: { key?: string }; press?: { handle: number }; children?: unknown[] }
+    return Object.assign(press === undefined ? {} : { [props!.key!]: press.handle }, ...(children ?? []).map(heard))
+  }
+  const onScreen = async (ui: { foot: Drawing; line: Drawing }) => ({ ...heard(await ui.foot.drawn()), ...heard(await ui.line.drawn()) })
+  const redraw = async (ui: { foot: Drawing; line: Drawing }) => {
+    await ui.foot.redraw()
+    await ui.line.redraw()
+    return onScreen(ui)
+  }
+  /** Which of them take a press at the same place in both. */
+  const same = (before: Record<string, number>, after: Record<string, number>) => Object.keys(before).filter(key => before[key] === after[key]).sort()
+
+  test('while nothing it shows or does changed, and what it then does is right for this moment', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on)
+    const ui = await open($, w)
+    await ui.line.select({ key: 'workspace', value: String(PERSONAL) })
+    const first = await onScreen(ui)
+    // What the chat keeps moves on, the AI being told of the pick, and nothing drawn changes.
+    await send($, 'Hello')
+    expect(same(first, await redraw(ui)), UNHEARD).toEqual(['close', 'dazzer', 'power', 'workspace'])
+
+    await ui.line.press({ key: 'power' })
+    const off = await redraw(ui)
+    expect(same(first, off), `${UNHEARD}, or an old one was kept`).toEqual(['close', 'workspace'])
+    expect(controlOf(w.writes.at(-1)!.value), `${KEPT}: pressed on a drawing made before`).toEqual({ ...picked(PERSONAL), isOn: false, changes: 2, presses: 3 })
+
+    // The button says the same with its line closed, and does the opposite.
+    await ui.line.press({ key: 'close' })
+    expect(same(off, await redraw(ui)), `${UNHEARD}, or an old one was kept`).toEqual([])
+    await ui.foot.press({ key: 'dazzer' })
+    expect(Object.keys(await redraw(ui)).sort(), UNHEARD).toEqual(['close', 'dazzer', 'power', 'workspace'])
+    await ui.line.press({ key: 'power' })
+    expect(JSON.stringify(await ui.foot.drawn()), UNHEARD).toContain('Dazzer on · Personal')
+  })
+
+  test('and none crosses to another drawing, or to another chat', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on)
+    const ui = await open($, w)
+    const first = await redraw(ui)
+    expect(same(first, await redraw(await open($, w))), CROSSED).toEqual([])
+    // Narrower, the line's words change and its menu and close mark do not.
+    const at = (bodyColumns: number) => ui.line.redraw({ ...BAND.props, bodyColumns })
+    await at(50)
+    expect(same(first, await onScreen(ui)), UNHEARD).toEqual(['close', 'dazzer', 'workspace'])
+    w.setting.chat = 'chat-9b1c'
+    await at(100)
+    expect(same(first, await onScreen(ui)), CROSSED).toEqual(['dazzer'])
+    await ui.foot.redraw()
+    expect(same(first, await onScreen(ui)), CROSSED).toEqual([])
   })
 })
 
@@ -807,6 +873,26 @@ describe('on again', () => {
   })
 })
 
+describe('the line the person opened', () => {
+  test('stays drawn when the count of its showing cannot be made', { options: NO_HOLD }, async ($, on) => {
+    let isStopped = false
+    // The stand-in clock, which tells no time once stopped.
+    const plant = on as unknown as (event: string, ...rest: unknown[]) => void
+    const stopping = ((event: string, ...rest: unknown[]) => {
+      const hook = rest.pop() as (...all: unknown[]) => unknown
+      plant(event, ...rest, event !== 'clock.now' ? hook : (...all: unknown[]) => {
+        if (isStopped) throw new Error('no time')
+        return hook(...all)
+      })
+    }) as unknown as typeof on
+    const w = world(stopping, { kept: { ...UNTOUCHED, isOpen: true, presses: 1 } })
+    const ui = await open($, w)
+    isStopped = true
+    await ui.line.redraw()
+    expect(JSON.stringify(await ui.line.drawn()), HIDDEN).toContain('Turn Dazzer off')
+  })
+})
+
 describe('a picked workspace', () => {
   test('rides on this module\'s own lookups, under the field each takes', { options: NO_HOLD }, async ($, on) => {
     const w = world(on)
@@ -889,6 +975,66 @@ describe('a picked workspace', () => {
     expect(loads(w).map(one => one.sentTo), LOAD).toEqual([undefined, BRAIN])
   })
 
+  /** The line telling the AI which workspace the person picked. */
+  const told = (name: string, id: number) => (W.controlPicked ?? 'source/words.json has no controlPicked').replace('${name}', name).replace('${id}', String(id))
+  /** What each message was given of it. */
+  const picks = (w: World) => w.contexts.map(one => one.filter(line => line.includes('The person chose')))
+
+  test('the AI is told of it with the next message, whatever it is, once for each pick', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on)
+    const ui = await open($, w)
+    await send($, 'Hello')
+    await ui.line.select({ key: 'workspace', value: String(BRAIN) })
+    await send($, 'What workspace are you on?')
+    await send($, 'And then?')
+    await ui.line.select({ key: 'workspace', value: String(HOME) })
+    await $.prompt.submit({ text: '/review', command: { name: 'review', args: '' }, origin: { kind: 'composer' }, wait: false } as never)
+    await send($, 'Later')
+    expect(picks(w), UNTOLD).toEqual([[], [told('Dazzer Field Notes', BRAIN)], [], [told('Northwind', HOME)], []])
+    for (const sentence of W.controlPicked!.split(/(?<=\.) /)) expect(sentence.split(' ').length <= 25, `${UNTOLD}: a sentence of over 25 words`).toBe(true)
+  })
+
+  test('the AI is told of one made before the first message, and again after a compaction or a restart', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on)
+    const ui = await open($, w)
+    await ui.line.select({ key: 'workspace', value: String(BRAIN) })
+    await send($, 'Hello')
+    await compact($)
+    await send($, 'And then?')
+    await $.session.start({ source: 'resume', cwd: '/work' } as never)
+    await send($, 'Back again')
+    await send($, 'Later')
+    const line = [told('Dazzer Field Notes', BRAIN)]
+    expect(picks(w), UNTOLD).toEqual([line, line, line, []])
+  })
+
+  test('the AI is told nothing of it while Dazzer is off, and is told once it is on again', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on)
+    const ui = await open($, w)
+    await ui.line.select({ key: 'workspace', value: String(BRAIN) })
+    await ui.line.press({ key: 'power' })
+    await send($, SECRET)
+    await ui.line.press({ key: 'power' })
+    await send($, 'Hello')
+    expect(w.contexts[0], OFF).toEqual([])
+    expect(picks(w), UNTOLD).toEqual([[], [told('Dazzer Field Notes', BRAIN)]])
+  })
+
+  test('one kept by a version that did not tell of it is told, and a workspace the person never picked is not', { options: NO_HOLD }, async ($, on) => {
+    const { isPickTold: _told, ...before } = picked(BRAIN)
+    expect(controlOf(before), UNTOLD).toEqual({ ...picked(BRAIN), isPickTold: false })
+    expect(controlOf({ ...before, changes: 0 }).isPickTold, UNTOLD).toBeNull()
+    const w = world(on, { acts: PERSONAL })
+    await open($, w)
+    w.setting.acts = BRAIN
+    await send($, 'What did we settle?')
+    await compact($)
+    await send($, 'And then?')
+    // The default moved, so this chat holds to the one it showed: nobody chose that.
+    expect(notedIn(w.written.get(fileOf(CHAT))!).pick, UNTOLD).toBe(PERSONAL)
+    expect(picks(w), UNTOLD).toEqual([[], []])
+  })
+
   test('what the home one answers later never stands in for the picked one\'s corrections', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { always: { core: { on: 'off' } }, loads: { [BRAIN]: core([], [correction('The team writes in English.')]) } })
     const ui = await open($, w)
@@ -934,7 +1080,8 @@ describe('a picked workspace', () => {
     await ui.line.select({ key: 'workspace', value: String(PERSONAL) })
     letGo()
     await sending
-    expect(w.contexts[0], CROSSED).toEqual([])
+    // Of the workspace before, nothing; the message still says which one was picked meanwhile.
+    expect(w.contexts[0], CROSSED).toEqual([told('Personal', PERSONAL)])
     await send($, 'And now?')
     expect(w.contexts[1]!.includes(`recall answered for ${PERSONAL}`), CROSSED).toBe(true)
   })
@@ -1033,7 +1180,7 @@ describe('what is kept, and what is counted', () => {
     await send($, 'And then?')
     expect(w.writes.length > 4, KEPT).toBe(true)
     expect(w.writes.filter(one => one.lasts !== 'transcript'), KEPT).toEqual([])
-    expect(controlOf(w.writes.at(-1)!.value), KEPT).toEqual({ isOn: true, pick: PERSONAL, isOpen: true, wasOff: true, isTold: true, changes: 3, presses: 6 })
+    expect(controlOf(w.writes.at(-1)!.value), KEPT).toEqual({ isOn: true, pick: PERSONAL, isOpen: true, wasOff: true, isTold: true, isPickTold: true, changes: 3, presses: 6 })
     // The chat's own file holds the same, whole.
     expect(notedIn(w.written.get(fileOf(CHAT))!), KEPT).toEqual(controlOf(w.writes.at(-1)!.value))
   })

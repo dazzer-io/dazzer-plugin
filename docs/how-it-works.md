@@ -192,7 +192,9 @@ something:
 - the line saying Dazzer is out of reach, once a chat, only when none is found or when the report of
   what the chat loaded does not reach it and neither does the question: one question that failed or
   ran out of time adds nothing;
-- no line on the chat's thread: the prompt to save names it when it runs.
+- no line on the chat's thread: the prompt to save names it when it runs;
+- what you changed with the button and the line, Dazzer turned on again or a workspace chosen, as on
+  full.
 
 The prompt to save rides as before. What a release may add to a chat that has nothing to do with
 your records is held by two checks: `check-quiet-cap.mjs` keeps the prompt to save no longer than
@@ -390,9 +392,10 @@ Dazzer, and you allow it or not: what was said while Dazzer was off is still in 
 could hold it. A read is not asked about. With your next message your AI is told, once, to leave what
 was said meanwhile out of lookups and saves, and the prompt to save asks only about what came since.
 
-**With a workspace chosen**, the plugin's own questions name it. A call your AI makes to Dazzer that
-does not name it is refused, with one sentence giving the workspace's name, its number and how to name
-it, so your AI can send the call again. The plugin never changes the call itself. A Dazzer tool that
+**With a workspace chosen**, the plugin's own questions name it. Your next message tells your AI which
+one, once, and again after a compaction or a restart. A call your AI makes to Dazzer that does not name
+it is refused, with one sentence giving the workspace's name, its number and how to name it, so your AI
+can send the call again. The plugin never changes the call itself. A Dazzer tool that
 takes no workspace works only where calls that name none go, so it is refused while you have chosen
 another. When the workspace you chose can no longer be reached, every call to Dazzer waits for you to
 choose another; none goes to your home workspace instead. That workspace's computer rules then hold
@@ -546,11 +549,12 @@ In it:
 - **A one-time note per chat** in Cursor and Antigravity, deleted by the next reply.
 - **One control file per chat** (`<chat id>.control`), in the Claude Code desktop app, once you press
   the button or the line: whether Dazzer is on, the number of the workspace you chose, whether the
-  line is open, whether Dazzer was off earlier, and how many times you changed it. Never a workspace's
-  name or a word of the chat. The module writes it, and the prompt to save reads its first line and
-  keeps the last count it saw beside it (`<chat id>.seen`). Both are deleted, like the counter files,
-  once untouched for 30 days; the conversation keeps its own copy. Dazzer from Claude's store keeps no
-  `.seen` file, and nothing there deletes its control files.
+  line is open, whether Dazzer was off earlier, whether your AI knows which workspace you chose, and
+  how many times you changed it. Never a workspace's name or a word of the chat. The module writes it,
+  and the prompt to save reads its first line and keeps the last count it saw beside it
+  (`<chat id>.seen`). Both are deleted, like the counter files, once untouched for 30 days; the
+  conversation keeps its own copy. Dazzer from Claude's store keeps no `.seen` file, and nothing there
+  deletes its control files.
 
 Elsewhere:
 
