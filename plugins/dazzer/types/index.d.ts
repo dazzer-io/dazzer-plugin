@@ -90,8 +90,8 @@ export type ChatLoaded = Keyed & {
 
 /**
  * One of this plugin's own skills opened, with a version only as skills_carried gives one; or one
- * of the person's own skills Dazzer served, with no version: Dazzer reads it from what it served on
- * this chat's connection.
+ * of the person's own skills Dazzer served, with Dazzer's key as its `skill` too, never its name, and
+ * no version: Dazzer reads it from what it served on this chat's connection.
  */
 export type SkillOpened = Keyed & { kind: 'skill_opened'; skill: string; route: Route } & (
     | { plugin: 'dazzer'; version?: number; manifest_digest?: string }
@@ -134,6 +134,7 @@ export type Verdict = Keyed & {
   strength: 'note' | 'ask' | 'stop'
   verdict: 'stopped' | 'asked' | 'let_through_with_yes' | 'noted'
   act_fingerprint: string
+  /** The tool's own name, without its connection's. */
   tool_label: string
   act_class: string
   act_ran: boolean

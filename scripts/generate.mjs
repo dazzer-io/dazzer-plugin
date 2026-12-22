@@ -1481,7 +1481,7 @@ if (controlSource === undefined) {
   if (said.length === CONTROL_WORDS.length) problems.push(`source/words.json has no "control", the words ${CONTROL_PATH} draws`);
   for (const [key, word] of said) {
     if (typeof word !== "string") problems.push(`source/words.json has no "${key}", which ${CONTROL_PATH} says`);
-    else if (!code.includes(`= '${word}'`)) problems.push(`${CONTROL_PATH} does not carry source/words.json's "${key}" word for word, so what the person or the AI reads drifts from the words kept in source`);
+    else if (!code.includes(`= '${word}'`) && !code.includes(`= "${word}"`)) problems.push(`${CONTROL_PATH} does not carry source/words.json's "${key}" word for word, so what the person or the AI reads drifts from the words kept in source`);
   }
 }
 for (const [path, key] of LAUNCH_WORDS) {

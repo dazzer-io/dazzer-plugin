@@ -33,6 +33,10 @@ const PLACE = 'control: a call to Dazzer went somewhere the person did not choos
 const CROSSED = 'control: something of the workspace before crossed a pick'
 /** What this file says when what is drawn is not the approved drawing, or not true at that moment. */
 const LOOK = 'control: the button or the line is not as approved'
+/** What this file says when the line does not say what still holds while Dazzer is off. */
+const UNSAID = "the line does not say the workspace's rules still apply while Dazzer is off"
+/** What this file says when a connection's name leaves the computer with a verdict. */
+const NAMED = "a connection's name left the computer in a report"
 /** What this file says when the chat's load is not asked for as the chat opens, or goes twice. */
 const LOAD = "control: the chat's load did not go once, as the chat opened"
 /** What this file says when an act is counted wrongly. */
@@ -354,6 +358,11 @@ describe('what is drawn', () => {
       close,
     ],
   })
+  /** The line while Dazzer is off: the same row, and under it why the plugin still sends what the chat loaded. */
+  const withRules = ({ children: [row, mark], ...own }: ReturnType<typeof line>) => ({
+    ...own,
+    children: [{ type: 'Box', props: { flexDirection: 'column' }, children: [row, { type: 'Box', props: { marginLeft: 4.9 }, children: [{ type: 'Text', props: { dimColor: true }, children: ["your workspace's rules still apply"] }] }] }, mark],
+  })
   const menu = (value: string, options: { value: string; label: string }[]) => ({ type: 'Select', props: { key: 'workspace', options, label: 'Workspace', value } })
   const OPTIONS = [
     { value: '412', label: 'Northwind' },
@@ -375,7 +384,7 @@ describe('what is drawn', () => {
 
     await ui.line.press({ key: 'power' })
     expect(bare(await ui.foot.drawn()), LOOK).toEqual(button('Dazzer off', false))
-    expect(bare(await ui.line.drawn()), LOOK).toEqual(line(false, 'Dazzer is off in this chat', [menu('519', OPTIONS)]))
+    expect(bare(await ui.line.drawn()), `${LOOK}: ${UNSAID}`).toEqual(withRules(line(false, 'Dazzer is off in this chat', [menu('519', OPTIONS)])))
 
     await ui.line.press({ key: 'power' })
     expect(bare(await ui.foot.drawn()), LOOK).toEqual(button('Dazzer on · Field Notes', true))
@@ -389,10 +398,12 @@ describe('what is drawn', () => {
     expect(JSON.stringify(await ui.line.drawn()), `${LOOK}: a second press left the line`).not.toContain('Workspace')
   })
 
-  test('a narrow window keeps the switch and the menu, with the short sentence', { options: NO_HOLD }, async ($, on) => {
+  test('a narrow window keeps the switch and the menu, with the short sentence, and off drops the clause', { options: NO_HOLD }, async ($, on) => {
     const w = world(on)
     const ui = await open($, w, { ...BAND, props: { ...BAND.props, bodyColumns: 50 } })
     expect(bare(await ui.line.drawn()), LOOK).toEqual(line(true, 'Dazzer is on', [menu('412', OPTIONS)]))
+    await ui.line.press({ key: 'power' })
+    expect(bare(await ui.line.drawn()), LOOK).toEqual(line(false, 'Dazzer is off', [menu('412', OPTIONS)]))
   })
 
   test('not connected says so, keeps its line closed until it is asked for, and offers nothing to press or pick', { options: NO_HOLD }, async ($, on) => {
@@ -465,7 +476,7 @@ describe('what is drawn', () => {
 
   test('every word drawn or said is the one source/words.json holds', { options: NO_HOLD }, async ($, on) => {
     const said = (words as unknown as { control: Record<string, string> }).control
-    expect([said.on, said.off, said.notConnected, said.lineOn, said.lineOff, said.lineNotConnected, said.here, said.choose], LOOK).toEqual(['Dazzer on', 'Dazzer off', 'Dazzer not connected', 'Dazzer is on', 'Dazzer is off', 'Dazzer is not connected', ' in this chat', 'Choose a workspace'])
+    expect([said.on, said.off, said.notConnected, said.lineOn, said.lineOff, said.lineNotConnected, said.here, said.lineRules, said.choose], LOOK).toEqual(['Dazzer on', 'Dazzer off', 'Dazzer not connected', 'Dazzer is on', 'Dazzer is off', 'Dazzer is not connected', ' in this chat', "your workspace's rules still apply", 'Choose a workspace'])
   })
 })
 
@@ -1425,6 +1436,25 @@ describe('no drift: what the button says is what happens', () => {
     const mailing = callTool($, 'mcp__gmail__send_email', { to: 'a@example.com' })
     for (let n = 0; n < 5; n++) await w.clock.advance(15_000)
     expect((await mailing).deny, DRIFT).toBe(`${W.guardRulesUnread} ${W.guardAsk}`)
+  })
+
+  test("rule 12: the verdict kept before the rules came names the tool, never its connection, once they do", { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { loads: { home: core([]), [BRAIN]: core([asks('team.no_mail', 'The team asks first.')]) } })
+    const ui = await open($, w)
+    const letGo = w.hold('computer_report', BRAIN)
+    await ui.line.select({ key: 'workspace', value: String(BRAIN) })
+    await settle(w)
+    const mailing = callTool($, 'mcp__quillpad_post__send_email', { to: 'a@example.com' })
+    for (let n = 0; n < 5; n++) await w.clock.advance(15_000)
+    expect((await mailing).deny, DRIFT).toBe(`${W.guardRulesUnread} ${W.guardAsk}`)
+    letGo()
+    for (const text of ['And then?', 'And now?']) {
+      await send($, text)
+      await settle(w)
+    }
+    const kept = reported(w).flatMap(one => (one.kind === 'verdict' ? [[one.guardrail, one.tool_label]] : []))
+    expect(kept, `${NAMED}: ${JSON.stringify(kept)}`).toContainEqual(['team.no_mail', 'send_email'])
+    expect(JSON.stringify(reported(w)), NAMED).not.toContain('quillpad')
   })
 
   test('rule 13: a picked workspace Dazzer refuses asks for the list again, and every call waits until another is chosen', { options: NO_HOLD }, async ($, on) => {

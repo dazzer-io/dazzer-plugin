@@ -379,7 +379,8 @@ there until you press again.
 **Off keeps running:**
 
 - the report of what the chat loaded, sent once. It holds no word of the chat, and Dazzer's answer
-  brings your computer rules, so the check on your AI's tool calls keeps holding them;
+  brings your computer rules, so the check on your AI's tool calls keeps holding them. The line above
+  the message box says so while Dazzer is off: your workspace's rules still apply;
 - the counts of what you press ([What leaves your machine](#what-leaves-your-machine)).
 
 What was said before you turned Dazzer off, and what your AI already read from it, stays in the chat.
@@ -458,7 +459,7 @@ recognise. So each tool reads its own file, with the same words:
   the skills the plugin carries: carried, never said to be loaded, since a skill loads only when it is opened. Each open
   says which of the plugin's skills it was, and how it was
   opened: typed by you, through the Skill tool, before the chat's first message, or not known. An
-  open of one of your own skills Dazzer served in the chat says its name and Dazzer's key for it,
+  open of one of your own skills Dazzer served in the chat says Dazzer's key for it, never its name,
   with no version: Dazzer reads the version from what it served on that chat's connection. When the
   chat was told Dazzer is out of reach, that the line was shown is reported too. A chat's
   first report also says whether the folder the chat runs in holds the old Dazzer folder's marker
@@ -486,7 +487,8 @@ recognise. So each tool reads its own file, with the same words:
   `computer_report` gets nothing, and one keeping nothing for your memory keeps only what the plugin
   added. Your AI cannot report in the
   plugin's place: its own call to `computer_report` is answered on your computer and sent nowhere.
-  The same reports carry each verdict of the check on your AI's tool calls, never the call's input,
+  The same reports carry each verdict of the check on your AI's tool calls, with the tool's name but
+  not its connection's, never the call's input,
   and, as `program_ran`, what each run of the plugin's launcher came to: run through it, a program
   of one of your skills runs as the version Dazzer served, checked by its SHA-256, or, when this chat
   was not given its version, as it is, reported with its version unknown. The plugin asks nothing of

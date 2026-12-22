@@ -17,7 +17,8 @@
 // it, and chat_loaded the installed copy, by a hash with the computer's key. Every event names its chat
 // only by a hash of the session id, and a computer only by a hash of a random key the plugin made
 // there. No word of a chat crosses: an act is named by its fingerprint and its tool, an answer by
-// yes, no or unclear and the code of the word list that judged it.
+// yes, no or unclear and the code of the word list that judged it. Nor does a name the person chose:
+// their own skill goes by Dazzer's key, and a tool without its connection's name.
 //
 // A VERDICT KEPT BEFORE ANY RULE COULD BE READ waits with no rule (guardrail null) until Dazzer's
 // answer names the rules; it is then kept on the rule that applies to its act's class, or let go

@@ -51,6 +51,7 @@ const LINE_ON = 'Dazzer is on'
 const LINE_OFF = 'Dazzer is off'
 const LINE_NOT_CONNECTED = 'Dazzer is not connected'
 const HERE = ' in this chat'
+const LINE_RULES = "your workspace's rules still apply"
 const TURN_ON = 'Turn Dazzer on in this chat'
 const TURN_OFF = 'Turn Dazzer off in this chat'
 const SWITCH_ON = 'On'
@@ -265,7 +266,8 @@ export function drawLine(
   columns: number,
   does: { close: () => void; turn: () => void; pick: (value: string) => void },
 ): RenderElement {
-  const here = columns < NARROW ? '' : HERE
+  const isNarrow = columns < NARROW
+  const here = isNarrow ? '' : HERE
   const close = <Button key="close" role="dismiss" label={CLOSE} onPress={does.close} />
   // Nothing to switch and nothing to pick until it is connected: say so, and offer neither.
   if (!view.isConnected) {
@@ -278,21 +280,34 @@ export function drawLine(
       </Box>
     )
   }
+  const row = (
+    <Box flexDirection="row" alignItems="center" gap={1.4} marginLeft={-0.48} marginY={-0.4}>
+      <Button key="power" plain label={view.isOn ? TURN_OFF : TURN_ON} onPress={does.turn}>
+        <Box flexDirection="row" alignItems="center" height={1.4} paddingX={0.95} gap={1}>
+          <Svg source={toggle(view.isOn)} alt={view.isOn ? SWITCH_ON : SWITCH_OFF} width={28} height={16} />
+          <Text>{`${view.isOn ? LINE_ON : LINE_OFF}${here}`}</Text>
+        </Box>
+      </Button>
+      {view.menu !== undefined ? (
+        <Select key="workspace" label={WORKSPACE} value={view.menu.value} options={view.menu.options} onSelect={does.pick} />
+      ) : view.name !== undefined ? (
+        <Text>{view.name}</Text>
+      ) : null}
+    </Box>
+  )
+  // Under the row, not in it: in a chat of the app's usual width the clause beside the menu would not fit.
   return (
     <Box flexDirection="row">
-      <Box flexDirection="row" alignItems="center" gap={1.4} marginLeft={-0.48} marginY={-0.4}>
-        <Button key="power" plain label={view.isOn ? TURN_OFF : TURN_ON} onPress={does.turn}>
-          <Box flexDirection="row" alignItems="center" height={1.4} paddingX={0.95} gap={1}>
-            <Svg source={toggle(view.isOn)} alt={view.isOn ? SWITCH_ON : SWITCH_OFF} width={28} height={16} />
-            <Text>{`${view.isOn ? LINE_ON : LINE_OFF}${here}`}</Text>
+      {view.isOn || isNarrow ? (
+        row
+      ) : (
+        <Box flexDirection="column">
+          {row}
+          <Box marginLeft={4.9}>
+            <Text dimColor>{LINE_RULES}</Text>
           </Box>
-        </Button>
-        {view.menu !== undefined ? (
-          <Select key="workspace" label={WORKSPACE} value={view.menu.value} options={view.menu.options} onSelect={does.pick} />
-        ) : view.name !== undefined ? (
-          <Text>{view.name}</Text>
-        ) : null}
-      </Box>
+        </Box>
+      )}
       {close}
     </Box>
   )

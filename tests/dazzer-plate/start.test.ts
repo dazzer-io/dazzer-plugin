@@ -763,7 +763,7 @@ describe('a chat an agent starts, on a computer whose Dazzer the plugin has conf
     await $.skill.prompt({ skill: 'weekly-review', text: 'The skill.', source: 'mcp' } as never)
     await send($, 'And now?', 'sdk')
     await settle(w)
-    expect(ownOpens().map(one => (one as { skill?: string }).skill), `${AGENT}: the own skills the confirmed Dazzer named were not reported`).toEqual(['weekly-review'])
+    expect(ownOpens().map(one => (one as { skill?: string }).skill), `${AGENT}: the own skills the confirmed Dazzer named were not reported`).toEqual(['way-41'])
   })
 })
 
@@ -792,7 +792,7 @@ describe('Dazzer present but not ready', () => {
 })
 
 describe("the person's own skills", () => {
-  test("an open of one Dazzer's answer names is reported with its chat and no version; any other is not", { options: NO_PLATE }, async ($, on) => {
+  test("an open of one Dazzer's answer names is reported by Dazzer's key, never its name, with its chat and no version; any other is not", { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { core: { on: 'on' }, rules: [], own_ways: [{ name: 'weekly-review', key: 'way-41', version: 3 }] })
     await send($, 'Hello')
     await $.skill.prompt({ skill: 'weekly-review', text: 'The skill.', source: 'mcp' } as never)
@@ -801,8 +801,9 @@ describe("the person's own skills", () => {
     await send($, 'And then?')
     await settle(w)
     const opens = reported(w).slice(before).filter(one => one.kind === 'skill_opened')
+    expect(JSON.stringify(reported(w)), "the name of a person's own skill left the computer in a report").not.toContain('weekly-review')
     expect(opens, WRONG).toEqual([
-      { kind: 'skill_opened', event_key: opens[0]?.event_key, session_hash: CHAT_HASH, skill: 'weekly-review', source: 'own', way_key: 'way-41', route: 'unknown' },
+      { kind: 'skill_opened', event_key: opens[0]?.event_key, session_hash: CHAT_HASH, skill: 'way-41', source: 'own', way_key: 'way-41', route: 'unknown' },
     ])
   })
 })

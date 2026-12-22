@@ -1305,7 +1305,8 @@ async function queueOwnOpen($: EngineInterface, skill: string): Promise<boolean>
   const origin = await read($, lastOrigin)
   const typed = origin !== null && typedOpenOf(origin, skill)
   if (typed) await update($, lastOrigin, current => (current === null ? null : { ...current, command: null }))
-  await queueReport($, { kind: 'skill_opened', skill, source: 'own', way_key: way.key, route: routeOf(skill, await read($, skillCalls), typed, origin !== null) })
+  // The skill's name is the person's own words, so Dazzer's key stands for it: the name never leaves the computer.
+  await queueReport($, { kind: 'skill_opened', skill: way.key, source: 'own', way_key: way.key, route: routeOf(skill, await read($, skillCalls), typed, origin !== null) })
   return true
 }
 
@@ -1695,7 +1696,8 @@ async function queueVerdict($: EngineInterface, act: Waiting, strength: 'note' |
     strength,
     verdict,
     act_fingerprint: act.key,
-    tool_label: act.label,
+    // The connection's name is one the person may have chosen, so it stays on the computer.
+    tool_label: act.label.replace(/^mcp__.*__(?=.)/, ''),
     act_class: act.kind,
     act_ran: verdict === 'noted' || verdict === 'let_through_with_yes',
     ...(act.why === undefined ? {} : { why: act.why }),

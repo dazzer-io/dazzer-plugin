@@ -51,30 +51,34 @@
       }
     },
     "off-open": {
-      "tree": "bf81dc674c06977c6986e04241595ed19428a35cdb20955440b29aac774abdc8",
+      "tree": "d8c1117804ccba954b125210a1c0d814ab7f8b3257972019ea726f215746773b",
       "elements": [
         "{\"type\":\"Box\"}",
         "  {\"type\":\"engine\"}",
         "  {\"type\":\"Button\",\"props\":{\"key\":\"dazzer\",\"label\":\"Dazzer off\"},\"press\":true}",
         "    \"Dazzer off\"",
         "{\"type\":\"Box\",\"props\":{\"flexDirection\":\"row\"}}",
-        "  {\"type\":\"Box\",\"props\":{\"flexDirection\":\"row\",\"alignItems\":\"center\",\"gap\":1.4,\"marginLeft\":-0.48,\"marginY\":-0.4}}",
-        "    {\"type\":\"Button\",\"props\":{\"key\":\"power\",\"label\":\"Turn Dazzer on in this chat\",\"plain\":true},\"press\":true}",
-        "      {\"type\":\"Box\",\"props\":{\"flexDirection\":\"row\",\"alignItems\":\"center\",\"height\":1.4,\"paddingX\":0.95,\"gap\":1}}",
-        "        {\"type\":\"Svg\",\"props\":{\"source\":\"<svg xmlns=\\\"http://www.w3.org/2000/svg\\\" width=\\\"28\\\" height=\\\"16\\\" viewBox=\\\"0 0 28 16\\\"><style>.t{fill:#00000033}@media (prefers-color-scheme:dark){.t{fill:#ffffff33}}</style><rect class=\\\"t\\\" width=\\\"28\\\" height=\\\"16\\\" rx=\\\"8\\\"/><circle cx=\\\"8\\\" cy=\\\"8\\\" r=\\\"6\\\" fill=\\\"#fff\\\"/></svg>\",\"alt\":\"Off\",\"width\":28,\"height\":16}}",
-        "        {\"type\":\"Text\"}",
-        "          \"Dazzer is off in this chat\"",
-        "    {\"type\":\"Select\",\"props\":{\"key\":\"workspace\",\"options\":[{\"value\":\"412\",\"label\":\"Northwind\"},{\"value\":\"88\",\"label\":\"Personal\"},{\"value\":\"519\",\"label\":\"Dazzer Field Notes\"}],\"label\":\"Workspace\",\"value\":\"412\"},\"press\":true}",
+        "  {\"type\":\"Box\",\"props\":{\"flexDirection\":\"column\"}}",
+        "    {\"type\":\"Box\",\"props\":{\"flexDirection\":\"row\",\"alignItems\":\"center\",\"gap\":1.4,\"marginLeft\":-0.48,\"marginY\":-0.4}}",
+        "      {\"type\":\"Button\",\"props\":{\"key\":\"power\",\"label\":\"Turn Dazzer on in this chat\",\"plain\":true},\"press\":true}",
+        "        {\"type\":\"Box\",\"props\":{\"flexDirection\":\"row\",\"alignItems\":\"center\",\"height\":1.4,\"paddingX\":0.95,\"gap\":1}}",
+        "          {\"type\":\"Svg\",\"props\":{\"source\":\"<svg xmlns=\\\"http://www.w3.org/2000/svg\\\" width=\\\"28\\\" height=\\\"16\\\" viewBox=\\\"0 0 28 16\\\"><style>.t{fill:#00000033}@media (prefers-color-scheme:dark){.t{fill:#ffffff33}}</style><rect class=\\\"t\\\" width=\\\"28\\\" height=\\\"16\\\" rx=\\\"8\\\"/><circle cx=\\\"8\\\" cy=\\\"8\\\" r=\\\"6\\\" fill=\\\"#fff\\\"/></svg>\",\"alt\":\"Off\",\"width\":28,\"height\":16}}",
+        "          {\"type\":\"Text\"}",
+        "            \"Dazzer is off in this chat\"",
+        "      {\"type\":\"Select\",\"props\":{\"key\":\"workspace\",\"options\":[{\"value\":\"412\",\"label\":\"Northwind\"},{\"value\":\"88\",\"label\":\"Personal\"},{\"value\":\"519\",\"label\":\"Dazzer Field Notes\"}],\"label\":\"Workspace\",\"value\":\"412\"},\"press\":true}",
+        "    {\"type\":\"Box\",\"props\":{\"marginLeft\":4.9}}",
+        "      {\"type\":\"Text\",\"props\":{\"dimColor\":true}}",
+        "        \"your workspace's rules still apply\"",
         "  {\"type\":\"Button\",\"props\":{\"key\":\"close\",\"label\":\"Close\",\"role\":\"dismiss\"},\"press\":true}"
       ],
       "pictures": {
         "dark": {
-          "picture": "a47771dce34847af96ad5b04ad47db0d68b434e5cbaf391166fd28568c86af82",
-          "app": "19.28495.1"
+          "picture": "4906920883e65b499a480bea40975fd01dd70ee3bb15b59e2f6bf3c3d8830f1d",
+          "app": "19.39161.7"
         },
         "light": {
-          "picture": "a051a8bfaa1155e0124ade959b73234bcf52b29051543291628f6cfe7b6a88b3",
-          "app": "19.28495.1"
+          "picture": "b4890f76127d0cb873889764418181cf4458f4a24c9ee18e003523d8f8a93812",
+          "app": "19.39161.7"
         }
       }
     },
