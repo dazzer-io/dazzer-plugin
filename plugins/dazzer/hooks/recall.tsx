@@ -78,7 +78,9 @@
 // bytes match; a program whose version the chat was not given runs told no version, as it is. The
 // plugin asks nothing of either: only a rule Dazzer serves holds a run, as an act that could
 // matter, keyed by the run itself, so the person's yes lets that one run through once. What each
-// run came to is reported as program_ran, with its version unknown when none was given.
+// run came to is reported as program_ran, with its version unknown when none was given. The version
+// goes right after the launcher's path, --served <sha256> or --unserved, never as a setting before
+// the command, so a rule the person saved for the launcher matches; a call naming its own is refused.
 //
 // THE PLUGIN'S OWN FAILURE HOLDS NOTHING. When the check itself fails, the call runs as it came.
 //
@@ -89,17 +91,17 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, McpToolResult, Register, ToolInfo, ToolMcpServer } from 'claude-code'
 
-import { actKind, isWayFilesRun, resolvedDestination } from './act-kind'
+import { actKind, resolvedDestination } from './act-kind'
 import type { ActKind, Place } from './act-kind'
 import { answerOf as yesOrNo } from './answer'
 import { coreOf, fingerprintOf, inputOf, judgeAct, ruleForClass } from './guard'
 import type { GuardRead, Held, Why } from './guard'
-import { launchCommand, launchKey, launchRunOf, programsOf, ranOf, servedOf, VERSION_IN_CHAT } from './launch'
+import { launchCommand, launchKey, launchRunOf, namesItsOwnVersion, programsOf, ranOf, reportedOf, servedOf, VERSION_IN_CHAT } from './launch'
 import type { LaunchRun, Program, Served } from './launch'
 import { answersAQuestion, bareName, originOf, recallSkips, typedOpenOf } from './prompt-origin'
 import type { Origin } from './prompt-origin'
-import { answerOf, BATCH_MOST, fencedName, installedIdOf, provenanceOf, QUEUE_MOST, REPORT_TOOL, routeOf, sha256Hex, sizeOf, spoolLinesOf, templateVersionOf, updatePathOf, withQueued } from './report'
-import type { ChatAdded, LastChat, OldFolder, Provenance, Queue, ReportEvent, Speaking, Unkeyed, UpdatePath } from './report'
+import { answerOf, appOf, BATCH_MOST, copyHashOf, copyOf, fencedName, marketplaceOf, pluginsRootOf, provenanceOf, QUEUE_MOST, REPORT_TOOL, routeOf, sha256Hex, sizeOf, spoolLinesOf, templateVersionOf, updatePathOf, withQueued } from './report'
+import type { ChatAdded, Copy, LastChat, OldFolder, Provenance, Queue, ReportEvent, Speaking, Unkeyed, UpdatePath } from './report'
 import { carriedOf, coreParts, correctionLines, correctionsOf, linesFromDazzer, ownWayOf, ownWaysOf, speakingOf, START_UNCONFIRMED, START_UNREACHED, startLines } from './start'
 import type { Correction, OwnWay } from './start'
 import type { ServerFacts } from '../types'
@@ -154,6 +156,8 @@ const GUARD_RULES_UNREAD = 'Your rules could not be read; say yes to go ahead on
 const GUARD_ASK = 'Ask the person; their own next message decides.'
 /** An act a rule stops: source/words.json's guardStopped. */
 const GUARD_STOPPED = 'This is stopped by your rule.'
+/** Why a launcher call that names its own version was not run: source/words.json's launchOwnVersion. */
+const LAUNCH_OWN_VERSION = 'Only the Dazzer plugin adds --served or --unserved to a run of its launcher; this call was not run. Call the launcher without them.'
 
 
 // ---------------------------------------------------------------------------------------------
@@ -845,15 +849,32 @@ async function pluginVersion($: EngineInterface): Promise<string | undefined> {
   }
 }
 
-/** Where the plugin came from: the engine's id for it in its own record of installed plugins. */
-async function pluginProvenance($: EngineInterface): Promise<Provenance> {
+/** The Claude app that ran this chat, as the engine names it. */
+async function chatApp($: EngineInterface): Promise<string> {
   try {
-    const { configRoot } = await $.session.info()
-    if (configRoot === undefined) return 'unknown'
-    const record = JSON.parse(await $.fs.read(`${configRoot}/plugins/installed_plugins.json`))
-    return provenanceOf(installedIdOf(record, $.plugin.name, $.plugin.root))
+    return appOf(await $.env.get('CLAUDE_CODE_ENTRYPOINT'))
   } catch {
-    return 'unknown'
+    return appOf(undefined)
+  }
+}
+
+/**
+ * Where the plugin came from, and the installed copy it is: the engine's record for it in its own
+ * record of installed plugins, in Claude's plugins folder.
+ */
+async function pluginProvenance($: EngineInterface): Promise<{ provenance: Provenance; copy?: Copy }> {
+  try {
+    // The engine lists the variables a module reads from their literal names, so each is named here.
+    const root = pluginsRootOf({
+      CLAUDE_CODE_PLUGIN_CACHE_DIR: await $.env.get('CLAUDE_CODE_PLUGIN_CACHE_DIR'),
+      CLAUDE_CONFIG_DIR: await $.env.get('CLAUDE_CONFIG_DIR'),
+      HOME: await $.env.get('HOME'),
+    })
+    if (root === undefined) return { provenance: 'unknown' }
+    const copy = copyOf(JSON.parse(await $.fs.read(`${root}/installed_plugins.json`)), $.plugin.name, $.plugin.root)
+    return copy === undefined ? { provenance: 'unknown' } : { provenance: provenanceOf(copy.id), copy }
+  } catch {
+    return { provenance: 'unknown' }
   }
 }
 
@@ -870,7 +891,7 @@ async function skillsCarried($: EngineInterface): Promise<{ name: string }[]> {
  * This computer's hashed key and how the plugin reached `version` since the last chat of the same
  * provenance here, which this chat then becomes; a store that cannot be read says unknown.
  */
-async function installFacts($: EngineInterface, provenance: Provenance, version: string | undefined, sessionHash: string): Promise<{ install_hash?: string; update_path: UpdatePath }> {
+async function installFacts($: EngineInterface, provenance: Provenance, copy: Copy | undefined, version: string | undefined, sessionHash: string): Promise<{ install_hash?: string; copy?: string; update_path: UpdatePath }> {
   try {
     let key = await $.store.get(INSTALL_KEY)
     if (typeof key !== 'string') {
@@ -881,7 +902,7 @@ async function installFacts($: EngineInterface, provenance: Provenance, version:
     const lasts = (kept !== null && typeof kept === 'object' ? kept : {}) as Record<string, LastChat>
     const updatePath = updatePathOf(Object.hasOwn(lasts, provenance) ? lasts[provenance] : undefined, version)
     if (version !== undefined) await $.store.set(LAST_CHAT, { ...lasts, [provenance]: { plugin_version: version, session_hash: sessionHash } })
-    return { install_hash: await sha256Hex(String(key)), update_path: updatePath }
+    return { install_hash: await sha256Hex(String(key)), ...(copy === undefined ? {} : { copy: await copyHashOf(String(key), copy) }), update_path: updatePath }
   } catch {
     return { update_path: 'unknown' }
   }
@@ -915,8 +936,9 @@ async function oldFolder($: EngineInterface): Promise<OldFolder | undefined> {
 /** Queues what this chat loaded: the plugin, where it came from, how it got here, what it carries. */
 async function queueLoad($: EngineInterface): Promise<void> {
   const version = await pluginVersion($)
-  const provenance = await pluginProvenance($)
-  const facts = await installFacts($, provenance, version, await sha256Hex(await $.session.id()))
+  const { provenance, copy } = await pluginProvenance($)
+  const facts = await installFacts($, provenance, copy, version, await sha256Hex(await $.session.id()))
+  const marketplace = provenance === 'installed' && copy !== undefined ? marketplaceOf(copy.id) : undefined
   let appVersion: string | undefined
   try {
     appVersion = (await $.session.version()).version
@@ -928,7 +950,9 @@ async function queueLoad($: EngineInterface): Promise<void> {
   await queueReport($, {
     kind: 'chat_loaded',
     ...(appVersion === undefined ? {} : { app_version: appVersion }),
+    app: await chatApp($),
     plugin_provenance: provenance,
+    ...(marketplace === undefined ? {} : { marketplace }),
     ...facts,
     ...(started === null ? {} : { started_at: started }),
     parts: [...(version === undefined ? [] : [{ name: `plugin:${$.plugin.name}`, version }]), ...coreParts()],
@@ -962,6 +986,7 @@ async function queueAdded($: EngineInterface, source: ChatAdded['source'], added
     ...(dropped > 0 ? { queue_dropped: dropped } : {}),
     speaking: speaking ?? (await speakingKept($)),
     plugin_version: version,
+    app: await chatApp($),
     ...(core === undefined ? {} : { core_set_version: Number(core.version) }),
   })
 }
@@ -1315,17 +1340,6 @@ async function queueProgramRan($: EngineInterface, launched: Launched, outcome: 
 }
 
 /**
- * A call let through, on every path: the plugin's own manifest program is told the plugin's folder,
- * where it finds its files; any other call runs as it came.
- */
-async function wayFilesPass($: EngineInterface, e: Record<string, unknown>, placeOf: () => Promise<Place>): Promise<{ input?: Record<string, unknown> }> {
-  const command = inputOf(e).command
-  // Only a command naming the program, by either separator, waits on reading the place.
-  if (String(e.tool) !== 'Bash' || typeof command !== 'string' || !/[\\/]scripts[\\/]way-files\.sh/.test(command) || !isWayFilesRun(command, await placeOf())) return {}
-  return { input: { ...e, command: `CLAUDE_PLUGIN_ROOT='${$.plugin.root.replaceAll("'", "'\\''")}' ${command}` } }
-}
-
-/**
  * Judges one tool call before it runs: what to answer the AI instead, or the input to run it with;
  * the input unchanged to let it run as it came. Whatever fails while reading the act is held as an
  * act that could matter, by the rules Dazzer serves. A run of the launcher passes told its version,
@@ -1334,6 +1348,8 @@ async function wayFilesPass($: EngineInterface, e: Record<string, unknown>, plac
 async function guardCall($: EngineInterface, e: Record<string, unknown>): Promise<{ deny?: string; input?: Record<string, unknown>; launched?: Launched }> {
   const tool = String(e.tool)
   const input = inputOf(e)
+  // Only the plugin tells the launcher a version, whatever the rules; nothing here ever approves a call.
+  if (tool === 'Bash' && typeof input.command === 'string' && namesItsOwnVersion(input.command)) return { deny: LAUNCH_OWN_VERSION }
   const tools = await toolsNow($)
   const known = await knownServers($)
   const parts = serverOf(tool)
@@ -1342,7 +1358,7 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   let place: Place | undefined
   const placeOf = async () => (place ??= await placeNow($))
   // A run of the launcher runs told the version served, or none when this chat was given none,
-  // which the launcher does not check; it is told where the plugin is either way, to find Python.
+  // which the launcher does not check; it finds its own folder, and Python beside it.
   const wide = rules?.programYesScope === VERSION_IN_CHAT
   // Only a command naming the launcher, by either separator, is read for one, so no other call waits
   // on reading the place.
@@ -1351,16 +1367,15 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
     launch === undefined
       ? {}
       : {
-          input: { ...e, command: launchCommand(String(input.command), launch.served?.sha256 ?? '', $.plugin.root) },
-          launched: { way_key: launch.run.way, way_version: launch.served?.version ?? 'unknown', path: launch.run.path },
+          input: { ...e, command: launchCommand(String(input.command), launch.served?.sha256 ?? '') },
+          launched: { ...reportedOf(launch.run), way_version: launch.served?.version ?? 'unknown' },
         }
   if (dazzer) return pass
   // A Dazzer that lists no computer_report predates the core: no rules are read from it.
   const ruled = dazzerServers(tools, 'recall', known).length > 0 && dazzerServers(tools, REPORT_TOOL, known).length === 0 ? null : rules
   // With no rules read, nothing is checked or recorded, as before 1.3.0, a launcher run included.
   if (ruled?.on !== 'on') {
-    if (launch !== undefined) return pass
-    return wayFilesPass($, e, placeOf)
+    return pass
   }
   const listed = tools.find(one => one.name === tool)
   let kind: ActKind
@@ -1383,8 +1398,7 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   if (held.byYes !== undefined || held.strength === 'none' || held.strength === 'note') {
     if (held.strength === 'note') await queueVerdict($, act, 'note', 'noted')
     await queueChecks($, held, kind)
-    if (launch !== undefined) return pass
-    return wayFilesPass($, e, placeOf)
+    return pass
   }
   await queueChecks($, held, kind)
   if (held.strength === 'stop') {

@@ -123,9 +123,42 @@ export function launchKey(run: LaunchRun, version: string, wide: boolean, bytes:
   return sha256Hex(JSON.stringify(wide ? ['launch', run.way, version, run.path] : ['launch', run.way, version, run.path, run.args, bytes]))
 }
 
-/** The launcher's command, told the version served, empty for none, and where the plugin is. */
-export function launchCommand(command: string, sha256: string, root: string): string {
-  return `SERVED_SHA256=${sha256} CLAUDE_PLUGIN_ROOT='${root.replaceAll("'", "'\\''")}' ${command}`
+/**
+ * The skill's key and the program's path as program_ran reports them: each as written only when it
+ * holds its shape, a plain key of at most 64 characters, and a relative path inside the skill to a
+ * .py file of at most 200; otherwise unknown. For a run this chat was given no version of, both are
+ * the AI's own words, so nothing else it typed crosses to Dazzer.
+ */
+export function reportedOf(run: LaunchRun): { way_key: string; path: string } {
+  const key = /^[A-Za-z0-9._-]{1,64}$/.test(run.way)
+  // No space or control character, no leading separator or drive, and no step out of the skill.
+  const path = run.path.length <= 200 && /^[^\s\p{Cc}/\\:][^\s\p{Cc}:]*\.py$/u.test(run.path) && !run.path.split(/[\\/]/).includes('..')
+  return { way_key: key ? run.way : 'unknown', path: path ? run.path : 'unknown' }
+}
+
+/**
+ * The launcher's command, told the version served right after the launcher's path: `--served
+ * <sha256>`, or `--unserved` for none, the rest as written. Nothing goes before the command: Claude
+ * Code matches the person's permission rules against it, and an allow rule never matches past a
+ * setting it does not list. The two differ right after the path, so a rule saved for served runs
+ * covers no unserved one. Called only on a command launchRunOf read as a run.
+ */
+export function launchCommand(command: string, sha256: string): string {
+  WORD.lastIndex = 0
+  const first = WORD.exec(command)
+  if ((first?.[1] ?? first?.[2] ?? first?.[3]) === 'sh') WORD.exec(command)
+  const at = WORD.lastIndex
+  return `${command.slice(0, at)} ${sha256 === '' ? '--unserved' : `--served ${sha256}`}${command.slice(at)}`
+}
+
+/**
+ * Whether a command hands the launcher --served or --unserved of its own: only the plugin adds them,
+ * or an AI could name a fingerprint of any file it chose, and a rule the person saved for served
+ * runs would let that run through. Read with quotes and backslashes taken out, so a flag written
+ * quoted or escaped is read as the shell would run it.
+ */
+export function namesItsOwnVersion(command: string): boolean {
+  return /launch\.sh[ \t\n]+--(?:un)?served(?![A-Za-z0-9_-])/.test(command.replace(/["'\\]/g, ''))
 }
 
 /**
