@@ -85,7 +85,7 @@ test("the stamp names no repository: this one is public, and the source is priva
 const DAZZER = process.env.DAZZER_REPO;
 test(
   "the block equals CONSENT_WORDING at the stamped commit",
-  { skip: DAZZER ? false : "DAZZER_REPO is not set: the plugin's CI cannot read the private dazzer repository" },
+  { skip: DAZZER ? false : "DAZZER_REPO is not set: the plugin's CI cannot read the private source repository" },
   () => {
     const { commit, export: name } = DATA.from;
     const git = (...args) => {
