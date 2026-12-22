@@ -38,6 +38,9 @@ export type Control = {
   presses: number
 }
 
+/** What a chat did since the save reminder last came, where the module gives it (hooks/remind.ts): its messages and tool calls, and the control's `changes` it counts from. */
+export type Work = { steps: number; changes: number }
+
 /** The person's workspaces on one connection, as Dazzer's answer to a chat's load lists them, and which tool takes one as what. */
 export type Roster = {
   /** The connection's server, as a tool's name spells it. */
@@ -276,6 +279,8 @@ declare module 'claude-code' {
       startShown: boolean
       /** How many lines of this chat's save-reminder spool are queued. */
       spoolRead: number
+      /** What this chat did since the save reminder last came; kept with the conversation, and nothing where capture-sweep.sh gives it. */
+      work: Work
       /** What a connection known only by its kept name and tools answered and took off the queue; null for none. */
       unconfirmed: Unconfirmed | null
       /** Dazzer's last answer about the core and the live rules; null until one is read. */

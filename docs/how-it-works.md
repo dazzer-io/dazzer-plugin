@@ -40,21 +40,23 @@ through the connection your tool holds: your AI reads from your Brain and saves 
 | --- | --- | --- |
 | `dazzer` | Dazzer's rules as skills, the hooks, the prompt to save, and in Claude Code the module. Carries no connection. | Everyone |
 | The Dazzer connector | The connection to your Brain, added on your Claude account. | Claude Code, Claude chat and Cowork |
-| Dazzer by its address | The connection to your Brain, `https://graph.dazzer.io/mcp`, added in the tool itself. | Every other tool, and Claude Code without a Claude account |
+| Dazzer by its address | The connection to your Brain, `https://graph.dazzer.io/mcp`, added in the tool itself. | Every other tool, and Claude Code where the plugin was typed in |
+| Dazzer from Claude's store | The rules, the connection and the module in one, with no hooks that run commands and no scripts (`store/claude/`). | Anyone on a Claude account, in place of the first two |
 | `dazzer-antigravity` | The same reminders in Antigravity's format. Carries no connection. | Antigravity only |
 
 The plugin you install from this repository's Claude store carries no connection, on purpose; only
-the store copies, which the stores that review by hand list, declare Dazzer's one server. In Claude
+the store copies, Claude's among them, declare Dazzer's one server. In Claude
 Code a plugin's own connection outranks the connector on your Claude account and asks you to sign in
-a second time, so there is one way in per tool and you sign in once. The plugins that left the store, and how they are removed, are in the
+a second time, so there is one way in per tool. The plugins that left the store, and how they are removed, are in the
 [install guide](install.md#claude-code). The decision records explain why:
 [the first](decisions/0001-reminders-apart-from-the-connection.md),
 [the account connector](decisions/0002-one-plugin-uses-the-account-connector.md),
 [one way in](decisions/0003-one-way-in.md),
 [four things](decisions/0004-four-things.md),
 [the core rides in the plugin](decisions/0005-the-core-rides-in-the-plugin.md), which the next replaced,
-[the add-on carries only the rules](decisions/0006-the-add-on-carries-only-the-rules.md), and
-[one control in the chat](decisions/0007-one-control-in-the-chat.md).
+[the add-on carries only the rules](decisions/0006-the-add-on-carries-only-the-rules.md),
+[one control in the chat](decisions/0007-one-control-in-the-chat.md), and
+[the store copy carries the reminders](decisions/0008-the-store-copy-carries-the-reminders.md).
 
 ## What reaches your AI
 
@@ -322,8 +324,15 @@ saved. If nothing was decided, it says nothing.
 
 In Claude Code the prompt rides with your next message, so nothing appears on screen.
 Cursor and Antigravity offer no such point, so there it goes at the end of a reply. In Cursor it
-appears in your chat as a message, as though you had typed it. To keep a prompt from answering
-itself in these two tools, the plugin leaves a one-time note on disk that the very next reply reads
+appears in your chat as a message, as though you had typed it.
+
+Dazzer from Claude's store carries no script, so there the module gives the prompt itself, in the same
+words and with your next message. It never opens Claude Code's record of the chat: it counts each
+message it looks up and each tool call your AI makes in the main chat, and once about thirty have gone by
+since the last prompt, as much work as some 250 lines, the prompt goes out. The count is kept with the
+conversation. Where the script is there, the module says nothing, so you are never prompted twice.
+
+To keep a prompt from answering itself in Cursor and Antigravity, the plugin leaves a one-time note on disk that the very next reply reads
 and deletes; the cost is that a genuine second reply straight after a prompt gets none. Devin tells
 a plugin nothing about how long the chat has grown, so there the prompt never runs.
 
@@ -510,6 +519,7 @@ plugin, or in `~/.dazzer/capture/` where the tool gives it none:
 | Tool | Folder |
 | --- | --- |
 | Claude Code | `~/.claude/plugins/data/dazzer-dazzer/capture/` |
+| Claude Code, with Dazzer from Claude's store | `~/.claude/plugins/data/dazzer-synced/capture/`, holding only the run log and the control files |
 | Codex | `~/.codex/plugins/data/dazzer-dazzer/capture/` |
 | GitHub Copilot | `~/.copilot/plugin-data/dazzer/dazzer/capture/` |
 | Cursor and Antigravity | `~/.dazzer/capture/` |
@@ -537,7 +547,8 @@ In it:
   line is open, whether Dazzer was off earlier, and how many times you changed it. Never a workspace's
   name or a word of the chat. The module writes it, and the prompt to save reads its first line and
   keeps the last count it saw beside it (`<chat id>.seen`). Both are deleted, like the counter files,
-  once untouched for 30 days; the conversation keeps its own copy.
+  once untouched for 30 days; the conversation keeps its own copy. Dazzer from Claude's store keeps no
+  `.seen` file, and nothing there deletes its control files.
 
 Elsewhere:
 
@@ -566,7 +577,8 @@ the default. An admin can set it for everyone in
 managed settings, under `pluginConfigs`, `dazzer@dazzer`, `options`. A value that is not a number
 waits not at all, and one over the most waits the most. Changing it needs no new plugin version.
 
-The prompt to save reads the settings below. Set any of these in your environment to override the
+The prompt to save's script reads the settings below; Dazzer from Claude's store carries no script and
+reads none of them. Set any of these in your environment to override the
 default. A value that is not a whole number never takes effect and never causes an error: the
 default is used instead.
 

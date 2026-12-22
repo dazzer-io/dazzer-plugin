@@ -21,7 +21,7 @@ There are two submissions, the connector first, then the plugin. Each section be
 - **Sponsored content**: Does the connector carry sponsored content?
 - **Ran every tool yourself**: Have you run every tool in the Tools step, as a custom connector in Claude or through MCP Inspector? The portal asks you to confirm it.
 - **Seven acknowledgments**: Do you accept all seven acknowledgments as the portal words them? Only you can tick them.
-- **Reads or stores personal data**: Does the plugin read or store personal data? (It carries Dazzer's rulebook skills and adds Dazzer's server by its address, https://graph.dazzer.io/mcp/directory; it runs nothing before each message.)
+- **Reads or stores personal data**: Does the plugin read or store personal data? (It carries Dazzer's rulebook skills and adds Dazzer's server by its address, https://graph.dazzer.io/mcp/directory. In Claude Code its module sends each message to Dazzer to look up what applies, reports what the chat loaded and what the plugin did, and keeps a few small files on the computer; its README lists each.)
 - **Sends data to services other than its connectors**: Does the plugin send data anywhere other than Dazzer's connector?
 - **How long it keeps data**: How long is data kept?
 - **Intended for people under 18**: Is Dazzer intended for people under 18?
@@ -40,6 +40,24 @@ There are two submissions, the connector first, then the plugin. Each section be
 - The plugin filed here, store/claude, declares one server in its .mcp.json: Dazzer's, at https://graph.dazzer.io/mcp/directory, the address the connector submission gives, so it is a plugin that references the connector when you pair the two listings.  
   > **Pairing with your plugin**: when the connector and a plugin bundle that references it are submitted from the same organization, you can pair the two listings  
   _From: https://claude.com/docs/directory/publish.md_
+- From version 1.5.0 the plugin carries a hooks module, code Claude Code runs inside itself: reminders for the AI, a lookup in Dazzer before each message, and one button in the Claude Code desktop app that turns Dazzer off or on in a chat and picks its workspace. It holds no script and no command. The README in store/claude says, hook by hook, what the module sees, sends and changes.  
+  > Developers must document how their Software works, its intended purpose, and how users can troubleshoot issues.  
+  _From: https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy (read 22 Dec 2026), 3.C_
+- The save reminder is given by that module, beside the person's next message, once about thirty messages and tool calls have gone by since the last one. In the plugin's public repository a shell script gives it, by counting the lines of Claude Code's record of the chat; this copy leaves that script out so that nothing here opens a chat's record and no shell runs. The module counts what it sees go by and stores the number alone.  
+  > Software must not query or extract data from Claude’s memory, chat history, conversation summaries, or user-generated or uploaded files  
+  _From: https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy (read 22 Dec 2026), 1.G_
+- Each message the person sends is sent to Dazzer to look up what they and their team recorded that applies to it: that lookup is the plugin's function. It is the live message, one too long for one question as its start and its end, and never an earlier one or any history. Slash commands, hidden prompts and messages a plugin sends are left out. The question goes through Dazzer's connection, the one this plugin declares, and nowhere when none is connected. Turned off in one chat with the button, everywhere by turning the plugin off.  
+  > Software must only collect data from the user’s context that is necessary to perform their function. Software must not collect extraneous conversation data, even for logging purposes.  
+  _From: https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy (read 22 Dec 2026), 1.E_
+- The module also reports to Dazzer through a tool named computer_report, which Dazzer's server lists to this plugin from version 1.5.0 on, and which a connection without the plugin does not list, so the connector's tool list does not show it. It carries what a chat loaded (versions, the Claude app, the names of the skills, a hash of the chat's id), each Dazzer skill opened, each verdict of the check on tool calls, how many characters and lines the plugin added, and each use of the button; never a word of the chat. It goes beside or after a message and, in the desktop app, once as a chat opens. While Dazzer is off in a chat, what the chat loaded still goes once, because Dazzer's answer brings the person's own computer rules. The AI's own call to it is refused on the computer. Turned off by turning the plugin off.  
+  > Descriptions must not include unexpected functionality or promise undelivered features.  
+  _From: https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy (read 22 Dec 2026), 2.B_
+- At a chat's start Dazzer's answer can hand over the person's own saved corrections and their own computer rules. The corrections are added beside the first message under the heading "Your corrections:", as the person saved them, with no words of Dazzer's; the rules are read by the module, and the AI sees a rule's words only as the reason a call was held. Both are what the person or their workspace saved, which is what they added Dazzer to bring back. Turned off in one chat with the button, for the corrections; both by turning the plugin off or removing them in Dazzer.  
+  > Instructional Software must not direct Claude to dynamically pull behavioral instructions from external sources for Claude to execute.  
+  _From: https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy (read 22 Dec 2026), 2.F_
+- The module sees every tool call, and holds one only where the person's own workspace in Dazzer set a rule for it: the call then waits for the person's yes, or is stopped, with the rule's words. With no rule set, or none read, it holds nothing. A chat turned off with the button also refuses calls to Dazzer itself, as the person asked. Turned off by removing the rule in Dazzer, or by turning the plugin off; the button leaves the rules holding.  
+  > Instructional Software must not attempt to interfere with Claude calling tools from other software, tools, databases, or resources unless requested and intended by a user.  
+  _From: https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy (read 22 Dec 2026), 2.E_
 - Connect your GitHub account on claude.ai in the organization you submit from, with push access to dazzer-io/dazzer-plugin.  
   > It uses the GitHub account you connected to claude.ai in the organization you're submitting from, and asks GitHub whether that account can push to the repository.  
   _From: https://claude.com/docs/plugins/submit.md_
@@ -229,7 +247,7 @@ The publish page: "then the plugin bundle whose skills teach Claude how to use i
 
 > On the **Data handling** step, answer each question: whether the plugin reads or stores personal data, whether it sends data to services other than its declared connectors, how long it keeps data, and whether it's intended for people under 18.
 
-- **Reads or stores personal data**: **Yours to give.** Does the plugin read or store personal data? (It carries Dazzer's rulebook skills and adds Dazzer's server by its address, https://graph.dazzer.io/mcp/directory; it runs nothing before each message.)
+- **Reads or stores personal data**: **Yours to give.** Does the plugin read or store personal data? (It carries Dazzer's rulebook skills and adds Dazzer's server by its address, https://graph.dazzer.io/mcp/directory. In Claude Code its module sends each message to Dazzer to look up what applies, reports what the chat loaded and what the plugin did, and keeps a few small files on the computer; its README lists each.)
 - **Sends data to services other than its connectors**: **Yours to give.** Does the plugin send data anywhere other than Dazzer's connector?
 - **How long it keeps data**: **Yours to give.** How long is data kept?
 - **Intended for people under 18**: **Yours to give.** Is Dazzer intended for people under 18?
@@ -255,3 +273,4 @@ The publish page: "then the plugin bundle whose skills teach Claude how to use i
 - https://claude.com/docs/directory/publish.md (read 2026-12-01)
 - https://claude.com/docs/plugins/submit.md (read 2026-12-01)
 - https://dazzer.io/privacy (read 2026-12-05)
+- https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy (read 2026-12-22)

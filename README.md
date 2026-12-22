@@ -29,17 +29,18 @@ Grok Build (formerly Cursor), Antigravity or Devin.
 
 ## What you install
 
-On a Claude account, two adds and one sign-in, and no terminal:
+On a Claude account, one add from Claude's store, and no terminal:
 
-- **The Dazzer connector**, added on your Claude account. It is how Claude reaches your Brain, in
-  chat, Cowork and Claude Code, and adding it is your one sign-in.
-- **`dazzer`, the Dazzer plugin**, added on the same account. It carries Dazzer's rules as skills,
-  and hooks: small commands your AI tool runs at set points in a chat. In Claude Code they ask
-  Dazzer what applies before each message, prompt your AI to save what settles, and put it back on
-  track after compaction. On quiet, a setting you keep in Dazzer, the check before each message adds
+- **[Dazzer, in Claude's store](https://claude.com/marketplace/plugins/dazzer)** is the whole of it: the
+  connection to your Brain, for chat, Cowork and Claude Code; Dazzer's rules as skills; and, in
+  Claude Code, reminders that ask Dazzer what applies before each message, prompt your AI to save
+  what settles, and put it back on track after compaction, with a button that turns Dazzer off or on
+  in a chat. On quiet, a setting you keep in Dazzer, the check before each message adds
   only your own corrections and what Dazzer found that applies
   ([how much it says](docs/how-it-works.md#how-much-it-says-in-claude-code)).
-  It adds no connection of its own: it uses the connector.
+- **By hand, from this repository**, for people who need it that way, it is two adds: the Dazzer
+  connector on your Claude account, and `dazzer`, the Dazzer plugin, which brings the rules and the
+  reminders and uses the connector. This one also runs small commands, called hooks.
 
 Every other tool uses `dazzer` and adds Dazzer by its address, `https://graph.dazzer.io/mcp`, in the
 tool itself, in place of the connector: one way in per tool. Antigravity needs one more piece,
@@ -66,7 +67,15 @@ Each tool's install section names any step not yet watched working there.
 ## Quick start in Claude
 
 You need a Dazzer account and a Claude account on any plan: [plugins](https://support.claude.com/en/articles/13837440-use-plugins-in-claude) and [custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) are on every Claude plan,
-though a Free plan holds only one custom connector (read 13 Dec 2026). In Claude, on the web or in the desktop app:
+though a Free plan holds only one custom connector (read 13 Dec 2026).
+
+Open [Dazzer in Claude's store](https://claude.com/marketplace/plugins/dazzer), on the web or in the desktop
+app, click **Add to Claude**, then **Add**. It asks for Dazzer's sign-in, and there is no second thing
+to add. On a Team or Enterprise plan, an Owner adds Dazzer for the organization first, under
+**Organization settings > Connectors**; where one already added it by hand, connect the one marked
+**Custom** under **Customize > Connectors**, and that is the whole step.
+
+By hand instead, from this repository:
 
 1. Open **Customize > Connectors**, click **+ Add**, then **Add custom connector**. Name it
    **Dazzer**, give it the address `https://graph.dazzer.io/mcp`, click **Add**, then **Connect**,
@@ -74,11 +83,11 @@ though a Free plan holds only one custom connector (read 13 Dec 2026). In Claude
 2. Open **Customize > Plugins**, click **Add**, then **Add marketplace**, and enter
    `dazzer-io/dazzer-plugin`. Then open the **Discover** tab, choose **Dazzer**, and click **Add**.
 
-On a Team or Enterprise plan, an Owner adds the connector once, under **Organization settings >
+By hand on a Team or Enterprise plan, an Owner adds the connector once, under **Organization settings >
 Connectors**; each member then finds **Dazzer** under **Customize > Connectors** and clicks
 **Connect**. The [install guide](docs/install.md#claude-code) has the steps.
 
-That is all: the plugin reaches Claude Code from your account on its own and updates itself. To use
+That is all. If you already have Dazzer connected, it goes on working as it is. Either way the plugin reaches Claude Code from your account on its own and updates itself. To use
 only the terminal, or Claude Code without a Claude account, see the
 [install guide](docs/install.md#claude-code).
 
@@ -143,12 +152,13 @@ More checks, every other tool, updates and removal: [docs/install.md](docs/insta
 
 - **The plugins you install from here touch no connection.** Installing one adds none and changes
   none; the Dazzer plugin uses the connection you added, the connector on your Claude account or
-  Dazzer by its address. Only the store copies, which the stores that review by hand list, declare
+  Dazzer by its address. Only the store copies, Claude's among them, declare
   Dazzer's one server.
 - **It never decides what is saved, and never writes to your Brain itself.** Your AI does the
   saving, through its own connection.
 - **It never stores your chat.** To know when to prompt a save it counts the lines of your tool's
-  own record of the chat, and keeps only that count.
+  own record of the chat, and keeps only that count. Dazzer from Claude's store never opens that
+  record: it counts the messages and tool calls it sees go by.
 - **It never posts as you, with one exception.** In Grok Build, the save prompt appears in your chat
   as a message, because Grok Build offers no other way.
 - **It never words Dazzer's rules its own way.** The skills are Dazzer's rulebook, copied byte for

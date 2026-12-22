@@ -25,10 +25,15 @@
  * there and no code here.
  *
  * store/claude/ is Anthropic's layout: .claude-plugin/plugin.json naming its icon, the icon file, and
- * .mcp.json. Anthropic ties a listing to its folder for good, so this copy has its own folder: it is
- * filed without the reminders now and MAY gain them after Verified, as an ordinary update in the same
- * folder. Until that update, a hook or a script here is refused as well; the update lifts the
- * refusal for store/claude only, here, and store/dazzer never gains them.
+ * .mcp.json. Anthropic ties a listing to its folder for good, so this copy has its own folder, and it
+ * is the whole plugin (docs/decisions/0008): the hooks module plugins/dazzer carries, each code file byte
+ * for byte but for the sentences that say how to connect and sign in (source/words.json's
+ * storeConnectLine and storeSignInLine in place of connectLine and signInLine), its types, a hooks
+ * file that lists the module and nothing else, and the save reminder's words. Any other file that
+ * runs something, a script, a command or code plugins/dazzer lacks, is refused here, and so is the
+ * copy without its module. store/dazzer never gains any of it. Nor does any file of store/claude tell
+ * a person to add a custom connector, or give the open address: beside the connection this copy
+ * carries, either would make a second Dazzer.
  *
  * Both copies agree on name, version and the name of Dazzer's one server, which store/dazzer declares
  * at source/manifest.json's connection.url and store/claude at the address Dazzer serves Anthropic's
@@ -59,7 +64,39 @@ import { join, relative } from "node:path";
 import { REPO_ROOT, exists, read, readJson, rel, runGate, walk } from "./lib/gate.mjs";
 
 /** A path that runs something: a hooks file or folder, a scripts folder, or a file a tool executes. */
-const RUNS = /(^|\/)(hooks|scripts)\/|(^|\/)hooks\.json$|\.(sh|bash|zsh|js|mjs|cjs|ts|tsx|py)$/;
+const RUNS = /(^|\/)(hooks|scripts|bin)\/|(^|\/)hooks\.json$|\.(sh|bash|zsh|js|mjs|cjs|ts|tsx|jsx|py|rb|pl|ps1|bat|cmd)$/;
+/** A file that names the program to run it, whatever its name. */
+const SHEBANG = /^#!/;
+
+/** The one plugin, whose module Anthropic's copy carries, and the module as a hooks file lists it. */
+const PLUGIN = join(REPO_ROOT, "plugins", "dazzer");
+const MODULE = "./recall.tsx";
+/** The sentences the copy's module says in words of its own, by their names in source/words.json. */
+const STORE_WORDS = [["connectLine", "storeConnectLine"], ["signInLine", "storeSignInLine"]];
+/** What would give a person who added this copy a second Dazzer: a connector added by hand, or the open address. */
+const SECOND_DAZZER = /custom connector|https:\/\/graph\.dazzer\.io\/mcp(?!\/directory\b)[^\s'"`)]*/i;
+/** What Anthropic's copy carries of the plugin's module, against plugins/dazzer: the findings, and the files that may run. */
+const wholePlugin = (copy, words, findings) => {
+  const own = [...walk(join(PLUGIN, "hooks")).filter((file) => /\.tsx?$/.test(file)), join(PLUGIN, "types", "index.d.ts")].map((file) => relative(PLUGIN, file));
+  const hooks = "hooks/hooks.json";
+  if (!exists(copy.at(hooks)) || !exists(copy.at("hooks/recall.tsx"))) {
+    findings.push({ file: rel(copy.dir), message: "the store copy carries no reminders: it holds no hooks module, so whoever adds Dazzer from Claude's store gets no reminder, no lookup before a message and no button" });
+  }
+  for (const path of own) {
+    const said = STORE_WORDS.reduce((text, [here, store]) => text.replace(`'${words[here]}'`, () => `'${words[store]}'`), read(join(PLUGIN, path)));
+    if (!exists(copy.at(path))) findings.push({ file: rel(copy.at(path)), message: "is missing, and plugins/dazzer's module needs it" });
+    else if (read(copy.at(path)) !== said) findings.push({ file: rel(copy.at(path)), message: `differs from plugins/dazzer/${path} by more than the sentences on connecting and signing in (${STORE_WORDS.map(([, store]) => store).join(" and ")} in source/words.json)` });
+  }
+  if (exists(copy.at(hooks)) && JSON.stringify(readJson(copy.at(hooks), findings)) !== JSON.stringify({ modules: [MODULE] })) {
+    findings.push({ file: rel(copy.at(hooks)), message: `holds more than its one module, ${MODULE}: the store copy runs no command, which Anthropic blocks or holds for a reviewer on every update` });
+  }
+  if (!exists(copy.at("prompts/capture-tap.txt"))) findings.push({ file: rel(copy.at("prompts/capture-tap.txt")), message: "is missing, and the module gives the save reminder from it" });
+  for (const file of walk(copy.dir)) {
+    const found = /\.(?:png|jpe?g)$/i.test(file) ? null : read(file).match(SECOND_DAZZER);
+    if (found) findings.push({ file: rel(file), message: `says ${JSON.stringify(found[0])}, which would have a person add a second Dazzer beside the connection this copy carries` });
+  }
+  return new Set([hooks, ...own]);
+};
 
 /** True if any object anywhere in this JSON names hooks. */
 const namesHooks = (value) => value !== null && typeof value === "object" && (Object.hasOwn(value, "hooks") || Object.values(value).some(namesHooks));
@@ -151,8 +188,8 @@ const strings = (value, at = "") =>
 
 runGate({
   id: "store-copy",
-  purpose: "The store copies carry no reminders today, each holds its layout with Dazzer's one server, what is written about each says so, and neither is in the Claude store list.",
-  rule: "store/dazzer holds plugin.json and mcp.json as an Agent Plugin and carries no field a reader in store.readers refuses, no copy holds text a reader of it refuses, every reader there lists what it refuses and reads a copy store.folders names, store/claude holds .claude-plugin/plugin.json, its icon and .mcp.json, both name the same plugin, version and one Dazzer server, each names its directory's listing icon and https privacy link, neither holds a hook or script, no listing, filing page, README, guide or install fact says a copy, or every plugin here, has no server while one declares it, and .claude-plugin/marketplace.json offers neither",
+  purpose: "Anthropic's store copy is the whole plugin with no script and no command, the open copy runs nothing, each holds its layout with Dazzer's one server, what is written about each says so, and neither is in the Claude store list.",
+  rule: "store/dazzer holds plugin.json and mcp.json as an Agent Plugin and carries no field a reader in store.readers refuses, no copy holds text a reader of it refuses, every reader there lists what it refuses and reads a copy store.folders names, store/claude holds .claude-plugin/plugin.json, its icon and .mcp.json, both name the same plugin, version and one Dazzer server, each names its directory's listing icon and https privacy link, store/claude holds plugins/dazzer's module but for the sentences on connecting and signing in, lists it alone, and holds no other file that runs and no way to a second Dazzer, store/dazzer holds no hook or script, no listing, filing page, README, guide or install fact says a copy, or every plugin here, has no server while one declares it, and .claude-plugin/marketplace.json offers neither",
   assert(findings) {
     const manifest = readJson(join(REPO_ROOT, "source", "manifest.json"), findings);
     if (manifest === undefined) return;
@@ -165,14 +202,19 @@ runGate({
     // Each copy: its layout's manifest and its one server, at the address that copy is filed for.
     const factsFile = join(REPO_ROOT, "source", "directory-facts.json");
     const directoryAddress = exists(factsFile) ? readJson(factsFile, findings)?.address : undefined;
+    const words = readJson(join(REPO_ROOT, "source", "words.json"), findings) ?? {};
     const copies = [
       { dir: join(REPO_ROOT, folders.open), manifest: "plugin.json", servers: "mcp.json", type: "streamable-http", url: manifest.connection?.url, from: "source/manifest.json's connection" },
       { dir: join(REPO_ROOT, folders.claude), manifest: ".claude-plugin/plugin.json", servers: ".mcp.json", type: "http", url: directoryAddress, from: "source/directory-facts.json's directory address" },
     ].map((copy) => {
       const at = (path) => join(copy.dir, path);
+      const isClaude = copy.dir === join(REPO_ROOT, folders.claude);
+      const module = isClaude ? wholePlugin({ ...copy, at }, words, findings) : new Set();
       for (const file of walk(copy.dir)) {
-        if (RUNS.test(rel(file).slice(rel(copy.dir).length + 1))) {
-          findings.push({ file: rel(file), message: "the store copy carries a hook or a script: the directories refuse a plugin with hooks, and neither copy runs anything on a person's computer before Verified" });
+        const path = relative(copy.dir, file);
+        if (!module.has(path) && (RUNS.test(path) || SHEBANG.test(read(file).slice(0, 2)))) {
+          const why = isClaude ? "Anthropic's copy runs plugins/dazzer's module and nothing else" : "the directories that take the open copy refuse a plugin with hooks";
+          findings.push({ file: rel(file), message: `the store copy carries a hook or a script: ${why}` });
         }
       }
       for (const path of [copy.manifest, copy.servers, "LICENSE"]) {
@@ -186,7 +228,7 @@ runGate({
       }
       const doc = exists(at(copy.manifest)) ? readJson(at(copy.manifest), findings) : undefined;
       const servers = exists(at(copy.servers)) ? Object.entries(readJson(at(copy.servers), findings)?.mcpServers ?? {}) : [];
-      if (doc !== undefined && namesHooks(doc)) findings.push({ file: rel(at(copy.manifest)), message: "names hooks: the store copy carries a hook or a script" });
+      if (doc !== undefined && namesHooks(doc)) findings.push({ file: rel(at(copy.manifest)), message: "names hooks, and a copy's manifest names none: Claude Code finds hooks/hooks.json by itself, and the open copy has no hooks" });
       if (exists(at(copy.servers))) {
         if (servers.length !== 1) {
           findings.push({ file: rel(at(copy.servers)), message: `declares ${servers.length} servers; the store copy declares Dazzer's one, and the directories take one` });
@@ -228,7 +270,7 @@ runGate({
       }
     }
 
-    // Anthropic's layout lives in store/claude, whose listing may gain the reminders; left in the open
+    // Anthropic's layout lives in store/claude, whose listing carries the reminders; left in the open
     // copy it would tie Anthropic's listing to a folder that never may.
     for (const path of [".claude-plugin", ".mcp.json"]) {
       if (exists(open.at(path))) findings.push({ file: rel(open.at(path)), message: `Anthropic's layout belongs in ${folders.claude}, the folder its listing is tied to; the open copy never holds it` });

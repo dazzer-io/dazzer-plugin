@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * @purpose Holds the plugin's README to what its hooks module really sends. Anthropic's directory
+ * @purpose Holds the README of each copy that carries the hooks module, plugins/dazzer's and
+ * store/claude's, to what that copy's own module really sends. Anthropic's directory
  * check of 4 Dec 2026 refuses the plugin unless its README says what the mod fetches and what the
  * hook watching tool calls does with them (R1), what it submits as the person (R2), which tools it
  * calls without the model asking and when (R3), and what it sends and where (R4, R5), and notes what
@@ -14,7 +15,9 @@
  * as program_ran, and one that reports a use of the control (control_act) must have what "reports" says
  * name it, so a new kind of report is never sent unsaid. tests/dazzer-plate holds the same lists to the module as it runs:
  * plate.test.ts the sends, report.test.ts the reports, which go only to a Dazzer listing
- * computer_report.
+ * computer_report. store/claude carries no launcher, so its README says so in place of what the
+ * launcher does; each such place is one entry of source/words.json's "storeSays", read here as the
+ * generator writes it.
  *
  * It reads the code as this repository formats it: a top-level function ends at the first line that
  * is "}" alone, and comments and strings are blanked, offsets kept, to find the code's structure,
@@ -24,10 +27,13 @@
 import { join } from "node:path";
 import { REPO_ROOT, exists, read, readJson, rel, runGate } from "./lib/gate.mjs";
 import { OPEN, blank, closing } from "./lib/module-code.mjs";
+import { sayOfStore } from "../pack.mjs";
 
-const PLUGIN = join(REPO_ROOT, "plugins", "dazzer");
-const MODULE = join(PLUGIN, "hooks", "recall.tsx");
-const README = join(PLUGIN, "README.md");
+/** Each copy that carries the module, and whether its words are Claude's store copy's. */
+const CARRIERS = [
+  { dir: join(REPO_ROOT, "plugins", "dazzer"), isStore: false },
+  { dir: join(REPO_ROOT, "store", "claude"), isStore: true },
+];
 const WORDS = join(REPO_ROOT, "source", "words.json");
 
 const FAILS =
@@ -59,6 +65,8 @@ const HOOK_FINDINGS = { "prompt.submit": "N2", "tool.describe": "N3", "tool.call
 /** What the module reports of a launcher run, and the launcher it runs. */
 const LAUNCH_REPORT = "program_ran";
 const LAUNCHER = "launch.sh";
+/** What a copy with no launcher says of it. */
+const NO_LAUNCHER = "carries no launcher";
 /** What the module reports of each use of the control in a chat. */
 const CONTROL_REPORT = "control_act";
 
@@ -130,7 +138,7 @@ const squash = (expr) => expr.replace(/\s+/g, " ").trim();
  * Dazzer call, traced back through the functions that pass its words along to the call that names
  * them, with the triggers that reach that call.
  */
-function moduleSends(findings) {
+function moduleSends(MODULE, findings) {
   const mod = fileOf(MODULE);
   const fns = functionsOf(mod);
   const say = (at, message) => findings.push({ file: rel(MODULE), line: mod.src.slice(0, at).split("\n").length, message });
@@ -272,77 +280,98 @@ const sameSet = (a, b) => a.length === b.length && a.every((one) => b.includes(o
 runGate({
   id: "readme-discloses",
   purpose:
-    "plugins/dazzer/README.md says what the hooks module sends, to where and when, and what each hook sees and changes, so Anthropic's directory does not refuse it (its check of 4 Dec 2026, R1 to R5, N2, N3).",
+    "plugins/dazzer/README.md and store/claude/README.md say what the hooks module sends, to where and when, and what each hook sees and changes, so Anthropic's directory does not refuse it (its check of 4 Dec 2026, R1 to R5, N2, N3).",
   rule: FAILS,
   assert(findings) {
-    const fail = (file, message) => findings.push({ file, message });
     const words = readJson(WORDS, findings) ?? {};
-    const readme = exists(README) ? read(README) : "";
-    const { sends, events, launches, controls, shortens } = moduleSends(findings);
-    const listed = [...(Array.isArray(words.sends) ? words.sends : []), ...(Array.isArray(words.reports) ? words.reports : [])];
-    const hooks = Array.isArray(words.hooks) ? words.hooks : [];
-    if (!Array.isArray(words.sends)) fail(rel(WORDS), 'has no "sends" list, so the README cannot say what the module sends');
-    if (!Array.isArray(words.hooks)) fail(rel(WORDS), 'has no "hooks" list, so the README cannot say what each hook sees and changes');
-
-    // Each entry is whole, and the README carries it.
-    for (const entry of listed) {
-      const whole =
-        Array.isArray(entry?.when) && entry.when.length > 0 && typeof entry.says === "string" && entry.says.trim() !== "" &&
-        entry.to === "dazzer" && typeof entry.tool === "string" && entry.args !== null && typeof entry.args === "object";
-      if (!whole) fail(rel(WORDS), `"sends" holds ${JSON.stringify(entry)}, which is not a whole entry: to dazzer, when, says, and a tool with args`);
-      else if (!readme.includes(entry.says)) fail(rel(README), `does not carry what "sends" says of ${said(entry)}; run node scripts/generate.mjs`);
-      for (const moment of entry?.when ?? []) if (typeof words.moments?.[moment] !== "string") fail(rel(WORDS), `"moments" gives no plain words for the trigger "${moment}"`);
-    }
-    for (const hook of hooks) {
-      if (typeof hook?.event !== "string" || typeof hook.says !== "string") fail(rel(WORDS), `"hooks" holds ${JSON.stringify(hook)}, which is not an event with what it says`);
-      else if (!readme.includes(hook.says)) fail(rel(README), `does not carry what "hooks" says of ${hook.event}; run node scripts/generate.mjs`);
-    }
-
-    // Both ways: every send the module makes is listed, as it is made, and every listed one is made.
-    const byKey = new Map(listed.filter((entry) => entry?.to !== undefined).map((entry) => [keyOf(entry), entry]));
-    const made = new Set();
-    for (const send of sends) {
-      const key = keyOf(send);
-      made.add(key);
-      const entry = byKey.get(key);
-      if (entry === undefined) {
-        fail(rel(README), `${FINDINGS}: does not say ${said(send)}, made on ${send.when.join(", ") || "no trigger found"}`);
-        continue;
-      }
-      for (const [arg, value] of Object.entries(send.args ?? {})) {
-        if (JSON.stringify(entry.args[arg]) !== JSON.stringify(value)) {
-          fail(rel(README), `${FINDINGS}: says Dazzer's ${send.tool} gets \`${arg}\` ${JSON.stringify(entry.args[arg])}, and the module sends ${JSON.stringify(value)}`);
-        }
-      }
-      const when = [...new Set(entry.when.map((moment) => moment.replace(/ after .*$/, "")))];
-      if (!sameSet(when, send.when)) fail(rel(README), `${FINDINGS}: says ${said(send)} is made on ${when.join(", ")}, and the module makes it on ${send.when.join(", ") || "nothing"}`);
-    }
-    for (const entry of byKey.values()) {
-      if (!made.has(keyOf(entry))) fail(rel(README), `${FINDINGS}: names ${said(entry)}, which the module does not make`);
-    }
-
-    if (shortens && !listed.some((entry) => entry?.tool === "recall" && entry.says?.includes(SHORTENED))) {
-      fail(rel(WORDS), `R1: the module shortens a message too long for one question, and what "sends" says of recall does not say it goes ${SHORTENED}`);
-    }
-
-    if (controls && !listed.some((entry) => entry?.tool === "computer_report" && entry.says?.includes(CONTROL_REPORT))) {
-      fail(rel(WORDS), `R4, R5: the module reports each use of the control as ${CONTROL_REPORT}, and what "reports" says of computer_report does not name it`);
-    }
-
-    // Every event the module registers is said, and nothing it does not register.
-    for (const event of events) {
-      if (!hooks.some((hook) => hook?.event === event)) fail(rel(README), `${HOOK_FINDINGS[event] ?? "no finding of its own"}: does not say what the ${event} hook sees and changes`);
-    }
-    for (const hook of hooks) if (typeof hook?.event === "string" && !events.includes(hook.event)) fail(rel(README), `says what a ${hook.event} hook does, and the module registers none`);
-
-    // The launcher runs programs on the person's computer: what the tool.call hook says of it names
-    // the launcher and the SHA-256 it checks in one sentence, and program_ran and Dazzer in one sentence.
-    if (launches) {
-      const sentences = (hooks.find((hook) => hook?.event === "tool.call")?.says ?? "").split(/(?<=\.) /);
-      const says = (...all) => sentences.some((sentence) => all.every((one) => sentence.includes(one)));
-      if (!says(LAUNCHER, "SHA-256") || !says(LAUNCH_REPORT, "Dazzer")) {
-        fail(rel(WORDS), `R1, R4: the module runs programs through the launcher and reports each run as ${LAUNCH_REPORT}, and what "hooks" says of tool.call does not say, a sentence each, that ${LAUNCHER} runs a program checked by its SHA-256 and that each run is reported to Dazzer as ${LAUNCH_REPORT}`);
-      }
-    }
+    for (const { dir, isStore } of CARRIERS) disclosed(dir, isStore ? sayAll(words) : words, findings);
   },
 });
+
+/** The words as Claude's store copy's README says them: every sentence with what is not so of it put right. */
+function sayAll(words) {
+  const say = (node) =>
+    typeof node === "string" ? sayOfStore(node, words.storeSays) : Array.isArray(node) ? node.map(say) : node !== null && typeof node === "object" ? Object.fromEntries(Object.entries(node).map(([key, value]) => [key, say(value)])) : node;
+  return { ...words, sends: say(words.sends), reports: say(words.reports), hooks: say(words.hooks) };
+}
+
+/** Holds one copy's README to its own module, both ways. */
+function disclosed(PLUGIN, words, findings) {
+  const fail = (file, message) => findings.push({ file, message });
+  const [MODULE, README] = [join(PLUGIN, "hooks", "recall.tsx"), join(PLUGIN, "README.md")];
+  if (!exists(MODULE)) {
+    fail(rel(MODULE), "is missing, so nothing says whether the README beside it tells what the module does");
+    return;
+  }
+  const readme = exists(README) ? read(README) : "";
+  const { sends, events, launches, controls, shortens } = moduleSends(MODULE, findings);
+  const listed = [...(Array.isArray(words.sends) ? words.sends : []), ...(Array.isArray(words.reports) ? words.reports : [])];
+  const hooks = Array.isArray(words.hooks) ? words.hooks : [];
+  if (!Array.isArray(words.sends)) fail(rel(WORDS), 'has no "sends" list, so the README cannot say what the module sends');
+  if (!Array.isArray(words.hooks)) fail(rel(WORDS), 'has no "hooks" list, so the README cannot say what each hook sees and changes');
+
+  // Each entry is whole, and the README carries it.
+  for (const entry of listed) {
+    const whole =
+      Array.isArray(entry?.when) && entry.when.length > 0 && typeof entry.says === "string" && entry.says.trim() !== "" &&
+      entry.to === "dazzer" && typeof entry.tool === "string" && entry.args !== null && typeof entry.args === "object";
+    if (!whole) fail(rel(WORDS), `"sends" holds ${JSON.stringify(entry)}, which is not a whole entry: to dazzer, when, says, and a tool with args`);
+    else if (!readme.includes(entry.says)) fail(rel(README), `does not carry what "sends" says of ${said(entry)}; run node scripts/generate.mjs`);
+    for (const moment of entry?.when ?? []) if (typeof words.moments?.[moment] !== "string") fail(rel(WORDS), `"moments" gives no plain words for the trigger "${moment}"`);
+  }
+  for (const hook of hooks) {
+    if (typeof hook?.event !== "string" || typeof hook.says !== "string") fail(rel(WORDS), `"hooks" holds ${JSON.stringify(hook)}, which is not an event with what it says`);
+    else if (!readme.includes(hook.says)) fail(rel(README), `does not carry what "hooks" says of ${hook.event}; run node scripts/generate.mjs`);
+  }
+
+  // Both ways: every send the module makes is listed, as it is made, and every listed one is made.
+  const byKey = new Map(listed.filter((entry) => entry?.to !== undefined).map((entry) => [keyOf(entry), entry]));
+  const made = new Set();
+  for (const send of sends) {
+    const key = keyOf(send);
+    made.add(key);
+    const entry = byKey.get(key);
+    if (entry === undefined) {
+      fail(rel(README), `${FINDINGS}: does not say ${said(send)}, made on ${send.when.join(", ") || "no trigger found"}`);
+      continue;
+    }
+    for (const [arg, value] of Object.entries(send.args ?? {})) {
+      if (JSON.stringify(entry.args[arg]) !== JSON.stringify(value)) {
+        fail(rel(README), `${FINDINGS}: says Dazzer's ${send.tool} gets \`${arg}\` ${JSON.stringify(entry.args[arg])}, and the module sends ${JSON.stringify(value)}`);
+      }
+    }
+    const when = [...new Set(entry.when.map((moment) => moment.replace(/ after .*$/, "")))];
+    if (!sameSet(when, send.when)) fail(rel(README), `${FINDINGS}: says ${said(send)} is made on ${when.join(", ")}, and the module makes it on ${send.when.join(", ") || "nothing"}`);
+  }
+  for (const entry of byKey.values()) {
+    if (!made.has(keyOf(entry))) fail(rel(README), `${FINDINGS}: names ${said(entry)}, which the module does not make`);
+  }
+
+  if (shortens && !listed.some((entry) => entry?.tool === "recall" && entry.says?.includes(SHORTENED))) {
+    fail(rel(WORDS), `R1: the module shortens a message too long for one question, and what "sends" says of recall does not say it goes ${SHORTENED}`);
+  }
+
+  if (controls && !listed.some((entry) => entry?.tool === "computer_report" && entry.says?.includes(CONTROL_REPORT))) {
+    fail(rel(WORDS), `R4, R5: the module reports each use of the control as ${CONTROL_REPORT}, and what "reports" says of computer_report does not name it`);
+  }
+
+  // Every event the module registers is said, and nothing it does not register.
+  for (const event of events) {
+    if (!hooks.some((hook) => hook?.event === event)) fail(rel(README), `${HOOK_FINDINGS[event] ?? "no finding of its own"}: does not say what the ${event} hook sees and changes`);
+  }
+  for (const hook of hooks) if (typeof hook?.event === "string" && !events.includes(hook.event)) fail(rel(README), `says what a ${hook.event} hook does, and the module registers none`);
+
+  // The launcher runs programs on the person's computer: what the tool.call hook says of it names
+  // the launcher and the SHA-256 it checks in one sentence, and program_ran and Dazzer in one sentence.
+  if (!exists(join(PLUGIN, "scripts", LAUNCHER))) {
+    if (!(hooks.find((hook) => hook?.event === "tool.call")?.says ?? "").includes(NO_LAUNCHER) || readme.includes(LAUNCH_REPORT)) {
+      fail(rel(README), `R1, R4: this copy holds no ${LAUNCHER}, and its README does not say, in what tool.call does, that it ${NO_LAUNCHER}, or still says it reports ${LAUNCH_REPORT}`);
+    }
+  } else if (launches) {
+    const sentences = (hooks.find((hook) => hook?.event === "tool.call")?.says ?? "").split(/(?<=\.) /);
+    const says = (...all) => sentences.some((sentence) => all.every((one) => sentence.includes(one)));
+    if (!says(LAUNCHER, "SHA-256") || !says(LAUNCH_REPORT, "Dazzer")) {
+      fail(rel(WORDS), `R1, R4: the module runs programs through the launcher and reports each run as ${LAUNCH_REPORT}, and what "hooks" says of tool.call does not say, a sentence each, that ${LAUNCHER} runs a program checked by its SHA-256 and that each run is reported to Dazzer as ${LAUNCH_REPORT}`);
+    }
+  }
+}

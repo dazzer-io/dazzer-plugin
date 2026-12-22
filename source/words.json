@@ -6,7 +6,9 @@
   "recallHook": "What I and my team have recorded that applies to this message: ${prompt}",
   "recallLine": "[Dazzer] If no answer from Dazzer recall for this message is already in front of you, call Dazzer recall with this message before you answer, to see what this person and their team have recorded that applies to it.",
   "connectLine": "[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat how to connect it: on their Claude account, Customize > Connectors > + Add > Add custom connector, named Dazzer, at https://graph.dazzer.io/mcp, then Connect and sign in, and start a new chat; on a Team or Enterprise plan an Owner adds it first, under Organization settings > Connectors, and they then click Connect. With no Claude account, they run claude mcp add --transport http dazzer --scope user https://graph.dazzer.io/mcp in a terminal, then sign in from /mcp.",
+  "storeConnectLine": "[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat how to connect it: on their Claude account, under Customize > Plugins, open Dazzer among their plugins and connect it there, then start a new chat; on a Team or Enterprise plan an Owner adds it for the organization first.",
   "signInLine": "[Dazzer] Dazzer is added in this chat but not signed in, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat to sign in to it: from /mcp, or on their Claude account under Customize > Connectors, Dazzer, Connect.",
+  "storeSignInLine": "[Dazzer] Dazzer is added in this chat but not signed in, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat to sign in to it: on their Claude account, under Customize > Plugins, open Dazzer among their plugins and connect it there.",
   "threadLine": "[Dazzer] This chat keeps its own place under thread \"${thread}\": pass that thread to every checkpoint, and to resume after a reset.",
   "lookupNotRun": "[Dazzer] Dazzer's start-up lookup didn't run; recall is still available.",
   "reportRefusal": "Only Dazzer's plugin reports this.",
@@ -67,8 +69,8 @@
     "",
     "## What it runs",
     "",
-    "- **Reminders**, in Claude Code. Before each message, it asks Dazzer what you and your team have recorded that applies to that message, and hands your AI the answer. It asks only a connection it knows is your Dazzer, once it is listed in the chat: one Claude Code reports at Dazzer's address, `https://graph.dazzer.io`, the connector on your Claude account named Dazzer, or, in the Claude desktop app, your account's connector once Claude Code describes it with Dazzer's own tools (see What it sends, and where). Where it cannot tell yet, as in the desktop app before Claude Code describes your connectors, it asks nothing itself and adds one line asking your AI to call Dazzer recall itself. While Dazzer is still connecting, or waits for you to sign in with no other Dazzer connecting or connected (both win over a sign-in, and so does any connection that may be Dazzer, connected with its `recall` listed, as one added in a terminal before Claude Code states its address), it adds one line saying so to your AI; only when the chat has no Dazzer connection at all, and never on its first message, does it add one line telling your AI how you connect Dazzer; so no message shows you an error. A new chat's connections are still connecting when it starts, so your first message waits for Dazzer for at most ${startupHold} seconds, and goes on the moment Dazzer is listed, or, in the Claude desktop app, as soon as your connectors that may be Dazzer are connected; if Dazzer is not listed by then but something in the chat is or may be Dazzer, as one still connecting, one added in a terminal as dazzer until Claude Code states its address, or a desktop connector whose tools are not loaded yet, your message gets the line it would get later, and beside the line asking your AI to call Dazzer recall itself another says Dazzer is not confirmed yet and is asked from your next message; only when nothing in the chat is or may be Dazzer, or none of the chat's calls to a listed Dazzer has reached it yet, does one line say instead, once a chat, that Dazzer is out of reach; on full, for a listed Dazzer, that line says instead that Dazzer's start-up lookup did not run and recall is still available. Change the most, or set 0 for no wait, under **Startup hold** in `/config`. After a long chat is compacted, it asks Dazzer for your saved place once, with your first message that finds Dazzer, whatever Dazzer answers. As a chat grows, it prompts your AI to save what has settled. How much it adds follows your setting in Dazzer, quiet or full: on quiet, how Dazzer speaks until you or your memory choose full, only your own corrections, Dazzer's own lines about your skills at the chat's start and an answer from Dazzer that found something, your saved place after a compaction only when there is one, and the lines on connecting, on signing in or on Dazzer being out of reach once a chat; full is everything above. Each answer from Dazzer to the reminder says the setting, and the plugin keeps the last one on your computer for when an answer does not come or says neither.",
-    "- **One control**, in the Claude Code desktop app. A button under the message box says whether Dazzer is on in this chat and which of your workspaces it uses; the line above the box turns Dazzer off or on and changes the workspace, for that chat only, and both are kept with the conversation. While Dazzer is off, the plugin sends it no word of the chat, your AI cannot use it there, and the prompt to save stays silent; your computer rules keep holding. After you turn it on again, your AI's saves in that chat ask you first.",
+    "${reminders}",
+    "${control}",
     "- **Dazzer's rules, as seven skills**, copied word for word from Dazzer's own rulebook, in every Claude surface that loads skills:",
     "",
     "${skills}",
@@ -77,11 +79,11 @@
     "",
     "## What it sends, and where",
     "",
-    "Everything it asks Dazzer goes only to a connection Claude Code lists in the chat that it knows is your Dazzer, and only when one is listed: the connector on your Claude account named Dazzer; a connection Claude Code reports at Dazzer's address, `https://graph.dazzer.io`; and, in the Claude desktop app, a connector on your Claude account that Claude Code has described with an id the app vouches for and no address, offering Dazzer's `recall` and at least one tool only Dazzer has, such as `list_types` or `remember_many`. Once Claude Code describes a connection, the description decides: its address, by itself; with no address, the connector named Dazzer still counts by its name when Claude Code describes it as your Claude account's connector (`claudeai-proxy`); or the desktop app's vouching with the tools above. No other name counts, and no tools alone. It never takes a connection for Dazzer because its name contains dazzer, because it offers tool names Dazzer uses, or because it is named by a connector's id, as the desktop app names your connectors before Claude Code describes them (in the desktop app it may never do so): such a connection is asked nothing and sent nothing, and the line beside your message asks your AI to call Dazzer itself. The one exception: in a chat Claude Code has not described yet, as one an agent or a script starts, a connection with the name and exactly the tools of the Dazzer this computer last confirmed gets the chat's reports once its first message has gone on; it is never asked about your message, and nothing your AI reads changes. The Dazzer last confirmed is the connection, other than the connector on your Claude account, that Claude Code last described as your Dazzer on this computer when the reports went to it; the plugin keeps its name and a fingerprint of its tools (each tool's name and description). Any description of that name in a chat decides instead, so one described at another address is sent nothing. What Dazzer answers through it, about your rules, programs and own skills, is used only once Claude Code describes it as Dazzer, so the check holds nothing sooner than it would; if another Dazzer is confirmed first, what it was sent goes again to that one. It asks through Claude Code's own connection to Dazzer, with the sign-in you already gave it: the plugin holds no key and opens no connection of its own. What it hands your AI goes beside your message, for your AI only; it never sends a message in your name. Its module calls no other tool and runs no command. It sends only this:",
+    "${where}",
     "",
     "${sends}",
     "",
-    "When a call to Dazzer fails, one fixed line asks your AI to ask Dazzer itself, or, once a chat, says Dazzer's start-up lookup did not run and recall is still available; on quiet, only a line saying Dazzer is out of reach is added, once a chat. The wait on a new chat's first message sends nothing: it only waits. The prompt to save sends nothing: it only reminds your AI, and writes one line to a run log on your own computer saying when it ran and what it decided, never what was said, and, with your next message, one line of counts, the characters and lines it added and what failed, which the plugin's module reports as above.",
+    "${failing}",
     "",
     "What each of its hooks in Claude Code sees and changes:",
     "",
@@ -91,19 +93,27 @@
     "",
     "## How to add it",
     "",
-    "Plugins are on every Claude plan, and so are custom connectors, though a Free plan holds only one ([plugins](https://support.claude.com/en/articles/13837440-use-plugins-in-claude), [connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), read 13 Dec 2026). In Claude, on the web or in the desktop app:",
+    "**From Claude's store**, in one add, on the web or in the desktop app: open [Dazzer in Claude's store](https://claude.com/marketplace/plugins/dazzer), click **Add to Claude**, then **Add**. That copy of the plugin carries Dazzer's connection, its rules and its reminders, so there is no second thing to add; it asks for Dazzer's sign-in. On a Team or Enterprise plan, an Owner adds Dazzer for the organization first: under **Organization settings > Connectors**, **Browse connectors**, then **Add to your team**. Each member then adds Dazzer from the store. Where an Owner added it by hand before, it is already listed for you, marked **Custom**: connect that one under **Customize > Connectors**, and that is the whole step.",
     "",
-    "1. **Add the Dazzer connector.** Open **Customize > Connectors**, click **+ Add**, then **Add custom connector**. Name it exactly **Dazzer**, give it the address `https://graph.dazzer.io/mcp`, click **Add**, then **Connect**, and sign in. That is your one sign-in.",
+    "**By hand**, this copy from its public repository, in two adds, for anyone who needs it that way. Plugins are on every Claude plan, and so are custom connectors, though a Free plan holds only one ([plugins](https://support.claude.com/en/articles/13837440-use-plugins-in-claude), [connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), read 13 Dec 2026). In Claude, on the web or in the desktop app:",
+    "",
+    "1. **Add the Dazzer connector.** Open **Customize > Connectors**, click **+ Add**, then **Add custom connector**. Name it exactly **Dazzer**, give it the address `https://graph.dazzer.io/mcp`, click **Add**, then **Connect**, and sign in.",
     "2. **Add this plugin.** Open **Customize > Plugins**, click **Add**, then **Add marketplace**, and enter `dazzer-io/dazzer-plugin`. Then open the **Discover** tab, choose **Dazzer**, and click **Add**.",
     "",
     "On a Team or Enterprise plan, only an Owner can add a custom connector: under **Organization settings > Connectors**, click **Add**, choose **Custom**, then **Web**, name it exactly **Dazzer**, give it the same address, and click **Add**. Each member then opens **Customize > Connectors**, finds **Dazzer**, clicks **Connect** and signs in, and adds the plugin as in step 2, where the organization allows its marketplace.",
     "",
-    "That is all: one sign-in, and no terminal. The plugin then reaches Claude Code from your account and updates itself. You need a Dazzer account; access is by request at [dazzer.io](https://dazzer.io). The full guide, including other tools and how to switch on updates for a plugin added from a terminal, is in [docs/install.md](https://github.com/dazzer-io/dazzer-plugin/blob/main/docs/install.md).",
+    "That is all, with no terminal. If you already have Dazzer connected, it goes on working as it is. The plugin then reaches Claude Code from your account and updates itself. You need a Dazzer account; access is by request at [dazzer.io](https://dazzer.io). The full guide, including other tools and how to switch on updates for a plugin added from a terminal, is in [docs/install.md](https://github.com/dazzer-io/dazzer-plugin/blob/main/docs/install.md).",
     "",
     "## Trademark",
     "",
     "The Dazzer name and logo, including the icon this plugin carries, are trademarks of Dazzer Ltd. and are not licensed under MIT. You are welcome to use the name to refer to this plugin, but not in a way that suggests Dazzer endorses you, your product or your service."
   ],
+  "moduleReadme": {
+    "reminders": "- **Reminders**, in Claude Code. Before each message, it asks Dazzer what you and your team have recorded that applies to that message, and hands your AI the answer. It asks only a connection it knows is your Dazzer, once it is listed in the chat: one Claude Code reports at Dazzer's address, `https://graph.dazzer.io`, the connector on your Claude account named Dazzer, or, in the Claude desktop app, your account's connector once Claude Code describes it with Dazzer's own tools (see What it sends, and where). Where it cannot tell yet, as in the desktop app before Claude Code describes your connectors, it asks nothing itself and adds one line asking your AI to call Dazzer recall itself. While Dazzer is still connecting, or waits for you to sign in with no other Dazzer connecting or connected (both win over a sign-in, and so does any connection that may be Dazzer, connected with its `recall` listed, as one added in a terminal before Claude Code states its address), it adds one line saying so to your AI; only when the chat has no Dazzer connection at all, and never on its first message, does it add one line telling your AI how you connect Dazzer; so no message shows you an error. A new chat's connections are still connecting when it starts, so your first message waits for Dazzer for at most ${startupHold} seconds, and goes on the moment Dazzer is listed, or, in the Claude desktop app, as soon as your connectors that may be Dazzer are connected; if Dazzer is not listed by then but something in the chat is or may be Dazzer, as one still connecting, one added in a terminal as dazzer until Claude Code states its address, or a desktop connector whose tools are not loaded yet, your message gets the line it would get later, and beside the line asking your AI to call Dazzer recall itself another says Dazzer is not confirmed yet and is asked from your next message; only when nothing in the chat is or may be Dazzer, or none of the chat's calls to a listed Dazzer has reached it yet, does one line say instead, once a chat, that Dazzer is out of reach; on full, for a listed Dazzer, that line says instead that Dazzer's start-up lookup did not run and recall is still available. Change the most, or set 0 for no wait, under **Startup hold** in `/config`. After a long chat is compacted, it asks Dazzer for your saved place once, with your first message that finds Dazzer, whatever Dazzer answers. As a chat grows, it prompts your AI to save what has settled. How much it adds follows your setting in Dazzer, quiet or full: on quiet, how Dazzer speaks until you or your memory choose full, only your own corrections, Dazzer's own lines about your skills at the chat's start and an answer from Dazzer that found something, your saved place after a compaction only when there is one, and the lines on connecting, on signing in or on Dazzer being out of reach once a chat; full is everything above. Each answer from Dazzer to the reminder says the setting, and the plugin keeps the last one on your computer for when an answer does not come or says neither.",
+    "control": "- **One control**, in the Claude Code desktop app. A button under the message box says whether Dazzer is on in this chat and which of your workspaces it uses; the line above the box turns Dazzer off or on and changes the workspace, for that chat only, and both are kept with the conversation. While Dazzer is off, the plugin sends it no word of the chat, your AI cannot use it there, and the prompt to save stays silent; your computer rules keep holding. After you turn it on again, your AI's saves in that chat ask you first.",
+    "where": "Everything it asks Dazzer goes only to a connection Claude Code lists in the chat that it knows is your Dazzer, and only when one is listed: the connector on your Claude account named Dazzer; a connection Claude Code reports at Dazzer's address, `https://graph.dazzer.io`; and, in the Claude desktop app, a connector on your Claude account that Claude Code has described with an id the app vouches for and no address, offering Dazzer's `recall` and at least one tool only Dazzer has, such as `list_types` or `remember_many`. Once Claude Code describes a connection, the description decides: its address, by itself; with no address, the connector named Dazzer still counts by its name when Claude Code describes it as your Claude account's connector (`claudeai-proxy`); or the desktop app's vouching with the tools above. No other name counts, and no tools alone. It never takes a connection for Dazzer because its name contains dazzer, because it offers tool names Dazzer uses, or because it is named by a connector's id, as the desktop app names your connectors before Claude Code describes them (in the desktop app it may never do so): such a connection is asked nothing and sent nothing, and the line beside your message asks your AI to call Dazzer itself. The one exception: in a chat Claude Code has not described yet, as one an agent or a script starts, a connection with the name and exactly the tools of the Dazzer this computer last confirmed gets the chat's reports once its first message has gone on; it is never asked about your message, and nothing your AI reads changes. The Dazzer last confirmed is the connection, other than the connector on your Claude account, that Claude Code last described as your Dazzer on this computer when the reports went to it; the plugin keeps its name and a fingerprint of its tools (each tool's name and description). Any description of that name in a chat decides instead, so one described at another address is sent nothing. What Dazzer answers through it, about your rules, programs and own skills, is used only once Claude Code describes it as Dazzer, so the check holds nothing sooner than it would; if another Dazzer is confirmed first, what it was sent goes again to that one. It asks through Claude Code's own connection to Dazzer, with the sign-in you already gave it: the plugin holds no key and opens no connection of its own. What it hands your AI goes beside your message, for your AI only; it never sends a message in your name. Its module calls no other tool and runs no command. It sends only this:",
+    "failing": "When a call to Dazzer fails, one fixed line asks your AI to ask Dazzer itself, or, once a chat, says Dazzer's start-up lookup did not run and recall is still available; on quiet, only a line saying Dazzer is out of reach is added, once a chat. The wait on a new chat's first message sends nothing: it only waits. The prompt to save sends nothing: it only reminds your AI, and writes one line to a run log on your own computer saying when it ran and what it decided, never what was said, and, with your next message, one line of counts, the characters and lines it added and what failed, which the plugin's module reports as above."
+  },
   "storeReadme": [
     "# Dazzer",
     "",
@@ -119,8 +129,6 @@
     "",
     "You need a Dazzer account; ask for access at [dazzer.io](https://dazzer.io). The first time your AI uses Dazzer, your app opens Dazzer's sign-in page. Sign in with your Dazzer account, and your AI is connected.",
     "",
-    "${toolEffects}",
-    "",
     "## Privacy and support",
     "",
     "Your AI app sends Dazzer what it asks Dazzer to find or save, and receives Dazzer's answer. What the app and its model provider do with your conversation is governed by their own terms, not by Dazzer's privacy policy, which says how Dazzer keeps what it receives.",
@@ -132,6 +140,117 @@
     "## Trademark",
     "",
     "The Dazzer name and logo, including the icon this plugin carries, are trademarks of Dazzer Ltd. and are not licensed under MIT. You are welcome to use the name to refer to this plugin, but not in a way that suggests Dazzer endorses you, your product or your service."
+  ],
+  "claudeReadme": [
+    "# Dazzer",
+    "",
+    "Dazzer gives your AI a memory you share with your team. What you decide and learn is kept in your Dazzer Brain, and your AI checks it before it answers, saves to it as you work, and picks up where you left off. This plugin is Dazzer for Claude in one add: the connection to Dazzer, the guidance your AI follows when it uses it and, in Claude Code, reminders and a button that turns Dazzer off or on in a chat. The reminders and the button are one module, code Claude Code runs inside itself: the plugin holds no script and no command.",
+    "",
+    "## What you get",
+    "",
+    "- **A connection to Dazzer**, at `${server}`.",
+    "${reminders}",
+    "${control}",
+    "- **Guidance for your AI**, as skills, in every Claude surface that loads skills:",
+    "${skills}",
+    "",
+    "Claude chat and Cowork run no reminders and draw no button; there the skills and the connection carry Dazzer.",
+    "",
+    "## Connecting",
+    "",
+    "You need a Dazzer account; ask for access at [dazzer.io](https://dazzer.io). On your Claude account, open Dazzer among your plugins, connect it there, and sign in with your Dazzer account. On a Team or Enterprise plan, an Owner adds Dazzer for the organization first. Where your organization already connected Dazzer itself, it is listed for you marked Custom: connect that one, and you need no second.",
+    "",
+    "## What it sends, and where",
+    "",
+    "${where}",
+    "",
+    "${sends}",
+    "",
+    "${failing}",
+    "",
+    "What each of its hooks in Claude Code sees and changes:",
+    "",
+    "${hooks}",
+    "",
+    "## What it keeps on your computer",
+    "",
+    "- In the store Claude Code keeps for the plugin: a random key made once on your computer, sent as its hash; the version and the hashed id of the last chat, and whether a plugin command ran since; the name of the Dazzer last confirmed, with a fingerprint of its tools; and the last setting Dazzer said, quiet or full.",
+    "- In the plugin's own data folder, `~/.claude/plugins/data/dazzer-synced/`: the run log of the prompt to save, `capture/receipts.jsonl`, one line for each message it looked at, with the time, the version, what it decided and why; past ${runLogMost} bytes it is set aside once and a new one starts. Once you press the button or the line, one small file for that chat too: whether Dazzer is on, the number of the workspace you chose, whether the line is open, whether Dazzer was off earlier, and how many times you changed it. The plugin does not delete these files.",
+    "- With the conversation itself: what you chose on the button, and how many messages and tool calls went by since the last prompt to save.",
+    "",
+    "None of these holds a word of a chat or a workspace's name.",
+    "",
+    "## How to turn it off",
+    "",
+    "- **In one chat**, in the Claude Code desktop app: press Dazzer's button under the message box. While it is off, the plugin sends Dazzer no word of the chat, adds nothing to it and keeps your AI from using Dazzer there. What the chat loaded still goes once, with no word of the chat, because Dazzer's answer brings your computer rules, which keep holding.",
+    "- **Everywhere**: turn Dazzer off or remove it among your plugins, on your Claude account under **Customize > Plugins**, or with `/plugin` in Claude Code. The plugin then runs nothing.",
+    "- **How much it adds** follows your setting in Dazzer, quiet or full. **The wait** on a chat's first message is **Startup hold** in `/config`; 0 is no wait.",
+    "",
+    "${toolEffects}",
+    "",
+    "${privacyAndSupport}"
+  ],
+  "storeSays": [
+    {
+      "from": "As a chat grows, it prompts",
+      "to": "what has settled.",
+      "is": "As a chat grows, it prompts your AI to save what has settled: once ${remindAfter} messages and tool calls have gone by since the last time, beside your next message, on quiet as well. It counts what it sees go by and never opens Claude Code's own record of the chat."
+    },
+    {
+      "from": "Everything it asks Dazzer goes only to",
+      "to": "only when one is listed:",
+      "is": "Everything the plugin asks Dazzer goes through a connection Claude Code lists in the chat that it knows is your Dazzer, and it asks nothing when none is listed:"
+    },
+    {
+      "from": "the plugin holds no key and opens",
+      "to": "of its own.",
+      "is": "the plugin holds no key, and the connection it adds is one Claude Code opens and signs in to."
+    },
+    {
+      "from": "and writes one line to a run log on your own computer",
+      "to": "reports as above.",
+      "is": "and writes one line to a run log on your own computer saying when it ran and what it decided, never what was said; the characters and lines it added, and what failed, are reported as above."
+    },
+    {
+      "from": "It also reports, as program_ran, what each run",
+      "to": "What this chat loaded",
+      "is": "This copy carries no launcher for the programs of your own skills, so it runs none and reports none. What this chat loaded"
+    },
+    {
+      "from": "what each run of the launcher came to and each use",
+      "to": "each use",
+      "is": "each use"
+    },
+    {
+      "from": "and what failed, reads the counts",
+      "to": "waits to be reported.",
+      "is": "and what failed, and sends Dazzer what waits to be reported. When enough messages and tool calls have gone by since the last time, on quiet as well, it adds the prompt to save beside your message: Dazzer's reminder asking your AI to save what settled and tell you what it saved, with the thread this chat keeps its place under. It counts what it sees go by, never opens Claude Code's own record of the chat, and starts the count again when you turn Dazzer off or on or change its workspace."
+    },
+    {
+      "from": "A run of the plugin's own launcher, launch.sh,",
+      "to": "and its exit code.",
+      "is": "This copy carries no launcher for the programs of your own skills. When the plugin's own check fails, the call runs as it came. It counts each call of the chat's own AI, a subagent's left out, towards the next prompt to save."
+    },
+    {
+      "from": "in a small file of the chat's own",
+      "to": "which the prompt to save reads too.",
+      "is": "in a small file of the chat's own in the plugin's data folder on your computer."
+    },
+    {
+      "from": "Your AI app sends Dazzer what it asks",
+      "to": "receives Dazzer's answer.",
+      "is": "Your AI app sends Dazzer what it asks Dazzer to find or save, the plugin sends Dazzer what is listed above, and both receive Dazzer's answer."
+    },
+    {
+      "from": "After you turn it on again, your AI's saves in that chat",
+      "to": "ask you first.",
+      "is": "After you turn it on again, you allow or refuse each save your AI makes in that chat."
+    },
+    {
+      "from": "computer_report, which the plugin itself reports through and your AI's own call",
+      "to": "it refuses always.",
+      "is": "computer_report, which the plugin itself reports through and refuses your AI, on or off."
+    }
   ],
   "toolEffects": {
     "lines": [

@@ -20,27 +20,26 @@ request at [dazzer.io](https://dazzer.io). The steps Dazzer has tried live in ea
 [dazzer.io/connect](https://dazzer.io/connect). This page gives every step, including the ones not
 yet tried.
 
-**On a Claude account** (Claude chat, Cowork and Claude Code), it is two adds and one sign-in, and
-no terminal:
+**On a Claude account** (Claude chat, Cowork and Claude Code), it is one add, and no terminal:
+**[Dazzer, in Claude's store](https://claude.com/marketplace/plugins/dazzer)**. It carries the connection to
+your Brain and Dazzer's rules as skills, and in Claude Code it asks Dazzer what applies before each
+message, prompts your AI to save what settles, puts it back on track after a long chat is compacted,
+and draws a button that turns Dazzer off or on in a chat.
 
-- **The Dazzer connector**, added on your Claude account. It is how Claude reaches your Brain, and
-  adding it is your one sign-in.
-- **The Dazzer plugin**, added on the same account. It carries Dazzer's rules as skills, and in
-  Claude Code it asks Dazzer what applies before each message, prompts your AI to save what
-  settles, and puts it back on track after a long chat is compacted. It also carries Dazzer's core
-  skills, kept in Dazzer and updated with the plugin. It carries no connection of its own: it uses
-  the one you added.
+For people who need it by hand, this repository's Dazzer plugin does the same and carries no
+connection of its own, so it is two adds: **the Dazzer connector** on your Claude account, then **the
+Dazzer plugin**. If you already have Dazzer connected, it goes on working as it is.
 
 **Every other tool** takes the same plugin from this repository, and adds Dazzer by its address,
 `https://graph.dazzer.io/mcp`, in the tool itself: one step, in that tool's own words. No plugin
 you install from here carries a connection, so there is one way in per tool; only the store copies
-(below), which the stores that review by hand list, declare Dazzer's server. A hook is a small command your tool runs at
+(below), Claude's among them, declare Dazzer's server. A hook is a small command your tool runs at
 a set point in a chat, such as its start.
 
 The plugins install from a marketplace, the plugin store your tool installs from. Here it is the
 list of plugins in this repository, and its name in your tool is `dazzer`.
 
-**Signing in.** On a Claude account, adding the connector opens Dazzer's sign-in. Otherwise, each
+**Signing in.** On a Claude account, adding Dazzer asks for Dazzer's sign-in. Otherwise, each
 tool's section below says when its sign-in appears and how to start it, as that tool's own page
 documents. The sign-in opens Dazzer's sign-in page in your browser and uses the Dazzer account your
 browser is signed in to, without asking which. To use a different account, sign out of Dazzer in your browser first, or
@@ -52,7 +51,18 @@ that tool.
 ## Claude Code
 
 Claude Code, Claude chat and Cowork all take Dazzer from your Claude account, in Claude on the web
-or in the desktop app. [Plugins](https://support.claude.com/en/articles/13837440-use-plugins-in-claude) and [custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) are on every Claude plan,
+or in the desktop app.
+
+**From Claude's store**, in one add: open [Dazzer in Claude's store](https://claude.com/marketplace/plugins/dazzer),
+click **Add to Claude**, then **Add**. It carries Dazzer's connection, its rules and its reminders, so
+there is no second thing to add. It asks for Dazzer's sign-in.
+
+On a Team or Enterprise plan, an Owner adds Dazzer for the organization first: under **Organization
+settings > Connectors**, **Browse connectors**, then **Add to your team**. Each member then adds Dazzer
+from the store. Where an Owner added it by hand before, it is already listed for the member, marked
+**Custom**: connect that one under **Customize > Connectors**, and that is the whole step.
+
+**By hand**, from this repository, in two adds, for people who need it that way. [Plugins](https://support.claude.com/en/articles/13837440-use-plugins-in-claude) and [custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) are on every Claude plan,
 though a Free plan holds only one custom connector (read 13 Dec 2026).
 
 1. **Add the connector.** Open **Customize > Connectors**, click **+ Add**, then **Add custom
@@ -63,7 +73,7 @@ though a Free plan holds only one custom connector (read 13 Dec 2026).
    enter `dazzer-io/dazzer-plugin`. Then open the **Discover** tab, choose **Dazzer**, and click
    **Add**. No GitHub account is needed: the repository is public.
 
-**On a Team or Enterprise plan**, only an Owner adds a custom connector, once for everyone: under
+**By hand on a Team or Enterprise plan**, only an Owner adds a custom connector, once for everyone: under
 **Organization settings > Connectors**, click **Add**, choose **Custom**, then **Web**, name it
 exactly **Dazzer**, give it the same address, and click **Add**. Each member then opens **Customize >
 Connectors**, finds **Dazzer**, clicks **Connect** and signs in, and adds the plugin as in step 2. If
@@ -91,7 +101,8 @@ The install command does not exist inside the Claude desktop app. Open Claude Co
 once, by typing `claude`, and type the lines there. The app and the terminal share one set of
 settings, so the plugin appears in the app's next Claude Code chat.
 
-Without a Claude account there is no connector to use, so add Dazzer by its address, in a terminal:
+The plugin typed in this way carries no connection, with a Claude account or not: only Dazzer from
+Claude's store does. So add Dazzer by its address, in a terminal:
 
 ```sh
 claude mcp add --transport http dazzer --scope user https://graph.dazzer.io/mcp
@@ -99,8 +110,8 @@ claude mcp add --transport http dazzer --scope user https://graph.dazzer.io/mcp
 
 **Sign in.** Claude Code does not open the sign-in by itself. When it starts, it shows a notice
 that a server needs you to sign in. Type `/mcp` in Claude Code, choose **dazzer**, and sign in. Or,
-in a terminal, run `claude mcp login dazzer`. On a Claude account, add the connector instead: two
-Dazzer connections each need their own sign-in.
+in a terminal, run `claude mcp login dazzer`. If Dazzer is already connected on your Claude account,
+skip both: Claude Code uses that one, and two Dazzer connections each need their own sign-in.
 
 **Updates.** Added from your Claude account, the plugin updates itself. Installed by the typed
 lines, Claude Code turns automatic updates off by default for a marketplace like this one, so you
@@ -128,15 +139,21 @@ of the store updates, Claude Code removes both. If you used `dazzer-connect` as 
 the connector or Dazzer by its address as above. To remove them by hand, see [Remove](#remove).
 
 **Run log.** The prompt to save writes one line to its run log each time it runs
-([what a line holds](#check-it-worked)). Read the last lines in a terminal:
+([what a line holds](#check-it-worked)). For Dazzer from Claude's store, read the last lines in a
+terminal:
 
 ```sh
-tail ~/.claude/plugins/data/dazzer-dazzer/capture/receipts.jsonl
+tail ~/.claude/plugins/data/dazzer-synced/capture/receipts.jsonl
 ```
+
+For the plugin from this repository, the same file is under `dazzer-dazzer` in place of
+`dazzer-synced`.
 
 **Removal.** See [Remove](#remove).
 
-**Not yet confirmed:** that the plugin's module asks the connector on your Claude account in the
+**Not yet confirmed:** for Dazzer from Claude's store, that its one sign-in serves Claude chat, Cowork
+and Claude Code, that its run log is in the folder above (named by Claude Code's own page), and the
+words it gives someone who is not connected or not signed in; that the plugin's module asks the connector on your Claude account in the
 desktop app (only the test kit has run it, on Claude Code 2.1.326); how long the first message's
 wait takes in the desktop app (timed only in terminal chats:
 [the timing runs](how-it-works.md#the-first-message-of-a-chat)); that Claude Code asks for no
@@ -366,10 +383,14 @@ Grok Build, Perplexity and Kiro. `store/claude/` is the copy filed in Anthropic'
 server entry points at the same address as the Dazzer connector in that directory,
 `https://graph.dazzer.io/mcp/directory`, as Anthropic asks of a plugin. It is the same server and
 sign-in as every other Dazzer connection. If you already have Dazzer connected in Claude, you don't
-need it. Each copy carries the same rulebook skills, adds Dazzer by its address and runs no hooks or
-scripts, so none of the notes above arrive through it. `store/claude/` may gain those notes in a later update,
-once Anthropic has verified Dazzer; `store/dazzer/` never will. Neither is in this repository's
-Claude store list, so nothing above installs them; once a store lists one, take it from that store.
+need it. Each copy carries the same rulebook skills and adds Dazzer by its address. `store/claude/` is
+the whole plugin: it carries the same module as the plugin above, which in Claude Code gives every
+note, the prompt to save included, and draws the button. It holds no script and no command, so it has
+no launcher for the programs of your own skills. `store/dazzer/` runs no hooks or scripts and never
+will, so none of the notes above arrive through it
+([why](decisions/0008-the-store-copy-carries-the-reminders.md)). Neither is in this repository's
+Claude store list: take Claude's from [Claude's store](https://claude.com/marketplace/plugins/dazzer), and the
+open one from a store that lists it.
 
 Each release also attaches both copies as plugin files: `dazzer-claude-<version>.zip` is
 `store/claude/`, and `dazzer-open-<version>.zip` is `store/dazzer/`. Download them from the
@@ -400,8 +421,9 @@ Each release also attaches both copies as plugin files: `dazzer-claude-<version>
 
 ## Remove
 
-Added on your Claude account: remove the Dazzer plugin under **Customize > Plugins**, and the
-connector under **Customize > Connectors** if you want it gone too.
+Added on your Claude account, from Claude's store or by hand: remove the Dazzer plugin under
+**Customize > Plugins**, and the connector under **Customize > Connectors** if you added one and want
+it gone too.
 
 Installed by the typed lines, in Claude Code, typed into its prompt. Remove the plugin:
 

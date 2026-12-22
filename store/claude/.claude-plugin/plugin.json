@@ -2,7 +2,7 @@
   "name": "dazzer",
   "displayName": "Dazzer",
   "version": "1.5.0",
-  "description": "Dazzer for your AI: a memory you and your team's AI tools read from and save to. It connects your AI to Dazzer, where you sign in with your Dazzer account, and adds Dazzer's rules for using it as skills. It runs no hooks or scripts on your computer.",
+  "description": "Dazzer for your AI: a memory you and your team's AI tools read from and save to. It connects your AI to Dazzer, where you sign in with your Dazzer account, and adds Dazzer's rules for using it as skills. In Claude Code, before each message it asks Dazzer what applies, sending your message to Dazzer; it reminds the AI to save what settles, restores its place after a reset, and adds a button that turns Dazzer off or on in a chat.",
   "author": {
     "name": "Dazzer",
     "url": "https://dazzer.io"
@@ -11,6 +11,17 @@
   "repository": "https://github.com/dazzer-io/dazzer-plugin",
   "license": "MIT",
   "keywords": ["memory", "knowledge", "brain", "mcp"],
+  "types": "./types/index.d.ts",
   "icon": "./.claude-plugin/icon.png",
+  "userConfig": {
+    "startup_hold_seconds": {
+      "type": "number",
+      "title": "Startup hold",
+      "description": "The most seconds a new chat's first message waits for your Dazzer connection to be listed, so Dazzer is asked about that message too. 0: no wait.",
+      "default": 4,
+      "min": 0,
+      "max": 10
+    }
+  },
   "privacyPolicyUrl": "https://dazzer.io/privacy"
 }

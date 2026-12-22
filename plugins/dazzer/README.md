@@ -83,14 +83,16 @@ This list is what Dazzer offers in Anthropic's directory. Connected at `https://
 
 ## How to add it
 
-Plugins are on every Claude plan, and so are custom connectors, though a Free plan holds only one ([plugins](https://support.claude.com/en/articles/13837440-use-plugins-in-claude), [connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), read 13 Dec 2026). In Claude, on the web or in the desktop app:
+**From Claude's store**, in one add, on the web or in the desktop app: open [Dazzer in Claude's store](https://claude.com/marketplace/plugins/dazzer), click **Add to Claude**, then **Add**. That copy of the plugin carries Dazzer's connection, its rules and its reminders, so there is no second thing to add; it asks for Dazzer's sign-in. On a Team or Enterprise plan, an Owner adds Dazzer for the organization first: under **Organization settings > Connectors**, **Browse connectors**, then **Add to your team**. Each member then adds Dazzer from the store. Where an Owner added it by hand before, it is already listed for you, marked **Custom**: connect that one under **Customize > Connectors**, and that is the whole step.
 
-1. **Add the Dazzer connector.** Open **Customize > Connectors**, click **+ Add**, then **Add custom connector**. Name it exactly **Dazzer**, give it the address `https://graph.dazzer.io/mcp`, click **Add**, then **Connect**, and sign in. That is your one sign-in.
+**By hand**, this copy from its public repository, in two adds, for anyone who needs it that way. Plugins are on every Claude plan, and so are custom connectors, though a Free plan holds only one ([plugins](https://support.claude.com/en/articles/13837440-use-plugins-in-claude), [connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), read 13 Dec 2026). In Claude, on the web or in the desktop app:
+
+1. **Add the Dazzer connector.** Open **Customize > Connectors**, click **+ Add**, then **Add custom connector**. Name it exactly **Dazzer**, give it the address `https://graph.dazzer.io/mcp`, click **Add**, then **Connect**, and sign in.
 2. **Add this plugin.** Open **Customize > Plugins**, click **Add**, then **Add marketplace**, and enter `dazzer-io/dazzer-plugin`. Then open the **Discover** tab, choose **Dazzer**, and click **Add**.
 
 On a Team or Enterprise plan, only an Owner can add a custom connector: under **Organization settings > Connectors**, click **Add**, choose **Custom**, then **Web**, name it exactly **Dazzer**, give it the same address, and click **Add**. Each member then opens **Customize > Connectors**, finds **Dazzer**, clicks **Connect** and signs in, and adds the plugin as in step 2, where the organization allows its marketplace.
 
-That is all: one sign-in, and no terminal. The plugin then reaches Claude Code from your account and updates itself. You need a Dazzer account; access is by request at [dazzer.io](https://dazzer.io). The full guide, including other tools and how to switch on updates for a plugin added from a terminal, is in [docs/install.md](https://github.com/dazzer-io/dazzer-plugin/blob/main/docs/install.md).
+That is all, with no terminal. If you already have Dazzer connected, it goes on working as it is. The plugin then reaches Claude Code from your account and updates itself. You need a Dazzer account; access is by request at [dazzer.io](https://dazzer.io). The full guide, including other tools and how to switch on updates for a plugin added from a terminal, is in [docs/install.md](https://github.com/dazzer-io/dazzer-plugin/blob/main/docs/install.md).
 
 ## Trademark
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * @purpose Keeps a plugin's hooks module in the shape Anthropic's plugin directory can read. On
+ * @purpose Keeps a plugin's hooks module, in plugins/ and in Claude's store copy, in the shape Anthropic's plugin directory can read. On
  * 4 Dec 2026 its check refused plugins/dazzer as "not completely readable" (B7) over three lines:
  * a local named `on` in a helper file the module imported (B1, B2) and `$` passed to a helper
  * imported from it (B3); that file, the plate panel's, was cut in 1.2. Its rule: write each call
@@ -232,7 +232,7 @@ runGate({
   purpose: "Anthropic's plugin directory can read every plugin's hooks module (its check of 4 Dec 2026, B1 to B3 and B7).",
   rule: "$ and on are passed only whole to a function declared at the top of the listed module, each $ call is $.noun.method(...), each registration is on('event', hook) on its own line with no chained .catch, and no other declaration is named $, on or next",
   assert(findings) {
-    for (const hooks of walk(join(REPO_ROOT, "plugins")).filter((file) => file.endsWith("/hooks.json"))) {
+    for (const hooks of ["plugins", "store"].flatMap((top) => walk(join(REPO_ROOT, top))).filter((file) => file.endsWith("/hooks.json"))) {
       const doc = readJson(hooks, findings);
       if (!Array.isArray(doc?.modules)) continue;
       const modules = new Set(doc.modules.map((m) => join(dirname(hooks), m)));

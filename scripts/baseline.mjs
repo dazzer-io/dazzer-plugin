@@ -126,7 +126,7 @@ const GATES = [
 
   // The two constraints that exist because something broke in the field.
   { id: "connection-isolation", name: "no plugin ships a connection; no hook calls a server", ...CHECK("check-connection-isolation") },
-  { id: "store-copy", name: "the store copies run nothing and are never in the Claude store", ...CHECK("check-store-copy") },
+  { id: "store-copy", name: "the open store copy runs nothing, Anthropic's the one module, and neither is in the Claude store list", ...CHECK("check-store-copy") },
   // Structure only: on 14 Dec 2026 it passed a copy whose description gave the web address
   // Anthropic's directory refused, so the words are store-copy's, from store.readers.
   { id: "store-validate", name: "Claude Code's strict directory check passes Anthropic's store copy", validate: true },
@@ -236,6 +236,7 @@ function testGates() {
       continue;
     } else if (statSync(path).isDirectory() && isMod(pluginOf(entry))) {
       gates.push({ id: entry, name: `tests/${entry}/, on a copy of plugins/${pluginOf(entry)}`, mod: entry });
+      if (STORE_TESTS[entry]) gates.push({ id: `${entry}-store`, name: `tests/${entry}/ ${STORE_TESTS[entry].join(", ")}, on a copy of ${STORE_COPY}`, mod: entry, isStore: true });
     } else if (statSync(path).isDirectory() && readdirSync(path).some((file) => file.endsWith(".test.mjs"))) {
       const suites = readdirSync(path).filter((file) => file.endsWith(".test.mjs")).sort().map((file) => `tests/${entry}/${file}`);
       // Node's coverage leaves test files out by default; named here, only node_modules is left out, so
@@ -264,13 +265,27 @@ function testGates() {
   return gates;
 }
 
-/** Runs a mod's tests on a copy of its plugin folder, with the tests in the copy's tests/ folder; tests/dazzer-plate/run.mjs runs one suite alone by it. */
-export function runMod(suite) {
-  return testPlugin(join(ROOT, "plugins", pluginOf(suite)), (tests) => {
-    cpSync(join(TESTS, suite), tests, { recursive: true });
+/** Anthropic's store copy, which carries the module too, and the suites that hold what differs there. */
+const STORE_COPY = "store/claude";
+const STORE_TESTS = { "dazzer-plate": ["plate.test.ts", "remind.test.ts"] };
+
+/**
+ * Runs a mod's tests on a copy of its plugin folder, with the tests in the copy's tests/ folder, or, for
+ * the store, the suites in STORE_TESTS on a copy of Anthropic's store copy; tests/dazzer-plate/run.mjs
+ * runs one suite alone by it.
+ */
+export function runMod(suite, isStore = false) {
+  return testPlugin(join(ROOT, isStore ? STORE_COPY : join("plugins", pluginOf(suite))), (tests) => {
+    for (const file of isStore ? STORE_TESTS[suite] : readdirSync(join(TESTS, suite))) cpSync(join(TESTS, suite, file), join(tests, file), { recursive: true });
     // The test runner loads only code and gives a test no file system, so the words the README is
-    // written from reach the tests as a module: the module's suite holds its sends to them.
-    writeFileSync(join(tests, "words.ts"), `export default ${readFileSync(join(ROOT, "source", "words.json"), "utf8").trim()}\n`);
+    // written from reach the tests as a module: the module's suite holds its sends to them. What a
+    // test cannot look for, whether this copy carries a script, and the account connector's name, come
+    // the same way. The store copy says its own connect and sign-in lines.
+    const words = JSON.parse(readFileSync(join(ROOT, "source", "words.json"), "utf8"));
+    if (isStore) Object.assign(words, { connectLine: words.storeConnectLine, signInLine: words.storeSignInLine });
+    const { connectorName } = JSON.parse(readFileSync(join(ROOT, "source", "manifest.json"), "utf8")).connection;
+    const module = readFileSync(join(tests, "..", "hooks", "recall.tsx"), "utf8") + readFileSync(join(tests, "..", "hooks", "remind.ts"), "utf8");
+    writeFileSync(join(tests, "words.ts"), `export default ${JSON.stringify(words)}\nexport const COPY = ${JSON.stringify({ isStore, connectorName, module })}\n`);
   });
 }
 
@@ -297,7 +312,7 @@ export function testPlugin(folder, addTests) {
 
 /**
  * Runs Claude Code's own strict check of a plugin's folder, with what Anthropic's plugin directory
- * refuses a submission for; tests/strict-validate holds plugins/dazzer to it.
+ * refuses a submission for; tests/strict-validate holds plugins/dazzer and store/claude to it.
  */
 export function validateStrict(folder) {
   const { cmd, args } = claudeCode();
@@ -316,7 +331,7 @@ if (RUN_DIRECTLY) {
     } else if (gate.broken?.length > 0) {
       run = { status: 1, stdout: "", stderr: gate.broken.join("\n") };
     } else if (gate.mod) {
-      run = runMod(gate.mod);
+      run = runMod(gate.mod, gate.isStore);
     } else if (gate.validate) {
       run = validateStrict(JSON.parse(readFileSync(join(ROOT, "source", "manifest.json"), "utf8")).store?.folders?.claude);
     } else {

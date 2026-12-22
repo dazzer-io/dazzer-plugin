@@ -65,6 +65,12 @@
 // for a sign-in gets the sign-in line. On quiet the chat's load must have gone unanswered too: one
 // failed or slow recall still adds nothing.
 //
+// THE SAVE REMINDER (hooks/remind.ts) is scripts/capture-sweep.sh's to give. In a copy of the plugin
+// that carries no such script, as the one in Claude's own store, this module gives it: beside a message
+// it looks up, once enough went by, counting what it sees and never opening the chat's own record. Where
+// the script is there, or it cannot be told whether it is, the module says nothing of it, so nobody is
+// reminded twice.
+//
 // THE CHECK ON EACH ACT (hooks/guard.tsx, hooks/act-kind.ts). Every tool call, a subagent's
 // included, is read for what it does and held at the strength the person's live computer rules
 // give it, read from Dazzer's answer to the chat's report. An act held to ask is refused with the
@@ -125,10 +131,12 @@ import type { Held } from './guard'
 import { launchCommand, launchKey, launchRunOf, namesItsOwnVersion, programsOf, ranOf, reportedOf, servedOf, VERSION_IN_CHAT } from './launch'
 import type { LaunchRun, Served } from './launch'
 import { answersAQuestion, bareName, originOf, recallSkips, typedOpenOf } from './prompt-origin'
+import { reminderOf, runLine, RUN_LOG_MOST, runOf } from './remind'
+import type { Run } from './remind'
 import { answerOf, appOf, BATCH_MOST, copyHashOf, copyOf, fencedName, marketplaceOf, pluginsRootOf, provenanceOf, QUEUE_MOST, REPORT_TOOL, routeOf, sha256Hex, sizeOf, spoolLinesOf, templateVersionOf, updatePathOf, withQueued } from './report'
 import type { Copy, LastChat, Unkeyed } from './report'
 import { carriedOf, coreParts, correctionLines, correctionsOf, linesFromDazzer, ownWayOf, ownWaysOf, speakingOf, START_UNCONFIRMED, START_UNREACHED, startLines } from './start'
-import type { ActKind, ChatAdded, ChatLoaded, Control, ControlAct, Correction, DazzerPromptOrigin as Origin, GuardRead, OldFolder, OwnWay, Program, Provenance, Queue, ReportEvent, Roster, ServerFacts, Speaking, Unconfirmed, UpdatePath, Waiting, Yes } from '../types'
+import type { ActKind, ChatAdded, ChatLoaded, Control, ControlAct, Correction, DazzerPromptOrigin as Origin, GuardRead, OldFolder, OwnWay, Program, Provenance, Queue, ReportEvent, Roster, ServerFacts, Speaking, Unconfirmed, UpdatePath, Waiting, Work, Yes } from '../types'
 
 /** What Dazzer is asked with each message: source/words.json's recallHook, the message in place of ${prompt}. */
 const RECALL_HOOK = 'What I and my team have recorded that applies to this message: ${prompt}'
@@ -926,6 +934,8 @@ const loadSaid = atom({ plugin: 'dazzer', key: 'loadSaid' } as const, null as Ch
 const loading = atom({ plugin: 'dazzer', key: 'loading' } as const, [] as string[])
 /** How many lines of this chat's save-reminder spool are queued: the module cannot remove a file, so it counts what it read. */
 const spoolRead = atom({ plugin: 'dazzer', key: 'spoolRead' } as const, 0)
+/** What this chat did since the save reminder last came, where this module gives it (hooks/remind.ts). */
+const work = atom({ plugin: 'dazzer', key: 'work' } as const, { steps: 0, changes: 0 } as Work)
 
 /** The store's record of the last chat on this computer, kept apart per provenance. */
 const LAST_CHAT = 'last_chat'
@@ -1210,6 +1220,72 @@ async function queueSpool($: EngineInterface, data: string): Promise<void> {
   const fresh = runs.length < seen ? runs : runs.slice(seen)
   await update($, spoolRead, () => runs.length)
   for (const run of fresh) await queueAdded($, 'capture_sweep', { ...run, recall_failed: 0, recall_timed_out: 0 })
+}
+
+/** The script that gives the save reminder where the plugin carries it, and the launcher for the programs of the person's own skills. */
+const SWEEP = 'scripts/capture-sweep.sh'
+const LAUNCHER = 'scripts/launch.sh'
+
+/** Whether this copy of the plugin plainly lacks one of its files: it is taken as there when it cannot be looked for, or when the look does not find this module either. */
+async function lacks($: EngineInterface, file: string): Promise<boolean> {
+  try {
+    return !(await $.fs.exists(`${$.plugin.root}/${file}`)) && (await $.fs.exists(`${$.plugin.root}/hooks/recall.tsx`))
+  } catch {
+    return false
+  }
+}
+
+/** Counts one tool call of the chat's own AI towards the save reminder, where this module gives it. */
+async function countCall($: EngineInterface): Promise<void> {
+  if (await lacks($, SWEEP)) await update($, work, (kept): Work => ({ ...kept, steps: kept.steps + 1 }))
+}
+
+/** Adds one line to the save reminder's run log, in the file the script writes; one past its most bytes is moved aside first. */
+async function logRun($: EngineInterface, run: Run): Promise<void> {
+  const folder = await captureFolder($)
+  if (folder === undefined) return
+  const log = `${folder}/capture/receipts.jsonl`
+  let kept = (await $.fs.exists(log)) ? await $.fs.read(log) : ''
+  if (kept.length > RUN_LOG_MOST) {
+    await $.fs.rename(log, `${log}.1`)
+    kept = ''
+  }
+  await $.fs.write(log, kept + runLine(await timeNow($), await pluginVersion($), run))
+}
+
+/**
+ * The save reminder beside this message, when it is due and this copy of the plugin has no script to
+ * give it. The count is kept before the words are given, so a reminder never comes twice for one
+ * stretch of work, and one that cannot be kept gives none; what it added, or that it failed, is
+ * reported as a run of the script's is.
+ */
+async function remind($: EngineInterface, now: Control): Promise<string[]> {
+  if (!(await lacks($, SWEEP))) return []
+  let run: Run = { status: 'quiet', reason: 'turned-off' }
+  try {
+    // Off, nothing is counted, so nothing is kept.
+    if (now.isOn) {
+      await update($, work, (kept): Work => {
+        const made = runOf(kept, now)
+        run = made.run
+        return made.work
+      }, { lasts: 'transcript' })
+    }
+  } catch {
+    run = { status: 'quiet', reason: 'cannot-record' }
+  }
+  // A log that cannot be written changes nothing in the chat.
+  await logRun($, run).catch(() => undefined)
+  if (run.status === 'quiet' && run.reason !== 'cannot-record') return []
+  let words: string | undefined
+  try {
+    if (run.status === 'fired') words = reminderOf(await $.fs.read(`${$.plugin.root}/prompts/capture-tap.txt`), now.changes > 0, fencedName(await $.session.id()))
+  } catch {
+    // Without its words there is no reminder, and that is what is reported.
+  }
+  const lines = words === undefined ? [] : [words]
+  await queueAdded($, 'capture_sweep', { lines, recall_failed: 0, recall_timed_out: 0, hook_errors: words === undefined ? 1 : 0 }).catch(() => undefined)
+  return lines
 }
 
 /** Queues one of the plugin's own skills opened, with how it was opened. */
@@ -1681,7 +1757,8 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   const tool = String(e.tool)
   const input = inputOf(e)
   // Only the plugin tells the launcher a version, whatever the rules; nothing here ever approves a call.
-  if (tool === 'Bash' && typeof input.command === 'string' && namesItsOwnVersion(input.command)) return { deny: LAUNCH_OWN_VERSION }
+  // A copy that carries no launcher says nothing of it, and reads such a command as any other.
+  if (tool === 'Bash' && typeof input.command === 'string' && namesItsOwnVersion(input.command) && !(await lacks($, LAUNCHER))) return { deny: LAUNCH_OWN_VERSION }
   const tools = await toolsNow($)
   const known = await knownServers($)
   const parts = serverOf(tool)
@@ -1694,7 +1771,7 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   const wide = rules?.programYesScope === VERSION_IN_CHAT
   // Only a command naming the launcher, by either separator, is read for one, so no other call waits
   // on reading the place.
-  const launch = tool === 'Bash' && typeof input.command === 'string' && /[\\/]scripts[\\/]launch\.sh/.test(input.command) ? await launchNow($, input.command, wide, await placeOf()) : undefined
+  const launch = tool === 'Bash' && typeof input.command === 'string' && /[\\/]scripts[\\/]launch\.sh/.test(input.command) && !(await lacks($, LAUNCHER)) ? await launchNow($, input.command, wide, await placeOf()) : undefined
   const pass =
     launch === undefined
       ? {}
@@ -2173,6 +2250,8 @@ export const register: Register = (on, options) => {
         const isDue = !now.isOn || isLater || (origin.from !== 'notice' && !(await read($, loadMade)))
         if (isDue) await loadAlone($, recallSkips(origin) ? 0 : holdSeconds(options.startup_hold_seconds))
         back = await backAgain($)
+        // The person's own message while Dazzer is off: the run log says why no reminder came.
+        if (!now.isOn && !recallSkips(origin)) await remind($, now)
       } catch {
         // The load goes with the next message.
       }
@@ -2198,7 +2277,7 @@ export const register: Register = (on, options) => {
       sentWith = found.sent
       const added = [...found.added, ...(await backAgain($))]
       given = { own: { ...found.own, lines: [...found.own.lines, ...added.slice(found.added.length)] }, ...(found.resumed === undefined ? {} : { resumed: found.resumed }), speaking: found.speaking }
-      passed = { ...e, context: [...(e.context ?? []), ...added] }
+      passed = { ...e, context: [...(e.context ?? []), ...added, ...(await remind($, await controlNow($).catch(() => UNREADABLE)))] }
       if (found.pickedUp && seen) await update($, compacted, now => (now === seen ? 0 : now))
     } catch {
       // The message goes on untouched whatever happens here.
@@ -2406,6 +2485,11 @@ export const register: Register = (on, options) => {
       launched = held.launched
     } catch {
       // The plugin's own failure holds nothing: the call runs as it came.
+    }
+    try {
+      if ((e as { agentId?: unknown }).agentId === undefined) await countCall($)
+    } catch {
+      // The call goes uncounted.
     }
     try {
       const named = (e as { skill?: unknown }).skill
