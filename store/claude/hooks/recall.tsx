@@ -125,7 +125,7 @@ import type { EngineInterface, McpToolResult, Register, RenderElement, ToolCallR
 import { actKind, resolvedDestination } from './act-kind'
 import type { Place, ToolFacts } from './act-kind'
 import { answerOf as yesOrNo } from './answer'
-import { CONTROL_ASK, CONTROL_BACK, CONTROL_OFF, controlOf, drawButton, drawLine, holds, isOutOfReach, joinedRules, landedOf, noteOf, notedIn, ownPlace, pickedLine, rosterOf, UNREADABLE, UNTOUCHED, usedBy, viewOf, whereItWent, whyNotHere } from './control'
+import { canDrawLine, CONTROL_ASK, CONTROL_BACK, CONTROL_OFF, controlOf, drawButton, drawLine, holds, isOutOfReach, joinedRules, landedOf, noteOf, notedIn, ownPlace, pickedLine, rosterOf, UNREADABLE, UNTOUCHED, usedBy, viewOf, whereItWent, whyNotHere } from './control'
 import type { Keep, View } from './control'
 import { coreOf, fingerprintOf, inputOf, judgeAct, ruleForClass } from './guard'
 import type { Held } from './guard'
@@ -1975,9 +1975,10 @@ async function viewNow($: EngineInterface): Promise<View> {
 
 /**
  * What a drawing with Dazzer connected sets going, from a timer, since a drawing writes nothing: the
- * list asked for once the chat opens, and, once it is here, the control counted as shown that day.
+ * list asked for once the chat opens, and, once it is here, the control counted as shown that day where
+ * it can be (canDrawLine).
  */
-async function drawn($: EngineInterface, view: View): Promise<void> {
+async function drawn($: EngineInterface, view: View, isShown: boolean): Promise<void> {
   if (!view.isConnected) return
   try {
     if ((await read($, rosters)).length === 0) {
@@ -1985,7 +1986,7 @@ async function drawn($: EngineInterface, view: View): Promise<void> {
       $.clock.after(0, () => {
         void openChat($).catch(() => undefined)
       })
-    } else if ((await read($, shownOn)) !== (await timeNow($)).slice(0, 10)) {
+    } else if (isShown && (await read($, shownOn)) !== (await timeNow($)).slice(0, 10)) {
       $.clock.after(0, () => {
         void noteShown($).catch(() => undefined)
       })
@@ -2446,8 +2447,12 @@ export const register: Register = (on, options) => {
     if (e.surface !== 'desktop') return beneath
     try {
       const view = await viewNow($)
-      await drawn($, view)
-      return drawButton($.ui.resolve(e), beneath, view, await keeper($, e.requestId, view), () => showLine($, view.isConnected, true))
+      const elements = $.ui.resolve(e)
+      const isShown = canDrawLine(elements, view)
+      await drawn($, view, isShown)
+      // A button whose line this Claude Code cannot draw would open nothing.
+      if (!isShown) return beneath
+      return drawButton(elements, beneath, view, await keeper($, e.requestId, view), () => showLine($, view.isConnected, true))
     } catch {
       return beneath
     }
@@ -2458,9 +2463,10 @@ export const register: Register = (on, options) => {
     if (e.surface !== 'desktop' || e.props.hasSurvey) return next(e)
     try {
       const view = await viewNow($)
-      await drawn($, view)
+      const elements = $.ui.resolve(e)
+      await drawn($, view, canDrawLine(elements, view))
       if (view.isOpen) {
-        return drawLine($.ui.resolve(e), view, e.props.bodyColumns, await keeper($, e.requestId, view), {
+        return drawLine(elements, view, e.props.bodyColumns, await keeper($, e.requestId, view), {
           close: () => showLine($, view.isConnected, false),
           turn: isOn => turn($, isOn),
           pick: value => pickWorkspace($, value),

@@ -53,6 +53,8 @@ const UNHEARD = 'control: a press on a button already on screen did nothing'
 const DROPPED = 'control: a press on the switch still on screen did nothing'
 /** What this file says when the button does anything but open the line. */
 const SHUT = 'control: a press on the button closed the line'
+/** What this file says when the button is drawn where Claude Code refuses the line. */
+const EMPTY = 'control: a button was drawn that opens nothing'
 /** What this file says when a choice is not kept with the conversation. */
 const KEPT = 'control: the choice is not kept with the conversation'
 
@@ -1424,7 +1426,7 @@ describe('no drift: what the button says is what happens', () => {
    */
   function byHand(kept: Control | null) {
     const hooks = new Map<string, (...given: unknown[]) => Promise<Record<string, unknown>>>()
-    register(((event: string, matcher: unknown, hook?: unknown) => hooks.set(event, (hook ?? matcher) as never)) as never, { startup_hold_seconds: 0 } as never)
+    register(((event: string, matcher: unknown, hook?: unknown) => hooks.set(event === 'ui.render' ? `${event} ${(matcher as { component: string }).component}` : event, (hook ?? matcher) as never)) as never, { startup_hold_seconds: 0 } as never)
     const files = new Map<string, string>()
     const state = new Map<string, unknown>([['control', kept]])
     const went: string[] = []
@@ -1465,6 +1467,37 @@ describe('no drift: what the button says is what happens', () => {
     expect(await hooks.get('session.load')!(engine, e, async () => ({ id: 'chat-new' })), DRIFT).toEqual({ id: 'chat-new' })
     return files
   }
+
+  test('rule 17: where Claude Code refuses the line there is no button, connected or not, and Dazzer stays on', async () => {
+    /** One drawing of the button and one of the line, and what they set going, on a Claude Code whose Button holds a Box or, as 2.1.333's, refuses one. */
+    const drawings = async (holdsBox: boolean, { tools = DAZZER, list = [] as unknown[] } = {}) => {
+      const { hooks, engine } = byHand(null)
+      const made = (type: string) => (props: Record<string, unknown>) => ({ type, props })
+      const Button = (props: { children?: { type?: string }[] }) => {
+        if (!holdsBox && props.children?.some(one => one.type === 'Box')) throw new Error('JSX element <Button> holds strings and Text, not <Box>')
+        return made('Button')(props)
+      }
+      let started = 0
+      const get = engine.state.get
+      Object.assign(engine, { ui: { resolve: () => ({ Box: made('Box'), Button, Select: made('Select'), Text: made('Text'), Svg: made('Svg') }) } })
+      engine.state.get = async (one: { key: string }) => (one.key === 'rosters' ? { value: list, version: 1 } : get(one))
+      engine.clock.after = () => (started++, { cancel: () => undefined })
+      engine.tool.list = async () => tools
+      const draw = async ({ component, props }: typeof FOOT | typeof BAND) =>
+        JSON.stringify(await hooks.get(`ui.render ${component}`)!(engine, { component, surface: 'desktop', requestId: component, props }, async () => 'beneath'))
+      return { button: await draw(FOOT), line: await draw(BAND), started }
+    }
+    const LISTED = [listed(WORKSPACES)]
+    for (const setting of [{}, { list: LISTED }, { tools: NO_DAZZER }]) {
+      expect((await drawings(false, setting)).button, EMPTY).toBe('"beneath"')
+      expect((await drawings(true, setting)).button, HIDDEN).toContain('"key":"dazzer"')
+    }
+    expect((await drawings(true)).line, HIDDEN).toContain('"key":"power-on"')
+    // The chat's load is asked for all the same; the control is counted as shown only where it is.
+    expect((await drawings(false)).started, LOAD).toBe(2)
+    expect((await drawings(true, { list: LISTED })).started, COUNT).toBe(2)
+    expect((await drawings(false, { list: LISTED })).started, COUNT).toBe(0)
+  })
 
   test('rule 6: a chat cleared in its window stays off with its workspace, and one that carries its words, as a plan\'s, keeps all of it', async () => {
     const cleared = await loadedInItsWindow(off({ pick: PERSONAL, wasOff: true, isOpen: false, presses: 7 }), { messages: [] })

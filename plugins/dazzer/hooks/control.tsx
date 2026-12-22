@@ -339,3 +339,18 @@ export function drawLine(
     </Box>
   )
 }
+
+/**
+ * Whether this Claude Code can draw the line, asked by making it once and drawing nothing: one older than
+ * the version the look was made on may refuse a part of it. The line as it is with Dazzer connected, so
+ * the button does not come and go with the connection.
+ */
+export function canDrawLine(elements: Desktop, view: View): boolean {
+  const nothing = () => undefined
+  try {
+    drawLine(elements, { ...view, isConnected: true }, NARROW, element => element, { close: nothing, turn: nothing, pick: nothing })
+    return true
+  } catch {
+    return false
+  }
+}

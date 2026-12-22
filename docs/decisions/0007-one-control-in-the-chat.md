@@ -71,13 +71,18 @@ name. The other parts of 0004 stand, the rule on which connection is Dazzer amon
   workspace.
 - Good: no call is changed after it was reviewed, so auto mode keeps working with a workspace chosen.
 - Bad: an AI's call that leaves the chosen workspace out is refused, then sent again.
-- Bad: the control needs Claude Code 2.1.339 or later, the version it is tested on; on 2.1.333 it was not
-  drawn, and the versions between were not run. Claude Code refuses a
-  whole module that names an event it does not know, and this one names `tool.run`, new in 2.1.326, and
-  `session.load`, new in 2.1.333. Before 2.1.333 it loses the module, reminders included, until it is
-  updated. That was accepted: `tool.run` is the only place where a press made while a call waits for
-  permission can still stop that call, no other event hears it, and nobody seen using Dazzer was on an
-  older version.
+- Bad: on a Claude Code older than 2.1.339, the version the control is tested on, there may be no button
+  or line. 2.1.333 refuses a part of the line, so the plugin draws no button there either: one that opens
+  nothing is worse than none. Dazzer is then simply on, and its reminders, reads and saves work as usual,
+  as run on 2.1.333; the versions between were not run. Whether the line can be made is asked of Claude
+  Code at each drawing, never read from its version. Updating Claude Code brings both.
+- Bad: Claude Code refuses a whole module that names an event it does not know, and this one names
+  `tool.run`, new in 2.1.326, and `session.load`, new in 2.1.333. Before 2.1.333 it loses the module,
+  reminders included, until it is updated; the connection is not in the module and still works. No such
+  version was run: 2.1.333 itself, given a made-up plugin that names an unknown event, dropped its
+  module and kept its connection. The loss was accepted: `tool.run` is the only place where a press
+  made while a call waits for permission can still stop that call, no other event hears it, and nobody
+  seen using Dazzer was on an older version.
 - Bad: the control reaches only calls Claude Code makes in that chat. A shell, a browser or another
   chat the AI opens is outside it, and so is a chat whose plugin is removed while it is open.
 - Its use is counted as `control_act`, with no word of a chat and no workspace's name, so if nobody
