@@ -1,0 +1,59 @@
+{
+  "from": {
+    "repository": "dazzer-io/dazzer",
+    "commit": "49d09c85f360651f7a52722292b9d4d852c038e0",
+    "export": "CONSENT_WORDING"
+  },
+  "sha256": "0a475830076f66d43e6960add0101c545426ce1be9678c8d71008245614cd2f2",
+  "sha256_of": "JSON.stringify(CONSENT_WORDING) in UTF-8: no spaces, keys in the order Dazzer writes them",
+  "CONSENT_WORDING": {
+    "limit": "English only. A sentence in a language with no entry here is not checked; adding one is a line of data.",
+    "v": 1,
+    "phrases": [
+      {
+        "id": "no-fresh-yes",
+        "pattern": "\\bno (?:fresh |new |further |separate |extra )?(?:yes|consent|permission|approval|go-ahead)\\b",
+        "why": "Says a step needs no yes (a save or a report said to need 'no fresh yes', 'save with no fresh yes'): the five consent lines Anthropic's plugin check flagged on 19 Dec."
+      },
+      {
+        "id": "needs-no-yes",
+        "pattern": "\\b(?:does not|doesn't|do not|don't|need not|needn't) (?:need|require)s? (?:a |any |their |your user's |the person's )?(?:fresh |new |further |separate )?(?:yes|consent|permission|approval|go-ahead)\\b",
+        "why": "The same claim said with a negated verb ('a save does not need their yes')."
+      },
+      {
+        "id": "already-their-choice",
+        "pattern": "\\balready (?:their|your user's|the person's|your|his|her) (?:choice|yes|consent|decision|approval|permission)\\b",
+        "why": "Treats installing Dazzer as a standing yes (a save called the person's choice in advance): flagged by Anthropic's plugin check on 19 Dec with 'no fresh yes'."
+      },
+      {
+        "id": "without-asking",
+        "pattern": "\\bwithout (?:first )?(?:asking|being asked|checking with|(?:a |any |their |your user's |the person's )?(?:yes|consent|permission|approval|go-ahead))\\b",
+        "why": "Says a step is taken without the person's yes ('save without asking')."
+      },
+      {
+        "id": "act-dont-ask",
+        "pattern": "\\bact,? (?:don't|do not|never) ask\\b|\\b(?:don't|do not|never|no need to|needn't) (?:ask|check with|wait for)(?: (?:them|your user|the person|their company))? (?:first|before|for (?:a |any |their )?(?:yes|consent|permission|approval|go-ahead))\\b",
+        "why": "Tells the AI not to ask for the yes ('act, don't ask', 'no need to ask first')."
+      },
+      {
+        "id": "unasked",
+        "pattern": "\\bun(?:asked|prompted|bidden)\\b",
+        "why": "Says a step is taken with nobody asking for it ('report unasked')."
+      }
+    ],
+    "not_a_skip": {
+      "quoted": {
+        "pattern": "\"[^\"]*\"|“[^”]*”|‘[^’]*’|`[^`]*`|(?<!\\w)'(?:[^']|(?<=\\w)'(?=\\w))+'(?!\\w)",
+        "why": "A phrase inside quotes is an example of the words, not an instruction ('never write \"without asking\"')."
+      },
+      "prohibition": {
+        "pattern": "^(?:[-*]\\s+|\\d+\\.\\s+)?(?:never|do not|don't|you must not|you may not|you must never|you may never)\\b",
+        "why": "A sentence that opens by forbidding the act forbids doing it without the yes ('Never send anything in their name without asking.'). It counts only when the prohibition ends before the phrase, so 'Don't ask first, just save.' is still refused."
+      },
+      "own_switch": {
+        "pattern": "\\b(?:if|when|unless|once|where)\\b[^.!?]*\\b(?:switched|turned|set) on [\\w -]{1,40}$",
+        "why": "A condition on a switch the person or their company turned on is their consent, not a skip (rule 14: 'when they or their company have switched on reporting without asking'). It counts only as the condition of an if/when clause, so a bare claim that they switched it on is still refused."
+      }
+    }
+  }
+}

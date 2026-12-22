@@ -12,7 +12,9 @@
 // NO RULES READ HOLDS NOTHING. With the memory off the core, a Dazzer before the core, no Dazzer,
 // no answer yet, or rules Dazzer could not read, nothing is held or recorded, as before 1.3.0: an
 // ask there fell on every command of every chat without Dazzer. A run of the plugin's launcher is
-// no exception: the plugin holds nothing on its own, and only a rule Dazzer serves asks.
+// no exception: the plugin holds nothing on its own, and only a rule Dazzer serves asks. The one
+// call refused whatever the rules is a launcher call naming its own version (--served or
+// --unserved), which only the plugin adds (hooks/launch.tsx); nothing is ever approved.
 //
 // A YES IS THE PERSON'S, HELD IN THE CHAT. judgeAct passes an act asked about only on a yes this
 // chat holds: for a read, that server's, for the rest of the chat; for anything else, that act's
@@ -20,16 +22,9 @@
 
 import { sha256Hex } from './report'
 import { ruleApplies } from './rule-applies'
-import type { ActKind } from './act-kind'
+import type { ActKind, GuardRead, Rule, Why } from '../types'
 
 export type Strength = 'none' | 'note' | 'ask' | 'stop'
-/** Why a check could not run as the rules say, or why an act was held as it was. */
-export type Why = 'unclassified' | 'dazzer_unreachable' | 'classifier_failed' | 'rules_unreadable' | 'matcher_unknown'
-
-/** A live computer rule, as Dazzer's answer gives it. */
-export type Rule = { key: string; matcher: unknown; strength: string; words?: string }
-/** What Dazzer's last answer said: whether the memory is on the core, its live computer rules, and how far a program's yes reaches. */
-export type GuardRead = { on: 'on' | 'off' | 'could_not_check'; rules: Rule[]; programYesScope?: string }
 
 /** One act as the guard judges it. */
 export type Act = { kind: ActKind; server?: string; text: string }

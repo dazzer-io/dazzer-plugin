@@ -38,6 +38,7 @@
         "claude": {
           "types": "./types/index.d.ts",
           "icon": "./.claude-plugin/icon.png",
+          "network": { "hosts": ["graph.dazzer.io"] },
           "userConfig": {
             "startup_hold_seconds": {
               "type": "number",

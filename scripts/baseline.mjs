@@ -129,9 +129,11 @@ const GATES = [
   { id: "store-copy", name: "the store copies run nothing and are never in the Claude store", ...CHECK("check-store-copy") },
   // Structure only: on 14 Dec 2026 it passed a copy whose description gave the web address
   // Anthropic's directory refused, so the words are store-copy's, from store.readers.
-  { id: "store-validate", name: "Claude Code's plugin validate passes Anthropic's store copy", validate: true },
+  { id: "store-validate", name: "Claude Code's strict directory check passes Anthropic's store copy", validate: true },
   // What Dazzer serves Anthropic's directory, held to Anthropic's rules as Dazzer exported them.
   { id: "directory-rules", name: "Anthropic's store copy matches what Dazzer serves its directory, by its rules", ...CHECK("check-directory-rules") },
+  // The words Dazzer's rules setting refuses, held to every rule copy: Anthropic refused "needs no fresh yes".
+  { id: "consent-wording", name: "no rule copy tells the AI it may skip the person's yes", ...CHECK("check-consent-wording") },
   { id: "archives", name: "the store zips carry what their stores take, byte-equal each pack", ...CHECK("check-archives") },
 
   // What installs on a person's machine.
@@ -165,9 +167,9 @@ const RUNS_ON = { "dazzer-plate": "dazzer" };
 const pluginOf = (entry) => RUNS_ON[entry] ?? entry;
 
 /** The suites that must be there: found tests that vanish would otherwise just stop running. */
-const REQUIRED = ["capture-sweep", "own-place", "dazzer-plate", "core-in-plugin", "directory-rules-plants"];
+const REQUIRED = ["capture-sweep", "own-place", "dazzer-plate", "core-in-plugin", "directory-rules-plants", "consent-wording", "strict-validate"];
 /** The required suites that are folders, which a shell-suites run leaves out. */
-const FOLDER_SUITES = ["dazzer-plate", "core-in-plugin", "directory-rules-plants"];
+const FOLDER_SUITES = ["dazzer-plate", "core-in-plugin", "directory-rules-plants", "consent-wording", "strict-validate"];
 
 /** The cases the sweep suite keeps, each the kind that once hid a defect. */
 const SWEEP_CASES = {
@@ -293,6 +295,16 @@ export function testPlugin(folder, addTests) {
   }
 }
 
+/**
+ * Runs Claude Code's own strict check of a plugin's folder, with what Anthropic's plugin directory
+ * refuses a submission for; tests/strict-validate holds plugins/dazzer to it.
+ */
+export function validateStrict(folder) {
+  const { cmd, args } = claudeCode();
+  const env = { ...process.env, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" };
+  return spawnSync(cmd, [...args, "plugin", "validate", folder, "--profile", "directory", "--strict"], { cwd: ROOT, encoding: "utf8", env, maxBuffer: MAX_OUTPUT });
+}
+
 if (RUN_DIRECTLY) {
   const failed = [];
   for (const gate of [...(SHELL_ONLY ? [] : GATES), ...testGates()]) {
@@ -306,9 +318,7 @@ if (RUN_DIRECTLY) {
     } else if (gate.mod) {
       run = runMod(gate.mod);
     } else if (gate.validate) {
-      const { cmd, args } = claudeCode();
-      const copy = JSON.parse(readFileSync(join(ROOT, "source", "manifest.json"), "utf8")).store?.folders?.claude;
-      run = spawnSync(cmd, [...args, "plugin", "validate", copy, "--strict", "--json"], { cwd: ROOT, encoding: "utf8", env: { ...process.env, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" }, maxBuffer: MAX_OUTPUT });
+      run = validateStrict(JSON.parse(readFileSync(join(ROOT, "source", "manifest.json"), "utf8")).store?.folders?.claude);
     } else {
       run = spawnSync(gate.cmd, gate.args, { cwd: ROOT, encoding: "utf8", env: { ...process.env, DAZZER_REPO_ROOT: ROOT }, maxBuffer: MAX_OUTPUT });
     }

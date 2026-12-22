@@ -4,11 +4,14 @@
 # tests, one for one, and one more: no Python found.
 #
 # It builds invented folders in a temp place (its real path, so no folder above a test folder is
-# a link) and runs the program as a person's AI would. Every fingerprint and size is worked out
+# a link) and runs the program as a person's AI would, with no folder named: the program finds its
+# own. Every fingerprint and size is worked out
 # here from the bytes the test wrote, never taken from the program. The shell comes from outside
 # (SHELL_UNDER_TEST), as in the other suites, and is named by its full path so a case can run it
 # with a PATH that holds no Python.
 set -u
+# The program is told nothing through its environment; a folder left named from outside would hide that.
+unset CLAUDE_PLUGIN_ROOT
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PLUGIN="$HERE/../plugins/dazzer"
@@ -25,7 +28,7 @@ COUNTER=0
 
 # run <args...>: the program run as a command; its exit code, output and error output in STATUS, $ROOT/.out, $ROOT/.err
 run() {
-  CLAUDE_PLUGIN_ROOT="$PLUGIN" "$SHELL_UNDER_TEST" "$SUBJECT" "$@" > "$ROOT/.out" 2> "$ROOT/.err"
+  "$SHELL_UNDER_TEST" "$SUBJECT" "$@" > "$ROOT/.out" 2> "$ROOT/.err"
   STATUS=$?
 }
 
@@ -98,6 +101,11 @@ put "b.txt" 'plain words\r\nwith a Windows line end\r\n'
 put ".hidden" 'never printed\n'
 run "$FOLDER"
 printed "three-files-sorted-each-with-its-bytes-fingerprint-and-size" "$(line SKILL.md; line b.txt; line references/notes.md)"
+
+# The plugin's folder named, as a host may name it, prints the same.
+CLAUDE_PLUGIN_ROOT="$PLUGIN" "$SHELL_UNDER_TEST" "$SUBJECT" "$FOLDER" > "$ROOT/.out" 2> "$ROOT/.err"
+STATUS=$?
+printed "with-the-plugins-folder-named-it-prints-the-same" "$(line SKILL.md; line b.txt; line references/notes.md)"
 
 folder
 put "SKILL.md" 'x\n'
@@ -186,7 +194,7 @@ printf '#!/bin/sh\nexit 0\n' > "$ROOT/no-python/python3"
 chmod +x "$ROOT/no-python/python3"
 folder
 put "SKILL.md" 'x\n'
-PATH="$ROOT/no-python" CLAUDE_PLUGIN_ROOT="$PLUGIN" "$SHELL_UNDER_TEST" "$SUBJECT" "$FOLDER" > "$ROOT/.out" 2> "$ROOT/.err"
+PATH="$ROOT/no-python" "$SHELL_UNDER_TEST" "$SUBJECT" "$FOLDER" > "$ROOT/.out" 2> "$ROOT/.err"
 STATUS=$?
 problems=""
 [ "$STATUS" -eq 4 ] || problems="$problems; exited $STATUS, expected 4"

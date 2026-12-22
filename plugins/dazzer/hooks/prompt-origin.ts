@@ -18,14 +18,7 @@
 // `other`, and recall is asked: a message typed in the desktop app arrives as sdk or unstamped, so an
 // origin joins NOTICES only when no person can have written its prompt.
 
-/** A prompt's origin, as the engine stamped it. */
-export type Origin = {
-  from: 'person' | 'plugin' | 'notice' | 'other'
-  /** The slash command it runs, without its slash; null when it runs none. */
-  command: string | null
-  /** True on a prompt the person does not see as typed. */
-  meta: boolean
-}
+import type { DazzerPromptOrigin as Origin } from '../types'
 
 /** The facts of a prompt.submit the reading takes. */
 type Stamped = {

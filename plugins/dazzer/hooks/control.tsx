@@ -5,7 +5,7 @@
 // one module, which registers the hooks and hands each drawing what a press does (a plugin lists one
 // module, and only it may take $ or on: AGENTS.md rule 7).
 //
-// WHAT A CHAT KEEPS (Control) lasts with the conversation, and is noted in a small file of the chat's
+// WHAT A CHAT KEEPS (Control, in types/index.d.ts) lasts with the conversation, and is noted in a small file of the chat's
 // own as each press is made; whichever holds the later press stands (`presses`). A reopened chat and a
 // fork have it back, and anyone who can edit either can change it, so it is read here and never
 // trusted. One that cannot be read, or is not of this shape, is off: a person who turned Dazzer off is
@@ -23,8 +23,10 @@
 
 import type { Elements, RenderElement } from 'claude-code'
 
-import type { GuardRead } from './guard'
+import type { Control, GuardRead, Roster } from '../types'
 import { oneLine } from './plate'
+
+export type { Control }
 
 /** The answer to a Dazzer tool, or a Dazzer skill, opened while Dazzer is off: source/words.json's controlOff. */
 export const CONTROL_OFF = 'Dazzer is off in this chat; the person turned it off.'
@@ -56,23 +58,6 @@ const SWITCH_OFF = 'Off'
 const WORKSPACE = 'Workspace'
 const CHOOSE = 'Choose a workspace'
 const CLOSE = 'Close'
-
-/** What a chat keeps of the control. */
-export type Control = {
-  isOn: boolean
-  /** The workspace this chat holds to, by its number: the person's pick, or the one it showed when the default moved; null while neither. */
-  pick: number | null
-  /** Whether the line is open; null until the person opens or closes it. */
-  isOpen: boolean | null
-  /** Dazzer was off in this conversation and turned on again, so what was said meanwhile is in it. */
-  wasOff: boolean
-  /** The AI was told so since Dazzer was last turned on again. */
-  isTold: boolean
-  /** How many times Dazzer was turned off or on, or its workspace changed: the save reminder starts again at each. */
-  changes: number
-  /** How many times any of this changed, so the later of two copies is known. */
-  presses: number
-}
 
 /** A chat nobody touched: on, in the person's own default workspace. */
 export const UNTOUCHED: Control = { isOn: true, pick: null, isOpen: null, wasOff: false, isTold: true, changes: 0, presses: 0 }
@@ -107,18 +92,6 @@ export function notedIn(text: string): Control {
   } catch {
     return UNREADABLE
   }
-}
-
-/** The person's workspaces on one connection, as Dazzer's answer to a chat's load lists them, and which tool takes one as what. */
-export type Roster = {
-  /** The connection's server, as a tool's name spells it. */
-  server: string
-  /** The person's home; with none stored, the only one; null when there is neither, or the stored one is not in the list. */
-  home: number | null
-  /** Where a call that names none acts now, as Dazzer's own answers say, else home. */
-  acts: number | null
-  list: { workspace_id: number; name: string }[]
-  named_by: { workspace: string[]; workspace_id: string[] }
 }
 
 const names = (value: unknown): string[] => (Array.isArray(value) ? value.filter((one): one is string => typeof one === 'string') : [])
