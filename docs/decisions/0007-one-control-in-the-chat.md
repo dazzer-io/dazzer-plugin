@@ -71,9 +71,10 @@ name. The other parts of 0004 stand, the rule on which connection is Dazzer amon
   workspace.
 - Good: no call is changed after it was reviewed, so auto mode keeps working with a workspace chosen.
 - Bad: an AI's call that leaves the chosen workspace out is refused, then sent again.
-- Bad: the control needs Claude Code 2.1.333 or later, and is tested on 2.1.339. Claude Code refuses a
+- Bad: the control needs Claude Code 2.1.339 or later, the version it is tested on; on 2.1.333 it was not
+  drawn, and the versions between were not run. Claude Code refuses a
   whole module that names an event it does not know, and this one names `tool.run`, new in 2.1.326, and
-  `session.load`, new in 2.1.333. An older Claude Code loses the module, reminders included, until it is
+  `session.load`, new in 2.1.333. Before 2.1.333 it loses the module, reminders included, until it is
   updated. That was accepted: `tool.run` is the only place where a press made while a call waits for
   permission can still stop that call, no other event hears it, and nobody seen using Dazzer was on an
   older version.

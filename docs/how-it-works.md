@@ -363,9 +363,11 @@ closes the line. Only that mark closes it, and closing it changes nothing else. 
 button opens the line, and changes nothing when it is open. A press changes that chat alone; until
 you press, Dazzer is on, in the workspace your calls go to anyway. With Dazzer not connected they
 say so, and offer nothing to press but the close mark and the button. Nothing is drawn in the
-terminal or any other tool. It needs Claude Code 2.1.333 or later, and is tested on 2.1.339. An
-older Claude Code refuses the plugin's whole module, the question before each message and the
-pick-up after compaction included, until you update it.
+terminal or any other tool. It needs Claude Code 2.1.339 or later, the version it is tested on. From
+2.1.333 up to 2.1.339 the plugin's module loads, but the button and the line may not be drawn: they
+were not on 2.1.333, and the versions between were not run. Before 2.1.333, Claude Code refuses the
+whole module, the question before each message and the pick-up after compaction included, until you
+update it.
 
 What the button says is what happens: before a call to Dazzer goes, and again as it runs, the plugin
 reads the last thing you pressed. When it cannot read what this chat chose, it takes Dazzer as off
