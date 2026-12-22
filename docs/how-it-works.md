@@ -380,7 +380,7 @@ there until you press again.
 
 - the report of what the chat loaded, sent once. It holds no word of the chat, and Dazzer's answer
   brings your computer rules, so the check on your AI's tool calls keeps holding them. The line above
-  the message box says so while Dazzer is off: your workspace's rules still apply;
+  the message box says so while Dazzer is off: Your workspace's rules still apply;
 - the counts of what you press ([What leaves your machine](#what-leaves-your-machine)).
 
 What was said before you turned Dazzer off, and what your AI already read from it, stays in the chat.

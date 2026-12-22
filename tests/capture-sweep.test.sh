@@ -302,7 +302,9 @@ case_run "control:off-past-the-threshold" silent "$(payload k1 "$BIG")"
 case_run "control:off-stays-off-as-the-chat-grows" silent "$(payload k1 "$(transcript $((DEFAULT_THRESHOLD * 8)))")"
 EXPECT_RECEIPT=""
 FAILS_AS=""
-[ ! -e "$ROOT/case-$GROUP/data/capture/k1.last" ]; control_state "control:off-counts-nothing-as-asked" $? "it recorded a count while Dazzer was off"
+counted=0
+[ ! -e "$ROOT/case-$GROUP/data/capture/k1.last" ] || counted=1
+control_state "control:off-counts-nothing-as-asked" "$counted" "it recorded a count while Dazzer was off"
 case_run "control:another-chat-is-asked-as-ever" fire "$(payload k2 "$BIG")"
 
 # On again: what was said while it was off, and before, is never asked for; what comes after is, and
@@ -348,7 +350,9 @@ mkdir -p "$ROOT/case-$GROUP/data/capture/k6.last"
 EXPECT_RECEIPT='"reason":"cannot-record"'
 case_run "control:a-count-it-cannot-start-again-asks-nothing" silent "$(payload k6 "$BIG")"
 EXPECT_RECEIPT=""
-[ ! -e "$ROOT/case-$GROUP/data/capture/k6.seen" ]; control_state "control:a-count-it-cannot-start-again-is-tried-again" $? "the change was taken as seen with the count not started again"
+seen=0
+[ ! -e "$ROOT/case-$GROUP/data/capture/k6.seen" ] || seen=1
+control_state "control:a-count-it-cannot-start-again-is-tried-again" "$seen" "the change was taken as seen with the count not started again"
 GROUP=""
 
 # --- setting: a mistyped knob must fall back, never misbehave ----------------

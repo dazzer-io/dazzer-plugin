@@ -49,7 +49,7 @@ function world(on: On, given: Partial<World> = {}): World {
   })
   on('fs.read', ($, e) => {
     w.read.push(e.path)
-    if (e.path.endsWith('/.claude-plugin/plugin.json')) return { value: JSON.stringify({ name: 'dazzer', version: '1.5.0' }) }
+    if (e.path.endsWith('/.claude-plugin/plugin.json')) return { value: JSON.stringify({ name: 'dazzer', version: COPY.version }) }
     if (e.path.endsWith('/prompts/capture-tap.txt') && w.tap !== undefined) return { value: w.tap }
     const file = w.files.get(e.path)
     return file === undefined ? { deny: `no file ${e.path}` } : { value: file }
@@ -127,8 +127,8 @@ describe('the save reminder, given by the module', () => {
     await work($, REMIND_AFTER)
     await send($, 'the zebra plan again')
     expect(runs(w), WRONG).toEqual([
-      { at: '2026-12-05T09:00:00Z', mechanism: 'capture', tool: 'claude-code', version: '1.5.0', status: 'quiet', reason: 'below-threshold' },
-      { at: '2026-12-05T09:00:00Z', mechanism: 'capture', tool: 'claude-code', version: '1.5.0', status: 'fired', reason: 'threshold-reached' },
+      { at: '2026-12-05T09:00:00Z', mechanism: 'capture', tool: 'claude-code', version: COPY.version, status: 'quiet', reason: 'below-threshold' },
+      { at: '2026-12-05T09:00:00Z', mechanism: 'capture', tool: 'claude-code', version: COPY.version, status: 'fired', reason: 'threshold-reached' },
     ])
     expect(w.files.get(LOG), WRONG).not.toContain('zebra')
   })

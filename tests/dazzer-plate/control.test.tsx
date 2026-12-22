@@ -21,7 +21,7 @@ import { controlOf, joinedRules, landedOf, notedIn, noteOf, ownPlace, rosterOf, 
 import type { Control } from '../hooks/control'
 import { register, toolsPrintOf } from '../hooks/recall'
 import type { ReportEvent } from '../hooks/report'
-import words from './words'
+import words, { COPY } from './words'
 
 declare function setTimeout(run: () => void, ms: number): unknown
 
@@ -189,7 +189,7 @@ function world(on: On, setting: Setting = {}): World {
   on('session.cwd', () => ({ value: '/work' }))
   on('env.get', ($, e) => ({ value: e.name === 'HOME' ? '/home/ana' : undefined }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: '/data' } }))
-  on('fs.read', ($, e) => (e.path.endsWith('/.claude-plugin/plugin.json') ? { value: JSON.stringify({ name: 'dazzer', version: '1.5.0' }) } : w.written.has(e.path) ? { value: w.written.get(e.path)! } : { deny: `no file ${e.path}` }))
+  on('fs.read', ($, e) => (e.path.endsWith('/.claude-plugin/plugin.json') ? { value: JSON.stringify({ name: 'dazzer', version: COPY.version }) } : w.written.has(e.path) ? { value: w.written.get(e.path)! } : { deny: `no file ${e.path}` }))
   on('fs.exists', ($, e) => ({ value: w.written.has(e.path) }))
   on('fs.rename', ($, e) => {
     const { from, to } = e as unknown as { from: string; to: string }
@@ -361,7 +361,7 @@ describe('what is drawn', () => {
   /** The line while Dazzer is off: the same row, and under it why the plugin still sends what the chat loaded. */
   const withRules = ({ children: [row, mark], ...own }: ReturnType<typeof line>) => ({
     ...own,
-    children: [{ type: 'Box', props: { flexDirection: 'column' }, children: [row, { type: 'Box', props: { marginLeft: 4.9 }, children: [{ type: 'Text', props: { dimColor: true }, children: ["your workspace's rules still apply"] }] }] }, mark],
+    children: [{ type: 'Box', props: { flexDirection: 'column' }, children: [row, { type: 'Box', props: { marginLeft: 4.9 }, children: [{ type: 'Text', props: { dimColor: true }, children: ["Your workspace's rules still apply"] }] }] }, mark],
   })
   const menu = (value: string, options: { value: string; label: string }[]) => ({ type: 'Select', props: { key: 'workspace', options, label: 'Workspace', value } })
   const OPTIONS = [
@@ -476,7 +476,7 @@ describe('what is drawn', () => {
 
   test('every word drawn or said is the one source/words.json holds', { options: NO_HOLD }, async ($, on) => {
     const said = (words as unknown as { control: Record<string, string> }).control
-    expect([said.on, said.off, said.notConnected, said.lineOn, said.lineOff, said.lineNotConnected, said.here, said.lineRules, said.choose], LOOK).toEqual(['Dazzer on', 'Dazzer off', 'Dazzer not connected', 'Dazzer is on', 'Dazzer is off', 'Dazzer is not connected', ' in this chat', "your workspace's rules still apply", 'Choose a workspace'])
+    expect([said.on, said.off, said.notConnected, said.lineOn, said.lineOff, said.lineNotConnected, said.here, said.lineRules, said.choose], LOOK).toEqual(['Dazzer on', 'Dazzer off', 'Dazzer not connected', 'Dazzer is on', 'Dazzer is off', 'Dazzer is not connected', ' in this chat', "Your workspace's rules still apply", 'Choose a workspace'])
   })
 })
 
@@ -1060,7 +1060,7 @@ describe('what is kept, and what is counted', () => {
     for (const { sentTo, ...event } of acts(w)) {
       expect(sentTo, COUNT).toBe(HOME)
       const { act, at, event_key: key, ...rest } = event
-      expect(rest, COUNT).toEqual({ kind: 'control_act', plugin_version: '1.5.0', session_hash: 'cd6d09b43f2fb1f08a92567877d0e8dfe9f5be09466950710c31247dd0556676', ...(act === 'shown' ? { workspaces_listed: 3 } : {}) })
+      expect(rest, COUNT).toEqual({ kind: 'control_act', plugin_version: COPY.version, session_hash: 'cd6d09b43f2fb1f08a92567877d0e8dfe9f5be09466950710c31247dd0556676', ...(act === 'shown' ? { workspaces_listed: 3 } : {}) })
       expect(at.startsWith('2026-12-21T09:00:00'), COUNT).toBe(true)
       expect(/^[0-9a-f]{64}$/.test(key), COUNT).toBe(true)
     }

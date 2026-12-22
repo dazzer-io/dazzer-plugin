@@ -51,7 +51,7 @@
       }
     },
     "off-open": {
-      "tree": "d8c1117804ccba954b125210a1c0d814ab7f8b3257972019ea726f215746773b",
+      "tree": "9f9539ced397512c1c18191bd32297f38acbdc98d87bfb910c658350925829ef",
       "elements": [
         "{\"type\":\"Box\"}",
         "  {\"type\":\"engine\"}",
@@ -68,16 +68,16 @@
         "      {\"type\":\"Select\",\"props\":{\"key\":\"workspace\",\"options\":[{\"value\":\"412\",\"label\":\"Northwind\"},{\"value\":\"88\",\"label\":\"Personal\"},{\"value\":\"519\",\"label\":\"Dazzer Field Notes\"}],\"label\":\"Workspace\",\"value\":\"412\"},\"press\":true}",
         "    {\"type\":\"Box\",\"props\":{\"marginLeft\":4.9}}",
         "      {\"type\":\"Text\",\"props\":{\"dimColor\":true}}",
-        "        \"your workspace's rules still apply\"",
+        "        \"Your workspace's rules still apply\"",
         "  {\"type\":\"Button\",\"props\":{\"key\":\"close\",\"label\":\"Close\",\"role\":\"dismiss\"},\"press\":true}"
       ],
       "pictures": {
         "dark": {
-          "picture": "4906920883e65b499a480bea40975fd01dd70ee3bb15b59e2f6bf3c3d8830f1d",
+          "picture": "0875623875017fcf77cf233e3a39a30f15cef06e26dfcef7d6149030781b830c",
           "app": "19.39161.7"
         },
         "light": {
-          "picture": "b4890f76127d0cb873889764418181cf4458f4a24c9ee18e003523d8f8a93812",
+          "picture": "896aba48fcb5190b1f5538db4184e4d6d4f96f8e1984fb8f4f0c21d6a66d9b7f",
           "app": "19.39161.7"
         }
       }

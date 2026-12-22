@@ -43,7 +43,7 @@
       "source": "https://claude.com/docs/directory/publish.md"
     },
     {
-      "finding": "From version 1.5.0 the plugin carries a hooks module, code Claude Code runs inside itself: reminders for the AI, a lookup in Dazzer before each message, and one button in the Claude Code desktop app that turns Dazzer off or on in a chat and picks its workspace. It holds no script and no command. The README in store/claude says, hook by hook, what the module sees, sends and changes.",
+      "finding": "The plugin carries a hooks module, code Claude Code runs inside itself: reminders for the AI, a lookup in Dazzer before each message, and one button in the Claude Code desktop app that turns Dazzer off or on in a chat and picks its workspace. It holds no script and no command. The README in store/claude says, hook by hook, what the module sees, sends and changes.",
       "says": "Developers must document how their Software works, its intended purpose, and how users can troubleshoot issues.",
       "source": "https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy (read 22 Dec 2026), 3.C"
     },
@@ -58,7 +58,7 @@
       "source": "https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy (read 22 Dec 2026), 1.E"
     },
     {
-      "finding": "The module also reports to Dazzer through a tool named computer_report, which Dazzer's server lists to this plugin from version 1.5.0 on, and which a connection without the plugin does not list, so the connector's tool list does not show it. It carries what a chat loaded (versions, the Claude app, the names of the skills, a hash of the chat's id), each Dazzer skill opened, each of the person's own skills Dazzer served that was opened, by Dazzer's key for it and never its name, each verdict of the check on tool calls, with the tool's name but not its connection's, how many characters and lines the plugin added, and each use of the button; never a word of the chat. It goes beside or after a message and, in the desktop app, once as a chat opens. While Dazzer is off in a chat, what the chat loaded still goes once, because Dazzer's answer brings the person's own computer rules. The AI's own call to it is refused on the computer. Turned off by turning the plugin off.",
+      "finding": "The module also reports to Dazzer through a tool named computer_report, which Dazzer's server lists to this plugin from the version that carries the module on, and which a connection without the plugin does not list, so the connector's tool list does not show it. It carries what a chat loaded (versions, the Claude app, the names of the skills, a hash of the chat's id), each Dazzer skill opened, each of the person's own skills Dazzer served that was opened, by Dazzer's key for it and never its name, each verdict of the check on tool calls, with the tool's name but not its connection's, how many characters and lines the plugin added, and each use of the button; never a word of the chat. It goes beside or after a message and, in the desktop app, once as a chat opens. While Dazzer is off in a chat, what the chat loaded still goes once, because Dazzer's answer brings the person's own computer rules. The AI's own call to it is refused on the computer. Turned off by turning the plugin off.",
       "says": "Descriptions must not include unexpected functionality or promise undelivered features.",
       "source": "https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy (read 22 Dec 2026), 2.B"
     },

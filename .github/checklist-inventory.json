@@ -13,6 +13,7 @@
     {"glob": "plugins/dazzer/types/*.d.ts", "reason": "type declarations, never run"},
     {"glob": "store/claude/types/*.d.ts", "reason": "type declarations, never run"},
     {"glob": "scripts/**/*.mjs", "reason": "the repository's own check machinery, run in CI and never installed on a user's machine"},
+    {"glob": "tests/dazzer-plate/run.mjs", "reason": "starts the hooks module's own tests on each copy of the plugin; no test itself, run in CI and never installed on a user's machine"},
     {"glob": "source/core/**", "reason": "the source copy of Dazzer's core skills, which scripts/generate.mjs mirrors into plugins/dazzer/skills; never run from here"}
   ],
   "records": [
