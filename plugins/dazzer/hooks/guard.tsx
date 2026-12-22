@@ -12,7 +12,9 @@
 // NO RULES READ HOLDS NOTHING. With the memory off the core, a Dazzer before the core, no Dazzer,
 // no answer yet, or rules Dazzer could not read, nothing is held or recorded, as before 1.3.0: an
 // ask there fell on every command of every chat without Dazzer. A run of the plugin's launcher is
-// no exception: the plugin holds nothing on its own, and only a rule Dazzer serves asks.
+// no exception: the plugin holds nothing on its own, and only a rule Dazzer serves asks. The one
+// call refused whatever the rules is a launcher call naming its own version (--served or
+// --unserved), which only the plugin adds (hooks/launch.tsx); nothing is ever approved.
 //
 // A YES IS THE PERSON'S, HELD IN THE CHAT. judgeAct passes an act asked about only on a yes this
 // chat holds: for a read, that server's, for the rest of the chat; for anything else, that act's

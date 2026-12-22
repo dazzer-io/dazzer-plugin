@@ -4,10 +4,13 @@
 # are that version; when given none, as it is.
 #
 # It writes invented programs in a temp place and runs the launcher as the plugin's module would,
-# with the fingerprint worked out here from the bytes the test wrote. The shell comes from outside
+# told --served and the fingerprint worked out here from the bytes the test wrote, or --unserved, and
+# with no folder named: the launcher finds its own. The shell comes from outside
 # (SHELL_UNDER_TEST), as in the other suites, and is named by its full path so a case can run it
 # with a PATH of the test's own choosing. Run on Linux, macOS and Windows with Git Bash (Gates).
 set -u
+# The launcher is told nothing through its environment; a value left from outside would hide that.
+unset SERVED_SHA256 CLAUDE_PLUGIN_ROOT
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PLUGIN="$HERE/../plugins/dazzer"
@@ -29,11 +32,17 @@ sha() {
   if command -v sha256sum > /dev/null 2>&1; then sha256sum < "$1"; else shasum -a 256 < "$1"; fi | cut -d' ' -f1
 }
 
+# told <sha>: the launcher's first words for that fingerprint, --unserved for none, in TOLD
+told() {
+  if [ -n "$1" ]; then TOLD="--served $1"; else TOLD="--unserved"; fi
+}
+
 # launch <sha> <args...>: the launcher run with that fingerprint; its exit code, output and error output in STATUS, $ROOT/.out, $ROOT/.err
 launch() {
-  given="$1"
+  told "$1"
   shift
-  SERVED_SHA256="$given" CLAUDE_PLUGIN_ROOT="$PLUGIN" "$SHELL_UNDER_TEST" "$SUBJECT" "$@" > "$ROOT/.out" 2> "$ROOT/.err"
+  # shellcheck disable=SC2086 # the flag and its fingerprint are two words on purpose
+  "$SHELL_UNDER_TEST" "$SUBJECT" $TOLD "$@" > "$ROOT/.out" 2> "$ROOT/.err"
   STATUS=$?
 }
 
@@ -122,6 +131,44 @@ verdict "no-fingerprint-given-runs-the-program-as-it-is" "$problems"
 launch "" lantern-check scripts/count.sh "$ROOT/way/scripts/count.sh"
 refused "no-fingerprint-a-program-that-is-not-python-is-still-exit-5" 5 "$NOT_PYTHON"
 
+# --- how it is told -----------------------------------------------------------------------------
+
+# Told by its arguments alone: a fingerprint in the environment, as an older module set it, is not read.
+SERVED_SHA256="$(sha "$ROOT/other.py")" "$SHELL_UNDER_TEST" "$SUBJECT" --unserved lantern-check "scripts/count lanterns.py" "$PROGRAM" 0 > "$ROOT/.out" 2> "$ROOT/.err"
+STATUS=$?
+problems=""
+[ "$STATUS" -eq 0 ] || problems="$problems; exited $STATUS, expected 0, so a fingerprint in the environment was read: $(tr '\n' ' ' < "$ROOT/.err" | cut -c1-160)"
+verdict "a-fingerprint-in-the-environment-is-not-read" "$problems"
+
+# The folder named, as a host may name it, runs the same.
+CLAUDE_PLUGIN_ROOT="$PLUGIN" "$SHELL_UNDER_TEST" "$SUBJECT" --served "$SHA" lantern-check "scripts/count lanterns.py" "$PROGRAM" 0 > "$ROOT/.out" 2> "$ROOT/.err"
+STATUS=$?
+problems=""
+[ "$STATUS" -eq 0 ] || problems="$problems; exited $STATUS, expected 0: $(tr '\n' ' ' < "$ROOT/.err" | cut -c1-160)"
+[ "$(tr -d '\r' < "$ROOT/.out")" = "0" ] || problems="$problems; printed $(tr '\n' '|' < "$ROOT/.out" | cut -c1-120)"
+verdict "with-the-plugins-folder-named-it-runs-the-same" "$problems"
+
+# Anything but --served <sha256> or --unserved first: one line of use, exit 2, and nothing run.
+# Each case is named, then its words, split on the bar: the old call with no flag, --served alone,
+# --served with an empty fingerprint, another flag, and nothing at all.
+for words in "no-flag|lantern-check|scripts/count lanterns.py|$PROGRAM|0" "served-alone|--served" "served-empty|--served||lantern-check|scripts/count lanterns.py|$PROGRAM|0" "another-flag|--other|lantern-check|scripts/count lanterns.py|$PROGRAM|0" "nothing"; do
+  old_ifs="$IFS"
+  IFS='|'
+  # shellcheck disable=SC2086 # each case's words, split on the bar on purpose
+  set -- $words
+  IFS="$old_ifs"
+  name="$1"
+  shift
+  "$SHELL_UNDER_TEST" "$SUBJECT" "$@" > "$ROOT/.out" 2> "$ROOT/.err"
+  STATUS=$?
+  problems=""
+  [ "$STATUS" -eq 2 ] || problems="$problems; exited $STATUS, expected 2"
+  [ ! -s "$ROOT/.out" ] || problems="$problems; the program ran and printed: $(tr '\n' ' ' < "$ROOT/.out" | cut -c1-120)"
+  case "$(cat "$ROOT/.err")" in "use: "*) : ;; *) problems="$problems; its error output is not one line of use: $(tr '\n' ' ' < "$ROOT/.err" | cut -c1-160)" ;; esac
+  [ "$(wc -l < "$ROOT/.err" | tr -d ' ')" = "1" ] || problems="$problems; its use is not one line"
+  verdict "not-told-served-or-unserved-is-exit-2-and-runs-nothing: $name" "$problems"
+done
+
 # --- which Python ------------------------------------------------------------------------------
 
 # The Windows store's python3 stand-in answers nothing; the stand-in folder also holds the hashing
@@ -136,7 +183,7 @@ printf '#!/bin/sh\nexit 0\n' > "$ROOT/stand-in/python3"
 printf '#!/bin/sh\nexec "%s" "$@"\n' "$HASHER" > "$ROOT/stand-in/${HASHER##*/}"
 printf '#!/bin/sh\nexec "%s" %s "$@"\n' "$REAL" "$PYTHON_ARG" > "$ROOT/stand-in/python"
 chmod +x "$ROOT/stand-in/python3" "$ROOT/stand-in/python" "$ROOT/stand-in/${HASHER##*/}"
-PATH="$ROOT/stand-in" SERVED_SHA256="$SHA" CLAUDE_PLUGIN_ROOT="$PLUGIN" "$SHELL_UNDER_TEST" "$SUBJECT" lantern-check "scripts/count lanterns.py" "$PROGRAM" 0 > "$ROOT/.out" 2> "$ROOT/.err"
+PATH="$ROOT/stand-in" "$SHELL_UNDER_TEST" "$SUBJECT" --served "$SHA" lantern-check "scripts/count lanterns.py" "$PROGRAM" 0 > "$ROOT/.out" 2> "$ROOT/.err"
 STATUS=$?
 problems=""
 [ "$STATUS" -eq 0 ] || problems="$problems; exited $STATUS, expected 0: $(tr '\n' ' ' < "$ROOT/.err" | cut -c1-160)"
@@ -148,11 +195,11 @@ mkdir -p "$ROOT/no-python"
 cp "$ROOT/stand-in/python3" "$ROOT/no-python/python3"
 cp "$ROOT/stand-in/${HASHER##*/}" "$ROOT/no-python/${HASHER##*/}"
 chmod +x "$ROOT/no-python/python3" "$ROOT/no-python/${HASHER##*/}"
-PATH="$ROOT/no-python" SERVED_SHA256="$SHA" CLAUDE_PLUGIN_ROOT="$PLUGIN" "$SHELL_UNDER_TEST" "$SUBJECT" lantern-check "scripts/count lanterns.py" "$PROGRAM" 0 > "$ROOT/.out" 2> "$ROOT/.err"
+PATH="$ROOT/no-python" "$SHELL_UNDER_TEST" "$SUBJECT" --served "$SHA" lantern-check "scripts/count lanterns.py" "$PROGRAM" 0 > "$ROOT/.out" 2> "$ROOT/.err"
 STATUS=$?
 refused "no-python-found-is-exit-4-and-says-how-to-install-it" 4 "$NO_PYTHON"
 
-PATH="$ROOT/no-python" SERVED_SHA256="" CLAUDE_PLUGIN_ROOT="$PLUGIN" "$SHELL_UNDER_TEST" "$SUBJECT" lantern-check "scripts/count lanterns.py" "$PROGRAM" 0 > "$ROOT/.out" 2> "$ROOT/.err"
+PATH="$ROOT/no-python" "$SHELL_UNDER_TEST" "$SUBJECT" --unserved lantern-check "scripts/count lanterns.py" "$PROGRAM" 0 > "$ROOT/.out" 2> "$ROOT/.err"
 STATUS=$?
 refused "no-fingerprint-no-python-found-is-still-exit-4" 4 "$NO_PYTHON"
 

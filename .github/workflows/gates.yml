@@ -53,14 +53,14 @@ jobs:
           fetch-depth: 0
 
       - name: Leak check
-        uses: dazzer-io/.github/leak-check@d98f9f9d1518bc3d8282ac5082655362af9f5fcf # dazzer-io/.github main, 19 Dec 2026
+        uses: dazzer-io/.github/leak-check@fbf789d09eefcab834c725316d0a1ad245f9accb # dazzer-io/.github main, 22 Dec 2026
         with:
           key: ${{ secrets.LEAK_CHECK_KEY }}
 
       - name: Checklist, keyed items
         id: checklist
         if: ${{ !cancelled() }}
-        uses: dazzer-io/.github/checklist@d98f9f9d1518bc3d8282ac5082655362af9f5fcf # dazzer-io/.github main, 19 Dec 2026
+        uses: dazzer-io/.github/checklist@fbf789d09eefcab834c725316d0a1ad245f9accb # dazzer-io/.github main, 22 Dec 2026
         with:
           mode: keyed
           leak-check-key: ${{ secrets.LEAK_CHECK_KEY }}
@@ -156,7 +156,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: dazzer-io/.github
-          ref: d98f9f9d1518bc3d8282ac5082655362af9f5fcf
+          ref: fbf789d09eefcab834c725316d0a1ad245f9accb
           path: .shared-lint
           persist-credentials: false
 
@@ -175,7 +175,7 @@ jobs:
       # required item that fails refuses the change. Last, because it sets up its own Node.
       - name: Checklist
         if: ${{ !cancelled() }}
-        uses: dazzer-io/.github/checklist@d98f9f9d1518bc3d8282ac5082655362af9f5fcf # dazzer-io/.github main, 19 Dec 2026
+        uses: dazzer-io/.github/checklist@fbf789d09eefcab834c725316d0a1ad245f9accb # dazzer-io/.github main, 22 Dec 2026
         with:
           reports: ${{ runner.temp }}/test-reports
           keyed-result: ${{ needs.keyed.result }}
@@ -201,3 +201,17 @@ jobs:
       - name: The launcher's suite, under Git Bash
         shell: bash
         run: sh tests/launch.test.sh
+
+      # The AI may call either script by a Windows path, backslashes and all, with no plugin folder
+      # named: each must still find the files shipped beside it, and the program must run.
+      - name: Both scripts, called by a backslash path
+        shell: bash
+        run: |
+          unset CLAUDE_PLUGIN_ROOT
+          way="$(mktemp -d)"
+          printf 'print("ran")\n' > "$way/hello.py"
+          scripts="$(cygpath -w "$PWD/plugins/dazzer/scripts")"
+          ran="$(sh "$scripts\\launch.sh" --unserved own.hello hello.py "$(cygpath -w "$way/hello.py")" | tr -d '\r')" || { echo "launch.sh by $scripts\\launch.sh did not run the program"; exit 1; }
+          [ "$ran" = "ran" ] || { echo "launch.sh by $scripts\\launch.sh printed: $ran"; exit 1; }
+          listed="$(sh "$scripts\\way-files.sh" "$(cygpath -w "$way")" | tr -d '\r')" || { echo "way-files.sh by $scripts\\way-files.sh did not run the program"; exit 1; }
+          case "$listed" in '{"path": "hello.py", '*) : ;; *) echo "way-files.sh by $scripts\\way-files.sh printed: $listed"; exit 1 ;; esac

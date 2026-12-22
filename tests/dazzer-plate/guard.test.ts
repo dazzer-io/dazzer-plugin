@@ -424,12 +424,14 @@ describe('where a write lands, through the module', () => {
     expect(await call($, w, 'Write', { file_path: 'notes.md', content: 'x' }), WRONG).toBeUndefined()
   })
 
-  test("the plugin's manifest program runs, told where the plugin is", { options: NO_PLATE }, async ($, on) => {
+  // way-files.sh finds its own folder, so its call runs as it came: a setting before it would keep a
+  // person's saved "always allow" from ever matching it.
+  test("the plugin's manifest program runs as it came", { options: NO_PLATE }, async ($, on) => {
     const w = world(on)
     await opened($, w)
     const command = `sh "${w.root()}/scripts/way-files.sh" work/skill`
     expect(await call($, w, 'Bash', { command }), WRONG).toBeUndefined()
-    expect(w.ran.at(-1)?.input.command, WRONG).toBe(`CLAUDE_PLUGIN_ROOT='${w.root()}' ${command}`)
+    expect(w.ran.at(-1)?.input.command, WRONG).toBe(command)
   })
 
   // The early paths: no Dazzer listed, a memory off the core, and a Dazzer before the core.
@@ -438,12 +440,12 @@ describe('where a write lands, through the module', () => {
     ['a memory off the core', { core: 'off' }, () => true],
     ['a Dazzer before the core', { core: 'none' }, (one: ToolInfo) => !one.name.endsWith('__computer_report')],
   ] as const) {
-    test(`with ${where}, the manifest program is still told where the plugin is`, { options: NO_PLATE }, async ($, on) => {
+    test(`with ${where}, the manifest program still runs as it came`, { options: NO_PLATE }, async ($, on) => {
       const w = world(on, { ...given, tools: TOOLS.filter(cut) } as Setting)
       await opened($, w)
       const command = `sh "${w.root()}/scripts/way-files.sh" work/skill`
       expect(await call($, w, 'Bash', { command }), WRONG).toBeUndefined()
-      expect(w.ran.at(-1)?.input.command, `${WRONG}: with ${where}, way-files.sh was not told CLAUDE_PLUGIN_ROOT`).toBe(`CLAUDE_PLUGIN_ROOT='${w.root()}' ${command}`)
+      expect(w.ran.at(-1)?.input.command, `${WRONG}: with ${where}, way-files.sh did not run as it came`).toBe(command)
     })
   }
 })

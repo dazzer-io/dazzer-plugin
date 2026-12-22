@@ -132,6 +132,8 @@ const GATES = [
   { id: "store-validate", name: "Claude Code's plugin validate passes Anthropic's store copy", validate: true },
   // What Dazzer serves Anthropic's directory, held to Anthropic's rules as Dazzer exported them.
   { id: "directory-rules", name: "Anthropic's store copy matches what Dazzer serves its directory, by its rules", ...CHECK("check-directory-rules") },
+  // The words Dazzer's rules setting refuses, held to every rule copy: Anthropic refused "needs no fresh yes".
+  { id: "consent-wording", name: "no rule copy tells the AI it may skip the person's yes", ...CHECK("check-consent-wording") },
   { id: "archives", name: "the store zips carry what their stores take, byte-equal each pack", ...CHECK("check-archives") },
 
   // What installs on a person's machine.
@@ -164,9 +166,9 @@ const RUNS_ON = { "dazzer-plate": "dazzer" };
 const pluginOf = (entry) => RUNS_ON[entry] ?? entry;
 
 /** The suites that must be there: found tests that vanish would otherwise just stop running. */
-const REQUIRED = ["capture-sweep", "own-place", "dazzer-plate", "core-in-plugin", "directory-rules-plants"];
+const REQUIRED = ["capture-sweep", "own-place", "dazzer-plate", "core-in-plugin", "directory-rules-plants", "consent-wording", "leak-before-push"];
 /** The required suites that are folders, which a shell-suites run leaves out. */
-const FOLDER_SUITES = ["dazzer-plate", "core-in-plugin", "directory-rules-plants"];
+const FOLDER_SUITES = ["dazzer-plate", "core-in-plugin", "directory-rules-plants", "consent-wording", "leak-before-push"];
 
 /** The cases the sweep suite keeps, each the kind that once hid a defect. */
 const SWEEP_CASES = {
