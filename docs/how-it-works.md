@@ -389,7 +389,8 @@ there until you press again.
 
 **Off keeps running:**
 
-- the report of what the chat loaded, sent once. It holds no word of the chat, and Dazzer's answer
+- the report of what the chat loaded, sent as the chat starts and again each time you pick another
+  workspace. It holds no word of the chat, and Dazzer's answer
   brings your computer rules, so the check on your AI's tool calls keeps holding them. The line above
   the message box says so while Dazzer is off: Your workspace's rules still apply;
 - the counts of what you press ([What leaves your machine](#what-leaves-your-machine)).
@@ -509,9 +510,12 @@ recognise. So each tool reads its own file, with the same words:
   a run on its own; only a rule of yours that Dazzer serves can hold one. With no rules of yours
   read, nothing is checked, and when the plugin's own check fails, the call runs as it came.
 - **In the Claude Code desktop app, what the chat loaded goes as the chat opens**, before any message
-  and with no word of one, since Dazzer's answer also lists your workspaces for the menu. When you
-  choose a workspace, the same report goes to that workspace once too, and so does each verdict on a
-  rule only that workspace has. The question before each message, and the one after compaction, then
+  and with no word of one, since Dazzer's answer also lists your workspaces for the menu. Each time
+  you choose another workspace, with Dazzer on or off, the same report goes again, to that workspace.
+  It goes there again too when you reopen a chat with a chosen workspace, or when your home
+  workspace moves while the chat stays in the one it shows; and to your home workspace once more when
+  the chosen one can no longer be reached. Each other Dazzer connection in the chat is sent it once,
+  for its own list. Each verdict on a rule only a chosen workspace has goes to that workspace. The question before each message, and the one after compaction, then
   name that workspace by its number.
 - **It counts each use of the control**, through the same `computer_report`, as `control_act`: that the
   button and the line were shown, once a day for each chat, with how many workspaces the menu could
