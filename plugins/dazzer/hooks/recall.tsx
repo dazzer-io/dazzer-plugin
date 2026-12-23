@@ -108,9 +108,11 @@
 // compaction or a restart; this module's calls name it, and an AI's call that does not is refused with
 // the words to send, never rewritten; both are looked at again as the call runs, since a press may come
 // while its permission waits. A picked one's own load is sent to it, so its corrections go with the next message
-// and its rules hold beside the home one's; every yes and waiting question is cleared, and an answer
-// to what was asked under another choice is dropped. One that can no longer be reached makes every
-// such call wait. A report is bound when it is queued to where it goes, and no batch holds two places.
+// and its rules hold beside the home one's once they came: a call they may hold waits for them once
+// (waitForPickRules), and rules that do not come hold nothing. Every yes and waiting question is
+// cleared, and an answer to what was asked under another choice is dropped. One that can no longer be
+// reached makes every such call wait. A report is bound when it is queued to where it goes, and no
+// batch holds two places.
 //
 // THE PLUGIN'S OWN FAILURE HOLDS NOTHING. When the check itself fails, the call runs as it came; a
 // call to Dazzer alone is refused instead, while Dazzer is off or a workspace is held to.
@@ -380,6 +382,12 @@ const RECALL_LIMIT_MS = 30_000
 const HOLD_DEFAULT_SECONDS = 4
 /** The most the first message waits for Dazzer to be listed, whatever the option says: its max. */
 const HOLD_MOST_SECONDS = 10
+/**
+ * How long a load given up is let be before it goes again. Claude Code takes no message while a call a
+ * plugin made to a server is under way, and gives a plugin no way to end one (seen on 2.1.354): sent
+ * behind every message, a load that hangs would hold each next one.
+ */
+const LOAD_AGAIN_MS = 300_000
 /** How often the first message looks again for Dazzer while it waits. */
 const HOLD_STEP_MS = 250
 
@@ -565,13 +573,13 @@ async function waitForDazzer($: EngineInterface, seconds: number): Promise<{ ser
   return now
 }
 
-/** What a call gives, or undefined when it has not answered within RECALL_LIMIT_MS. The timer goes once it has. */
-async function within<T>($: EngineInterface, call: Promise<T>): Promise<T | undefined> {
+/** What a call gives, or undefined when it has not answered within `limit`. The timer goes once it has. */
+async function within<T>($: EngineInterface, call: Promise<T>, limit = RECALL_LIMIT_MS): Promise<T | undefined> {
   let giveUp: () => void = () => {}
   const late = new Promise<undefined>(resolve => {
     giveUp = () => resolve(undefined)
   })
-  const timer = $.clock.after(RECALL_LIMIT_MS, () => giveUp())
+  const timer = $.clock.after(limit, () => giveUp())
   try {
     return await Promise.race([call, late])
   } finally {
@@ -594,8 +602,8 @@ async function ours<T>(call: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Calls one Dazzer tool: its words, or failed when the call failed or answered an error or nothing, or late when it has not answered within RECALL_LIMIT_MS. */
-async function askDazzer($: EngineInterface, server: string, tool: string, args: Record<string, unknown>): Promise<Asked> {
+/** Calls one Dazzer tool: its words, or failed when the call failed or answered an error or nothing, or late when it has not answered within `limit`. */
+async function askDazzer($: EngineInterface, server: string, tool: string, args: Record<string, unknown>, limit: number): Promise<Asked> {
   let came = false
   const asked = await within(
     $,
@@ -610,6 +618,7 @@ async function askDazzer($: EngineInterface, server: string, tool: string, args:
       },
       (): Asked => ({ failed: true }),
     ),
+    limit,
   )
   if (came) await noteReached($)
   return asked ?? { late: true }
@@ -688,11 +697,19 @@ async function beside(
   if (isFirst) starting = startOfChat($, server, tools)
   else starting = reportsBeside($, tools)
   // A workspace picked before the chat was reopened is asked once Dazzer's list says it still can be.
-  if (then.pick !== null && (await update($, rosters, asItStands)).length === 0) await starting
+  // What that takes comes off the one limit the message waits.
+  let limit = RECALL_LIMIT_MS
+  if (then.pick !== null && (await update($, rosters, asItStands)).length === 0) {
+    const from = await $.clock.now()
+    await starting
+    limit = Math.max(0, limit - ((await $.clock.now()) - from))
+  }
   // Dazzer acted elsewhere than this chat showed: that answer goes, and what was asked is asked again where it showed.
   const known = await knownServers($)
   const ask = async (tool: string, how: (at: string, placed: Record<string, number>) => Promise<Asked>): Promise<Asked | undefined> => {
     for (;;) {
+      // The person may turn Dazzer off, or change its workspace, while an answer is on its way: nothing is asked after.
+      if (await hasMoved($, then)) return undefined
       const listed = await update($, rosters, asItStands)
       const at = dazzerServers(tools, tool, known).find(one => then.pick === null || holds(listed.find(its => its.server === one), then.pick))
       const placed = at === undefined ? undefined : ownPlace(then, listed.find(its => its.server === at), tool)
@@ -702,20 +719,20 @@ async function beside(
         await placeGone($, at, then.pick)
         return undefined
       }
-      if (then.pick !== null || !('words' in got) || !(await noteLanded($, at, got.landed))) return got
-      then = await controlNow($)
+      const shown = then.pick !== null || !('words' in got) ? undefined : await noteLanded($, at, got.landed)
+      if (shown === undefined) return got
+      // Of what stands now, only this module's own note is taken over, so a press made meanwhile still shows.
+      then = { ...then, pick: shown }
     }
   }
   let resumed: Added | undefined
   if (wasCompacted) {
-    const place = await ask('resume', async (at, placed) => askDazzer($, at, 'resume', { thread: await $.session.id(), reply_as: 'text', ...placed }))
+    const place = await ask('resume', async (at, placed) => askDazzer($, at, 'resume', { thread: await $.session.id(), reply_as: 'text', ...placed }, limit))
     if (place !== undefined) resumed = addedBy(place)
   }
-  // The person may turn Dazzer off, or change its workspace, while an answer is on its way.
-  if (await hasMoved($, then)) return { ...nothing, sent: (await starting).sent }
   const query = RECALL_HOOK.replace('${prompt}', () => messagePart(text))
-  const asked = await ask('recall', (at, placed) => askDazzer($, at, 'recall', { query, view: 'answer', limit: 10, reply_as: 'hook', ...placed }))
-  // Nothing is asked, and nothing said, while the workspace this chat holds to cannot be reached.
+  const asked = await ask('recall', (at, placed) => askDazzer($, at, 'recall', { query, view: 'answer', limit: 10, reply_as: 'hook', ...placed }, limit))
+  // Nothing is asked, and nothing said, while the workspace this chat holds to cannot be reached, or once the person's choice changed.
   if (asked === undefined || (await hasMoved($, then))) return { ...nothing, sent: (await starting).sent }
   // The answer to the load may name a mode too; the recall's own, told after it, is the one kept.
   const start = await starting
@@ -787,19 +804,23 @@ async function startOfChat(
     }
     const reporter = dazzerServers(tools, REPORT_TOOL, await knownServers($))[0]
     if (reporter === undefined) return { lines: [], sent: [] }
-    // One sent when the chat opened is waited for, never sent twice.
-    await loadsSettled($)
-    const tried: string[] = []
     const sent: string[] = []
-    for (;;) {
-      // The picked workspace's own load is queued by the answer to the first, which lists it.
-      const load = (await update($, reports, asItStands)).events.find(one => one.kind === 'chat_loaded' && !tried.includes(one.event_key))
-      // The start lines and corrections of its answer are kept by sendBatch, and beside adds them.
-      if (load === undefined) return { lines: [], sent }
-      tried.push(load.event_key)
-      // A load that failed stays queued for the send after this message; one still on its way waits for the next.
-      if ((await sendBatch($, reporter, [load], true, load.to)) !== undefined) sent.push(load.event_key)
-    }
+    // One sent when the chat opened is waited for, never sent twice.
+    await waitForLoads($, async gaveUp => {
+      const tried = [...gaveUp]
+      for (;;) {
+        const onTheWay = await update($, loading, asItStands)
+        // The picked workspace's own load is queued by the answer to the first, which lists it.
+        const load = (await update($, reports, asItStands)).events.find(one => one.kind === 'chat_loaded' && !tried.includes(one.event_key) && !onTheWay.includes(one.event_key))
+        // The start lines and corrections of its answer are kept by sendBatch, and beside adds them.
+        if (load === undefined) return
+        tried.push(load.event_key)
+        // A load that failed stays queued for the send after this message; one still on its way waits for the next.
+        sent.push(load.event_key)
+        if ((await sendBatch($, reporter, [load], true, load.to)) === undefined) sent.pop()
+      }
+    })
+    return { lines: [], sent: [...sent] }
   } catch {
     return { lines: [], sent: [] }
   }
@@ -837,7 +858,7 @@ async function noteReached($: EngineInterface): Promise<void> {
 async function reportsBeside($: EngineInterface, tools: readonly ToolInfo[]): Promise<{ lines: string[]; sent: string[] }> {
   const went: string[] = []
   try {
-    await within($, loadsSettled($).then(() => sendReports($, tools, [], went)))
+    await waitForLoads($, gaveUp => sendReports($, tools, gaveUp, went))
   } catch {
     // What did not go goes after the message.
   }
@@ -933,6 +954,8 @@ const loadMade = atom({ plugin: 'dazzer', key: 'loadMade' } as const, false as b
 const loadSaid = atom({ plugin: 'dazzer', key: 'loadSaid' } as const, null as ChatLoaded | null)
 /** The keys of the loads on their way to Dazzer now. */
 const loading = atom({ plugin: 'dazzer', key: 'loading' } as const, [] as string[])
+/** The loads waited for once, for the whole limit, and not answered since, each with when it was last sent or given up (waitForLoads). */
+const givenUp = atom({ plugin: 'dazzer', key: 'givenUp' } as const, {} as Record<string, number>)
 /** How many lines of this chat's save-reminder spool are queued: the module cannot remove a file, so it counts what it read. */
 const spoolRead = atom({ plugin: 'dazzer', key: 'spoolRead' } as const, 0)
 /** What this chat did since the save reminder last came, where this module gives it (hooks/remind.ts). */
@@ -1143,9 +1166,52 @@ async function queueLoad($: EngineInterface, to?: number): Promise<void> {
   if (said?.kind === 'chat_loaded') await update($, loadSaid, () => said)
 }
 
-/** Waits for each load on its way: none is sent twice, and what its answer hands over is there. */
+/** Waits for each load on its way but those given up: none is sent twice, and what its answer hands over is there. */
 async function loadsSettled($: EngineInterface): Promise<void> {
-  for (let waited = 0; waited < RECALL_LIMIT_MS && (await update($, loading, asItStands)).length > 0; waited += HOLD_STEP_MS) await $.clock.sleep(HOLD_STEP_MS)
+  const isWaiting = async () => {
+    const gaveUp = await update($, givenUp, asItStands)
+    return (await update($, loading, asItStands)).some(one => !Object.hasOwn(gaveUp, one))
+  }
+  for (let waited = 0; waited < RECALL_LIMIT_MS && (await isWaiting()); waited += HOLD_STEP_MS) await $.clock.sleep(HOLD_STEP_MS)
+}
+
+/** The keys of the loads still to be waited for: queued or on their way, and not given up. */
+async function loadsAwaited($: EngineInterface): Promise<string[]> {
+  const queued = (await update($, reports, asItStands)).events.flatMap(one => (one.kind === 'chat_loaded' ? [one.event_key] : []))
+  const gaveUp = await update($, givenUp, asItStands)
+  return [...queued, ...(await update($, loading, asItStands))].filter(one => !Object.hasOwn(gaveUp, one))
+}
+
+/** How many messages and acts wait for a load now. */
+let waiters = 0
+/**
+ * Waits for each load on its way, then for `send`, within the one RECALL_LIMIT_MS; what is still on its
+ * way then goes on alone. A LOAD IS WAITED FOR ONCE: one still not answered at its limit is given up, and
+ * no message and no act waits for it any more. It goes again behind a message, not before LOAD_AGAIN_MS,
+ * so `send` is given those to leave out.
+ */
+async function waitForLoads($: EngineInterface, send: (gaveUp: readonly string[]) => Promise<void>): Promise<void> {
+  const before = await loadsAwaited($)
+  waiters += 1
+  try {
+    const sending = loadsSettled($).then(async () => send(Object.keys(await update($, givenUp, asItStands))))
+    if (await within($, sending.then(() => true))) return
+  } finally {
+    waiters -= 1
+  }
+  const after = await loadsAwaited($)
+  await giveLoadsUp($, before.filter(one => after.includes(one)))
+}
+
+/** Gives loads up, as of now. */
+async function giveLoadsUp($: EngineInterface, loads: readonly string[]): Promise<void> {
+  const at = await $.clock.now()
+  await update($, givenUp, (current): Record<string, number> => ({ ...current, ...Object.fromEntries(loads.map(one => [one, at])) }))
+}
+
+/** Loads Dazzer answered, even late, are given up no more: it is back. */
+async function takeBack($: EngineInterface, loads: readonly string[]): Promise<void> {
+  await update($, givenUp, (current): Record<string, number> => Object.fromEntries(Object.entries(current).filter(([one]) => !loads.includes(one))))
 }
 
 /** Whether a picked workspace's own load is still to be answered. */
@@ -1332,17 +1398,25 @@ async function sendBatch($: EngineInterface, reporter: string, events: ReportEve
   await update($, loading, (current): string[] => [...current, ...loads])
   try {
     if (confirmed) await update($, loadSent, () => true)
-    return await sendEvents($, reporter, events, confirmed, to)
+    const gaveUp = await update($, givenUp, asItStands)
+    const again = loads.filter(one => Object.hasOwn(gaveUp, one))
+    if (again.length > 0) await giveLoadsUp($, again)
+    const answered = await sendEvents($, reporter, events, confirmed, to)
+    if (answered === 'late' && waiters > 0) await giveLoadsUp($, loads)
+    return answered
   } finally {
     await update($, loading, (current): string[] => current.filter(one => !loads.includes(one)))
   }
 }
 
 async function sendEvents($: EngineInterface, reporter: string, events: ReportEvent[], confirmed: boolean, to: number | undefined): Promise<{ blocks: string[]; more: boolean } | 'late' | undefined> {
-  const loaded = events.some(one => one.kind === 'chat_loaded')
+  const loads = events.flatMap(one => (one.kind === 'chat_loaded' ? [one.event_key] : []))
+  const loaded = loads.length > 0
   const batch = events.map(sendable)
   const call = () => (to === undefined ? $.mcp.call(reporter, 'computer_report', { events: batch }) : $.mcp.call(reporter, 'computer_report', { events: batch, workspace_id: to }))
-  const result = await within($, ours(call).catch(() => null))
+  const asked = ours(call).catch(() => null)
+  if (loaded) void asked.then(async came => (came === null || came.isError ? undefined : takeBack($, loads))).catch(() => undefined)
+  const result = await within($, asked)
   if (result === undefined) return 'late'
   if (confirmed && result !== null) await noteReached($)
   if (result !== null) await keepRoster($, reporter, blocksOf(result), to)
@@ -1432,20 +1506,20 @@ async function keepRoster($: EngineInterface, server: string, blocks: string[], 
 /**
  * Where an unnamed call of this module's acted. When it is not where this chat showed, since the
  * person's default moved, in another chat or in Dazzer, this chat holds to the one it showed, as if
- * picked, and whether it does so now is the answer: what was asked is then asked again there. Only
- * where the button showed one: elsewhere a chat follows the default, as ever.
+ * picked, and that one is the answer: what was asked is then asked again there. None, and nothing held
+ * to, where the button showed none: elsewhere a chat follows the default, as ever.
  */
-async function noteLanded($: EngineInterface, server: string, landed: number | undefined): Promise<boolean> {
+async function noteLanded($: EngineInterface, server: string, landed: number | undefined): Promise<number | undefined> {
   const was = await update($, rosters, asItStands)
   const its = was.find(one => one.server === server)
-  if (landed === undefined || its === undefined || its.acts === landed) return false
+  if (landed === undefined || its === undefined || its.acts === landed) return undefined
   const now = await controlNow($)
   const shown = now.pick === null && (await update($, shownOn, asItStands)) !== null ? usedBy(now, was) : null
   await update($, rosters, (current): Roster[] => current.map(one => (one.server === server ? { ...one, acts: landed } : one)))
-  if (shown === null) return false
+  if (shown === null) return undefined
   await press($, () => ({ pick: shown }))
   await queueLoad($, shown)
-  return true
+  return shown
 }
 
 /** A workspace Dazzer says cannot be reached: off the list now, so every call to it waits and the line offers the choice, and the list asked for again. */
@@ -1508,9 +1582,9 @@ async function settleUnconfirmed($: EngineInterface, tools: readonly ToolInfo[],
  * Sends the queue to Dazzer's computer_report, a batch at a time, while Dazzer keeps answering for
  * some of it. Dazzer not listed: the reports wait. Dazzer listed without computer_report: the queue
  * is cleared; keeping nothing for this memory: all of it but what a chat was given. A key answered not_kept stays and goes
- * again; one already sent with this message, or a load on its way, waits for the next. A batch holds
- * one place's events alone, and one place refusing or late never keeps another's waiting. Each key
- * that went, answered or on its way, is added to `went`.
+ * again; one already sent with this message, or a load on its way, waits for the next, and a load given
+ * up for its time (LOAD_AGAIN_MS). A batch holds one place's events alone, and one place refusing or late
+ * never keeps another's waiting. Each key that went, answered or on its way, is added to `went`.
  */
 async function sendReports($: EngineInterface, tools: readonly ToolInfo[], sent: readonly string[], went: string[] = []): Promise<void> {
   const known = await knownServers($)
@@ -1526,10 +1600,13 @@ async function sendReports($: EngineInterface, tools: readonly ToolInfo[], sent:
   for (;;) {
     await keepOnRules($)
     const onTheWay = await update($, loading, asItStands)
-    const waiting = (await update($, reports, asItStands)).events.filter(one => isSendable(one) && !sent.includes(one.event_key) && !onTheWay.includes(one.event_key) && !done.has(one.to))
-    if (waiting.length === 0) break
-    const to = waiting[0]!.to
-    const batch = waiting.filter(one => one.to === to).slice(0, BATCH_MOST)
+    const gaveUp = Object.entries(await update($, givenUp, asItStands))
+    const now = gaveUp.length === 0 ? 0 : await $.clock.now()
+    const later = [...sent, ...onTheWay, ...gaveUp.flatMap(([one, at]) => (now - at < LOAD_AGAIN_MS ? [one] : []))]
+    const queued = (await update($, reports, asItStands)).events.filter(one => isSendable(one) && !later.includes(one.event_key) && !done.has(one.to))
+    if (queued.length === 0) break
+    const to = queued[0]!.to
+    const batch = queued.filter(one => one.to === to).slice(0, BATCH_MOST)
     const answered = await sendBatch($, reporter, batch, confirmed, to)
     if (answered !== undefined) went.push(...batch.map(one => one.event_key))
     if (answered === undefined || answered === 'late' || !answered.more) done.add(to)
@@ -1614,6 +1691,8 @@ async function keepOnRules($: EngineInterface): Promise<void> {
 const guardRead = atom({ plugin: 'dazzer', key: 'guardRead' } as const, null as GuardRead | null)
 /** The same from the workspace the person picked, and which one it is; null until one is read. */
 const pickRead = atom({ plugin: 'dazzer', key: 'pickRead' } as const, null as { workspace: number; read: GuardRead } | null)
+/** The load an act waited for to have the picked workspace's rules: no act waits for it again, whether it failed or never came. */
+const pickWaited = atom({ plugin: 'dazzer', key: 'pickWaited' } as const, null as string | null)
 /** The act asked about, waiting for the person's own next message. */
 const guardWaiting = atom({ plugin: 'dazzer', key: 'guardWaiting' } as const, null as Waiting | null)
 /** The yeses the person gave in this chat: each act's fingerprint, once, and each server read. */
@@ -1637,8 +1716,6 @@ async function rulesNow($: EngineInterface): Promise<{ rules: GuardRead | null; 
 
 /** The kinds of act a workspace's rules may hold, so the ones waited for. */
 const MATTERS: readonly ActKind[] = ['send', 'read_other_tool', 'could_matter']
-/** Stands for a picked workspace's rules that did not come: it asks, and is never reported as a rule of anyone's. */
-const UNREAD_RULE = { key: 'unread', matcher: { acts: MATTERS }, strength: 'could_not_check' }
 
 /** What an act does, read from its call; one that cannot be read could matter. Identity is not permission: a checked program can send or read like any other. */
 async function kindOf(facts: ToolFacts, input: Record<string, unknown>, placeOf: () => Promise<Place>, isLaunch: boolean): Promise<{ kind: ActKind; failed: boolean }> {
@@ -1649,17 +1726,21 @@ async function kindOf(facts: ToolFacts, input: Record<string, unknown>, placeOf:
   }
 }
 
-/** Waits for the rules of the workspace the person picked; whether they still have not come. */
-async function lacksPickRules($: EngineInterface, tools: readonly ToolInfo[], known: Readonly<Record<string, ServerFacts>>): Promise<boolean> {
-  if (dazzerServers(tools, REPORT_TOOL, known).length === 0) return false
-  const isMissing = async () => {
-    const { pick } = await controlNow($)
-    const its = (await update($, rosters, asItStands))[0]
-    return pick !== null && holds(its, pick) && pick !== its?.acts && (await update($, pickRead, asItStands))?.workspace !== pick
-  }
-  if (!(await isMissing())) return false
-  await within($, loadsSettled($).then(() => sendReports($, tools, [])))
-  return isMissing()
+/**
+ * Waits for the rules of the workspace the person picked, once for each pick. Rules that do not come
+ * hold nothing, as the home one's do (hooks/guard.tsx), and hold from when they do.
+ */
+async function waitForPickRules($: EngineInterface, tools: readonly ToolInfo[], known: Readonly<Record<string, ServerFacts>>): Promise<void> {
+  const reporter = dazzerServers(tools, REPORT_TOOL, known)[0]
+  const { pick } = await controlNow($)
+  const its = (await update($, rosters, asItStands))[0]
+  if (reporter === undefined || pick === null || !holds(its, pick) || pick === its?.acts || (await update($, pickRead, asItStands))?.workspace === pick) return
+  // What a connection known only by KNOWN_DAZZER answered may hold them already.
+  await settleUnconfirmed($, tools, known, reporter, true)
+  const load = (await update($, reports, asItStands)).events.find(one => one.kind === 'chat_loaded' && one.to === pick)?.event_key
+  if (load === undefined || load === (await update($, pickWaited, asItStands)) || !(await loadsAwaited($)).includes(load)) return
+  await waitForLoads($, gaveUp => sendReports($, tools, gaveUp))
+  await update($, pickWaited, () => load)
 }
 
 /** The engine's facts the act is read against: the chat's folder, the home folder, the plugin's own, by their real paths. */
@@ -1786,13 +1867,11 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   const listed = tools.find(one => one.name === tool)
   const facts = { name: tool, description: listed?.description ?? '', mcp: listed?.mcp ?? parts !== undefined, dazzer }
   let act: { kind: ActKind; failed: boolean } | undefined
-  // An act the picked workspace may hold waits for its rules, and is asked about when they do not come.
-  let isUnread = false
+  // An act the picked workspace may hold waits for its rules, then goes by those that were read.
   if ((await controlNow($)).pick !== null) {
     act = await kindOf(facts, input, placeOf, launch !== undefined)
-    isUnread = MATTERS.includes(act.kind) && (await lacksPickRules($, tools, known))
+    if (MATTERS.includes(act.kind)) await waitForPickRules($, tools, known)
     rules = (await rulesNow($)).rules
-    if (isUnread) rules = { on: 'on', rules: [...(rules?.on === 'on' ? rules.rules : []), UNREAD_RULE] }
   }
   // A Dazzer that lists no computer_report predates the core: no rules are read from it.
   const ruled = dazzerServers(tools, 'recall', known).length > 0 && dazzerServers(tools, REPORT_TOOL, known).length === 0 ? null : rules
@@ -1804,7 +1883,6 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   const key = launch?.key ?? (await fingerprintOf(tool, input))
   const yes = await read($, guardYes)
   let held = judgeAct({ kind, ...(parts === undefined ? {} : { server: parts.server }), text: JSON.stringify(input) }, key, { read: ruled, yes })
-  if (isUnread && held.rule === UNREAD_RULE.key) held = { ...held, rule: null, why: 'rules_unreadable' }
   if (failed && held.strength !== 'none') held = { ...held, why: 'classifier_failed', checks: [...held.checks, { guardrail: held.rule, why: 'classifier_failed' }] }
   const waiting: Waiting = { key, ...(parts === undefined ? {} : { server: parts.server }), kind, rule: held.rule, ...(held.why === undefined ? {} : { why: held.why }), label: tool }
 
@@ -2143,12 +2221,14 @@ async function carryOver($: EngineInterface, was: Control, chat: string, hasWord
 
 /**
  * Sends the chat's load, once, before a message this module asks nothing about, or while Dazzer is
- * off: it holds no word of the message, and the rules it brings are there before the AI acts.
+ * off: it holds no word of the message, and the rules it brings are there before the AI acts. Only a
+ * load not waited for before holds the message; one that was, and the rest, go behind it.
  */
 async function loadAlone($: EngineInterface, seconds: number): Promise<void> {
   const { tools } = await waitForDazzer($, (await update($, loadMade, asItStands)) ? 0 : seconds)
   await queueLoad($)
-  await within($, loadsSettled($).then(() => sendReports($, tools, [])))
+  if ((await loadsAwaited($)).length === 0) sendSoon($)
+  else await waitForLoads($, gaveUp => sendReports($, tools, gaveUp))
 }
 
 /**

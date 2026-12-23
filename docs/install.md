@@ -393,6 +393,9 @@ will, so none of the notes above arrive through it
 Claude store list: take Claude's from [Claude's store](https://claude.com/marketplace/plugins/dazzer), and the
 open one from a store that lists it.
 
+Keep one Dazzer plugin in Claude, from the store or from this repository: with both, Claude Code runs
+only one of them (tried on 2.1.354, 22 Dec 2026), and the prompt to save can come twice.
+
 Each release also attaches both copies as plugin files: `dazzer-claude-<version>.zip` is
 `store/claude/`, and `dazzer-open-<version>.zip` is `store/dazzer/`. Download them from the
 [latest release](https://github.com/dazzer-io/dazzer-plugin/releases/latest).

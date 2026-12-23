@@ -262,6 +262,8 @@ declare module 'claude-code' {
       loadSaid: ChatLoaded | null
       /** The keys of the loads on their way to Dazzer now. */
       loading: string[]
+      /** The loads waited for once, for the whole limit, and not answered since, each with when it was last sent or given up. */
+      givenUp: Record<string, number>
       /** How the person's latest prompt in this chat was stamped; null before the chat's first. */
       lastOrigin: DazzerPromptOrigin | null
       /** The plugin skills a Skill tool call names while that call is in flight. */
@@ -290,6 +292,8 @@ declare module 'claude-code' {
       guardRead: GuardRead | null
       /** The same from the workspace the person picked, and which one it is; null until one is read. */
       pickRead: { workspace: number; read: GuardRead } | null
+      /** The load an act waited for to have the picked workspace's rules, which no act waits for again; null for none. */
+      pickWaited: string | null
       /** The act asked about, waiting for the person's own next message; null for none. */
       guardWaiting: Waiting | null
       /** The yeses the person gave in this chat: each act's fingerprint, once, and each server read. */

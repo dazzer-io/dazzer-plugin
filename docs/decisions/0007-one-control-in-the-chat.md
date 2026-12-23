@@ -61,7 +61,8 @@ name. The other parts of 0004 stand, the rule on which connection is Dazzer amon
 - On again, each save the AI makes in that chat asks the person first, since what was said while
   Dazzer was off is still in the chat.
 - Off does not lift the person's own computer rules: the report of what the chat loaded, which holds
-  no word of it, still goes, so its answer brings them.
+  no word of it, still goes, so its answer brings them. What was already waiting when it was turned off
+  goes too, with no word of the chat: counts, skills opened, verdicts.
 - Dazzer says itself which of its tools takes a workspace, and as what, so the plugin keeps no list of
   tools that could fall behind.
 

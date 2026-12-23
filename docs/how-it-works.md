@@ -393,6 +393,8 @@ there until you press again.
   workspace. It holds no word of the chat, and Dazzer's answer
   brings your computer rules, so the check on your AI's tool calls keeps holding them. The line above
   the message box says so while Dazzer is off: Your workspace's rules still apply;
+- what was already waiting to be reported when you turned Dazzer off: counts, skills opened and
+  verdicts, with no word of the chat;
 - the counts of what you press ([What leaves your machine](#what-leaves-your-machine)).
 
 What was said before you turned Dazzer off, and what your AI already read from it, stays in the chat.
@@ -409,7 +411,8 @@ can send the call again. The plugin never changes the call itself. A Dazzer tool
 takes no workspace works only where calls that name none go, so it is refused while you have chosen
 another. When the workspace you chose can no longer be reached, every call to Dazzer waits for you to
 choose another; none goes to your home workspace instead. That workspace's computer rules then hold
-beside your home one's, and a yes you gave your AI before the change no longer counts. If a save ever
+beside your home one's, and a yes you gave your AI before the change no longer counts. A call they may
+hold waits for them once, up to 30 seconds, and goes on by the rules already read when they do not come. If a save ever
 lands elsewhere than the button says, your AI is asked to tell you where it went. If your home
 workspace changes while a chat is open, that chat stays in the one its button shows.
 
@@ -460,7 +463,10 @@ recognise. So each tool reads its own file, with the same words:
   once a message has gone on or you press the control, so it never holds the chat. What a message was given is queued before
   the plugin's step for that message ends, and whatever still waits from earlier messages also goes
   with your next message, beside its question to recall and waiting no longer than it, so a report
-  whose timer never ran is not lost. A chat's report says the plugin's
+  whose timer never ran is not lost. The one exception is what the chat loaded, once a message or a call
+  has waited its 30 seconds for it with no answer: nothing waits for it again until Dazzer answers or you
+  pick another workspace, and it goes again after a message, at most once in five minutes, since Claude
+  Code takes your next message only once a report under way has ended. A chat's report says the plugin's
   version, whether it was installed or loaded from a folder (`unknown` when Claude Code's own record
   of installed plugins, `installed_plugins.json` in Claude's plugins folder, does not name the folder
   it runs from; that folder is `CLAUDE_CODE_PLUGIN_CACHE_DIR`, else `plugins` in `CLAUDE_CONFIG_DIR`,

@@ -57,6 +57,12 @@ const SHUT = 'control: a press on the button closed the line'
 const EMPTY = 'control: a button was drawn that opens nothing'
 /** What this file says when a choice is not kept with the conversation. */
 const KEPT = 'control: the choice is not kept with the conversation'
+/** What this file says when an act is held by rules that never came, or waits for them more than once. */
+const HELD = 'control: an act was held by rules nobody read'
+/** What this file says when anything of the chat goes to Dazzer, or comes from it, after off is pressed. */
+const AFTER = 'control: something of the chat went to Dazzer after off was pressed'
+/** What this file says when a message waits past the one limit, or again for a load waited for in vain. */
+const SLOW = 'control: a message waited for Dazzer longer than it may'
 
 const W = words as unknown as Record<string, string>
 const NO_HOLD: PluginOptions = { startup_hold_seconds: 0 }
@@ -112,6 +118,8 @@ type Setting = {
   acts?: number
   /** The workspaces Dazzer refuses as out of reach. */
   gone?: number[]
+  /** The workspaces every call to fails for, with nothing said. */
+  failing?: number[]
   /** What a second connection to Dazzer lists. */
   second?: unknown
   /** Each lookup says this person is on quiet. */
@@ -228,6 +236,7 @@ function world(on: On, setting: Setting = {}): World {
     w.calls.push({ server: e.server, tool: e.tool, args: e.args ?? {}, at: w.clock.now() })
     await held.find(one => one.tool === e.tool && (one.to === undefined || one.to === e.args?.workspace_id))?.wait
     const to = (e.args?.workspace ?? e.args?.workspace_id) as number | undefined
+    if (to !== undefined && w.setting.failing?.includes(to)) return { deny: 'Dazzer failed' }
     const at = to ?? w.setting.acts
     const where = LIST.find(one => one.workspace_id === at)?.name ?? 'Elsewhere'
     const events = (e.args?.events ?? []) as ReportEvent[]
@@ -265,6 +274,27 @@ async function settle(w: World): Promise<void> {
     for (let turn = 0; turn < 10; turn++) await new Promise<void>(resolve => setTimeout(resolve, 1))
   }
 }
+
+/** Whether something comes to its end with the clock standing still, so without waiting for Dazzer. */
+async function isDone(doing: Promise<unknown>): Promise<boolean> {
+  let done = false
+  void doing.then(() => (done = true))
+  for (let turn = 0; turn < 60 && !done; turn++) await new Promise<void>(resolve => setTimeout(resolve, 1))
+  return done
+}
+/** How long something waits by the held clock, looked at every quarter second for up to a minute and a half. */
+async function waitOf(w: World, doing: Promise<unknown>): Promise<number> {
+  const from = w.clock.now()
+  let done = false
+  void doing.then(() => (done = true))
+  for (let n = 0; n < 360 && !done; n++) {
+    await w.clock.advance(250)
+    if (!done) await new Promise<void>(resolve => setTimeout(resolve, 0))
+  }
+  return w.clock.now() - from
+}
+/** One limit, and the steps a busy machine is behind the clock. */
+const ONE_LIMIT = 30_000 + 2_000
 
 const FOOT = { plugin: 'dazzer', component: 'SessionMode', surface: 'desktop', props: { modes: [] } }
 const BAND = { plugin: 'dazzer', component: 'AbovePrompt', surface: 'desktop', props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 20, bodyColumns: 100, scroll: { bodyRows: 20, offset: 0 }, view: {} } }
@@ -624,6 +654,28 @@ describe('the list is there before the first message', () => {
     expect(w.contexts[0]!.some(one => one.includes('Call the client Juniper.')), LOAD).toBe(true)
   })
 
+  test('a load that hangs from the opening holds the first message for one limit, not two', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on)
+    w.hold('computer_report')
+    await open($, w)
+    await w.clock.advance(2_000)
+    const waited = await waitOf(w, send($, 'Hello'))
+    expect(waited, `${SLOW}: ${waited} ms`).toBeLessThanOrEqual(ONE_LIMIT)
+    expect(w.contexts, SLOW).toHaveLength(1)
+  })
+
+  test('a chat reopened with its workspace: the list and the lookup after it take one limit together', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { kept: picked(BRAIN) })
+    const letGo = w.hold('computer_report')
+    w.hold('recall')
+    const sending = send($, 'Hello')
+    for (let n = 0; n < 80; n++) await w.clock.advance(250)
+    letGo()
+    const waited = 20_000 + (await waitOf(w, sending))
+    expect(asked(w).map(call => call.args.workspace), PLACE).toEqual([BRAIN])
+    expect(waited, `${SLOW}: ${waited} ms`).toBeLessThanOrEqual(ONE_LIMIT)
+  })
+
   test('the desktop connector, not described yet, on a computer that knows it: the list comes, and a pick kept from before is asked there', { options: NO_HOLD }, async ($, on) => {
     const store = new Map<string, unknown>([['speaking', 'full'], ['known_dazzer', { server: CONNECTOR, tools: await toolsPrintOf(CONNECTOR, DESKTOP) }]])
     const w = world(on, { tools: DESKTOP, store, kept: picked(PERSONAL), loads: { home: core([stops('core.no_mail', 'Home sends no mail.')]) } })
@@ -870,6 +922,76 @@ describe('off, one path at a time', () => {
     await settle(w)
     expect(w.contexts, OFF).toEqual([[]])
     expect(asked(w), OFF).toHaveLength(1)
+  })
+
+  test('turned off during a lookup that finds the home moved: it is not asked again, and nothing is added', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { acts: PERSONAL })
+    const ui = await open($, w)
+    w.setting.acts = BRAIN
+    const letGo = w.hold('recall')
+    const sending = send($, SECRET)
+    await settle(w)
+    await ui.line.press({ key: 'power' })
+    letGo()
+    await sending
+    await settle(w)
+    expect(asked(w).map(call => call.args.workspace), `${AFTER}: the message, again`).toEqual([undefined])
+    expect(w.contexts, `${AFTER}: its answer was added`).toEqual([[]])
+  })
+
+  test('turned off while a compaction\'s resume finds the home moved: the message never goes', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { acts: PERSONAL })
+    const ui = await open($, w)
+    await send($, 'Hello')
+    await compact($)
+    await settle(w)
+    const before = asked(w).length
+    w.setting.acts = BRAIN
+    const letGo = w.hold('resume')
+    const sending = send($, SECRET)
+    await settle(w)
+    await ui.line.press({ key: 'power' })
+    letGo()
+    await sending
+    await settle(w)
+    expect(JSON.stringify(w.calls).includes('Kestrel'), `${AFTER}: the message, for the first time`).toBe(false)
+    expect(asked(w).slice(before).map(call => call.tool), `${AFTER}: the chat's id, again`).toEqual(['resume'])
+    expect(w.contexts.at(-1), `${AFTER}: an answer was added`).toEqual([])
+  })
+
+  test('a load that hangs is waited for once, not by a later message, a command or a notice, and goes again behind one in time', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { loads: { home: core([asks('core.no_send', 'Sending waits for your yes.')]) } })
+    const letGo = w.hold('computer_report')
+    const ui = await open($, w)
+    await ui.line.press({ key: 'power' })
+    const waited = await waitOf(w, send($, SECRET))
+    expect(waited, `${SLOW}: ${waited} ms`).toBeLessThanOrEqual(ONE_LIMIT)
+    await settle(w)
+    const before = loads(w).length
+    expect(await isDone(send($, SECRET)), `${SLOW}: a second message`).toBe(true)
+    expect(await isDone($.prompt.submit({ text: '/review', command: { name: 'review', args: '' }, origin: { kind: 'composer' }, wait: false } as never)), `${SLOW}: a command`).toBe(true)
+    expect(await isDone($.prompt.submit({ text: 'A task ended.', origin: { kind: 'task-notification' }, wait: false } as never)), `${SLOW}: a notice`).toBe(true)
+    await settle(w)
+    expect(loads(w).length, `${SLOW}: it was sent again behind one, which holds the next in Claude Code`).toBe(before)
+    await w.clock.advance(300_000)
+    expect(await isDone(send($, SECRET)), `${SLOW}: a message after a while`).toBe(true)
+    expect(loads(w).length, `${SLOW}: it went in front of one`).toBe(before)
+    await settle(w)
+    expect(loads(w).length, `${OFF}: it never went again`).toBe(before + 1)
+    letGo()
+    await settle(w)
+    expect((await callTool($, 'mcp__gmail__send_email', { to: 'juniper@example.com' })).deny, `${OFF}: its rules were lifted`).toContain('Sending waits for your yes.')
+    sentNothingElse(w)
+  })
+
+  test('turned off once the load is answered, with Dazzer hanging since: no message waits', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on)
+    const ui = await open($, w)
+    w.hold('computer_report')
+    await ui.line.press({ key: 'power' })
+    await settle(w)
+    expect(await isDone(send($, SECRET)), SLOW).toBe(true)
+    sentNothingElse(w)
   })
 })
 
@@ -1624,7 +1746,7 @@ describe('no drift: what the button says is what happens', () => {
     expect((await callTool($, 'mcp__gmail__send_email', { to: 'a@example.com' })).deny, DRIFT).toContain('Sending waits for your yes.')
   })
 
-  test('rule 12: after a pick, an act its rules may hold waits for them, and is asked about when they do not come', { options: NO_HOLD }, async ($, on) => {
+  test('rule 12: after a pick, an act its rules may hold waits for them', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { loads: { home: core([]), [BRAIN]: core([stops('team.no_mail', 'The team sends no mail.')]) } })
     const ui = await open($, w)
     const letGo = w.hold('computer_report', BRAIN)
@@ -1639,33 +1761,136 @@ describe('no drift: what the button says is what happens', () => {
     expect((await mailing).deny, `${DRIFT}: it ran before the rules came`).toContain('The team sends no mail.')
   })
 
-  test('rule 12: the rules never come', { options: NO_HOLD }, async ($, on) => {
+  const ACTS: [string, string, Record<string, unknown>][] = [
+    ['mail', 'mcp__gmail__send_email', { to: 'a@example.com' }],
+    ['a shell command', 'Bash', { command: 'npm test' }],
+    ['a read of another tool', 'mcp__gmail__get_thread', { id: 'made-up' }],
+  ]
+  for (const [what, name, input] of ACTS) {
+    test(`rule 12: the rules never come, so they hold nothing: ${what} waits for them once, then goes`, { options: NO_HOLD }, async ($, on) => {
+      const w = world(on)
+      const ui = await open($, w)
+      w.hold('computer_report', BRAIN)
+      await ui.line.select({ key: 'workspace', value: String(BRAIN) })
+      await settle(w)
+      const acting = callTool($, name, input)
+      expect(await isDone(acting), `${DRIFT}: it did not wait for the rules`).toBe(false)
+      const waited = await waitOf(w, acting)
+      expect((await acting).deny, HELD).toBe(undefined)
+      expect(waited, HELD).toBeLessThanOrEqual(ONE_LIMIT)
+      for (const [, other, given] of ACTS) {
+        const next = callTool($, other, given)
+        expect(await isDone(next), `${HELD}: ${other} waited again`).toBe(true)
+        expect((await next).deny, HELD).toBe(undefined)
+      }
+      // As the desktop app stamps what the person types, which answers no question.
+      await waitOf(w, $.prompt.submit({ text: 'yes', origin: { kind: 'sdk' }, wait: false } as never))
+      const again = callTool($, name, input)
+      expect(await isDone(again), `${HELD}: it waited again after a message`).toBe(true)
+      expect((await again).deny, HELD).toBe(undefined)
+    })
+  }
+
+  test('rule 12: a load that fails holds nothing either', { options: NO_HOLD }, async ($, on) => {
     const w = world(on)
     const ui = await open($, w)
-    w.hold('computer_report', BRAIN)
+    w.setting.failing = [BRAIN]
+    await ui.line.select({ key: 'workspace', value: String(BRAIN) })
+    await settle(w)
+    for (const [, name, input] of ACTS) {
+      const acting = callTool($, name, input)
+      expect(await isDone(acting), `${HELD}: ${name} waited`).toBe(true)
+      expect((await acting).deny, HELD).toBe(undefined)
+    }
+  })
+
+  test('rule 12: a load that never comes is waited for once, by the first message or act after the pick, and by nothing after it', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on)
+    const ui = await open($, w)
+    await send($, 'Hello')
+    const letGo = w.hold('computer_report', BRAIN)
+    await ui.line.select({ key: 'workspace', value: String(BRAIN) })
+    await settle(w)
+    const waited = await waitOf(w, send($, 'And then?'))
+    expect(waited, `${SLOW}: ${waited} ms`).toBeLessThanOrEqual(ONE_LIMIT)
+    expect(await isDone(callTool($, 'Bash', { command: 'npm test' })), `${HELD}: the first act waited again for what the message had waited for`).toBe(true)
+    await w.clock.advance(31_000)
+    await settle(w)
+    const before = loads(w).length
+    const later = async (text: string) => {
+      const sending = send($, text)
+      expect(await isDone(sending), `${SLOW}: the message "${text}" waited again`).toBe(true)
+      expect(loads(w).length, `${SLOW}: the load went in front of "${text}"`).toBe(before)
+      expect(await isDone(callTool($, 'mcp__gmail__get_thread', { id: 'made-up' })), `${HELD}: an act after "${text}" waited again`).toBe(true)
+      await settle(w)
+    }
+    for (const text of ['Next?', 'And after that?']) {
+      await later(text)
+      expect(w.contexts.at(-1)!.join('\n'), PLACE).toContain(`recall answered for ${BRAIN}`)
+    }
+    await ui.line.press({ key: 'power' })
+    await later('And with Dazzer off?')
+    await ui.line.press({ key: 'power' })
+    // Claude Code takes no message while a call this module made is under way, so it is not sent behind each.
+    expect(loads(w).length, `${SLOW}: it was sent again behind a message, which holds the next in Claude Code`).toBe(before)
+    await w.clock.advance(300_000)
+    await later('And later?')
+    expect(loads(w).length, `${LOAD}: it never went again`).toBe(before + 1)
+  })
+
+  test('rule 12: picked again after its load was given up, a workspace starts over', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on)
+    const ui = await open($, w)
+    const letGo = w.hold('computer_report', BRAIN)
+    await ui.line.select({ key: 'workspace', value: String(BRAIN) })
+    await settle(w)
+    await waitOf(w, callTool($, 'Bash', { command: 'npm test' }))
+    await ui.line.select({ key: 'workspace', value: String(HOME) })
+    await ui.line.select({ key: 'workspace', value: String(BRAIN) })
+    await settle(w)
+    const acting = callTool($, 'Bash', { command: 'npm test' })
+    expect(await isDone(acting), `${DRIFT}: a new pick's rules were not waited for`).toBe(false)
+    letGo()
+    await waitOf(w, acting)
+    expect((await acting).deny, HELD).toBe(undefined)
+  })
+
+  test('rule 12: until the picked rules come the home one\'s hold, and the picked ones from then on', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { loads: { home: core([{ ...asks('core.no_send', 'Sending waits for your yes.'), matcher: { acts: ['send'] } }]), [BRAIN]: core([stops('team.no_mail', 'The team sends no mail.')]) } })
+    const ui = await open($, w)
+    const letGo = w.hold('computer_report', BRAIN)
     await ui.line.select({ key: 'workspace', value: String(BRAIN) })
     await settle(w)
     const mailing = callTool($, 'mcp__gmail__send_email', { to: 'a@example.com' })
-    for (let n = 0; n < 5; n++) await w.clock.advance(15_000)
-    expect((await mailing).deny, DRIFT).toBe(`${W.guardRulesUnread} ${W.guardAsk}`)
+    await waitOf(w, mailing)
+    expect((await mailing).deny, `${DRIFT}: a rule that was read let go`).toBe(`Sending waits for your yes. ${W.guardAsk}`)
+    const testing = callTool($, 'Bash', { command: 'npm test' })
+    expect(await isDone(testing), `${HELD}: it waited again`).toBe(true)
+    expect((await testing).deny, HELD).toBe(undefined)
+    letGo()
+    await settle(w)
+    await send($, 'And then?')
+    await settle(w)
+    expect((await callTool($, 'mcp__gmail__send_email', { to: 'a@example.com' })).deny, `${DRIFT}: rules that came late did not hold`).toContain('The team sends no mail.')
+    expect((await callTool($, 'Bash', { command: 'npm test' })).deny, `${DRIFT}: rules that came late did not hold`).toContain('The team sends no mail.')
   })
 
-  test("rule 12: the verdict kept before the rules came names the tool, never its connection, once they do", { options: NO_HOLD }, async ($, on) => {
-    const w = world(on, { loads: { home: core([]), [BRAIN]: core([asks('team.no_mail', 'The team asks first.')]) } })
+  test("rule 12: the verdict on an act a home rule asks about before the picked rules came names the tool, never its connection", { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { loads: { home: core([asks('core.no_send', 'Sending waits for your yes.')]), [BRAIN]: core([asks('team.no_mail', 'The team asks first.')]) } })
     const ui = await open($, w)
     const letGo = w.hold('computer_report', BRAIN)
     await ui.line.select({ key: 'workspace', value: String(BRAIN) })
     await settle(w)
     const mailing = callTool($, 'mcp__quillpad_post__send_email', { to: 'a@example.com' })
     for (let n = 0; n < 5; n++) await w.clock.advance(15_000)
-    expect((await mailing).deny, DRIFT).toBe(`${W.guardRulesUnread} ${W.guardAsk}`)
+    expect((await mailing).deny, DRIFT).toBe(`Sending waits for your yes. ${W.guardAsk}`)
     letGo()
     for (const text of ['And then?', 'And now?']) {
       await send($, text)
       await settle(w)
     }
     const kept = reported(w).flatMap(one => (one.kind === 'verdict' ? [[one.guardrail, one.tool_label]] : []))
-    expect(kept, `${NAMED}: ${JSON.stringify(kept)}`).toContainEqual(['team.no_mail', 'send_email'])
+    expect(kept, `${NAMED}: ${JSON.stringify(kept)}`).toContainEqual(['core.no_send', 'send_email'])
     expect(JSON.stringify(reported(w)), NAMED).not.toContain('quillpad')
   })
 
