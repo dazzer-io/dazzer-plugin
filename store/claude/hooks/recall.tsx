@@ -2143,8 +2143,8 @@ async function noteShown($: EngineInterface): Promise<void> {
 
 /**
  * Counts one act on the control, and sends what waits right after, since a chat's queue ends with it. The
- * count goes to the person's home workspace wherever the chat points, and is not made when there is
- * none; one that cannot be made or sent never undoes the act, and no press waits for Dazzer.
+ * count goes to the person's home workspace as this chat last heard it, wherever the chat points, and is
+ * not made when there is none; one that cannot be made or sent never undoes the act, and no press waits for Dazzer.
  */
 async function countAct($: EngineInterface, act: ControlAct['act'], more: Pick<ControlAct, 'workspaces_listed'> = {}, once?: string): Promise<void> {
   try {

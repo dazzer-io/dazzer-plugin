@@ -528,8 +528,9 @@ recognise. So each tool reads its own file, with the same words:
   button and the line were shown, once a day for each chat, with how many workspaces the menu could
   offer; that you closed the line or opened it again; that you turned Dazzer off or on; that you changed
   the workspace. Each says only which of these it was, when, the plugin's version and the hash of the
-  chat's id, never a workspace's name and never a word of the chat. They go to your home workspace
-  wherever the chat points, and nowhere when you have none.
+  chat's id, never a workspace's name and never a word of the chat. They go to your home workspace,
+  not to one chosen for the chat, and nowhere when you have none. If you change your home workspace while
+  a chat is open, that chat can go on sending them to the earlier one.
 - **Everywhere else, the reminders and the prompt to save send nothing over the network.** They
   run on your machine and only add notes to the chat.
 - **The connection** is how your tool talks to your Brain at `https://graph.dazzer.io/mcp`, signed
