@@ -280,6 +280,8 @@ declare module 'claude-code' {
       corrections: Correction[]
       /** Whether the corrections have gone with a message in this chat. */
       correctionsShown: boolean
+      /** The compaction whose dropped corrections were handed over while it still waits for its saved place; 0 when none waits. */
+      correctedFor: number
       /** The start lines of Dazzer's answer to this chat's load and those it wrote about the person's skills; null until one has come. */
       startKept: { lines: string[]; fromDazzer: string[] } | null
       /** Whether the start lines have gone with a message in this chat, so they never go twice. */

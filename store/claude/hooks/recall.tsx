@@ -19,14 +19,15 @@
 //
 // HOW MUCH DAZZER SAYS. Each hook reply to recall says the person's mode, quiet or full, and that
 // message obeys it, so a change reaches the next message in either direction. The last mode told is
-// kept in the store, for the whole computer; when a reply names no mode, a recall fails, or Dazzer is
-// not asked, that one holds, and on a computer never told, the memory's default Dazzer's answer to
-// the chat's load named; with neither, quiet. Full is everything below. Quiet adds only the person's
-// corrections, the lines Dazzer wrote about their skills at the chat's start and a recall that found
-// something: no fixed line in a failed one's place, no other start line, a resume only when the
-// thread has a saved place, the connect, sign-in and out-of-reach lines once a chat, and no thread
-// line. On full, the first message after a chat starts, restarts or is compacted tells the AI the
-// thread this chat keeps its place under (THREAD_LINE).
+// kept in the store, for the whole computer; when a reply names no mode, a recall fails, or Dazzer
+// is not asked, that one holds, and on a computer never told, the memory's default Dazzer's answer
+// to the chat's load named; with neither, quiet. Full is everything below. Quiet adds only the
+// person's corrections, the lines Dazzer wrote about their skills at the chat's start and a recall
+// that found something: no fixed line in a failed one's place, no other start line, a resume only
+// when the thread has a saved place, the line on a Dazzer that is not answering, the connect,
+// sign-in and out-of-reach lines once a chat, and no thread line. On full, the first message after a
+// chat starts, restarts or is compacted tells the AI the thread this chat keeps its place under
+// (THREAD_LINE).
 //
 // WHAT IT REPORTS (hooks/report.tsx). Through the same Dazzer connection, never another: what a
 // chat loaded, once its first message has waited, each of this plugin's own skills the engine
@@ -616,10 +617,19 @@ async function askServer($: EngineInterface, server: string, call: () => Promise
   const made = call().finally(() => (asking -= 1))
   const got = await within($, made, limit)
   if (got === undefined) {
-    await noteSilent($, server)
-    void made.then(late => (late.isError ? stillSilent($, server) : undefined), () => stillSilent($, server)).catch(() => undefined)
-  } else if (!got.isError) await noteAnswers($, server)
+    // Asked with less of the limit left, it is silent only once the whole of it has passed.
+    const noted = noteUnanswered($, server, made, RECALL_LIMIT_MS - limit)
+    if (limit >= RECALL_LIMIT_MS) await noted
+    else void noted.catch(() => undefined)
+  } else if (!got.isError) await noteAnswers($, server).catch(() => undefined)
   return got
+}
+
+/** Notes that a server is silent once a call still open has had `left` more to be answered in. */
+async function noteUnanswered($: EngineInterface, server: string, made: Promise<McpToolResult>, left: number): Promise<void> {
+  if (left > 0 && (await within($, made, left)) !== undefined) return
+  await noteSilent($, server)
+  void made.then(late => (late.isError ? stillSilent($, server) : undefined), () => stillSilent($, server)).catch(() => undefined)
 }
 
 /** Whether a server did not answer this module lately, so nothing goes to it now. */
@@ -645,23 +655,22 @@ async function noteAnswers($: EngineInterface, server: string): Promise<void> {
   await update($, silent, current => Object.fromEntries(Object.entries(current).filter(([one]) => one !== server)))
 }
 
-/** The line saying Dazzer is not answering, once each time it stops; none once said, and undefined while no Dazzer is silent. */
-async function silentLine($: EngineInterface): Promise<string[] | undefined> {
-  const kept = Object.values(await update($, silent, asItStands))
-  if (kept.length === 0) return undefined
-  const at = await $.clock.now()
-  const now = kept.filter(one => at - one.at < LOAD_AGAIN_MS)
-  if (now.length === 0) return undefined
-  if (now.every(one => one.isTold)) return []
-  await update($, silent, current => Object.fromEntries(Object.entries(current).map(([server, one]) => [server, { ...one, isTold: true }])))
+/** The line saying the Dazzer a message goes by is not answering, once each time it stops; none once said, and undefined while it is not silent. */
+async function silentLine($: EngineInterface, server: string): Promise<string[] | undefined> {
+  if (!(await isSilent($, server))) return undefined
+  if ((await update($, silent, asItStands))[server]?.isTold === true) return []
+  await update($, silent, current => {
+    const its = current[server]
+    return its === undefined ? current : { ...current, [server]: { ...its, isTold: true } }
+  })
   return [SILENT_LINE]
 }
 
 /** Calls one Dazzer tool: its words, or failed when the call failed or answered an error or nothing, or late when it has not answered within `limit`, or is not asked for having been silent. */
 async function askDazzer($: EngineInterface, server: string, tool: string, args: Record<string, unknown>, limit: number): Promise<Asked> {
-  if (await isSilent($, server)) return { late: true, isUnasked: true }
   let result: McpToolResult | undefined
   try {
+    if (await isSilent($, server)) return { late: true, isUnasked: true }
     result = await askServer($, server, () => $.mcp.call(server, tool, args), limit)
   } catch {
     return { failed: true }
@@ -701,8 +710,8 @@ function lineWithout(why: Unlisted, isFirst: boolean): string {
  * What the AI reads beside the person's message: Dazzer's answers, or the line saying why there are
  * none, and on a chat's first message the lines its start gains; whether Dazzer was found, which is
  * when a compaction's pick-up has had its one try: resume asked once, whatever it answers, or not at
- * all when Dazzer offers none (not found, the compaction is kept for the next message); the chat's
- * tools as it found them, which the reports then go by; the reports already sent with this
+ * all when Dazzer offers none (not found, or not asked for having been silent, the compaction is kept
+ * for the next message); the chat's tools as it found them, which the reports then go by; the reports already sent with this
  * message; what the module's own lines and the resume each added, and how their calls failed; and
  * the mode the message obeyed (HOW MUCH DAZZER SAYS, above). Nothing at all is added while the picked
  * workspace cannot be reached, or once Dazzer is turned off or its workspace changed on the way: the
@@ -713,7 +722,7 @@ async function beside(
   text: string,
   seconds: number,
   isFirst: boolean,
-  wasCompacted: boolean,
+  wasCompacted: number,
 ): Promise<{ added: string[]; pickedUp: boolean; tools: readonly ToolInfo[]; sent: string[]; own: Added; resumed?: Added; speaking?: Speaking }> {
   const { server, tools } = await waitForDazzer($, isFirst ? seconds : 0)
   let then = await controlNow($)
@@ -757,6 +766,7 @@ async function beside(
   }
   // Dazzer acted elsewhere than this chat showed: that answer goes, and what was asked is asked again where it showed.
   const known = await knownServers($)
+  let askedAt = server
   const ask = async (tool: string, how: (at: string, placed: Record<string, number>) => Promise<Asked>): Promise<Asked | undefined> => {
     for (;;) {
       // The person may turn Dazzer off, or change its workspace, while an answer is on its way: nothing is asked after.
@@ -765,6 +775,7 @@ async function beside(
       const at = dazzerServers(tools, tool, known).find(one => then.pick === null || holds(listed.find(its => its.server === one), then.pick))
       const placed = at === undefined ? undefined : ownPlace(then, listed.find(its => its.server === at), tool)
       if (at === undefined || placed === undefined) return undefined
+      askedAt = at
       const got = await how(at, placed)
       if (then.pick !== null && 'isGone' in got) {
         await placeGone($, at, then.pick)
@@ -777,9 +788,11 @@ async function beside(
     }
   }
   let resumed: Added | undefined
-  if (wasCompacted) {
+  let pickedUp = true
+  if (wasCompacted > 0) {
     const place = await ask('resume', async (at, placed) => askDazzer($, at, 'resume', { thread: await $.session.id(), reply_as: 'text', ...placed }, limit))
-    if (place !== undefined) resumed = addedBy(place)
+    if (place !== undefined && 'late' in place && place.isUnasked === true) pickedUp = false
+    else if (place !== undefined) resumed = addedBy(place)
   }
   const query = RECALL_HOOK.replace('${prompt}', () => messagePart(text))
   const asked = await ask('recall', (at, placed) => askDazzer($, at, 'recall', { query, view: 'answer', limit: 10, reply_as: 'hook', ...placed }, limit))
@@ -787,7 +800,7 @@ async function beside(
   // Dazzer is silent, or once the person's choice changed.
   if (asked === undefined || (await hasMoved($, then))) {
     const { sent } = await starting
-    const lines = (await hasMoved($, then)) ? [] : ((await silentLine($)) ?? [])
+    const lines = (await hasMoved($, then)) ? [] : ((await silentLine($, askedAt)) ?? [])
     return { ...nothing, added: lines, sent, own: { ...NOTHING_ADDED, lines } }
   }
   // The answer to the load may name a mode too; the recall's own, told after it, is the one kept.
@@ -801,7 +814,7 @@ async function beside(
   let recalled = addedBy(asked, quiet ? [] : [RECALL_LINE])
   if (quiet && 'words' in asked && foundNothing(asked.words)) recalled = { ...recalled, lines: [] }
   // On quiet, a Dazzer nothing has reached yet keeps the line that says so (unreachedLine).
-  const unanswered = 'words' in asked || (quiet && (await outOfReach($, quiet))) ? undefined : await silentLine($)
+  const unanswered = 'words' in asked || (quiet && (await outOfReach($, quiet))) ? undefined : await silentLine($, askedAt)
   if (unanswered !== undefined) recalled = { ...recalled, lines: unanswered }
   else if (!('words' in asked) && (await outOfReach($, quiet))) {
     const waits = whyUnlisted(tools, await engineServers($), await knownServers($)) === 'sign-in'
@@ -824,14 +837,17 @@ async function beside(
     await update($, startShown, () => true)
   }
   // The person's corrections go once, with the first message whose answer to the load has come,
-  // which a late answer makes a later one, and again after a compaction, which drops them.
+  // which a late answer makes a later one, and once more after a compaction, which drops them,
+  // however long that compaction then waits for its saved place.
   let handed: string[] = []
-  if ((wasCompacted && !isFirst) || !(await read($, correctionsShown))) {
+  const isDropped = wasCompacted > 0 && !isFirst && (await read($, correctedFor)) !== wasCompacted
+  if (isDropped || !(await read($, correctionsShown))) {
     handed = correctionLines(kept?.corrections ?? (await update($, corrections, asItStands)))
     if (handed.length > 0) await update($, correctionsShown, () => true)
   }
+  if ((await read($, correctedFor)) !== (pickedUp ? 0 : wasCompacted)) await update($, correctedFor, () => (pickedUp ? 0 : wasCompacted))
   const own = { ...recalled, lines: [...recalled.lines, ...started, ...handed, ...(await threadLines($, isFirst, quiet))] }
-  return { added: [...(resumed?.lines ?? []), ...own.lines], pickedUp: true, tools, sent: start.sent, own, ...(resumed === undefined ? {} : { resumed }), speaking }
+  return { added: [...(resumed?.lines ?? []), ...own.lines], pickedUp, tools, sent: start.sent, own, ...(resumed === undefined ? {} : { resumed }), speaking }
 }
 
 /** Whether Dazzer's words hold, alone on a line, the line it gives when it has nothing: by default a recall's. */
@@ -1004,6 +1020,8 @@ const programs = atom({ plugin: 'dazzer', key: 'programs' } as const, [] as Prog
 const corrections = atom({ plugin: 'dazzer', key: 'corrections' } as const, [] as Correction[])
 /** Whether the corrections have gone with a message in this chat; a compaction brings them again whatever this says. */
 const correctionsShown = atom({ plugin: 'dazzer', key: 'correctionsShown' } as const, false as boolean)
+/** The compaction whose dropped corrections were handed over while it still waits for its saved place, as `compacted` counts; 0 when none waits. */
+const correctedFor = atom({ plugin: 'dazzer', key: 'correctedFor' } as const, 0)
 /** The start lines of Dazzer's answer to this chat's load, and the ones it wrote about the person's skills; null until one has come. */
 const startKept = atom({ plugin: 'dazzer', key: 'startKept' } as const, null as { lines: string[]; fromDazzer: string[] } | null)
 /** Whether the start lines have gone with a message in this chat, so they never go twice. */
@@ -1802,6 +1820,8 @@ async function waitForPickRules($: EngineInterface, tools: readonly ToolInfo[], 
   await settleUnconfirmed($, tools, known, reporter, true)
   const load = (await update($, reports, asItStands)).events.find(one => one.kind === 'chat_loaded' && one.to === pick)?.event_key
   if (load === undefined || load === (await update($, pickWaited, asItStands)) || !(await loadsAwaited($)).includes(load)) return
+  // Not asked for while Dazzer is silent, they keep their one wait.
+  if (await isSilent($, reporter)) return
   await waitForLoads($, gaveUp => sendReports($, tools, gaveUp))
   await update($, pickWaited, () => load)
 }
@@ -2456,7 +2476,7 @@ export const register: Register = (on, options) => {
       // Read, not taken: the compaction is forgotten only once Dazzer is found and resume has had its
       // one try, and only if no other compaction landed meanwhile.
       const seen = await read($, compacted)
-      const found = await beside($, e.text, holdSeconds(options.startup_hold_seconds), isFirst, Boolean(seen))
+      const found = await beside($, e.text, holdSeconds(options.startup_hold_seconds), isFirst, seen)
       listed = found.tools
       sentWith = found.sent
       const added = [...found.added, ...(await backAgain($))]

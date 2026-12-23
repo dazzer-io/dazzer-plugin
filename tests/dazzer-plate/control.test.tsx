@@ -124,6 +124,8 @@ type Setting = {
   gone?: number[]
   /** The workspaces every call to fails for, with nothing said. */
   failing?: number[]
+  /** The tools every call to fails, with nothing said. */
+  failingTools?: string[]
   /** What a second connection to Dazzer lists. */
   second?: unknown
   /** Each lookup says this person is on quiet. */
@@ -153,15 +155,15 @@ type World = {
   rewind: (value: unknown) => void
   /** This chat's own file, as it stood when each message went on. */
   entered: (string | undefined)[]
-  /** Holds every call made to a tool, or only those naming one workspace, from now until it is let go. */
-  hold: (tool: string, to?: number) => () => void
+  /** Holds every call made to a tool, or only those naming one workspace or one connection, from now until it is let go. */
+  hold: (tool: string, to?: number, server?: string) => () => void
   store: Map<string, unknown>
   /** How each count of what the chat holds was asked for: Claude Code describes every tool as it makes one (countedAs). */
   counted: unknown[]
 }
 
 function world(on: On, setting: Setting = {}): World {
-  let held: { tool: string; to?: number; wait: Promise<void> }[] = []
+  let held: { tool: string; to?: number; server?: string; wait: Promise<void> }[] = []
   let kept = setting.kept
   const w: World = {
     setting,
@@ -178,9 +180,9 @@ function world(on: On, setting: Setting = {}): World {
       kept = value
     },
     entered: [],
-    hold: (name, to) => {
+    hold: (name, to, server) => {
       let letGo = () => {}
-      const one = { tool: name, ...(to === undefined ? {} : { to }), wait: new Promise<void>(resolve => (letGo = resolve)) }
+      const one = { tool: name, ...(to === undefined ? {} : { to }), ...(server === undefined ? {} : { server }), wait: new Promise<void>(resolve => (letGo = resolve)) }
       held.push(one)
       return () => {
         held = held.filter(other => other !== one)
@@ -240,11 +242,12 @@ function world(on: On, setting: Setting = {}): World {
   on('mcp.call', async ($, e) => {
     if (w.pool !== undefined && !w.pool.includes(`mcp__${e.server}__${e.tool}`)) return { deny: `no connected MCP tool "${e.tool}" on a server named "${e.server}"` }
     w.calls.push({ server: e.server, tool: e.tool, args: e.args ?? {}, at: w.clock.now() })
-    const holding = held.find(one => one.tool === e.tool && (one.to === undefined || one.to === e.args?.workspace_id))
+    const holding = held.find(one => one.tool === e.tool && (one.to === undefined || one.to === e.args?.workspace_id) && (one.server === undefined || one.server === e.server))
     await holding?.wait
     if (holding !== undefined && w.setting.endsUnanswered === true) return { value: { content: [{ type: 'text', text: 'The operation timed out.' }], isError: true } }
     const to = (e.args?.workspace ?? e.args?.workspace_id) as number | undefined
     if (to !== undefined && w.setting.failing?.includes(to)) return { deny: 'Dazzer failed' }
+    if (w.setting.failingTools?.includes(e.tool)) return { deny: 'Dazzer failed' }
     const at = to ?? w.setting.acts
     const where = LIST.find(one => one.workspace_id === at)?.name ?? 'Elsewhere'
     const events = (e.args?.events ?? []) as ReportEvent[]
@@ -1015,7 +1018,7 @@ describe('a Dazzer that takes calls and answers none', () => {
 
   for (const quiet of [false, true]) {
     test(`on, ${quiet ? 'quiet' : 'full'}: one message waits, and none is asked about, reported or slowed for five minutes`, { options: NO_HOLD }, async ($, on) => {
-      const w = world(on, { quiet })
+      const w = world(on, { quiet, loads: { home: core([], [correction('Write dates as 6 Dec 2026.')]) } })
       await open($, w)
       await send($, 'Hello')
       await settle(w)
@@ -1027,14 +1030,19 @@ describe('a Dazzer that takes calls and answers none', () => {
       expect(w.contexts.at(-1), UNTOLD_SILENCE).toEqual([W.silentLine])
       for (const text of ['Third', 'Fourth', 'Fifth']) await goes($, w, text)
       await compact($)
-      await goes($, w, 'After a compaction')
+      for (const text of ['After a compaction', 'And after that']) await goes($, w, text)
       expect(w.calls.length, SILENT).toBe(before)
+      const corrected = w.contexts.slice(1).map(one => one.filter(line => line.startsWith(W.startCorrections!)).length)
+      expect(corrected, `${SILENT}: the corrections a compaction dropped came not once, with the first message after it`).toEqual([0, 0, 0, 0, 1, 0])
       expect(w.contexts.slice(1).flat().filter(line => line === W.silentLine || line === W.recallLine), `${UNTOLD_SILENCE}: again`).toEqual([W.silentLine])
       for (const go of letGo) go()
       await w.clock.advance(PAUSE)
       await send($, 'Back?')
       expect(w.contexts.at(-1)!.join('\n'), `${SILENT}: it was never asked again`).toContain('recall answered')
       expect(w.contexts.at(-1), UNTOLD_SILENCE).not.toContain(W.silentLine)
+      expect(w.contexts.at(-1)!.join('\n'), `${SILENT}: the saved place a compaction needs was given up unasked`).toContain('resume answered')
+      await send($, 'And on')
+      expect(w.calls.filter(call => call.tool === 'resume'), `${SILENT}: the saved place was asked for twice`).toHaveLength(1)
     })
   }
 
@@ -1100,6 +1108,71 @@ describe('a Dazzer that takes calls and answers none', () => {
     await settle(w)
     await goes($, w, 'Fourth')
     expect(w.contexts.at(-1)!.join('\n'), `${SILENT}: Dazzer answered the AI`).toContain('recall answered')
+  })
+
+  /** Two connections to Dazzer, both known by their address. */
+  const TWO = [...DAZZER, ...['recall', 'remember', 'computer_report'].map(name => tool(`mcp__second__${name}`))]
+  const knowSecond = ($: Engine) =>
+    $.tool.describe({ tool: 'mcp__second__recall', description: 'recall', provider: { plugin: 'mcp', tier: 'core' }, mcpServer: { name: 'second', type: 'http', origin: 'https://graph.dazzer.io' } } as never)
+
+  test('two Dazzer connections, both silent: the line is said once', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { tools: TWO })
+    await knowSecond($)
+    hang(w)
+    await waitOf(w, send($, 'Hello'))
+    for (const text of ['Second', 'Third']) {
+      await w.clock.advance(31_000)
+      await settle(w)
+      await goes($, w, text)
+    }
+    expect(w.contexts.flat().filter(line => line === W.silentLine), UNTOLD_SILENCE).toHaveLength(1)
+  })
+
+  test('two Dazzer connections, the other one silent: a lookup that fails here is not called a silence', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { tools: TWO })
+    await knowSecond($)
+    w.hold('computer_report', undefined, 'second')
+    await waitOf(w, send($, 'Hello'))
+    await settle(w)
+    await w.clock.advance(31_000)
+    await settle(w)
+    w.setting.failingTools = ['recall']
+    for (const text of ['Second', 'Third']) await goes($, w, text)
+    expect(w.contexts.slice(1), `${UNTOLD_SILENCE}: of another connection`).toEqual([[W.recallLine], [W.recallLine]])
+  })
+
+  test('a lookup left only part of the limit, and answered within it, is no silence', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { kept: picked(BRAIN) })
+    const letLoad = w.hold('computer_report')
+    const letLookup = w.hold('recall')
+    const first = send($, 'Hello')
+    for (let n = 0; n < 25; n++) await settle(w).then(() => w.clock.advance(997))
+    letLoad()
+    for (let n = 0; n < 8; n++) await settle(w).then(() => w.clock.advance(997))
+    await first
+    letLookup()
+    await settle(w)
+    await goes($, w, 'Second')
+    expect(w.contexts.flat(), `${UNTOLD_SILENCE}: of a Dazzer that answers`).not.toContain(W.silentLine)
+    expect(w.contexts.at(-1)!.join('\n'), `${SILENT}: a Dazzer that answers was let be`).toContain(`recall answered for ${BRAIN}`)
+  })
+
+  test('a workspace picked in the pause: an act then does not use up the one wait for its rules', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { loads: { [BRAIN]: core([stops('team.no_mail', 'The team sends no mail.')]) } })
+    const ui = await open($, w)
+    await send($, 'Hello')
+    await settle(w)
+    const letGo = hang(w)
+    await waitOf(w, send($, 'Second'))
+    await ui.line.select({ key: 'workspace', value: String(BRAIN) })
+    await settle(w)
+    const acting = callTool($, 'mcp__gmail__send_email', { to: 'a@example.com' })
+    expect(await isDone(acting), `${HELD}: an act waited in the pause`).toBe(true)
+    for (const go of letGo) go()
+    await w.clock.advance(PAUSE)
+    const later = callTool($, 'mcp__gmail__send_email', { to: 'a@example.com' })
+    await waitOf(w, later)
+    expect((await later).deny, `${HELD}, or let go by one never fetched`).toContain('The team sends no mail.')
   })
 
   test('a reopened chat that holds to a workspace says so too, and sends nothing more', { options: NO_HOLD }, async ($, on) => {

@@ -183,16 +183,17 @@ versions had `own-place.sh` say that line when the chat started.
 **Quiet** adds only your own corrections Dazzer handed over and an answer from Dazzer that found
 something:
 
-- an answer saying no record came back adds nothing, and a question that failed or ran out of time
-  adds nothing, not even the fixed line, save the out-of-reach line below; what failed is still counted in `chat_added`;
+- an answer saying no record came back adds nothing, and a question that failed adds nothing, not
+  even the fixed line, save the out-of-reach line below; what failed is still counted in `chat_added`;
+- a question that ran out of time adds one line saying Dazzer is not answering, once each time that
+  starts, or the out-of-reach line below when nothing in the chat has reached Dazzer yet;
 - from the chat's start, only the lines Dazzer wrote about your skills (below): no changes since
   your last chat, no line on rules or your own versions, and no line saying Dazzer is not
   confirmed yet;
 - after compaction, your saved place only when the chat has one;
 - the line on connecting Dazzer, or on signing in, once a chat;
 - the line saying Dazzer is out of reach, once a chat, only when none is found or when the report of
-  what the chat loaded does not reach it and neither does the question: one question that failed or
-  ran out of time adds nothing;
+  what the chat loaded does not reach it and neither does the question;
 - no line on the chat's thread: the prompt to save names it when it runs;
 - what you changed on the line above the message box, Dazzer turned on again or a workspace chosen, as on
   full.
@@ -248,7 +249,7 @@ and one that refused for a sign-in gets the sign-in line instead. The line takes
 place, since your AI would otherwise be asked to call a recall it is told is out of reach, and comes
 once a chat. The plugin notes that the line was shown and tells Dazzer once it answers. On full, a
 listed Dazzer gets instead one line saying Dazzer's start-up lookup didn't run and recall is still
-available, once a chat, and nothing is noted: the plugin's lookup and your AI's own connection to
+available, once a chat, or, when the question ran out of time, the line saying Dazzer is not answering, and nothing is noted: the plugin's lookup and your AI's own connection to
 Dazzer are separate paths, so the plugin cannot tell that Dazzer is out of reach. Either way
 the report of what the chat loaded waits in the chat and goes once Dazzer is found, or, in the one exception, once the first
 message has gone on, to the connection matching the Dazzer this computer last confirmed. When
@@ -346,7 +347,8 @@ Code the module asks Dazzer for the chat's saved progress itself, by the chat's 
 `resume`, once, with the next message you send that finds Dazzer listed, and adds the answer to it,
 with your own corrections Dazzer handed over at the chat's start;
 until one does, it keeps the compaction in mind rather than dropping it. Once Dazzer is found it
-asks only that once, whatever Dazzer answers; a compaction that lands while that message is handled
+asks only that once, whatever Dazzer answers, and while Dazzer is not answering the question waits
+until the plugin asks Dazzer again; a compaction that lands while that message is handled
 is kept for the next. Where an organization manages Claude
 Code, Claude Code passes a user's hooks on a compaction over, so there it does not arrive. The line
 naming the chat's thread, on full, and the prompt to save use a label for the chat made from the same
