@@ -629,7 +629,17 @@ async function askServer($: EngineInterface, server: string, call: () => Promise
 async function noteUnanswered($: EngineInterface, server: string, made: Promise<McpToolResult>, left: number): Promise<void> {
   if (left > 0 && (await within($, made, left)) !== undefined) return
   await noteSilent($, server)
-  void made.then(late => (late.isError ? stillSilent($, server) : undefined), () => stillSilent($, server)).catch(() => undefined)
+  void noteLate($, server, made)
+}
+
+/** Starts a silent server's time again when the call it left open ends in an error; an answer changes nothing. */
+async function noteLate($: EngineInterface, server: string, made: Promise<McpToolResult>): Promise<void> {
+  try {
+    const late = await made.catch(() => undefined)
+    if (late === undefined || late.isError) await stillSilent($, server)
+  } catch {
+    // The time it has runs on.
+  }
 }
 
 /** Whether a server did not answer this module lately, so nothing goes to it now. */
