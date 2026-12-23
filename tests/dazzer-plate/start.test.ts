@@ -173,11 +173,14 @@ describe("the first message carries the chat's load", () => {
     expect(w.contexts[0], `${WRONG}: a line came from an answer that never arrived`).toEqual([RECALLED, THREAD])
     w.held = undefined
     w.release()
+    // Nothing goes to a Dazzer that did not answer in time for five minutes, however late its answer came.
+    await w.clock.advance(300_000)
     await settle(w)
     const before = reported(w).length
     await send($, 'And then?')
     await settle(w)
-    expect(reported(w).slice(before).map(one => one.kind), `${WRONG}: the load was let go`).toEqual(['chat_loaded', 'chat_added'])
+    expect(reported(w).slice(before).map(one => one.kind), `${WRONG}: the load was let go`).toEqual(['chat_loaded', 'chat_added', 'chat_added'])
+    // The first message's own count waited too, since nothing goes to a silent Dazzer.
     // The answer came with 'And then?', so the message after it carries its start lines, as the first
     // would have, and the one after that does not.
     for (const text of ['Now?', 'Again?']) {
@@ -197,6 +200,8 @@ describe("the first message carries the chat's load", () => {
     await first
     w.held = undefined
     w.release()
+    // Nothing goes to a Dazzer that did not answer in time for five minutes, however late its answer came.
+    await w.clock.advance(300_000)
     for (const text of ['And then?', 'Now?', 'Again?']) {
       await settle(w)
       await send($, text)
@@ -457,6 +462,8 @@ describe("the person's own corrections", () => {
     await first
     w.held = undefined
     w.release()
+    // Nothing goes to a Dazzer that did not answer in time for five minutes, however late its answer came.
+    await w.clock.advance(300_000)
     await settle(w)
     // The load goes again once 'And then?' has gone on, and its answer reaches the message after.
     for (const text of ['And then?', 'Now?', 'Again?']) {

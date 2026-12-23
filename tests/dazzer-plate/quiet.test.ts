@@ -168,14 +168,21 @@ describe('a failed recall on quiet adds nothing', () => {
     expect(w.contexts[0], `${WRONG}: full lost its fixed line`).toEqual([W.recallLine, THREAD])
   })
 
-  test('a recall past its limit adds nothing on quiet, and is recorded as timed out', { options: NO_HOLD }, async ($, on) => {
+  test('a recall past its limit adds, on quiet, only that Dazzer is not answering, and is recorded as timed out', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { recall: () => 'late', store: toldQuiet() })
     const message = send($, 'Rename the variables in this file')
     await w.clock.advance(30_000)
     await message
-    expect(w.contexts[0], `${WRONG}: a late recall added text on quiet`).toEqual([])
+    expect(w.contexts[0], `${WRONG}: a late recall added other text on quiet`).toEqual([W.silentLine])
+    // Nothing goes to a silent Dazzer for five minutes, the count of this message included.
     await settle(w)
-    expect(added(w)[0], `${WRONG}: the late recall went unrecorded`).toMatchObject({ chars_added: 0, recall_failed: 0, recall_timed_out: 1, speaking: 'quiet' })
+    expect(added(w), `${WRONG}: a silent Dazzer was sent a report`).toEqual([])
+    await w.clock.advance(300_000)
+    const next = send($, 'And this one')
+    await w.clock.advance(30_000)
+    await next
+    await settle(w)
+    expect(added(w)[0], `${WRONG}: the late recall went unrecorded`).toMatchObject({ chars_added: W.silentLine!.length, recall_failed: 0, recall_timed_out: 1, speaking: 'quiet' })
   })
 })
 

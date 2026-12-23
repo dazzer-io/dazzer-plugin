@@ -522,7 +522,9 @@ describe('the reminders module', () => {
       expect(r.calls.map(call => call.tool).sort(), `${NOT_TOLD}: the calls never went`).toEqual(['computer_report', 'recall'])
       await runFor(r, 31_000)
       await first
-      expect(contexts(r), `${LISTED_WRONG}: ${JSON.stringify(contexts(r))}`).toEqual([[LISTED_UNREACHED, ...onFull(THREAD)]])
+      // On full it took the calls and answered none, which is said instead of a lookup that did not run.
+      const said = mode === 'full' ? (words as unknown as Record<string, string>).silentLine! : START_UNREACHED
+      expect(contexts(r), `${LISTED_WRONG}: ${JSON.stringify(contexts(r))}`).toEqual([[said, ...onFull(THREAD)]])
     })
 
     test(`out of reach, on ${mode}, confirmed only after the first message, then refusing every call: the message it is first asked about says so, once`, { options: NO_HOLD }, async ($, on) => {

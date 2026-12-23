@@ -63,6 +63,10 @@ const HELD = 'control: an act was held by rules nobody read'
 const AFTER = 'control: something of the chat went to Dazzer after off was pressed'
 /** What this file says when a message waits past the one limit, or again for a load waited for in vain. */
 const SLOW = 'control: a message waited for Dazzer longer than it may'
+/** What this file says when a Dazzer that takes calls and answers none is called again too soon: Claude Code holds the next message for each such call. */
+const SILENT = 'control: a silent Dazzer was called again, which holds the next message in Claude Code'
+/** What this file says when a chat with a silent Dazzer hears nothing of it, or hears it wrong. */
+const UNTOLD_SILENCE = 'control: the chat was not told, once, that Dazzer is not answering'
 
 const W = words as unknown as Record<string, string>
 const NO_HOLD: PluginOptions = { startup_hold_seconds: 0 }
@@ -128,6 +132,8 @@ type Setting = {
   unreadable?: boolean
   /** What Dazzer's every answer to a report for the home workspace says. */
   always?: Record<string, unknown>
+  /** Every call held is ended by Claude Code, whose own limit passed, once it is let go: an error that Dazzer never said. */
+  endsUnanswered?: boolean
   /** A memory off the core: Dazzer keeps only what a chat was given and the control's counts. */
   offCore?: boolean
   store?: Map<string, unknown>
@@ -234,7 +240,9 @@ function world(on: On, setting: Setting = {}): World {
   on('mcp.call', async ($, e) => {
     if (w.pool !== undefined && !w.pool.includes(`mcp__${e.server}__${e.tool}`)) return { deny: `no connected MCP tool "${e.tool}" on a server named "${e.server}"` }
     w.calls.push({ server: e.server, tool: e.tool, args: e.args ?? {}, at: w.clock.now() })
-    await held.find(one => one.tool === e.tool && (one.to === undefined || one.to === e.args?.workspace_id))?.wait
+    const holding = held.find(one => one.tool === e.tool && (one.to === undefined || one.to === e.args?.workspace_id))
+    await holding?.wait
+    if (holding !== undefined && w.setting.endsUnanswered === true) return { value: { content: [{ type: 'text', text: 'The operation timed out.' }], isError: true } }
     const to = (e.args?.workspace ?? e.args?.workspace_id) as number | undefined
     if (to !== undefined && w.setting.failing?.includes(to)) return { deny: 'Dazzer failed' }
     const at = to ?? w.setting.acts
@@ -992,6 +1000,119 @@ describe('off, one path at a time', () => {
     await settle(w)
     expect(await isDone(send($, SECRET)), SLOW).toBe(true)
     sentNothingElse(w)
+  })
+})
+
+describe('a Dazzer that takes calls and answers none', () => {
+  /** Every tool this module calls, held from now on. */
+  const hang = (w: World) => ['recall', 'resume', 'computer_report'].map(name => w.hold(name))
+  const PAUSE = 300_000
+  /** One message sent, which may not wait, and what it set going done. */
+  const goes = async ($: Engine, w: World, text: string) => {
+    expect(await isDone(send($, text)), `${SLOW}: "${text}"`).toBe(true)
+    await settle(w)
+  }
+
+  for (const quiet of [false, true]) {
+    test(`on, ${quiet ? 'quiet' : 'full'}: one message waits, and none is asked about, reported or slowed for five minutes`, { options: NO_HOLD }, async ($, on) => {
+      const w = world(on, { quiet })
+      await open($, w)
+      await send($, 'Hello')
+      await settle(w)
+      const letGo = hang(w)
+      const waited = await waitOf(w, send($, 'Second'))
+      expect(waited, `${SLOW}: ${waited} ms`).toBeLessThanOrEqual(ONE_LIMIT)
+      await settle(w)
+      const before = w.calls.length
+      expect(w.contexts.at(-1), UNTOLD_SILENCE).toEqual([W.silentLine])
+      for (const text of ['Third', 'Fourth', 'Fifth']) await goes($, w, text)
+      await compact($)
+      await goes($, w, 'After a compaction')
+      expect(w.calls.length, SILENT).toBe(before)
+      expect(w.contexts.slice(1).flat().filter(line => line === W.silentLine || line === W.recallLine), `${UNTOLD_SILENCE}: again`).toEqual([W.silentLine])
+      for (const go of letGo) go()
+      await w.clock.advance(PAUSE)
+      await send($, 'Back?')
+      expect(w.contexts.at(-1)!.join('\n'), `${SILENT}: it was never asked again`).toContain('recall answered')
+      expect(w.contexts.at(-1), UNTOLD_SILENCE).not.toContain(W.silentLine)
+    })
+  }
+
+  test('off: nothing more goes for five minutes, and the AI is told nothing', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on)
+    const ui = await open($, w)
+    await send($, 'Hello')
+    await settle(w)
+    hang(w)
+    await ui.line.press({ key: 'power' })
+    await settle(w)
+    await goes($, w, SECRET)
+    await w.clock.advance(31_000)
+    await settle(w)
+    const before = w.calls.length
+    for (const text of ['Second', 'Third', 'Fourth']) await goes($, w, text)
+    await ui.line.press({ key: 'close' })
+    await settle(w)
+    expect(w.calls.length, SILENT).toBe(before)
+    expect(w.contexts.slice(1).flat(), `${OFF}: the AI was told`).toEqual([])
+    await w.clock.advance(PAUSE)
+    await goes($, w, 'Later')
+    expect(w.calls.length, `${SILENT}: what waited never went`).toBeGreaterThan(before)
+    expect(asked(w), OFF).toHaveLength(1)
+  })
+
+  for (const endsUnanswered of [true, false]) {
+    test(`the open call ${endsUnanswered ? 'ended by Claude Code, unanswered: the five minutes start again' : 'answered late: the five minutes go on as they were'}`, { options: NO_HOLD }, async ($, on) => {
+      const w = world(on, { endsUnanswered })
+      await open($, w)
+      await send($, 'Hello')
+      await settle(w)
+      const letGo = hang(w)
+      await waitOf(w, send($, 'Second'))
+      await w.clock.advance(200_000)
+      for (const go of letGo) go()
+      await settle(w)
+      const before = w.calls.length
+      await goes($, w, 'Too soon')
+      expect(w.calls.length, `${SILENT}: the open call ended`).toBe(before)
+      await w.clock.advance(150_000)
+      await goes($, w, 'Third')
+      expect(w.calls.length === before, SILENT).toBe(endsUnanswered)
+      await w.clock.advance(PAUSE)
+      await goes($, w, 'Fourth')
+      expect(w.contexts.at(-1)!.join('\n'), `${SILENT}: it was never asked again`).toContain('recall answered')
+    })
+  }
+
+  test('an answer the AI itself gets ends the pause, and another server\'s does not', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { endsUnanswered: true })
+    await open($, w)
+    await send($, 'Hello')
+    await settle(w)
+    const letGo = hang(w)
+    await waitOf(w, send($, 'Second'))
+    await callTool($, 'mcp__gmail__get_thread', { id: 'made-up' })
+    await goes($, w, 'Third')
+    expect(w.contexts.at(-1)!.join('\n'), `${SILENT}: another server answered`).not.toContain('recall answered')
+    await callTool($, 'mcp__claude_ai_Dazzer__recall', { query: 'made up' })
+    // The call asked before ends in an error only now: Dazzer has answered since.
+    for (const go of letGo) go()
+    await settle(w)
+    await goes($, w, 'Fourth')
+    expect(w.contexts.at(-1)!.join('\n'), `${SILENT}: Dazzer answered the AI`).toContain('recall answered')
+  })
+
+  test('a reopened chat that holds to a workspace says so too, and sends nothing more', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { kept: picked(BRAIN) })
+    hang(w)
+    await open($, w)
+    await waitOf(w, send($, 'Hello'))
+    await settle(w)
+    expect(w.contexts.at(-1), UNTOLD_SILENCE).toContain(W.silentLine)
+    const before = w.calls.length
+    for (const text of ['Second', 'Third']) await goes($, w, text)
+    expect(w.calls.length, SILENT).toBe(before)
+    expect(w.contexts.flat().filter(line => line === W.silentLine), UNTOLD_SILENCE).toHaveLength(1)
   })
 })
 
@@ -1824,10 +1945,9 @@ describe('no drift: what the button says is what happens', () => {
       expect(await isDone(callTool($, 'mcp__gmail__get_thread', { id: 'made-up' })), `${HELD}: an act after "${text}" waited again`).toBe(true)
       await settle(w)
     }
-    for (const text of ['Next?', 'And after that?']) {
-      await later(text)
-      expect(w.contexts.at(-1)!.join('\n'), PLACE).toContain(`recall answered for ${BRAIN}`)
-    }
+    const lookups = asked(w).length
+    for (const text of ['Next?', 'And after that?']) await later(text)
+    expect(asked(w).length, `${SILENT}: a lookup`).toBe(lookups)
     await ui.line.press({ key: 'power' })
     await later('And with Dazzer off?')
     await ui.line.press({ key: 'power' })
@@ -1835,22 +1955,33 @@ describe('no drift: what the button says is what happens', () => {
     expect(loads(w).length, `${SLOW}: it was sent again behind a message, which holds the next in Claude Code`).toBe(before)
     await w.clock.advance(300_000)
     await later('And later?')
+    expect(w.contexts.at(-1)!.join('\n'), PLACE).toContain(`recall answered for ${BRAIN}`)
     expect(loads(w).length, `${LOAD}: it never went again`).toBe(before + 1)
   })
 
-  test('rule 12: picked again after its load was given up, a workspace starts over', { options: NO_HOLD }, async ($, on) => {
+  test('rule 12: picked again while Dazzer is silent, a workspace holds nothing; five minutes on, it starts over', { options: NO_HOLD }, async ($, on) => {
     const w = world(on)
     const ui = await open($, w)
     const letGo = w.hold('computer_report', BRAIN)
     await ui.line.select({ key: 'workspace', value: String(BRAIN) })
     await settle(w)
     await waitOf(w, callTool($, 'Bash', { command: 'npm test' }))
-    await ui.line.select({ key: 'workspace', value: String(HOME) })
-    await ui.line.select({ key: 'workspace', value: String(BRAIN) })
-    await settle(w)
+    const pickAgain = async () => {
+      await ui.line.select({ key: 'workspace', value: String(HOME) })
+      await ui.line.select({ key: 'workspace', value: String(BRAIN) })
+      await settle(w)
+    }
+    const before = w.calls.length
+    await pickAgain()
+    expect(w.calls.length, SILENT).toBe(before)
+    expect(await isDone(callTool($, 'Bash', { command: 'npm test' })), `${HELD}: rules that were never asked for were waited for`).toBe(true)
+    letGo()
+    await w.clock.advance(300_000)
+    const letGoAgain = w.hold('computer_report', BRAIN)
+    await pickAgain()
     const acting = callTool($, 'Bash', { command: 'npm test' })
     expect(await isDone(acting), `${DRIFT}: a new pick's rules were not waited for`).toBe(false)
-    letGo()
+    letGoAgain()
     await waitOf(w, acting)
     expect((await acting).deny, HELD).toBe(undefined)
   })
@@ -1868,7 +1999,7 @@ describe('no drift: what the button says is what happens', () => {
     expect(await isDone(testing), `${HELD}: it waited again`).toBe(true)
     expect((await testing).deny, HELD).toBe(undefined)
     letGo()
-    await settle(w)
+    await w.clock.advance(300_000)
     await send($, 'And then?')
     await settle(w)
     expect((await callTool($, 'mcp__gmail__send_email', { to: 'a@example.com' })).deny, `${DRIFT}: rules that came late did not hold`).toContain('The team sends no mail.')
@@ -1885,6 +2016,7 @@ describe('no drift: what the button says is what happens', () => {
     for (let n = 0; n < 5; n++) await w.clock.advance(15_000)
     expect((await mailing).deny, DRIFT).toBe(`Sending waits for your yes. ${W.guardAsk}`)
     letGo()
+    await w.clock.advance(300_000)
     for (const text of ['And then?', 'And now?']) {
       await send($, text)
       await settle(w)

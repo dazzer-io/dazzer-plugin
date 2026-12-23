@@ -578,8 +578,11 @@ describe('what a chat was given', () => {
     await ticks()
     await w.clock.advance(30_000)
     await late
+    // A silent Dazzer is sent nothing for five minutes: the late one's count goes with the first message after.
+    await w.clock.advance(300_000)
+    await send($, 'And now?')
     await settle(w)
-    const module = from(w, 'module')
+    const module = from(w, 'module').slice(0, 3)
     expect(module, NO_RECORD).toHaveLength(3)
     expect(module.map(one => [one.recall_failed, one.recall_timed_out]), `${WRONG}: a failed and a late recall read alike`).toEqual([[0, 0], [1, 0], [0, 1]])
     expect(module[1], WRONG).toMatchObject(sized(LINE))

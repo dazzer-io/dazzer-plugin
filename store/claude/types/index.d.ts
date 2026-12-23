@@ -264,6 +264,8 @@ declare module 'claude-code' {
       loading: string[]
       /** The loads waited for once, for the whole limit, and not answered since, each with when it was last sent or given up. */
       givenUp: Record<string, number>
+      /** The Dazzers that did not answer a call of this module's in time, each with when, and whether the AI was told. */
+      silent: Record<string, { at: number; isTold: boolean }>
       /** How the person's latest prompt in this chat was stamped; null before the chat's first. */
       lastOrigin: DazzerPromptOrigin | null
       /** The plugin skills a Skill tool call names while that call is in flight. */

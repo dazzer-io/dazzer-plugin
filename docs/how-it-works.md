@@ -461,10 +461,17 @@ recognise. So each tool reads its own file, with the same words:
   goes with its first message (in the desktop app, as the chat opens: see below), beside the question
   to recall and waiting no longer than it, so the
   lines from Dazzer's answer reach your AI with that message; every other report goes from a timer
-  once a message has gone on or you press the control, so it never holds the chat. What a message was given is queued before
+  once a message has gone on or you press the control. What a message was given is queued before
   the plugin's step for that message ends, and whatever still waits from earlier messages also goes
   with your next message, beside its question to recall and waiting no longer than it, so a report
-  whose timer never ran is not lost. The one exception is what the chat loaded, once a message or a call
+  whose timer never ran is not lost. Claude Code takes your next message only once a call the plugin
+  made has ended, or a minute has passed, so a Dazzer that takes a call and does not answer it can hold
+  the chat for up to about a minute. After 30 seconds with no answer the plugin sends that Dazzer nothing
+  more, no question, report or saved place, whether Dazzer is on or off in the chat, for five minutes
+  or until your AI gets an answer from it, so the messages after that do not wait; and when
+  Dazzer is on, one line tells your AI, once, that Dazzer is not answering. Only an answer that begins
+  and then stops keeps its call open longer, up to five minutes, and each message sent meanwhile can
+  wait up to a minute; Dazzer's own server begins an answer only once it has all of it. The one exception to what goes with your next message is what the chat loaded, once a message or a call
   has waited its 30 seconds for it with no answer: nothing waits for it again until Dazzer answers or you
   pick another workspace, and it goes again after a message, at most once in five minutes, since Claude
   Code takes your next message only once a report under way has ended. A chat's report says the plugin's
