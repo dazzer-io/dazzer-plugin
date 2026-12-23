@@ -79,7 +79,7 @@ The publish page: "For your own product, make two submissions: the server as an 
 
 > Your server's tools, prompts, and resources sync automatically from the connected server, grouped by whether their annotations declare them read-only or write. If any tools are flagged for missing titles or annotations, fix them on your server before submitting.
 
-These are the 61 tools Dazzer serves at the address above, as source/directory-facts.json names them. Each needs a title and a read-only or destructive mark on the server, or the portal flags it.
+These are the 59 tools Dazzer serves at the address above, as source/directory-facts.json names them. Each needs a title and a read-only or destructive mark on the server, or the portal flags it.
 
 | Tool | Title |
 | --- | --- |
@@ -122,8 +122,6 @@ These are the 61 tools Dazzer serves at the address above, as source/directory-f
 | `step_back_way` | Revert a skill (old name) |
 | `archive_skill` | Archive a skill |
 | `retire_way` | Archive a skill (old name) |
-| `write_skill_for` | Write a skill for a person |
-| `write_way_for` | Write a skill for a person (old name) |
 | `skill_history` | Read a skill's history |
 | `way_history` | Read a skill's history (old name) |
 | `record_skill_tests` | Record a skill's tests |

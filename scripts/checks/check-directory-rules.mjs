@@ -9,8 +9,8 @@
  * pins the rulebook, so a hand edit is refused rather than read. From the pinned file this refuses:
  *   - a tool with an effect the third-party-sign-in rule names (a sign-in typed into a page for another
  *     system), or one whose name or title carries a marker the staff-listed rule names;
- *   - a tool that sends, deletes, changes access or reads other people's recordings or messages
- *     (contract C3's effects) not named, with its title on the same line, in store/claude's README;
+ *   - a tool that sends, deletes, changes access, reads other people's recordings or messages, or
+ *     reports to Dazzer (contract C3's effects) not named, with its title on the same line, in store/claude's README;
  *   - tools that read other people's recordings with a README that says nothing the
  *     records-others-untold rule reads as telling those people, or that leaves out any of
  *     source/words.json's toolEffects.told, how each recorder tells them;
@@ -42,11 +42,11 @@ const MANIFEST = join(REPO_ROOT, "source", "manifest.json");
 const strings = (value, at = "") =>
   typeof value === "string" ? [[at, value]] : value !== null && typeof value === "object" ? Object.entries(value).flatMap(([key, child]) => strings(child, at ? `${at}.${key}` : key)) : [];
 /** The effects a listing must disclose (contract C3); third_party_sign_in is refused outright. */
-const DISCLOSED = ["sends", "deletes", "changes_access", "records_others"];
+const DISCLOSED = ["sends", "deletes", "changes_access", "records_others", "reports_to_dazzer"];
 
 runGate({
   id: "directory-rules",
-  rule: "source/directory-facts.json matches its pin, offers no third-party sign-in or staff tool, and store/claude names every tool that sends, deletes, changes access or records others, says how recorded people are told, orders no calls, and connects at the facts' address, and neither store copy claims more about where data goes than the privacy page",
+  rule: "source/directory-facts.json matches its pin, offers no third-party sign-in or staff tool, and store/claude names every tool that sends, deletes, changes access, records others or reports to Dazzer, says how recorded people are told, orders no calls, and connects at the facts' address, and neither store copy claims more about where data goes than the privacy page",
   assert(findings) {
     const fail = (file, message, line) => findings.push({ file: rel(file), message, line });
     if (!exists(FACTS)) return fail(FACTS, "is missing, so nothing says what Dazzer serves Anthropic's directory");

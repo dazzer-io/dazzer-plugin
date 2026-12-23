@@ -69,7 +69,7 @@
  *
  *   Claude Code   .claude-plugin/marketplace.json, <plugin>/.claude-plugin/plugin.json, hooks/hooks.json
  *                 with its module, and skills/<name>/SKILL.md (Claude chat and Cowork load the skills,
- *                 and run no hooks)
+ *                 and run no module)
  *   Codex         the same files as Claude Code; the hooks file lists a module, a key Codex is not known
  *                 to accept, so no reminder there is counted on to reach it
  *   Copilot CLI   the Claude marketplace and manifests, and instructions/copilot.md as a standing

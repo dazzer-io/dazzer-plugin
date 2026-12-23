@@ -16,7 +16,7 @@ Dazzer is a memory for your AI: what you and your team know and decide, kept in 
 - `talking-with-the-person`: how your AI writes for you
 - `using-dazzer`: where Dazzer starts, and what its tools do
 
-Claude chat and Cowork run no reminders; there the skills and the connector carry Dazzer.
+In Claude chat and Cowork the skills and the connector carry Dazzer. Its lookup before each message and its button work in Claude Code only. The prompt to save is an ordinary hook, which Cowork can run too, as Anthropic describes it.
 
 ## What it sends, and where
 
@@ -46,9 +46,10 @@ What each of its hooks in Claude Code sees and changes:
 
 ## What Dazzer's tools can change
 
-In Dazzer as Anthropic's directory offers it, each tool below can delete or hide something, change access or settings, or read recorded calls that hold what other people said. Each line gives the title your app shows, the tool's name, and what it can do.
+In Dazzer as Anthropic's directory offers it, each tool below can delete or hide something, change access or settings, read recorded calls that hold what other people said, or file a report that Dazzer's team reads. Each line gives the title your app shows, the tool's name, and what it can do.
 
 - **Find and read calls**, `calls`: reads recorded calls, which hold what other people said.
+- **Report a problem**, `report_gap`: files a report that Dazzer's team reads.
 - **Install a skill**, `install_skill`: changes who can see or do what, or a setting.
 - **Install a skill (old name)**, `take_way`: changes who can see or do what, or a setting.
 - **Uninstall a skill**, `uninstall_skill`: deletes or hides.
@@ -57,8 +58,6 @@ In Dazzer as Anthropic's directory offers it, each tool below can delete or hide
 - **Set your parts**, `set_part`: changes who can see or do what, or a setting.
 - **Archive a skill**, `archive_skill`: deletes or hides.
 - **Archive a skill (old name)**, `retire_way`: deletes or hides.
-- **Write a skill for a person**, `write_skill_for`: deletes or hides.
-- **Write a skill for a person (old name)**, `write_way_for`: deletes or hides.
 - **Choose home brain**, `set_home_brain`: changes who can see or do what, or a setting.
 - **Choose default areas**, `set_recall_default`: changes who can see or do what, or a setting.
 - **Allow search learning**, `set_learning_consent`: deletes or hides; changes who can see or do what, or a setting.

@@ -77,7 +77,7 @@
     "",
     "${skills}",
     "",
-    "Claude chat and Cowork run no reminders; there the skills and the connector carry Dazzer.",
+    "In Claude chat and Cowork the skills and the connector carry Dazzer. Its lookup before each message and its button work in Claude Code only. The prompt to save is an ordinary hook, which Cowork can run too, as Anthropic describes it.",
     "",
     "## What it sends, and where",
     "",
@@ -156,7 +156,7 @@
     "- **Guidance for your AI**, as skills, in every Claude surface that loads skills:",
     "${skills}",
     "",
-    "Claude chat and Cowork run no reminders and draw no button; there the skills and the connection carry Dazzer.",
+    "In Claude chat and Cowork this copy gives no reminders and no button, since both work in Claude Code only; there the skills and the connection carry Dazzer.",
     "",
     "## Connecting",
     "",
@@ -286,6 +286,10 @@
       "records_others": {
         "line": "reads recorded calls, which hold what other people said",
         "lead": "read recorded calls that hold what other people said"
+      },
+      "reports_to_dazzer": {
+        "line": "files a report that Dazzer's team reads",
+        "lead": "file a report that Dazzer's team reads"
       }
     },
     "told": [

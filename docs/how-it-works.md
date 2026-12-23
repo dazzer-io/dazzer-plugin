@@ -16,7 +16,8 @@ is never asked about your message, and nothing your AI reads changes
 ([A chat an agent starts](#a-chat-an-agent-starts)). Only when the chat has no connection that is or may be
 Dazzer does it add one line telling your AI how you connect Dazzer, so no message shows you an
 error. In other tools the hooks
-add short fixed notes, and Claude chat and Cowork run no hooks at all. Everything else happens
+add short fixed notes. In Claude chat and Cowork the lookup and the button do not work, though Cowork
+can run the prompt to save, as Anthropic describes it. Everything else happens
 through the connection your tool holds: your AI reads from your Brain and saves to it there.
 
 ## Words used in these docs

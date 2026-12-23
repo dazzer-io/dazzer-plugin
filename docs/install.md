@@ -166,11 +166,13 @@ The checks under [Check it worked](#check-it-worked) show what reached your AI.
 ## Claude chat apps
 
 Claude chat and Cowork take Dazzer the same way as Claude Code: the connector and the plugin, both
-added on your Claude account, as in the [first two steps above](#claude-code). They run no hooks, so
-no note arrives there; the plugin's skills carry Dazzer's rules, and the connector reaches your
-Brain.
+added on your Claude account, as in the [first two steps above](#claude-code). The lookup before each
+message and the button work in Claude Code only, so count on no note there; the plugin's skills carry
+Dazzer's rules, and the connector reaches your Brain.
 
-**Not yet confirmed:** that the plugin's skills load in Claude chat and Cowork.
+**Not yet confirmed:** that the plugin's skills load in Claude chat and Cowork, and whether the prompt to
+save, an ordinary hook, runs in Cowork, as [Anthropic's page](https://claude.com/docs/plugins/platform-support)
+says such hooks do.
 
 ## Codex
 

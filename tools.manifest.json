@@ -356,7 +356,7 @@
         "resume": "impossible"
       },
       "limits": [
-        "Claude's chat apps run no hooks, so no note arrives at any moment. The Dazzer plugin's skills carry Dazzer's rules there, and the Dazzer connector on the Claude account reaches the Brain."
+        "Count on no reminder in Claude's chat apps: the lookup before each message works in Claude Code only. The Dazzer plugin's skills carry Dazzer's rules there, and the Dazzer connector on the Claude account reaches the Brain."
       ],
       "useInstead": "claude-code"
     }

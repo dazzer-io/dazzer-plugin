@@ -64,6 +64,7 @@ const PLANTS = [
   ["(b) a tool that sends a person to type another system's sign-in", editFacts((facts) => facts.tools[0].effects.push("third_party_sign_in")), "with the effect third_party_sign_in"],
   ["(b) a staff tool", editFacts((facts) => facts.tools.push({ name: "quillpad_ops", title: "Show quillpads, staff only", annotations: {}, effects: [] })), "marked for staff"],
   ["(c) a tool that deletes, unnamed in the README", swap(README, "- **Forget**, `forget`: deletes or hides.\n", ""), "does not name forget (Forget)"],
+  ["(c) a tool that reports to Dazzer, unnamed in the README", swap(README, "- **Report a problem**, `report_gap`: files a report that Dazzer's team reads.\n", ""), "does not name report_gap (Report a problem)"],
   [
     "(d) no word on how people on a recorded call are told",
     ({ read, write }) => {
