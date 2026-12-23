@@ -1,6 +1,6 @@
 # Dazzer
 
-Dazzer gives your AI a memory you share with your team. What you decide and learn is kept in your Dazzer Brain, and your AI checks it before it answers, saves to it as you work, and picks up where you left off. This plugin is Dazzer for Claude in one add: the connection to Dazzer, the guidance your AI follows when it uses it and, in Claude Code, reminders and a control that turns Dazzer off or on in a chat. The reminders and the control are one module, code Claude Code runs inside itself: the plugin holds no script and no command.
+Dazzer gives your AI a memory you share with your team. What you decide and learn is kept in your Dazzer Brain, and your AI checks it before it answers, saves to it as you work, and picks up where you left off. Your AI can also change, delete or hide records and skills, change who can see a record or a setting, and read recorded calls that hold what other people said. This plugin is Dazzer for Claude in one add: the connection to Dazzer, the guidance your AI follows when it uses it and, in Claude Code, reminders and a control that turns Dazzer off or on in a chat. The reminders and the control are one module, code Claude Code runs inside itself: the plugin holds no script and no command.
 
 ## What you get
 
@@ -15,6 +15,7 @@ Dazzer gives your AI a memory you share with your team. What you decide and lear
   - `saving-and-correcting`: how a record is kept, and changed when it is wrong
   - `talking-with-the-person`: how your AI writes for you
   - `using-dazzer`: where Dazzer starts, and what its tools do
+- **The `dazzer add` command** is not in this plugin. It is Dazzer's own command-line tool, which you may have on your computer; where you do, the handing-over-documents skill has your AI use it to hand Dazzer a file or folder.
 
 In Claude chat and Cowork this copy gives no reminders and no button, since both work in Claude Code only; there the skills and the connection carry Dazzer.
 
@@ -93,8 +94,8 @@ In Dazzer as Anthropic's directory offers it, each tool below can delete or hide
 
 - Dazzer's meeting bot joins under a name that says it is recording, and posts a notice in the meeting chat before it starts. Anyone who types stop in that chat removes it and deletes the recording.
 - Dazzer's Mac recorder, for Zoom, Microsoft Teams and Google Meet, posts a notice in the meeting chat before it records, and again for people who join later. If it cannot post, it still records, and tells you to tell the others yourself.
-- Dazzer's iPhone recorder tells the other people nothing; you start each recording yourself.
-- Adding a call from a recording file tells the other people nothing.
+- Dazzer's iPhone recorder tells the other people nothing; you start each recording yourself, so tell them before you do.
+- Adding a call from a recording file tells the other people nothing, so tell them yourself.
 
 Dazzer's WhatsApp tools are not offered in Anthropic's directory version.
 

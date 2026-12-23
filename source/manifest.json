@@ -154,8 +154,20 @@
       "says": "What the tool and its model provider do with your conversation is governed by their own terms, not by this policy.",
       "refuses": ["\\bnowhere else\\b", "\\bonly (?:to|with|in) Dazzer\\b", "\\b(?:goes|go|is sent|are sent|stays?|is kept|are kept) only\\b", "\\bnever leaves?\\b", "\\bno ?one else\\b"]
     },
-    "description": "Dazzer for your AI: a memory you and your team's AI tools read from and save to. It connects your AI to Dazzer, where you sign in with your Dazzer account, and adds Dazzer's rules for using it as skills. It runs no hooks or scripts on your computer.",
-    "claudeDescription": "Dazzer for your AI: a memory you and your team's AI tools read from and save to. It connects your AI to Dazzer, where you sign in with your Dazzer account, and adds Dazzer's rules for using it as skills. In Claude Code, before each message it asks Dazzer what applies, sending your message to Dazzer; it reminds the AI to save what settles, restores its place after a reset, and adds a control that turns Dazzer off or on in a chat.",
+    "says": {
+      "why": "Anthropic's automated review refused 1.3.17 on 19 December 2026 because the listing said less than the product does. For each effect below that a tool Dazzer serves the directory has, each store copy's plugin.json description and its README's first paragraph carry one of its words. scripts/checks/check-directory-rules.mjs holds it.",
+      "page": "https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy",
+      "read": "2026-12-19",
+      "quote": "Instructional Software tool or capability descriptions must precisely match actual functionality",
+      "effects": {
+        "deletes": ["\\b(?:delete|remove|erase)s?\\b"],
+        "changes_access": ["\\bwho can (?:see|use|read|do)\\b"],
+        "records_others": ["\\brecorded (?:calls?|meetings?)\\b"],
+        "sends": ["\\b(?:send|post|email)s?\\b"]
+      }
+    },
+    "description": "Dazzer for your AI: a memory you and your team's AI tools read from and save to. It connects your AI to Dazzer, where you sign in with your Dazzer account, and adds Dazzer's rules for using it as skills. Your AI can also change, delete or hide records and skills, change who can see a record or a setting, and read recorded calls that hold what other people said. It runs no hooks or scripts on your computer.",
+    "claudeDescription": "Dazzer for your AI: a memory you and your team's AI tools read from and save to. It connects your AI to Dazzer, where you sign in with your Dazzer account, and adds Dazzer's rules for using it as skills. Your AI can also change, delete or hide records and skills, change who can see a record or a setting, and read recorded calls that hold what other people said. In Claude Code, before each message it asks Dazzer what applies, sending your message to Dazzer; it reminds the AI to save what settles, restores its place after a reset, and adds a control that turns Dazzer off or on in a chat.",
     "openai": {
       "shortDescription": "Memory your AI reads and saves",
       "longDescription": "Dazzer is a memory you and the AI tools you use can read from and save to, shared with your team in your Dazzer Brain. This plugin connects your AI to Dazzer at https://graph.dazzer.io/mcp, where you sign in with your Dazzer account, and adds Dazzer's rules for using it as skills: how your AI answers from what you have recorded, keeps what was decided or learned, and picks up where it left off. It needs a seat in a Dazzer account; anyone without one asks at https://dazzer.io/request-access. It runs no hooks or scripts on your computer.",

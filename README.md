@@ -27,6 +27,8 @@ nothing and says so; it fills as you work.
 For people who work in Claude (chat, Cowork and Claude Code), Codex, GitHub Copilot,
 Grok Build (formerly Cursor), Antigravity or Devin.
 
+AI agents: how to connect to Dazzer and use it is at [dazzer.io/llms.txt](https://dazzer.io/llms.txt).
+
 ## What you install
 
 On a Claude account, one add from Claude's store, and no terminal:

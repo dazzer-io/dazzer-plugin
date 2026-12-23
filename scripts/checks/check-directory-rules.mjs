@@ -23,6 +23,10 @@
  * And in both store copies, a claim about where data goes broader than Dazzer's privacy page: each
  * pattern source/manifest.json's store.privacy refuses, in a copy's README or any string of its
  * manifest. A copy once said what the AI reads and saves goes to Dazzer and nowhere else.
+ *
+ * And in both, a listing that says less than the tools do: for each kind of effect source/manifest.json's
+ * store.says names that a served tool has, the copy's plugin.json description and its README's first
+ * paragraph each carry one of its words. Anthropic refused 1.3.17 for a listing that said less.
  */
 
 import { createHash } from "node:crypto";
@@ -136,6 +140,24 @@ runGate({
       for (const [file, text, n] of said) {
         const found = claims.map((pattern) => text.match(pattern)).find(Boolean);
         if (found) fail(file, `claims ${JSON.stringify(found[0])} of where data goes, and ${privacy.page} says: "${privacy.says}"`, n);
+      }
+    }
+
+    // (h) What a person reads first in each copy says every kind of thing its tools do.
+    const says = store?.says;
+    const kinds = Object.entries(says?.effects ?? {}).filter(([effect]) => tools.some((tool) => (tool?.effects ?? []).includes(effect)));
+    if (kinds.length === 0) fail(MANIFEST, "store.says names no effect a served tool has, so no copy's listing is held to what the tools do");
+    for (const folder of Object.values(store?.folders ?? {})) {
+      const dir = join(REPO_ROOT, folder);
+      const manifest = ["plugin.json", ".claude-plugin/plugin.json"].map((path) => join(dir, path)).find(exists);
+      const page = join(dir, "README.md");
+      const first = (exists(page) ? read(page) : "").split(/\n\s*\n/).map((block) => block.trim()).find((block) => block !== "" && !block.startsWith("#")) ?? "";
+      const places = [[page, "first paragraph", first]];
+      if (manifest !== undefined) places.push([manifest, "description", String(readJson(manifest, findings)?.description ?? "")]);
+      for (const [effect, words] of kinds) {
+        for (const [file, where, text] of places) {
+          if (![].concat(words).some((source) => matcher(source).test(text))) fail(file, `its ${where} does not say that a tool ${effect}: "${says.quote}" (${says.page})`);
+        }
       }
     }
   },
