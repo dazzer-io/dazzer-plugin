@@ -173,11 +173,14 @@ describe("the first message carries the chat's load", () => {
     expect(w.contexts[0], `${WRONG}: a line came from an answer that never arrived`).toEqual([RECALLED, THREAD])
     w.held = undefined
     w.release()
+    // Nothing goes to a Dazzer that did not answer in time for five minutes, however late its answer came.
+    await w.clock.advance(300_000)
     await settle(w)
     const before = reported(w).length
     await send($, 'And then?')
     await settle(w)
-    expect(reported(w).slice(before).map(one => one.kind), `${WRONG}: the load was let go`).toEqual(['chat_loaded', 'chat_added'])
+    expect(reported(w).slice(before).map(one => one.kind), `${WRONG}: the load was let go`).toEqual(['chat_loaded', 'chat_added', 'chat_added'])
+    // The first message's own count waited too, since nothing goes to a silent Dazzer.
     // The answer came with 'And then?', so the message after it carries its start lines, as the first
     // would have, and the one after that does not.
     for (const text of ['Now?', 'Again?']) {
@@ -197,6 +200,8 @@ describe("the first message carries the chat's load", () => {
     await first
     w.held = undefined
     w.release()
+    // Nothing goes to a Dazzer that did not answer in time for five minutes, however late its answer came.
+    await w.clock.advance(300_000)
     for (const text of ['And then?', 'Now?', 'Again?']) {
       await settle(w)
       await send($, text)
@@ -457,6 +462,8 @@ describe("the person's own corrections", () => {
     await first
     w.held = undefined
     w.release()
+    // Nothing goes to a Dazzer that did not answer in time for five minutes, however late its answer came.
+    await w.clock.advance(300_000)
     await settle(w)
     // The load goes again once 'And then?' has gone on, and its answer reaches the message after.
     for (const text of ['And then?', 'Now?', 'Again?']) {
@@ -763,7 +770,7 @@ describe('a chat an agent starts, on a computer whose Dazzer the plugin has conf
     await $.skill.prompt({ skill: 'weekly-review', text: 'The skill.', source: 'mcp' } as never)
     await send($, 'And now?', 'sdk')
     await settle(w)
-    expect(ownOpens().map(one => (one as { skill?: string }).skill), `${AGENT}: the own skills the confirmed Dazzer named were not reported`).toEqual(['weekly-review'])
+    expect(ownOpens().map(one => (one as { skill?: string }).skill), `${AGENT}: the own skills the confirmed Dazzer named were not reported`).toEqual(['way-41'])
   })
 })
 
@@ -792,7 +799,7 @@ describe('Dazzer present but not ready', () => {
 })
 
 describe("the person's own skills", () => {
-  test("an open of one Dazzer's answer names is reported with its chat and no version; any other is not", { options: NO_PLATE }, async ($, on) => {
+  test("an open of one Dazzer's answer names is reported by Dazzer's key, never its name, with its chat and no version; any other is not", { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { core: { on: 'on' }, rules: [], own_ways: [{ name: 'weekly-review', key: 'way-41', version: 3 }] })
     await send($, 'Hello')
     await $.skill.prompt({ skill: 'weekly-review', text: 'The skill.', source: 'mcp' } as never)
@@ -801,8 +808,9 @@ describe("the person's own skills", () => {
     await send($, 'And then?')
     await settle(w)
     const opens = reported(w).slice(before).filter(one => one.kind === 'skill_opened')
+    expect(JSON.stringify(reported(w)), "the name of a person's own skill left the computer in a report").not.toContain('weekly-review')
     expect(opens, WRONG).toEqual([
-      { kind: 'skill_opened', event_key: opens[0]?.event_key, session_hash: CHAT_HASH, skill: 'weekly-review', source: 'own', way_key: 'way-41', route: 'unknown' },
+      { kind: 'skill_opened', event_key: opens[0]?.event_key, session_hash: CHAT_HASH, skill: 'way-41', source: 'own', way_key: 'way-41', route: 'unknown' },
     ])
   })
 })

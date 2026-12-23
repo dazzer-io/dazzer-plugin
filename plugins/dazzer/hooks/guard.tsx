@@ -22,16 +22,9 @@
 
 import { sha256Hex } from './report'
 import { ruleApplies } from './rule-applies'
-import type { ActKind } from './act-kind'
+import type { ActKind, GuardRead, Rule, Why } from '../types'
 
 export type Strength = 'none' | 'note' | 'ask' | 'stop'
-/** Why a check could not run as the rules say, or why an act was held as it was. */
-export type Why = 'unclassified' | 'dazzer_unreachable' | 'classifier_failed' | 'rules_unreadable' | 'matcher_unknown'
-
-/** A live computer rule, as Dazzer's answer gives it. */
-export type Rule = { key: string; matcher: unknown; strength: string; words?: string }
-/** What Dazzer's last answer said: whether the memory is on the core, its live computer rules, and how far a program's yes reaches. */
-export type GuardRead = { on: 'on' | 'off' | 'could_not_check'; rules: Rule[]; programYesScope?: string }
 
 /** One act as the guard judges it. */
 export type Act = { kind: ActKind; server?: string; text: string }

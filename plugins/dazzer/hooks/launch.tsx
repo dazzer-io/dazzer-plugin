@@ -22,6 +22,7 @@
 // Every sentence here is written in source/words.json too; scripts/generate.mjs refuses this file
 // when one differs.
 
+import type { Program } from '../types'
 import { sha256Hex } from './report'
 
 /** The one wider reach of a program's yes, an operator's choice; any other value is one run. */
@@ -29,8 +30,6 @@ export const VERSION_IN_CHAT = 'program_version_in_chat'
 
 /** One run of the launcher: the skill's key, the program's path in it, and every word after them. */
 export type LaunchRun = { way: string; path: string; args: string[] }
-/** A skill's programs as Dazzer's answer names them, at the version this chat was given. */
-export type Program = { key: string; version: string | number; files: readonly { path: string; sha256: string }[] }
 /** The version served of one program, and the SHA-256 of its bytes. */
 export type Served = { version: string; sha256: string }
 /** What the launcher's run came to, as program_ran reports it; none when it never ran. */

@@ -320,7 +320,9 @@
         "idempotentHint": false,
         "openWorldHint": false
       },
-      "effects": []
+      "effects": [
+        "reports_to_dazzer"
+      ]
     },
     {
       "name": "history",
@@ -593,7 +595,7 @@
       "annotations": {
         "title": "Save a skill",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
@@ -605,7 +607,7 @@
       "annotations": {
         "title": "Save a skill (old name)",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
@@ -617,7 +619,7 @@
       "annotations": {
         "title": "Revert a skill",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": false
       },
@@ -629,7 +631,7 @@
       "annotations": {
         "title": "Revert a skill (old name)",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": false
       },
@@ -654,34 +656,6 @@
       "title": "Archive a skill (old name)",
       "annotations": {
         "title": "Archive a skill (old name)",
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": true,
-        "openWorldHint": false
-      },
-      "effects": [
-        "deletes"
-      ]
-    },
-    {
-      "name": "write_skill_for",
-      "title": "Write a skill for a person",
-      "annotations": {
-        "title": "Write a skill for a person",
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": true,
-        "openWorldHint": false
-      },
-      "effects": [
-        "deletes"
-      ]
-    },
-    {
-      "name": "write_way_for",
-      "title": "Write a skill for a person (old name)",
-      "annotations": {
-        "title": "Write a skill for a person (old name)",
         "readOnlyHint": false,
         "destructiveHint": true,
         "idempotentHint": true,

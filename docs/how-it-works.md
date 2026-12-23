@@ -16,7 +16,8 @@ is never asked about your message, and nothing your AI reads changes
 ([A chat an agent starts](#a-chat-an-agent-starts)). Only when the chat has no connection that is or may be
 Dazzer does it add one line telling your AI how you connect Dazzer, so no message shows you an
 error. In other tools the hooks
-add short fixed notes, and Claude chat and Cowork run no hooks at all. Everything else happens
+add short fixed notes. In Claude chat and Cowork the lookup and the button do not work, though Cowork
+can run the prompt to save, as Anthropic describes it. Everything else happens
 through the connection your tool holds: your AI reads from your Brain and saves to it there.
 
 ## Words used in these docs
@@ -40,20 +41,23 @@ through the connection your tool holds: your AI reads from your Brain and saves 
 | --- | --- | --- |
 | `dazzer` | Dazzer's rules as skills, the hooks, the prompt to save, and in Claude Code the module. Carries no connection. | Everyone |
 | The Dazzer connector | The connection to your Brain, added on your Claude account. | Claude Code, Claude chat and Cowork |
-| Dazzer by its address | The connection to your Brain, `https://graph.dazzer.io/mcp`, added in the tool itself. | Every other tool, and Claude Code without a Claude account |
+| Dazzer by its address | The connection to your Brain, `https://graph.dazzer.io/mcp`, added in the tool itself. | Every other tool, and Claude Code where the plugin was typed in |
+| Dazzer from Claude's store | The rules, the connection and the module in one, with no hooks that run commands and no scripts (`store/claude/`). | Anyone on a Claude account, in place of the first two |
 | `dazzer-antigravity` | The same reminders in Antigravity's format. Carries no connection. | Antigravity only |
 
 The plugin you install from this repository's Claude store carries no connection, on purpose; only
-the store copies, which the stores that review by hand list, declare Dazzer's one server. In Claude
+the store copies, Claude's among them, declare Dazzer's one server. In Claude
 Code a plugin's own connection outranks the connector on your Claude account and asks you to sign in
-a second time, so there is one way in per tool and you sign in once. The plugins that left the store, and how they are removed, are in the
+a second time, so there is one way in per tool. The plugins that left the store, and how they are removed, are in the
 [install guide](install.md#claude-code). The decision records explain why:
 [the first](decisions/0001-reminders-apart-from-the-connection.md),
 [the account connector](decisions/0002-one-plugin-uses-the-account-connector.md),
 [one way in](decisions/0003-one-way-in.md),
 [four things](decisions/0004-four-things.md),
-[the core rides in the plugin](decisions/0005-the-core-rides-in-the-plugin.md), which the next replaced, and
-[the add-on carries only the rules](decisions/0006-the-add-on-carries-only-the-rules.md).
+[the core rides in the plugin](decisions/0005-the-core-rides-in-the-plugin.md), which the next replaced,
+[the add-on carries only the rules](decisions/0006-the-add-on-carries-only-the-rules.md),
+[one control in the chat](decisions/0007-one-control-in-the-chat.md), and
+[the store copy carries the reminders](decisions/0008-the-store-copy-carries-the-reminders.md).
 
 ## What reaches your AI
 
@@ -179,17 +183,20 @@ versions had `own-place.sh` say that line when the chat started.
 **Quiet** adds only your own corrections Dazzer handed over and an answer from Dazzer that found
 something:
 
-- an answer saying no record came back adds nothing, and a question that failed or ran out of time
-  adds nothing, not even the fixed line, save the out-of-reach line below; what failed is still counted in `chat_added`;
+- an answer saying no record came back adds nothing, and a question that failed adds nothing, not
+  even the fixed line, save the out-of-reach line below; what failed is still counted in `chat_added`;
+- a question that ran out of time adds one line saying Dazzer is not answering, once each time that
+  starts, or the out-of-reach line below when nothing in the chat has reached Dazzer yet;
 - from the chat's start, only the lines Dazzer wrote about your skills (below): no changes since
   your last chat, no line on rules or your own versions, and no line saying Dazzer is not
   confirmed yet;
 - after compaction, your saved place only when the chat has one;
 - the line on connecting Dazzer, or on signing in, once a chat;
 - the line saying Dazzer is out of reach, once a chat, only when none is found or when the report of
-  what the chat loaded does not reach it and neither does the question: one question that failed or
-  ran out of time adds nothing;
-- no line on the chat's thread: the prompt to save names it when it runs.
+  what the chat loaded does not reach it and neither does the question;
+- no line on the chat's thread: the prompt to save names it when it runs;
+- what you changed on the line above the message box, Dazzer turned on again or a workspace chosen, as on
+  full.
 
 The prompt to save rides as before. What a release may add to a chat that has nothing to do with
 your records is held by two checks: `check-quiet-cap.mjs` keeps the prompt to save no longer than
@@ -242,7 +249,7 @@ and one that refused for a sign-in gets the sign-in line instead. The line takes
 place, since your AI would otherwise be asked to call a recall it is told is out of reach, and comes
 once a chat. The plugin notes that the line was shown and tells Dazzer once it answers. On full, a
 listed Dazzer gets instead one line saying Dazzer's start-up lookup didn't run and recall is still
-available, once a chat, and nothing is noted: the plugin's lookup and your AI's own connection to
+available, once a chat, or, when the question ran out of time, the line saying Dazzer is not answering, and nothing is noted: the plugin's lookup and your AI's own connection to
 Dazzer are separate paths, so the plugin cannot tell that Dazzer is out of reach. Either way
 the report of what the chat loaded waits in the chat and goes once Dazzer is found, or, in the one exception, once the first
 message has gone on, to the connection matching the Dazzer this computer last confirmed. When
@@ -261,7 +268,7 @@ is named in your next chat. No line asks your AI to read a rule or a skill from 
 When Dazzer's answer says your memory uses Dazzer's core and hands over your own saved corrections,
 the first message also carries them under the heading `Your corrections:`, one to a line, each after
 a fixed `- ` and with its name and summary as Dazzer handed it over and in its order: Dazzer chooses
-and sizes the list, and the plugin trims nothing, adds no other words of Dazzer's to them and tells
+and sizes the list, at most your twenty newest, and the plugin trims nothing, adds no other words of Dazzer's to them and tells
 your AI nothing about them. The `- ` means no word handed over starts a line, where the plugin's own
 words go. Line breaks and other control characters become spaces, so each stays on its own line;
 direction controls (U+202A-U+202E, U+2066-U+2069) and marks (U+200E, U+200F, U+061C), zero-width
@@ -321,8 +328,15 @@ saved. If nothing was decided, it says nothing.
 
 In Claude Code the prompt rides with your next message, so nothing appears on screen.
 Cursor and Antigravity offer no such point, so there it goes at the end of a reply. In Cursor it
-appears in your chat as a message, as though you had typed it. To keep a prompt from answering
-itself in these two tools, the plugin leaves a one-time note on disk that the very next reply reads
+appears in your chat as a message, as though you had typed it.
+
+Dazzer from Claude's store carries no script, so there the module gives the prompt itself, in the same
+words and with your next message. It never opens Claude Code's record of the chat: it counts each
+message it looks up and each tool call your AI makes in the main chat, and once about thirty have gone by
+since the last prompt, as much work as some 250 lines, the prompt goes out. The count is kept with the
+conversation. Where the script is there, the module says nothing, so you are never prompted twice.
+
+To keep a prompt from answering itself in Cursor and Antigravity, the plugin leaves a one-time note on disk that the very next reply reads
 and deletes; the cost is that a genuine second reply straight after a prompt gets none. Devin tells
 a plugin nothing about how long the chat has grown, so there the prompt never runs.
 
@@ -333,7 +347,8 @@ Code the module asks Dazzer for the chat's saved progress itself, by the chat's 
 `resume`, once, with the next message you send that finds Dazzer listed, and adds the answer to it,
 with your own corrections Dazzer handed over at the chat's start;
 until one does, it keeps the compaction in mind rather than dropping it. Once Dazzer is found it
-asks only that once, whatever Dazzer answers; a compaction that lands while that message is handled
+asks only that once, whatever Dazzer answers, and while Dazzer is not answering the question waits
+until the plugin asks Dazzer again; a compaction that lands while that message is handled
 is kept for the next. Where an organization manages Claude
 Code, Claude Code passes a user's hooks on a compaction over, so there it does not arrive. The line
 naming the chat's thread, on full, and the prompt to save use a label for the chat made from the same
@@ -341,6 +356,78 @@ id, so your AI saves under it and restores from it, never another chat's work. O
 place comes only when the chat has one.
 In Devin the note carries no label, so if several chats have saved progress your AI may be shown a
 list to choose from.
+
+### Turning Dazzer off, or changing its workspace, in one chat
+
+In the Claude Code desktop app, one button under the message box says whether Dazzer is on in this
+chat and which of your workspaces it uses, as in `Dazzer on · Northwind`. One line above the box
+says the same, with a switch that turns Dazzer off or on, a menu of your workspaces and a mark that
+closes the line. Only that mark closes it, and closing it changes nothing else. A press on the
+button opens the line, and changes nothing when it is open. A press changes that chat alone; until
+you press, Dazzer is on, in the workspace your calls go to anyway. With Dazzer not connected they
+say so, and offer nothing to press but the close mark and the button. Nothing is drawn in the
+terminal or any other tool.
+
+The button and the line are tested on Claude Code 2.1.339. On an older one there may be neither: the
+plugin draws the button only where Claude Code can draw the line it opens. Dazzer is then simply on,
+unless you turned it off in that chat on a newer version, and its reminders, reads and saves work as
+usual. That was run on 2.1.333; the versions between were not. Before 2.1.333 the question before each
+message and the pick-up after compaction are missing too, and in the copy from Claude's store the
+prompt to save: Claude Code does not load a module that names an event it does not know, and this one
+does. The connection and the skills are not in that module, so they still work. No version before
+2.1.333 was run: that is how 2.1.333 treated a made-up plugin naming an event it does not know, which
+lost its module and kept its connection and its skill. Update Claude Code to get what is missing.
+
+What the button says is what happens: before a call to Dazzer goes, and again as it runs, the plugin
+reads the last thing you pressed. When it cannot read what this chat chose, it takes Dazzer as off
+there until you press again.
+
+**Off stops, in that chat:**
+
+- the question to Dazzer before each message, and the one after compaction;
+- every call to Dazzer your AI, its helpers or another plugin makes, and every read of its resources:
+  its tools leave the list your AI is given, and a call made anyway is refused with one sentence;
+- the text of every Dazzer skill, for which one sentence stands in;
+- every line the plugin adds, and the prompt to save.
+
+**Off keeps running:**
+
+- the report of what the chat loaded, sent as the chat starts and again each time you pick another
+  workspace. It holds no word of the chat, and Dazzer's answer
+  brings your computer rules, so the check on your AI's tool calls keeps holding them. The line above
+  the message box says so while Dazzer is off: Your workspace's rules still apply;
+- what was already waiting to be reported when you turned Dazzer off: counts, skills opened and
+  verdicts, with no word of the chat;
+- the counts of what you press ([What leaves your machine](#what-leaves-your-machine)).
+
+What was said before you turned Dazzer off, and what your AI already read from it, stays in the chat.
+
+**After off and on again**, for the rest of that chat, you are asked about each save your AI makes to
+Dazzer, and you allow it or not: what was said while Dazzer was off is still in the chat, and a save
+could hold it. A read is not asked about. With your next message your AI is told, once, to leave what
+was said meanwhile out of lookups and saves, and the prompt to save asks only about what came since.
+
+**With a workspace chosen**, the plugin's own questions name it. Your next message tells your AI which
+one, once, and again after a compaction or a restart. A call your AI makes to Dazzer that does not name
+it is refused, with one sentence giving the workspace's name, its number and how to name it, so your AI
+can send the call again. The plugin never changes the call itself. A Dazzer tool that
+takes no workspace works only where calls that name none go, so it is refused while you have chosen
+another. When the workspace you chose can no longer be reached, every call to Dazzer waits for you to
+choose another; none goes to your home workspace instead. That workspace's computer rules then hold
+beside your home one's, and a yes you gave your AI before the change no longer counts. A call they may
+hold waits for them once, up to 30 seconds, and goes on by the rules already read when they do not come. If a save ever
+lands elsewhere than the button says, your AI is asked to tell you where it went. If your home
+workspace changes while a chat is open, that chat stays in the one its button shows.
+
+**What a chat remembers.** The switch and the workspace are kept with the conversation and in one small
+file per chat on your computer ([What is stored on your machine](#what-is-stored-on-your-machine)), so
+a chat you open again, rewind or branch, one you clear in its window, and one the app was closed on
+keep what you chose. A new chat starts with Dazzer on.
+
+**What it cannot stop.** The control works on calls to Dazzer that Claude Code makes in that chat. It
+does not see what a command your AI runs in a shell, a page it opens in a browser, or another chat it
+starts sends to Dazzer. If you remove or turn off the plugin while a chat is open, nothing holds the
+chat to what you chose: your connection to Dazzer is separate, and your AI can use it again.
 
 ## Each tool in its own format
 
@@ -373,12 +460,23 @@ recognise. So each tool reads its own file, with the same words:
   through the same connection, only when Dazzer lists its `computer_report`, or, in a chat Claude
   Code has not described yet, to a connection matching the Dazzer this computer kept
   ([A chat an agent starts](#a-chat-an-agent-starts)). What a chat loaded
-  goes with its first message, beside the question to recall and waiting no longer than it, so the
+  goes with its first message (in the desktop app, as the chat opens: see below), beside the question
+  to recall and waiting no longer than it, so the
   lines from Dazzer's answer reach your AI with that message; every other report goes from a timer
-  once a message has gone on, so it never holds the chat. What a message was given is queued before
+  once a message has gone on or you press the control. What a message was given is queued before
   the plugin's step for that message ends, and whatever still waits from earlier messages also goes
   with your next message, beside its question to recall and waiting no longer than it, so a report
-  whose timer never ran is not lost. A chat's report says the plugin's
+  whose timer never ran is not lost. Claude Code takes your next message only once a call the plugin
+  made has ended, or a minute has passed, so a Dazzer that takes a call and does not answer it can hold
+  the chat for up to about a minute. After 30 seconds with no answer the plugin sends that Dazzer nothing
+  more, no question, report or saved place, whether Dazzer is on or off in the chat, for five minutes
+  or until your AI gets an answer from it, so the messages after that do not wait; and when
+  Dazzer is on, one line tells your AI, once, that Dazzer is not answering. Only an answer that begins
+  and then stops keeps its call open longer, up to five minutes, and each message sent meanwhile can
+  wait up to a minute; Dazzer's own server begins an answer only once it has all of it. The one exception to what goes with your next message is what the chat loaded, once a message or a call
+  has waited its 30 seconds for it with no answer: nothing waits for it again until Dazzer answers or you
+  pick another workspace, and it goes again after a message, at most once in five minutes, since Claude
+  Code takes your next message only once a report under way has ended. A chat's report says the plugin's
   version, whether it was installed or loaded from a folder (`unknown` when Claude Code's own record
   of installed plugins, `installed_plugins.json` in Claude's plugins folder, does not name the folder
   it runs from; that folder is `CLAUDE_CODE_PLUGIN_CACHE_DIR`, else `plugins` in `CLAUDE_CONFIG_DIR`,
@@ -390,7 +488,7 @@ recognise. So each tool reads its own file, with the same words:
   the skills the plugin carries: carried, never said to be loaded, since a skill loads only when it is opened. Each open
   says which of the plugin's skills it was, and how it was
   opened: typed by you, through the Skill tool, before the chat's first message, or not known. An
-  open of one of your own skills Dazzer served in the chat says its name and Dazzer's key for it,
+  open of one of your own skills Dazzer served in the chat says Dazzer's key for it, never its name,
   with no version: Dazzer reads the version from what it served on that chat's connection. When the
   chat was told Dazzer is out of reach, that the line was shown is reported too. A chat's
   first report also says whether the folder the chat runs in holds the old Dazzer folder's marker
@@ -418,12 +516,30 @@ recognise. So each tool reads its own file, with the same words:
   `computer_report` gets nothing, and one keeping nothing for your memory keeps only what the plugin
   added. Your AI cannot report in the
   plugin's place: its own call to `computer_report` is answered on your computer and sent nowhere.
-  The same reports carry each verdict of the check on your AI's tool calls, never the call's input,
-  and, as `program_ran`, what each run of the plugin's launcher came to: run through it, a program
+  The same reports carry each verdict of the check on your AI's tool calls, with the tool's name but
+  not its connection's, the rule and its strength, when it happened and, where the check could not
+  tell for sure, a fixed word for why, never the call's input; that a check could not run, once a chat
+  for each rule and reason; and, as `program_ran`, what each run of the plugin's launcher came to: run
+  through it, a program
   of one of your skills runs as the version Dazzer served, checked by its SHA-256, or, when this chat
   was not given its version, as it is, reported with its version unknown. The plugin asks nothing of
   a run on its own; only a rule of yours that Dazzer serves can hold one. With no rules of yours
   read, nothing is checked, and when the plugin's own check fails, the call runs as it came.
+- **In the Claude Code desktop app, what the chat loaded goes as the chat opens**, before any message
+  and with no word of one, since Dazzer's answer also lists your workspaces for the menu. Each time
+  you choose another workspace, with Dazzer on or off, the same report goes again, to that workspace.
+  It goes there again too when you reopen a chat with a chosen workspace, or when your home
+  workspace moves while the chat stays in the one it shows; and to your home workspace once more when
+  the chosen one can no longer be reached. Each other Dazzer connection in the chat is sent it once,
+  for its own list. Each verdict on a rule only a chosen workspace has goes to that workspace. The question before each message, and the one after compaction, then
+  name that workspace by its number.
+- **It counts each use of the control**, through the same `computer_report`, as `control_act`: that the
+  button and the line were shown, once a day for each chat, with how many workspaces the menu could
+  offer; that you closed the line or opened it again; that you turned Dazzer off or on; that you changed
+  the workspace. Each says only which of these it was, when, the plugin's version and the hash of the
+  chat's id, never a workspace's name and never a word of the chat. They go to your home workspace,
+  not to one chosen for the chat, and nowhere when you have none. If you change your home workspace while
+  a chat is open, that chat can go on sending them to the earlier one.
 - **Everywhere else, the reminders and the prompt to save send nothing over the network.** They
   run on your machine and only add notes to the chat.
 - **The connection** is how your tool talks to your Brain at `https://graph.dazzer.io/mcp`, signed
@@ -440,6 +556,7 @@ plugin, or in `~/.dazzer/capture/` where the tool gives it none:
 | Tool | Folder |
 | --- | --- |
 | Claude Code | `~/.claude/plugins/data/dazzer-dazzer/capture/` |
+| Claude Code, with Dazzer from Claude's store | `~/.claude/plugins/data/dazzer-synced/capture/`, holding only the run log and the control files |
 | Codex | `~/.codex/plugins/data/dazzer-dazzer/capture/` |
 | GitHub Copilot | `~/.copilot/plugin-data/dazzer/dazzer/capture/` |
 | Cursor and Antigravity | `~/.dazzer/capture/` |
@@ -462,6 +579,14 @@ In it:
   reports each line once as `chat_added`; it keeps the file, and like the counter files it is
   deleted once untouched for 30 days.
 - **A one-time note per chat** in Cursor and Antigravity, deleted by the next reply.
+- **One control file per chat** (`<chat id>.control`), in the Claude Code desktop app, once you press
+  the button or the line: whether Dazzer is on, the number of the workspace you chose, whether the
+  line is open, whether Dazzer was off earlier, whether your AI knows which workspace you chose, and
+  how many times you changed it. Never a workspace's name or a word of the chat. The module writes it,
+  and the prompt to save reads its first line and keeps the last count it saw beside it
+  (`<chat id>.seen`). Both are deleted, like the counter files, once untouched for 30 days; the
+  conversation keeps its own copy. Dazzer from Claude's store keeps no `.seen` file, and nothing there
+  deletes its control files.
 
 Elsewhere:
 
@@ -490,7 +615,8 @@ the default. An admin can set it for everyone in
 managed settings, under `pluginConfigs`, `dazzer@dazzer`, `options`. A value that is not a number
 waits not at all, and one over the most waits the most. Changing it needs no new plugin version.
 
-The prompt to save reads the settings below. Set any of these in your environment to override the
+The prompt to save's script reads the settings below; Dazzer from Claude's store carries no script and
+reads none of them. Set any of these in your environment to override the
 default. A value that is not a whole number never takes effect and never causes an error: the
 default is used instead.
 

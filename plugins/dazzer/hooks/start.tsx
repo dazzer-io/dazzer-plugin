@@ -25,7 +25,7 @@
 
 import { coreOf } from './guard'
 import { oneLine, plain } from './plate'
-import type { Speaking } from './report'
+import type { Correction, OwnWay, Speaking } from '../types'
 
 /**
  * When Dazzer is out of reach: nothing in the tools or the engine's list is or may be Dazzer once the
@@ -52,9 +52,6 @@ const START_FROM_DAZZER = '[Dazzer] ${line}'
 const START_COULD_NOT_CHECK = '[Dazzer] Your rules could not be read in this chat, so they are not checked here.'
 /** The heading over the person's own corrections Dazzer handed over: source/words.json's startCorrections. */
 const START_CORRECTIONS = 'Your corrections:'
-
-/** One of the person's own skills this chat's connection was listed, as Dazzer's answer names it. */
-export type OwnWay = { name: string; key: string }
 
 /** The first block of a reply that reads as a JSON object; undefined when none does. */
 function docOf(blocks: readonly string[]): Record<string, unknown> | undefined {
@@ -100,9 +97,6 @@ export function linesFromDazzer(blocks: readonly string[]): string[] {
   const lines = handed.flatMap(one => (typeof one === 'string' && oneLine(one) !== '' ? [oneLine(one)] : []))
   return [...new Set(lines)].map(line => START_FROM_DAZZER.replace('${line}', () => line))
 }
-
-/** One of the person's own corrections, as Dazzer's answer hands it over. */
-export type Correction = { name: string | null; summary: string }
 
 /** The person's own corrections Dazzer's answer hands over, in its order; undefined when it names no list, as an older Dazzer's. */
 export function correctionsOf(blocks: readonly string[]): Correction[] | undefined {

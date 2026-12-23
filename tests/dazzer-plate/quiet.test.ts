@@ -118,6 +118,21 @@ const added = (w: World) =>
 const toldQuiet = () => new Map<string, unknown>([['speaking', 'quiet']])
 const toldFull = () => new Map<string, unknown>([['speaking', 'full']])
 
+describe('the control adds no word for the AI', () => {
+  const ADDED = 'quiet: Dazzer\'s control in the desktop app added words to a chat'
+  const FOOT = { plugin: 'dazzer', component: 'SessionMode', surface: 'desktop', props: { modes: [] } }
+  test('drawn in a chat on quiet, a message that has nothing to do with Dazzer gets nothing', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { recall: () => ({ words: NOTHING, speaking: 'quiet' }), store: toldQuiet(), load: { workspaces: { home: 412, list: [{ workspace_id: 412, name: 'Northwind' }], named_by: { workspace: ['recall'], workspace_id: [] } } } })
+    const foot = (await $.ui.mount(FOOT as never)) as unknown as { drawn: () => Promise<unknown> }
+    await settle(w)
+    await settle(w)
+    expect(JSON.stringify(await foot.drawn()), ADDED).toContain('Dazzer on · Northwind')
+    await send($, 'Rename the variables in this file')
+    await send($, 'And the functions')
+    expect(w.contexts, ADDED).toEqual([[], []])
+  })
+})
+
 describe('a failed recall on quiet adds nothing', () => {
   test('a computer last told quiet: the first message gets no line when its recall fails, and the failure is recorded', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { recall: () => 'refused', store: toldQuiet() })
@@ -153,14 +168,21 @@ describe('a failed recall on quiet adds nothing', () => {
     expect(w.contexts[0], `${WRONG}: full lost its fixed line`).toEqual([W.recallLine, THREAD])
   })
 
-  test('a recall past its limit adds nothing on quiet, and is recorded as timed out', { options: NO_HOLD }, async ($, on) => {
+  test('a recall past its limit adds, on quiet, only that Dazzer is not answering, and is recorded as timed out', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { recall: () => 'late', store: toldQuiet() })
     const message = send($, 'Rename the variables in this file')
     await w.clock.advance(30_000)
     await message
-    expect(w.contexts[0], `${WRONG}: a late recall added text on quiet`).toEqual([])
+    expect(w.contexts[0], `${WRONG}: a late recall added other text on quiet`).toEqual([W.silentLine])
+    // Nothing goes to a silent Dazzer for five minutes, the count of this message included.
     await settle(w)
-    expect(added(w)[0], `${WRONG}: the late recall went unrecorded`).toMatchObject({ chars_added: 0, recall_failed: 0, recall_timed_out: 1, speaking: 'quiet' })
+    expect(added(w), `${WRONG}: a silent Dazzer was sent a report`).toEqual([])
+    await w.clock.advance(300_000)
+    const next = send($, 'And this one')
+    await w.clock.advance(30_000)
+    await next
+    await settle(w)
+    expect(added(w)[0], `${WRONG}: the late recall went unrecorded`).toMatchObject({ chars_added: W.silentLine!.length, recall_failed: 0, recall_timed_out: 1, speaking: 'quiet' })
   })
 })
 

@@ -3,6 +3,9 @@
 # model to save what settled to Dazzer, through the connection the model already has. It never calls
 # Dazzer and never judges what is worth saving. How and why: docs/how-it-works.md. What it adds to a
 # chat, and what fails, it counts in a spool on this computer, which Claude Code's module reports.
+# That module notes each press on Dazzer's control in a chat beside the spool: this script asks nothing
+# while Dazzer is off there, and once it is on again or uses another workspace it counts from there and
+# asks only for what came after.
 #
 # Fail-open: the decision starts at "stay quiet" and only a comparison that succeeded turns it on.
 # Two guards: never fire inside its own continuation, and never twice for the same work.
@@ -131,6 +134,51 @@ CURRENT="$(whole_number "$(wc -l < "$TRANSCRIPT" 2>/dev/null | tr -d ' ')" '')"
 mkdir -p "$STATE_DIR" 2>/dev/null || exit 0
 MARK="$STATE_DIR/$(fence_name "$SESSION").last"
 SPOOL="$STATE_DIR/$(fence_name "$SESSION").added"
+CONTROL="$STATE_DIR/$(fence_name "$SESSION").control"
+SEEN="$STATE_DIR/$(fence_name "$SESSION").seen"
+
+# Records a value in a file of ours, whole or not at all: written beside it, moved into place and read
+# back, since a move can succeed without doing what was meant (into a folder of that name). A write that
+# cannot land is tested first, since a failing redirect's error is the shell's own.
+record() { # file, value
+  TMP="$1.$$"
+  ( : > "$TMP" ) 2>/dev/null || return 1
+  printf '%s' "$2" > "$TMP" 2>/dev/null
+  mv -f "$TMP" "$1" 2>/dev/null
+  [ -f "$1" ] && [ "$(cat "$1" 2>/dev/null)" = "$2" ] && return 0
+  rm -f "$TMP" 2>/dev/null
+  return 1
+}
+
+# --- what the person did with Dazzer's control in this chat -------------------------------------
+#
+# The first line of the chat's file: "on" or "off", and how many times Dazzer was turned off or on or
+# its workspace changed. No file, or none of those yet, and the chat is as it was. A count not seen
+# before: what was said until now is not asked about, so the work is counted from here. "off", or a
+# line that is neither, asks nothing.
+CHANGED=""
+if [ -e "$CONTROL" ]; then
+  LINE="$(head -n 1 "$CONTROL" 2>/dev/null | head -c 32)"
+  case "$LINE" in
+    'on '*) CHANGES="$(whole_number "${LINE#on }" '')" ;;
+    *) CHANGES="" ;;
+  esac
+  if [ -z "$CHANGES" ]; then
+    receipt quiet "turned-off"
+    exit 0
+  fi
+  if [ "$CHANGES" != "0" ]; then
+    CHANGED=1
+    if [ "$(cat "$SEEN" 2>/dev/null)" != "$CHANGES" ]; then
+      if record "$MARK" "$CURRENT" && record "$SEEN" "$CHANGES"; then
+        receipt quiet "counting-again"
+      else
+        receipt quiet "cannot-record"
+      fi
+      exit 0
+    fi
+  fi
+fi
 
 # The note our own tap left: obeyed once at the end of a reply, cleared at the next message.
 TAP_NOTE="$MARK.tap"
@@ -161,27 +209,15 @@ if [ "$FIRE" -eq 0 ]; then
 fi
 
 # Record before prompting, so the reply this prompt produces cannot fire again; if it cannot record,
-# it stays quiet. A write that cannot land is tested first, since a failing redirect's error is the
-# shell's own.
-TMP="$MARK.$$"
-if ! ( : > "$TMP" ) 2>/dev/null; then
-  receipt quiet "cannot-record"
-  spool 0 0 1
-  exit 0
-fi
-printf '%s' "$CURRENT" > "$TMP" 2>/dev/null
-mv -f "$TMP" "$MARK" 2>/dev/null
-
-# Read the record back: a move can succeed without doing what was meant (into a folder of that name).
-if [ ! -f "$MARK" ] || [ "$(cat "$MARK" 2>/dev/null)" != "$CURRENT" ]; then
-  rm -f "$TMP" 2>/dev/null
+# it stays quiet.
+if ! record "$MARK" "$CURRENT"; then
   receipt quiet "cannot-record"
   spool 0 0 1
   exit 0
 fi
 
-# Marks and spools from long-finished chats. Ours only, never a recursive delete.
-find "$STATE_DIR" -maxdepth 1 \( -name '*.last' -o -name '*.added' \) -mtime "+$STATE_TTL_DAYS" -exec rm -f {} + 2>/dev/null
+# Marks, spools and the control's files from long-finished chats. Ours only, never a recursive delete.
+find "$STATE_DIR" -maxdepth 1 \( -name '*.last' -o -name '*.added' -o -name '*.control' -o -name '*.seen' \) -mtime "+$STATE_TTL_DAYS" -exec rm -f {} + 2>/dev/null
 
 # The note for the hosts that will not say a reply is our own continuation: end of a reply only.
 [ "$MOMENT" = "end-of-reply" ] && : > "$TAP_NOTE" 2>/dev/null
@@ -194,6 +230,16 @@ receipt fired "threshold-reached"
 # whole answer is the word Done. Nothing in it is hidden from the person (directory policy 2.D, 2.G;
 # scripts/generate.mjs refuses the old phrasings).
 MESSAGE="$(tr -d '\n' < "${CLAUDE_PLUGIN_ROOT}/prompts/capture-tap.txt" 2>/dev/null)"
+# After a change on the control, only what settled since it: never what was said before it or while
+# Dazzer was off. Words that cannot be made to say so are not said.
+SINCE_SAVE="since the last save"
+SINCE_CHANGE="since Dazzer was last turned on or given another workspace in this chat"
+if [ -n "$CHANGED" ]; then
+  case "$MESSAGE" in
+    *"$SINCE_SAVE"*) MESSAGE="${MESSAGE%%"$SINCE_SAVE"*}$SINCE_CHANGE${MESSAGE#*"$SINCE_SAVE"}" ;;
+    *) MESSAGE="" ;;
+  esac
+fi
 if [ -z "$MESSAGE" ]; then
   spool 0 0 1
   exit 0

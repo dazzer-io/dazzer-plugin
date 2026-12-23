@@ -5,6 +5,8 @@ date: 2026-12-05
 
 # Four things: the plugin keeps the check, the pick-up, the save reminder and the skills
 
+> **Superseded in part, 21 Dec 2026, by [decision 0007](0007-one-control-in-the-chat.md):** the plugin draws one control in the chat again.
+
 ## Context and Problem Statement
 
 By 1.1.2 the Dazzer plugin carried five things: the check before each message, the pick-up after a

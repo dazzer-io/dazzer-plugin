@@ -17,7 +17,7 @@
 // that run on their own. A link the engine cannot follow (its target missing) is unresolved, as
 // is any destination that is not one literal path, and an unresolved write is never local.
 
-export type ActKind = 'dazzer' | 'send' | 'read_other_tool' | 'could_matter' | 'local' | 'public_web'
+import type { ActKind } from '../types'
 
 /** What one path is, as the engine's $.fs.stat(path, { resolve: true }) answers it. */
 export type Stat = { kind: string; isLink: boolean; realPath?: string }

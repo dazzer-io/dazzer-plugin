@@ -25,6 +25,23 @@ export const COPIES = [
   { kind: "open", folder: "store/dazzer" },
 ];
 
+/**
+ * What source/words.json says of the plugin, as it is true of Claude's copy, which holds no script: each
+ * entry of its storeSays puts `is` in place of what runs from `from` through `to`, wherever that stands.
+ * The generator writes that copy's README by it, and check-readme-discloses reads the README by it.
+ */
+export const sayOfStore = (text, says) =>
+  (says ?? []).reduce((said, { from, to, is }) => {
+    let out = "";
+    for (let rest = said; ; ) {
+      const at = rest.indexOf(from);
+      const end = at < 0 ? -1 : rest.indexOf(to, at);
+      if (end < 0) return out + rest;
+      out += rest.slice(0, at) + is;
+      rest = rest.slice(end + to.length);
+    }
+  }, text);
+
 export const zipName = (kind, version) => `dazzer-${kind}-${version}.zip`;
 
 /** 1 January 1980, the earliest time a zip can say, as MS-DOS date and time. */

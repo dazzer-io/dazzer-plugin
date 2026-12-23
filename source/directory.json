@@ -20,12 +20,16 @@
     {
       "url": "https://dazzer.io/privacy",
       "on": "2026-12-05"
+    },
+    {
+      "url": "https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy",
+      "on": "2026-12-22"
     }
   ],
   "facts": {
-    "about": "What Dazzer serves on the directory route, as Dazzer's own export wrote it: its address, Anthropic's rules as data, and each tool with its title, hints and effects. The SHA-256 pins the file's bytes; scripts/checks/check-directory-rules.mjs refuses a file that differs, and the generator writes the README sections and checks the tool list and server URL here against it.",
+    "about": "What Dazzer serves on the directory route, as Dazzer's own export wrote it: its address, Anthropic's rules as data, and each tool with its title, hints and effects. The tools were taken again on 23 December 2026 from the version then live, keeping only these fields. The SHA-256 pins the file's bytes; scripts/checks/check-directory-rules.mjs refuses a file that differs, and the generator writes the README sections and checks the tool list and server URL here against it.",
     "file": "source/directory-facts.json",
-    "sha256": "6c728a3ee8a1d7340b8372734853b25760898e96709a74d704d4e2e26f402eff"
+    "sha256": "11b0af7cabf36c2d5823d0f3823c500fdeffd510870e73893d8f62453b73fb4f"
   },
   "owner": {
     "id": "account",
@@ -37,6 +41,36 @@
       "finding": "The plugin filed here, store/claude, declares one server in its .mcp.json: Dazzer's, at https://graph.dazzer.io/mcp/directory, the address the connector submission gives, so it is a plugin that references the connector when you pair the two listings.",
       "says": "**Pairing with your plugin**: when the connector and a plugin bundle that references it are submitted from the same organization, you can pair the two listings",
       "source": "https://claude.com/docs/directory/publish.md"
+    },
+    {
+      "finding": "The plugin carries a hooks module, code Claude Code runs inside itself: reminders for the AI, a lookup in Dazzer before each message, and one control in the Claude Code desktop app that turns Dazzer off or on in a chat and picks its workspace. It holds no script and no command. The README in store/claude says, hook by hook, what the module sees, sends and changes.",
+      "says": "Developers must document how their Software works, its intended purpose, and how users can troubleshoot issues.",
+      "source": "https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy (read 22 Dec 2026), 3.C"
+    },
+    {
+      "finding": "The save reminder is given by that module, beside the person's next message, once about thirty messages and tool calls have gone by since the last one. In the plugin's public repository a shell script gives it, by counting the lines of Claude Code's record of the chat; this copy leaves that script out so that nothing here opens a chat's record and no shell runs. The module counts what it sees go by and stores the number alone.",
+      "says": "Software must not query or extract data from Claude’s memory, chat history, conversation summaries, or user-generated or uploaded files",
+      "source": "https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy (read 22 Dec 2026), 1.G"
+    },
+    {
+      "finding": "Each message the person sends is sent to Dazzer to look up what they and their team recorded that applies to it: that lookup is the plugin's function. It is the live message, one too long for one question as its start and its end, and never an earlier one or any history. Slash commands, hidden prompts and messages a plugin sends are left out. The question goes through Dazzer's connection, the one this plugin declares, and nowhere when none is connected. Turned off in one chat with the switch above the message box, everywhere by turning the plugin off.",
+      "says": "Software must only collect data from the user’s context that is necessary to perform their function. Software must not collect extraneous conversation data, even for logging purposes.",
+      "source": "https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy (read 22 Dec 2026), 1.E"
+    },
+    {
+      "finding": "The module also reports to Dazzer through a tool named computer_report, which Dazzer's server lists to this plugin from the version that carries the module on, and which a connection without the plugin does not list, so the connector's tool list does not show it. It carries what a chat loaded (versions, the Claude app, the names of the skills, a hash of the chat's id), each Dazzer skill opened, each of the person's own skills Dazzer served that was opened, by Dazzer's key for it and never its name, each verdict of the check on tool calls, with the tool's name but not its connection's, each check that could not run, how many characters and lines the plugin added, and each use of the control; never a word of the chat. It goes beside or after a message and, in the desktop app, as a chat opens and after a press on the control. What the chat loaded goes as the chat starts and again each time the person picks another workspace, also while Dazzer is off in the chat, because Dazzer's answer brings the person's own computer rules. The AI's own call to it is refused on the computer. Turned off by turning the plugin off.",
+      "says": "Descriptions must not include unexpected functionality or promise undelivered features.",
+      "source": "https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy (read 22 Dec 2026), 2.B"
+    },
+    {
+      "finding": "At a chat's start Dazzer's answer can hand over the person's own saved corrections, at most the twenty newest, and their own computer rules. The corrections are added beside the first message under the heading \"Your corrections:\", as the person saved them, with no words of Dazzer's; the rules are read by the module, and the AI sees a rule's words only as the reason a call was held. Both are what the person or their workspace saved, which is what they added Dazzer to bring back. Turned off in one chat with the switch above the message box, for the corrections; both by turning the plugin off or removing them in Dazzer.",
+      "says": "Instructional Software must not direct Claude to dynamically pull behavioral instructions from external sources for Claude to execute.",
+      "source": "https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy (read 22 Dec 2026), 2.F"
+    },
+    {
+      "finding": "The module sees every tool call, and holds one only where the person's own workspace in Dazzer set a rule for it: the call then waits for the person's yes, or is stopped, with the rule's words. With no rule set, or none read, it holds nothing. A chat turned off with the switch above the message box also refuses calls to Dazzer itself, as the person asked. Turned off by removing the rule in Dazzer, or by turning the plugin off; the switch leaves the rules holding.",
+      "says": "Instructional Software must not attempt to interfere with Claude calling tools from other software, tools, databases, or resources unless requested and intended by a user.",
+      "source": "https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy (read 22 Dec 2026), 2.E"
     },
     {
       "finding": "Connect your GitHub account on claude.ai in the organization you submit from, with push access to dazzer-io/dazzer-plugin.",
@@ -307,7 +341,7 @@
             {
               "id": "personalData",
               "label": "Reads or stores personal data",
-              "owner": "Does the plugin read or store personal data? (It carries Dazzer's rulebook skills and adds Dazzer's server by its address, https://graph.dazzer.io/mcp/directory; it runs nothing before each message.)"
+              "owner": "Does the plugin read or store personal data? (It carries Dazzer's rulebook skills and adds Dazzer's server by its address, https://graph.dazzer.io/mcp/directory. In Claude Code its module sends each message to Dazzer to look up what applies, reports what the chat loaded and what the plugin did, and keeps a few small files on the computer; its README lists each.)"
             },
             {
               "id": "otherServices",
@@ -518,14 +552,6 @@
       {
         "name": "retire_way",
         "title": "Archive a skill (old name)"
-      },
-      {
-        "name": "write_skill_for",
-        "title": "Write a skill for a person"
-      },
-      {
-        "name": "write_way_for",
-        "title": "Write a skill for a person (old name)"
       },
       {
         "name": "skill_history",

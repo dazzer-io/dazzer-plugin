@@ -17,7 +17,7 @@ import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 // source/words.json, which scripts/baseline.mjs writes beside this file in the copy it runs, as a
 // module: the runner loads only code. Its "sends" list is what the README says the module sends.
-import words from './words'
+import words, { COPY } from './words'
 import * as recallModule from '../hooks/recall'
 
 // The test's environment has timers (no DOM, so its lib declares none): a timer lets a held message
@@ -261,8 +261,10 @@ describe('the reminders module', () => {
     for (const one of r.sent.slice(1)) {
       expect(one.context).toHaveLength(1)
       expect(one.context[0]!.startsWith(CONNECT_START), `not the connect line: ${one.context[0]}`).toBe(true)
-      expect(one.context[0]).toContain('https://graph.dazzer.io/mcp')
-      expect(one.context[0], 'the connect line does not say an Owner adds it on a Team plan').toContain('an Owner adds it first')
+      // The copy in Claude's store carries Dazzer's connection, so a second at that address is never told there: the one address it gives is the person's own plugins page.
+      if (COPY.isStore) expect(one.context[0], 'the store copy tells a person to add a second Dazzer').not.toMatch(/custom connector|https:(?!\/\/claude\.ai\/customize\/plugins )/i)
+      else expect(one.context[0]).toContain('https://graph.dazzer.io/mcp')
+      expect(one.context[0], 'the connect line does not say an Owner adds it on a Team plan').toContain(COPY.isStore ? 'an Owner adds it for the organization first' : 'an Owner adds it first')
     }
   })
 
@@ -410,6 +412,26 @@ describe('the reminders module', () => {
     expect(r.sent.map(one => one.context), MISSES).toEqual([[RECALL_LINE, START_UNCONFIRMED, THREAD], [RECALL_LINE]])
   })
 
+  test("the connector a person added by hand, named as source/manifest.json's connectorName, is known with no address stated", { options: NO_HOLD }, async ($, on) => {
+    const server = COPY.connectorName.replace(/[^A-Za-z0-9_-]/g, '_')
+    const named = [tool('Read', false), tool(`mcp__${server}__recall`)]
+    const r = reminders(on, () => named, () => said('Recorded: nothing new.'), () => [{ name: COPY.connectorName, scope: 'claudeai', state: 'connected' }])
+    await send($, 'Hello')
+
+    expect(r.calls.map(call => call.server), `${MISSES}: a connector added by hand is not recognised`).toEqual([server])
+    expect(r.sent[0]!.context[0], MISSES).toBe('Recorded: nothing new.')
+  })
+
+  test("a Dazzer added by hand and connected, beside the plugin's own waiting for a sign-in: it is asked, and nobody is told to sign in", { options: NO_HOLD }, async ($, on) => {
+    const OWN: EngineServer = { name: 'plugin:dazzer:dazzer', scope: 'plugin', state: 'needs-auth' }
+    const r = reminders(on, () => ACCOUNT_TOOLS, () => said('Recorded: nothing new.'), () => [OWN, { name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }])
+    for (const text of ['Hello', 'Again', 'And again']) await send($, text)
+
+    expect(r.calls.every(call => call.server === 'claude_ai_Dazzer'), MISSES).toBe(true)
+    expect(r.sent.map(one => one.context[0]), MISSES).toEqual(Array(3).fill('Recorded: nothing new.'))
+    expect(JSON.stringify(r.sent), `${MISSES}: told to sign in to a second Dazzer`).not.toContain(SIGN_IN_START)
+  })
+
   test('a Dazzer added in a terminal, its recall listed before Claude Code states its address, beside another waiting for a sign-in: the first message asks the AI to call recall, never to sign in', { options: NO_HOLD }, async ($, on) => {
     const terminal = [tool('Read', false), ...WHOLE_SET.map(name => tool(`mcp__dazzer__${name}`))]
     const r = reminders(on, () => terminal, () => said('never'), () => [...connectedFor(terminal), ACCOUNT_SIGN_IN])
@@ -494,12 +516,15 @@ describe('the reminders module', () => {
     test(`out of reach, on ${mode}, listed and never answering: the first message says so once its calls run out of time`, { options: NO_HOLD }, async ($, on) => {
       const r = reminders(on, () => REPORTING, () => 'silent', undefined, mode)
       const first = send($, 'Hello')
-      // Both calls are out, their limits running, before the clock moves.
-      for (let turn = 0; turn < 50 && r.calls.length < 2; turn++) await new Promise<void>(resolve => setTimeout(resolve, 2))
+      // Both calls are out, their limits running, before the clock moves: waited for themselves, up to
+      // 3000 turns of 2 ms, since a busy machine can take longer than a tenth of a second to make them.
+      for (let turn = 0; turn < 3000 && r.calls.length < 2; turn++) await new Promise<void>(resolve => setTimeout(resolve, 2))
       expect(r.calls.map(call => call.tool).sort(), `${NOT_TOLD}: the calls never went`).toEqual(['computer_report', 'recall'])
       await runFor(r, 31_000)
       await first
-      expect(contexts(r), `${LISTED_WRONG}: ${JSON.stringify(contexts(r))}`).toEqual([[LISTED_UNREACHED, ...onFull(THREAD)]])
+      // On full it took the calls and answered none, which is said instead of a lookup that did not run.
+      const said = mode === 'full' ? (words as unknown as Record<string, string>).silentLine! : START_UNREACHED
+      expect(contexts(r), `${LISTED_WRONG}: ${JSON.stringify(contexts(r))}`).toEqual([[said, ...onFull(THREAD)]])
     })
 
     test(`out of reach, on ${mode}, confirmed only after the first message, then refusing every call: the message it is first asked about says so, once`, { options: NO_HOLD }, async ($, on) => {

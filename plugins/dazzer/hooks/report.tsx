@@ -1,6 +1,6 @@
 // What the plugin reports to Dazzer from the computer, and the pure helpers its module uses to
-// report it: the events' shapes, the queue, how a skill was opened, where the plugin came from and
-// how it reached this version. Everything that reads or writes the session, the store or Dazzer is
+// report it: the queue, how a skill was opened, where the plugin came from and how it reached this
+// version. The events' shapes are in types/index.d.ts. Everything that reads or writes the session, the store or Dazzer is
 // in hooks/recall.tsx, the one module; nothing here takes $ or on.
 //
 // WHAT IS REPORTED. Each kind in exactly the shape Dazzer's computer_report keeps (a field it does
@@ -11,12 +11,14 @@
 // the module adds to, a resume after a compaction, a skill body opened and each run of the save
 // reminder, kept by Dazzer whatever the core switch; and the guard's
 // (hooks/guard.tsx): verdict, each act it held or noted, with the act's class and whether it ran;
-// check_could_not_run; notice_shown; and program_ran, the launcher's. chat_loaded and chat_added
-// name the Claude app that ran the chat, as the engine's CLAUDE_CODE_ENTRYPOINT names it, and
-// chat_loaded the installed copy, by a hash with the computer's key. Every event names its chat
+// check_could_not_run; notice_shown; program_ran, the launcher's; and control_act, each act on
+// Dazzer's control in the chat (hooks/control.tsx), always to the person's home workspace. chat_loaded
+// and chat_added name the Claude app that ran the chat, as the engine's CLAUDE_CODE_ENTRYPOINT names
+// it, and chat_loaded the installed copy, by a hash with the computer's key. Every event names its chat
 // only by a hash of the session id, and a computer only by a hash of a random key the plugin made
 // there. No word of a chat crosses: an act is named by its fingerprint and its tool, an answer by
-// yes, no or unclear and the code of the word list that judged it.
+// yes, no or unclear and the code of the word list that judged it. Nor does a name the person chose:
+// their own skill goes by Dazzer's key, and a tool without its connection's name.
 //
 // A VERDICT KEPT BEFORE ANY RULE COULD BE READ waits with no rule (guardrail null) until Dazzer's
 // answer names the rules; it is then kept on the rule that applies to its act's class, or let go
@@ -26,6 +28,10 @@
 // when it is opened, and that is the open's own report. Claude Code's module engine reports no list
 // of loaded skills, so skills_loaded is never sent and Dazzer reads it as not reported.
 
+import type { Provenance, Queue, ReportEvent, Route, UpdatePath } from '../types'
+
+export type { Queue, ReportEvent }
+
 /** The tool Dazzer keeps reports through. */
 export const REPORT_TOOL = 'computer_report'
 /** The most events waiting in a chat: past it the oldest goes. */
@@ -33,108 +39,8 @@ export const QUEUE_MOST = 200
 /** The most events one call carries (Dazzer's REPORT_BATCH_MOST). */
 export const BATCH_MOST = 50
 
-/** How a skill was opened: typed by the person, through the Skill tool, a preload, or not known. */
-export type Route = 'typed' | 'skill_tool' | 'preload' | 'unknown'
-/** Where the plugin came from: installed from a marketplace, loaded from a folder, or not known. */
-export type Provenance = 'installed' | 'inline' | 'unknown'
-/** How the plugin reached the version this chat runs. */
-export type UpdatePath = 'first' | 'none' | 'background' | 'by_command' | 'unknown'
-
-/** What every event carries: its own key, so a retry is kept once, and its chat. */
-type Keyed = { event_key: string; session_hash: string }
-
-export type ChatLoaded = Keyed & {
-  kind: 'chat_loaded'
-  app_version?: string
-  /** The Claude app that ran the chat, as appOf reads it. */
-  app: string
-  plugin_provenance: Provenance
-  /** The marketplace the installed copy came from: its id's part after @, when Dazzer can keep it. */
-  marketplace?: string
-  /** The installed copy the chat loaded: sha256 of the computer's key, the copy's scope and its project folder. */
-  copy?: string
-  update_path: UpdatePath
-  started_at?: string
-  install_hash?: string
-  parts: { name: string; version: string }[]
-  /**
-   * Each skill the plugin carries: Dazzer's rules, by name. A version, were a carried skill to have
-   * one, is the whole number Dazzer keeps: Dazzer refuses one sent as text, and the event with it.
-   */
-  skills_carried: { name: string; version?: number; manifest_digest?: string }[]
-  old_folder?: OldFolder
-}
-
-/**
- * One of this plugin's own skills opened, with a version only as skills_carried gives one; or one
- * of the person's own skills Dazzer served, with no version: Dazzer reads it from what it served on
- * this chat's connection.
- */
-export type SkillOpened = Keyed & { kind: 'skill_opened'; skill: string; route: Route } & (
-    | { plugin: 'dazzer'; version?: number; manifest_digest?: string }
-    | { source: 'own'; way_key: string }
-  )
-
-/** Whether the old Dazzer folder's marker files were found in the chat's folder, and its template's version. */
-export type OldFolder = { present: boolean; template_version?: string | number }
-
-/**
- * What the plugin added to one message, or at one boundary, and what failed there: counts, fixed
- * words and versions, never a word of the chat.
- */
-/** How much Dazzer says in a chat, as Dazzer tells it. */
-export type Speaking = 'quiet' | 'full'
-
-export type ChatAdded = Keyed & {
-  kind: 'chat_added'
-  source: 'module' | 'capture_sweep' | 'resume' | 'skill_body'
-  chars_added: number
-  lines_added: number
-  recall_failed: number
-  recall_timed_out: number
-  hook_errors: number
-  /** Events the queue let go past QUEUE_MOST since the last chat_added. */
-  queue_dropped?: number
-  /** The mode the boundary obeyed: quiet adds only the person's corrections and a recall that found something. */
-  speaking: Speaking
-  plugin_version: string
-  /** The Claude app that ran the chat, as appOf reads it. */
-  app: string
-  /** Never sent: the add-on carries no core (docs/decisions/0006). */
-  core_set_version?: number
-}
-
-/** One act the guard held or noted. guardrail is null while no rule could be read. */
-export type Verdict = Keyed & {
-  kind: 'verdict'
-  guardrail: string | null
-  strength: 'note' | 'ask' | 'stop'
-  verdict: 'stopped' | 'asked' | 'let_through_with_yes' | 'noted'
-  act_fingerprint: string
-  tool_label: string
-  act_class: string
-  act_ran: boolean
-  why?: string
-  answer?: 'yes' | 'no' | 'unclear'
-  answer_language?: string
-  occurred_at: string
-}
-
-/** A check that could not run as the rules say. act_class is the plugin's own, for a rule not read yet, and never sent. */
-export type CheckCouldNotRun = Keyed & { kind: 'check_could_not_run'; guardrail: string | null; why: string; act_class?: string }
-
-/** A notice the person was shown. */
-export type NoticeShown = Keyed & { kind: 'notice_shown'; notice: 'dazzer_unreachable' }
-
-/** A program the launcher ran, or refused. */
-export type ProgramRan = Keyed & { kind: 'program_ran'; way_key: string; way_version: string; path: string; outcome: 'worked' | 'refused_mismatch' | 'failed'; exit_code: number }
-
-export type ReportEvent = ChatLoaded | SkillOpened | ChatAdded | Verdict | CheckCouldNotRun | NoticeShown | ProgramRan
 /** An event before it is keyed to its chat. */
-export type Unkeyed = ReportEvent extends infer E ? (E extends ReportEvent ? Omit<E, 'event_key' | 'session_hash'> : never) : never
-
-/** The chat's queue: the events waiting, how many it has made, for each event's key, and how many it let go since the last chat_added took the count. */
-export type Queue = { events: ReportEvent[]; made: number; dropped?: number }
+export type Unkeyed = ReportEvent extends infer E ? (E extends ReportEvent ? Omit<E, 'event_key' | 'session_hash' | 'to'> : never) : never
 
 /** The last chat on this computer for one provenance, and whether a plugin command ran since. */
 export type LastChat = { plugin_version: string; session_hash: string; plugin_command_since_last_chat?: boolean }

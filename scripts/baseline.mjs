@@ -38,7 +38,7 @@
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -126,10 +126,10 @@ const GATES = [
 
   // The two constraints that exist because something broke in the field.
   { id: "connection-isolation", name: "no plugin ships a connection; no hook calls a server", ...CHECK("check-connection-isolation") },
-  { id: "store-copy", name: "the store copies run nothing and are never in the Claude store", ...CHECK("check-store-copy") },
+  { id: "store-copy", name: "the open store copy runs nothing, Anthropic's the one module, and neither is in the Claude store list", ...CHECK("check-store-copy") },
   // Structure only: on 14 Dec 2026 it passed a copy whose description gave the web address
   // Anthropic's directory refused, so the words are store-copy's, from store.readers.
-  { id: "store-validate", name: "Claude Code's plugin validate passes Anthropic's store copy", validate: true },
+  { id: "store-validate", name: "Claude Code's strict directory check passes Anthropic's store copy", validate: true },
   // What Dazzer serves Anthropic's directory, held to Anthropic's rules as Dazzer exported them.
   { id: "directory-rules", name: "Anthropic's store copy matches what Dazzer serves its directory, by its rules", ...CHECK("check-directory-rules") },
   // The words Dazzer's rules setting refuses, held to every rule copy: Anthropic refused "needs no fresh yes".
@@ -142,6 +142,7 @@ const GATES = [
   { id: "rules-not-restated", name: "everything shipped is a trigger, never a rule", ...CHECK("check-rules-not-restated") },
   { id: "rulebook-copy", name: "the rulebook's skills are Dazzer's bytes", ...CHECK("check-rulebook-copy") },
   { id: "module-shape", name: "Anthropic's directory can read the hooks module", ...CHECK("check-module-shape") },
+  { id: "approved-look", name: "the control draws what its approved pictures were painted from", ...CHECK("check-look") },
 
   // What people are told, against what ships.
   { id: "docs-truth", name: "settings and removal steps match the code", ...CHECK("check-docs-truth") },
@@ -166,9 +167,9 @@ const RUNS_ON = { "dazzer-plate": "dazzer" };
 const pluginOf = (entry) => RUNS_ON[entry] ?? entry;
 
 /** The suites that must be there: found tests that vanish would otherwise just stop running. */
-const REQUIRED = ["capture-sweep", "own-place", "dazzer-plate", "core-in-plugin", "directory-rules-plants", "consent-wording", "leak-before-push"];
+const REQUIRED = ["capture-sweep", "own-place", "dazzer-plate", "core-in-plugin", "directory-rules-plants", "consent-wording", "leak-before-push", "strict-validate"];
 /** The required suites that are folders, which a shell-suites run leaves out. */
-const FOLDER_SUITES = ["dazzer-plate", "core-in-plugin", "directory-rules-plants", "consent-wording", "leak-before-push"];
+const FOLDER_SUITES = ["dazzer-plate", "core-in-plugin", "directory-rules-plants", "consent-wording", "leak-before-push", "strict-validate"];
 
 /** The cases the sweep suite keeps, each the kind that once hid a defect. */
 const SWEEP_CASES = {
@@ -235,6 +236,7 @@ function testGates() {
       continue;
     } else if (statSync(path).isDirectory() && isMod(pluginOf(entry))) {
       gates.push({ id: entry, name: `tests/${entry}/, on a copy of plugins/${pluginOf(entry)}`, mod: entry });
+      if (STORE_TESTS[entry]) gates.push({ id: `${entry}-store`, name: `tests/${entry}/ ${STORE_TESTS[entry].join(", ")}, on a copy of ${STORE_COPY}`, mod: entry, isStore: true });
     } else if (statSync(path).isDirectory() && readdirSync(path).some((file) => file.endsWith(".test.mjs"))) {
       const suites = readdirSync(path).filter((file) => file.endsWith(".test.mjs")).sort().map((file) => `tests/${entry}/${file}`);
       // Node's coverage leaves test files out by default; named here, only node_modules is left out, so
@@ -263,17 +265,38 @@ function testGates() {
   return gates;
 }
 
-/** Runs a mod's tests on a copy of its plugin folder, with the tests in the copy's tests/ folder. */
-function runMod(suite) {
+/** Anthropic's store copy, which carries the module too, and the suites that hold what differs there. */
+const STORE_COPY = "store/claude";
+const STORE_TESTS = { "dazzer-plate": ["plate.test.ts", "remind.test.ts"] };
+
+/**
+ * Runs a mod's tests on a copy of its plugin folder, with the tests in the copy's tests/ folder, or, for
+ * the store, the suites in STORE_TESTS on a copy of Anthropic's store copy; tests/dazzer-plate/run.mjs
+ * runs one suite alone by it.
+ */
+export function runMod(suite, isStore = false) {
+  return testPlugin(join(ROOT, isStore ? STORE_COPY : join("plugins", pluginOf(suite))), (tests) => {
+    for (const file of isStore ? STORE_TESTS[suite] : readdirSync(join(TESTS, suite))) cpSync(join(TESTS, suite, file), join(tests, file), { recursive: true });
+    // The test runner loads only code and gives a test no file system, so the words the README is
+    // written from reach the tests as a module: the module's suite holds its sends to them. What a
+    // test cannot look for, whether this copy carries a script, the plugin's version, and the account
+    // connector's name, come the same way. The store copy says its own connect and sign-in lines.
+    const words = JSON.parse(readFileSync(join(ROOT, "source", "words.json"), "utf8"));
+    if (isStore) Object.assign(words, { connectLine: words.storeConnectLine, signInLine: words.storeSignInLine });
+    const { version, connection: { connectorName } } = JSON.parse(readFileSync(join(ROOT, "source", "manifest.json"), "utf8"));
+    const module = readFileSync(join(tests, "..", "hooks", "recall.tsx"), "utf8") + readFileSync(join(tests, "..", "hooks", "remind.ts"), "utf8");
+    writeFileSync(join(tests, "words.ts"), `export default ${JSON.stringify(words)}\nexport const COPY = ${JSON.stringify({ isStore, version, connectorName, module })}\n`);
+  });
+}
+
+/** Runs `claude plugin test` on a copy of a plugin's folder, once `addTests` has filled the copy's tests/ folder; scripts/checks/lib/look.mjs draws by it. */
+export function testPlugin(folder, addTests) {
   const scratch = mkdtempSync(join(tmpdir(), "dazzer-mod-"));
   try {
-    const plugin = pluginOf(suite);
-    const copy = join(scratch, plugin);
-    cpSync(join(ROOT, "plugins", plugin), copy, { recursive: true });
-    cpSync(join(TESTS, suite), join(copy, "tests"), { recursive: true });
-    // The test runner loads only code and gives a test no file system, so the words the README is
-    // written from reach the tests as a module: the module's suite holds its sends to them.
-    writeFileSync(join(copy, "tests", "words.ts"), `export default ${readFileSync(join(ROOT, "source", "words.json"), "utf8").trim()}\n`);
+    const copy = join(scratch, basename(folder));
+    cpSync(folder, copy, { recursive: true });
+    mkdirSync(join(copy, "tests"), { recursive: true });
+    addTests(join(copy, "tests"));
     const { cmd, args } = claudeCode();
     // The runner is a whole Claude Code: kept from updating itself or reporting home mid-test.
     const env = { ...process.env, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" };
@@ -287,6 +310,16 @@ function runMod(suite) {
   }
 }
 
+/**
+ * Runs Claude Code's own strict check of a plugin's folder, with what Anthropic's plugin directory
+ * refuses a submission for; tests/strict-validate holds plugins/dazzer and store/claude to it.
+ */
+export function validateStrict(folder) {
+  const { cmd, args } = claudeCode();
+  const env = { ...process.env, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" };
+  return spawnSync(cmd, [...args, "plugin", "validate", folder, "--profile", "directory", "--strict"], { cwd: ROOT, encoding: "utf8", env, maxBuffer: MAX_OUTPUT });
+}
+
 if (RUN_DIRECTLY) {
   const failed = [];
   for (const gate of [...(SHELL_ONLY ? [] : GATES), ...testGates()]) {
@@ -298,11 +331,9 @@ if (RUN_DIRECTLY) {
     } else if (gate.broken?.length > 0) {
       run = { status: 1, stdout: "", stderr: gate.broken.join("\n") };
     } else if (gate.mod) {
-      run = runMod(gate.mod);
+      run = runMod(gate.mod, gate.isStore);
     } else if (gate.validate) {
-      const { cmd, args } = claudeCode();
-      const copy = JSON.parse(readFileSync(join(ROOT, "source", "manifest.json"), "utf8")).store?.folders?.claude;
-      run = spawnSync(cmd, [...args, "plugin", "validate", copy, "--strict", "--json"], { cwd: ROOT, encoding: "utf8", env: { ...process.env, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" }, maxBuffer: MAX_OUTPUT });
+      run = validateStrict(JSON.parse(readFileSync(join(ROOT, "source", "manifest.json"), "utf8")).store?.folders?.claude);
     } else {
       run = spawnSync(gate.cmd, gate.args, { cwd: ROOT, encoding: "utf8", env: { ...process.env, DAZZER_REPO_ROOT: ROOT }, maxBuffer: MAX_OUTPUT });
     }

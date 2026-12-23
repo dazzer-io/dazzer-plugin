@@ -7,6 +7,9 @@
  * Every case runs the repository's own generator on a copy of this tree under the system's temporary
  * folder, with a made-up core written into the copy's source/core/. Nothing here is one of Dazzer's
  * real ways.
+ *
+ * It holds the generator to Anthropic's store copy too: written from nothing, it is the plugin's module
+ * whole, with no script and no command, and the open copy beside it runs nothing.
  */
 
 import assert from "node:assert/strict";
@@ -130,4 +133,17 @@ test("the add-on's skills are exactly the seven rules, and a record of a carried
     checked.status === 1 && checked.said.includes("core-carried.ts is not written by the generator"),
     `${FAILS}: node ${GENERATOR} --check took ${RECORD} as one of its own:\n${checked.said}`,
   );
+});
+
+test("Anthropic's store copy is written with the plugin's module, no script and no command, and the open copy runs nothing", () => {
+  assert.equal(plainRun.status, 0, `the generator refused the tree:\n${plainRun.said}`);
+  const REMINDERS = "the store copy carries no reminders";
+  const filesUnder = (folder) => readdirSync(join(plain, folder), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => relative(join(plain, folder), join(entry.parentPath, entry.name)));
+  const claude = filesUnder("store/claude");
+  const code = (names) => names.filter((name) => /\.tsx?$/.test(name)).sort();
+  assert.ok(claude.includes("hooks/recall.tsx") && claude.includes("prompts/capture-tap.txt"), REMINDERS);
+  assert.deepEqual(code(claude), code(filesUnder("plugins/dazzer")), `${REMINDERS}: its code is not the plugin's`);
+  assert.deepEqual(JSON.parse(readFileSync(join(plain, "store/claude/hooks/hooks.json"), "utf8")), { modules: ["./recall.tsx"] }, REMINDERS);
+  assert.deepEqual(claude.filter((name) => name.startsWith("scripts/") || /\.(?:sh|py|m?js)$/.test(name)), [], "the store copy holds a script");
+  assert.deepEqual(filesUnder("store/dazzer").filter((name) => /^(?:hooks|scripts|types)\/|\.(?:tsx?|sh|py|m?js)$/.test(name)), [], "the open copy runs something");
 });

@@ -82,8 +82,8 @@ function commandsDeclared(manifest, findings) {
   // single-step shape here would go quiet the moment that was fixed, and this gate would then
   // pass while the page and the manifest disagreed about five of the six tools.
   for (const [id, step] of Object.entries(manifest.installConnection?.byTool ?? {})) {
-    if (step === null || step?.none === true) continue;
-    collect([step], `installConnection.${id}`);
+    // A tool with no connection step of its own may still have a typed way, which the page shows.
+    if (step !== null && step?.none !== true) collect([step], `installConnection.${id}`);
     if (step?.alternative) collect([step.alternative], `installConnection.${id}.alternative`);
   }
   // The sign-in is printed on the page too, so it is declared here or the two drift apart. Every

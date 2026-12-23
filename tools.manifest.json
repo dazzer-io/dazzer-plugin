@@ -44,7 +44,7 @@
       "id": "connectLine",
       "seenOn": "in Claude Code, beside each message, while no Dazzer connection is listed in the chat",
       "provesInstalled": true,
-      "text": "[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat how to connect it: on their Claude account, Customize > Connectors > + Add > Add custom connector, named Dazzer, at https://graph.dazzer.io/mcp, then Connect and sign in, and start a new chat; on a Team or Enterprise plan an Owner adds it first, under Organization settings > Connectors, and they then click Connect. With no Claude account, they run claude mcp add --transport http dazzer --scope user https://graph.dazzer.io/mcp in a terminal, then sign in from /mcp."
+      "text": "[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat how to connect it: on their Claude account, open https://claude.ai/customize/connectors (Plugins in the sidebar, or Customize > Connectors where it still says Customize), click Add, then Add custom connector, give the address https://graph.dazzer.io/mcp and the exact name Dazzer, click Add, then Connect if it is shown, sign in, and start a new chat; on a Team or Enterprise plan an Owner adds it first, under Organization settings > Connectors, and they then click Connect. With no Claude account, they run claude mcp add --transport http dazzer --scope user https://graph.dazzer.io/mcp in a terminal, then sign in from /mcp."
     },
     {
       "id": "resume",
@@ -73,21 +73,35 @@
       "installReminders": {
         "steps": [
           {
-            "kind": "choose",
+            "kind": "open",
             "where": "claude-account",
-            "from": "Customize > Plugins > Add > Add marketplace, given dazzer-io/dazzer-plugin; then the Discover tab, and Add",
+            "url": "https://claude.com/marketplace/plugins/dazzer",
+            "clicks": [
+              "Add to Claude",
+              "Add"
+            ],
             "label": "Dazzer"
           }
         ],
-        "note": "In Claude on the web or in the desktop app, after the Dazzer connector is added on the same Claude account. No terminal: the plugin reaches Claude Code from the account on its own.",
-        "plans": {
-          "needs": "Plugins are on every Claude plan.",
-          "source": "https://support.claude.com/en/articles/13837440-use-plugins-in-claude (read 13 Dec 2026: \"Plugins are available on all plans.\")"
-        },
+        "note": "In Claude's own store, on the web or in the desktop app: one add, which carries Dazzer's connection, its rules and its reminders. No terminal: it reaches Claude Code from the account on its own.",
         "team": {
-          "when": "A Team or Enterprise plan whose organization limits which marketplaces can be added",
-          "note": "Claude refuses a marketplace the organization does not allow; an Owner says which are permitted.",
-          "source": "https://support.claude.com/en/articles/13837440-use-plugins-in-claude (read 2 Dec 2026)"
+          "when": "A Team or Enterprise plan: an Owner adds the plugin's connection for the organization first, then each member adds Dazzer from the store. Where an Owner added it by hand before, it is already listed for the member, marked Custom, and connecting that one is the whole step",
+          "owner": {
+            "kind": "choose",
+            "where": "claude-account",
+            "from": "Organization settings > Connectors > Browse connectors; then Add to your team",
+            "label": "Dazzer"
+          },
+          "member": {
+            "kind": "open",
+            "where": "claude-account",
+            "url": "https://claude.ai/customize/connectors",
+            "clicks": [
+              "Connect"
+            ],
+            "label": "Dazzer"
+          },
+          "source": "https://claude.com/docs/plugins/overview.md and https://support.claude.com/en/articles/11176164 (read 22 Dec 2026)"
         },
         "alternative": {
           "when": "Claude Code with no Claude account, or a person who prefers typing it",
@@ -103,14 +117,14 @@
               "command": "/plugin install dazzer@dazzer"
             }
           ],
-          "note": "Typed into Claude itself, not into your shell."
+          "note": "Typed into Claude itself, not into your shell. This way its run log is ~/.claude/plugins/data/dazzer-dazzer/capture/receipts.jsonl, found on a real machine, holding lines that name this tool."
         }
       },
       "runLog": {
         "kind": "run",
         "where": "terminal",
-        "command": "tail ~/.claude/plugins/data/dazzer-dazzer/capture/receipts.jsonl",
-        "proven": "found on a real machine, holding lines that name this tool"
+        "command": "tail ~/.claude/plugins/data/dazzer-synced/capture/receipts.jsonl",
+        "proven": null
       },
       "surfaces": [
         {
@@ -342,7 +356,7 @@
         "resume": "impossible"
       },
       "limits": [
-        "Claude's chat apps run no hooks, so no note arrives at any moment. The Dazzer plugin's skills carry Dazzer's rules there, and the Dazzer connector on the Claude account reaches the Brain."
+        "Count on no reminder in Claude's chat apps: the lookup before each message works in Claude Code only. The Dazzer plugin's skills carry Dazzer's rules there, and the Dazzer connector on the Claude account reaches the Brain."
       ],
       "useInstead": "claude-code"
     }
@@ -352,39 +366,18 @@
     "askFirst": "Nothing — run it whether or not you already have Dazzer.",
     "skipWhen": "Never.",
     "warning": "Adding the connection does not sign you in by itself: each tool's sign-in below says when and how.",
-    "note": "Everything above adds Dazzer's rules and reminders. They do not reach your Brain by themselves, and the main Dazzer plugin carries no connection of its own: on a Claude account you add the Dazzer connector, and every other tool adds Dazzer by its address, https://graph.dazzer.io/mcp, in the tool itself. One step per tool below, in that tool's own wording, from that tool's own page.",
+    "note": "Everything above adds Dazzer's rules and reminders. They do not reach your Brain by themselves, and only Dazzer from Claude's own store carries its connection: every other tool adds Dazzer by its address, https://graph.dazzer.io/mcp, in the tool itself. One step per tool below, in that tool's own wording, from that tool's own page.",
     "byTool": {
       "claude-code": {
-        "kind": "choose",
-        "where": "claude-account",
-        "from": "Customize > Connectors > + Add > Add custom connector, named as written here, at the address in connection.url; then Add, and Connect to sign in",
-        "label": "Dazzer",
-        "note": "Named as written here: where Claude Code states no address for the connector, the plugin's module knows Dazzer by this name. Written from source/manifest.json's connection.connectorName. On a Pro or Max plan; on a Team or Enterprise plan, see team.",
-        "source": "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp (read 2 Dec 2026: \"Navigate to Customize > Connectors. Click “+ Add” then “Add custom connector.”\")",
-        "team": {
-          "when": "A Team or Enterprise plan: only an Owner or Primary Owner adds a custom connector (on Enterprise, also a role that includes Manage access to Libraries), and each member then connects to it",
-          "owner": {
-            "kind": "choose",
-            "where": "claude-account",
-            "from": "Organization settings > Connectors > Add > Custom > Web, named as written here, at the address in connection.url; then Add",
-            "label": "Dazzer"
-          },
-          "member": {
-            "kind": "choose",
-            "where": "claude-account",
-            "from": "Customize > Connectors, the connector named as written here; then Connect to sign in",
-            "label": "Dazzer"
-          },
-          "source": "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp (read 2 Dec 2026: \"Navigate to Organization settings > Connectors.\", and for members \"Click “Connect” to authenticate\")"
-        },
+        "none": true,
+        "because": "Dazzer from Claude's store carries its own connection, so there is no second thing to add.",
         "alternative": {
-          "when": "Claude Code with no Claude account",
+          "when": "Everyone who types it in, with a Claude account or not: only Dazzer from Claude's store carries its connection",
           "kind": "run",
           "where": "terminal",
           "command": "claude mcp add --transport http dazzer --scope user https://graph.dazzer.io/mcp",
           "source": "https://code.claude.com/docs/en/mcp.md (read 2 Dec 2026: \"claude mcp add --transport http <name> <url>\", and \"--scope user\" for every project)"
-        },
-        "proven": null
+        }
       },
       "codex": {
         "kind": "run",
@@ -428,7 +421,7 @@
       "claude-code": {
         "when": "during-install",
         "where": "claude-account",
-        "note": "Adding the connector opens Dazzer's sign-in. That one sign-in is meant to serve Claude chat, Cowork and Claude Code on the same account; that Claude Code needs no second one has not yet been watched. With the typed alternative, Claude Code shows a notice at start that a server needs sign-in: type /mcp in Claude Code, choose dazzer, and sign in, or run claude mcp login dazzer in a terminal (code.claude.com/docs/en/mcp, read 14 Dec 2026). That sign-in has not been watched either.",
+        "note": "Adding Dazzer from Claude's store asks for Dazzer's sign-in once. That one sign-in is meant to serve Claude chat, Cowork and Claude Code on the same account; not yet watched. With the typed alternative, Claude Code shows a notice at start that a server needs sign-in: type /mcp in Claude Code, choose dazzer, and sign in, or run claude mcp login dazzer in a terminal (code.claude.com/docs/en/mcp, read 14 Dec 2026). That sign-in has not been watched either.",
         "proven": null
       },
       "codex": {
