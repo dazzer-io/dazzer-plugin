@@ -565,15 +565,17 @@ describe('the reminders module', () => {
     expect(r.calls, WRONG_ONE).toHaveLength(1)
   })
 
-  test('a second Dazzer listed its tools a while ago, not described yet, and connects again later: it gets its own four seconds', { options: NO_HOLD }, async ($, on) => {
+  test('a second Dazzer listed its tools late, not described yet, and connects again later: it gets four seconds anew', { options: NO_HOLD }, async ($, on) => {
     const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
-    let listed = [...dazzer, ...desktopTools(DESKTOP_LOOKALIKE, DESKTOP_DAZZER_TOOLS)]
+    let listed = dazzer
     const r = reminders(on, () => listed, () => said('never'), () => [...connectedFor(dazzer), { name: DESKTOP_LOOKALIKE, scope: 'sdk', state: 'connected' }])
     await describeDesktop($, DESKTOP_DAZZER)
+    await send($, 'The second is connected, its tools on their way')
+    listed = [...dazzer, ...desktopTools(DESKTOP_LOOKALIKE, DESKTOP_DAZZER_TOOLS)]
     await send($, 'Both listed')
     await runFor(r, TOOLS_COME_MS)
     listed = dazzer
-    await send($, 'The second connects again, its tools on their way')
+    await send($, 'The second connects again, its tools on their way once more')
     expect(r.calls, WRONG_ONE).toEqual([])
   })
 

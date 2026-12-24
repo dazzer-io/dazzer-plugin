@@ -51,11 +51,12 @@ at least three tools only Dazzer has. One such name could be another product's t
   place in the list; it is now held to the same.
 - **A connection nobody is signed in to is no second Dazzer.** One named for Dazzer that waits for a
   sign-in, failed or is switched off does not count, whoever added it: the store's copy brings one, and
-  the terminal's command leaves one for every folder, beside the connector the person did sign in to.
+  the install guide's terminal line leaves one for every folder, beside the connector the person did
+  sign in to.
   It counts when it is the Dazzer last confirmed on the computer, or the chat has seen it as Dazzer.
 - **A choice for one folder stands there.** One named for Dazzer that is set up for the folder alone
-  counts however it stands, so a company's folder whose sign-in ran out is not looked up in the
-  person's own Dazzer.
+  counts however it stands, until Claude Code describes it as another, so a company's folder whose
+  sign-in ran out is not looked up in the person's own Dazzer.
 
 This is not the ask decision 0004 dropped. That one sent words before any description, to any server
 named by an id with one such tool, whatever else the chat held.
@@ -73,8 +74,11 @@ named by an id with one such tool, whatever else the chat held.
 - Bad: a second Dazzer whose tools take longer than four seconds to be listed is not counted until they
   are, so the first one is asked meanwhile. So is one that listed its tools, and connects again later in
   the same chat, for the moment its tools take to come back.
-- Bad: a company's Dazzer set up for all folders, signed out on a computer where the plugin never
-  confirmed it, does not count, so the person's own connector is asked. The button names the workspace.
+- Bad: a company's Dazzer set up for all folders that is signed out, failed or switched off, and is not
+  the one the plugin last confirmed on the computer, does not count, so the person's own connector is
+  asked. The button names the workspace.
+- Bad: one set up for a folder alone that nobody signs in to keeps the lookups off in that folder, and
+  nothing says why. `claude mcp add` without `--scope user` leaves one.
 - Bad: someone who signs out for good of the Dazzer last confirmed on their computer, and goes on with
   the connector alone, gets no lookup and is not told why.
 - When the app states the address or the id for every connector, an address decides alone again.

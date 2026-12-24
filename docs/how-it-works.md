@@ -129,8 +129,9 @@ is in the chat, no connection is known by its tools, and nothing goes to one:
 - the Dazzer this computer last confirmed, when it is another one;
 - one Claude Code has not described yet that offers `recall`, or that is named for Dazzer and is
   connected or still connecting;
-- one named for Dazzer that is set up for this folder alone, whether connected or not: it is the choice
-  made for this folder;
+- one named for Dazzer that is set up for this folder alone, whether connected or not, until Claude
+  Code describes it as another: it is the choice made for this folder. One nobody signs in to keeps the
+  lookups off in that folder: sign in to it there, or remove it;
 - one that is connected and lists none of its tools, until four seconds after the chat first noted it
   so, as it opens or with a message: its tools may still be on their way. One that lists none after
   that has none, as one with every tool switched off;
@@ -138,11 +139,11 @@ is in the chat, no connection is known by its tools, and nothing goes to one:
 
 Any other connection named for Dazzer does not count among them while it waits for a sign-in, failed or
 is switched off, unless it is the Dazzer this computer last confirmed or this chat has seen it as
-Dazzer. This plugin's copy from Claude's store brings one, and `claude mcp add` in a terminal leaves
-one behind for all your folders: people signed in on their Claude account never sign in to it. Someone
-who did sign in to it once, signs out for good and goes on with the connector alone gets no lookup by
-the plugin and no workspace name, and the plugin does not tell them why: signing in there again brings
-both back. Their AI is still asked to call `recall` itself with each message.
+Dazzer. This plugin's copy from Claude's store brings one, and the `claude mcp add` line in
+[Install](install.md) leaves one for all your folders: people signed in on their Claude account never
+sign in to it. Someone who did sign in to it once, signs out for good and goes on with the connector
+alone gets no lookup by the plugin and no workspace name, and the plugin does not tell them why: signing
+in there again brings both back. Their AI is still asked to call `recall` itself with each message.
 
 **What this cannot tell apart.** A connector you or your organization added to your Claude account
 that copies Dazzer's tools, with no other Dazzer in the chat, would be taken for Dazzer and sent what
@@ -150,9 +151,9 @@ Dazzer is sent. Nor can the plugin know of a second Dazzer that the desktop app 
 has not connected and has no name saying so, that lists none of its
 tools for longer than those four seconds, or that has every tool only Dazzer has switched off and one of the
 main six as well: the other one is then asked. And where your company's Dazzer is set up for all your
-folders and signed out, and the plugin never confirmed it on this computer, the connector on your
-Claude account is asked, though it may be your own Dazzer. The button names the workspace your
-messages are looked up in.
+folders and is signed out, failed or switched off, and is not the one the plugin last confirmed on this
+computer, the connector on your Claude account is asked, though it may be your own Dazzer. The button
+names the workspace your messages are looked up in.
 
 A connection is never taken for Dazzer because its name holds "dazzer", because it offers fewer of
 Dazzer's tools than that, or because it is named by a connector's id: it is asked nothing, and sent
