@@ -44,7 +44,7 @@ jobs:
     steps:
       # The checkout keeps its credential because a later step pushes the tag with it, and the
       # release step hands the same token to gh as GH_TOKEN to draft, fill and publish the release.
-      # The repository code this job runs is scripts/checks/check-store-test.mjs, with the two files it
+      # The repository code this job runs is scripts/checks/check-store-test.mjs, with the one file it
       # imports, and scripts/pack.mjs, on a push to main and never a pull request, so it is reviewed
       # main, and they use Node's own modules only: nothing is installed, and no third-party package
       # reaches that credential.
@@ -74,17 +74,6 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      # The last lock, before anything is tagged or published: the copy this version ships to Claude's
-      # store has passed the store's own test, by the record in tests/store-test/runs.jsonl. The Gates
-      # hold the same on each change; this holds it here too, for a merge that went round them. 1.5.0
-      # passed every check there was on 23 Dec 2026 and the store refused it.
-      - name: Hold it to the store's own test
-        env:
-          VERSION: ${{ steps.version.outputs.value }}
-        run: |
-          set -eu
-          node scripts/checks/check-store-test.mjs --release "v$VERSION"
-
       - name: Tag it, if it is not already tagged
         env:
           VERSION: ${{ steps.version.outputs.value }}
@@ -101,7 +90,8 @@ jobs:
           echo "tagged v$VERSION"
 
       # The tagged tree is packed, so a file attached to v<version> is that version's, and both files
-      # exist before any release does.
+      # exist before any release does. Then main is checked out again, whose record of the store's tests can
+      # be newer than the tag.
       - name: Pack its plugin files
         env:
           VERSION: ${{ steps.version.outputs.value }}
@@ -109,6 +99,7 @@ jobs:
           set -eu
           git checkout --quiet "v$VERSION"
           node scripts/pack.mjs
+          git checkout --quiet -
 
       # GitHub locks a release when it is published, so it is drafted, given every file it lacks, and
       # only then published. A version tagged before this step existed, or whose run stopped partway,
@@ -143,6 +134,17 @@ jobs:
             gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --latest
             echo "published v$VERSION as the latest release"
           fi
+
+      # The lock on what Claude's store reads: the copy this version ships there has passed the store's own
+      # test, by the record in tests/store-test/runs.jsonl. 1.5.0 passed every check there was on 23 Dec
+      # 2026 and the store refused it. It stands after the release, so people who install from GitHub never
+      # wait for the store; a pass recorded later moves the branch on the run its commit starts.
+      - name: Hold it to the store's own test
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -eu
+          node scripts/checks/check-store-test.mjs --release "v$VERSION"
 
       # Claude's plugin directory reads the branch directory, never main, and only this step moves it:
       # no other workflow here holds contents: write. It moves to the commit just tagged, whose tree

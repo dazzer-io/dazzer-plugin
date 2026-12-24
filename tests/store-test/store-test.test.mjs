@@ -9,16 +9,16 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { copyDigest, judge, limitFindings, repositoryFindings } from "../../scripts/checks/check-store-test.mjs";
-import { readPage } from "../../scripts/store-test.mjs";
+import { RULES, copyDigest, judge, limitFindings, repositoryFindings } from "../../scripts/checks/check-store-test.mjs";
+import { compareRules, readPage, ruleLines } from "../../scripts/store-test.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const LETS_IN = "a copy Claude's store has not passed can be released";
+const LETS_IN = "a copy Claude's store has not passed can reach the branch it reads";
 const KNOWN = "Mod writes a file that other tools run or obey";
 const HOLD = "The directory couldn’t read a use of $ as a plain $.noun.method(...) call";
 const scratch = mkdtempSync(join(tmpdir(), "store-test-"));
@@ -29,11 +29,13 @@ const page = ({ finished = "passed", summary = "Validation passed: 1 warning", s
   ["Submit a plugin · Step 1 of 6", "", `Validation finished: ${finished}`, "Validation", summary, "", source, "", "Re-validate", "", "Passed:", "Repository fetched", "", "Passed:", `39 files, ${size}, within the size limits`, "", "Passed with warnings:", "7 skills · 1 mod", "",
     ...findings.flatMap(([kind, title]) => [`${kind}:`, title, "hooks/recall.tsx · line 1240", "", "", "What to do about it.", ""])].join("\n");
 
-const settings = { copy: "store/claude", maxAgeDays: 7, warnings: [{ title: KNOWN, why: "the README says which file" }] };
+const POLICY = "https://support.claude.com/policy";
+const settings = { copy: "store/claude", maxAgeDays: 7, rules: { withinDays: 1, pages: [POLICY] }, warnings: [{ title: KNOWN, why: "the README says which file" }] };
 const NOW = Date.parse("2026-12-25T00:00:00Z");
 const pass = (over = {}) => ({ v: 1, copy: "store/claude", digest: "now", commit: "e984240", read: "2026-12-24T18:29:00Z", verdict: "passed", held: [], warnings: [KNOWN], ...over });
 const asLines = (...lines) => lines.map((line) => JSON.stringify(line)).join("\n") + "\n";
-const said = (over) => judge({ base: "before", head: "now", runs: asLines(pass()), settings, now: NOW, ...over }).map((one) => one.message).join(" | ");
+const rulesRead = (read) => ({ [POLICY]: { read, lines: [] } });
+const said = (over) => judge({ head: "now", runs: asLines(pass()), rules: rulesRead("2026-12-24T09:00:00Z"), settings, now: NOW, ...over }).map((one) => one.message).join(" | ");
 
 test("a page with nothing but warnings and notes reads as passed, with the commit it tested", () => {
   const read = readPage(page({ findings: [["Warning", KNOWN], ["Note", "Mod writes files"]] }));
@@ -76,10 +78,7 @@ test("a page says how large the folder was that the store tested, as the store w
   assert.throws(() => readPage(page({ size: "some" })), /says no size/);
 });
 
-test("a changed copy with its own pass goes through, and so does a change that leaves the copy alone", () => {
-  assert.equal(said(), "");
-  assert.equal(said({ base: "now", runs: "" }), "");
-});
+test("a copy with its own pass, on the day Anthropic's rules were read, goes through", () => assert.equal(said(), ""));
 
 for (const [what, over, why] of [
   ["never tested", { runs: "" }, /has not passed Claude's store's own test/],
@@ -93,14 +92,23 @@ for (const [what, over, why] of [
   ["passed in the future", { runs: asLines(pass({ read: "2027-01-24T18:29:00Z" })) }, /is not a line/],
   ["passed with a warning nobody has answered", { runs: asLines(pass({ warnings: [KNOWN, "Something new"] })) }, /"Something new"/],
   ["with a record that does not read", { runs: "{" }, /is not a line/],
-  ["with nothing to compare against", { base: undefined, runs: "" }, /has not passed Claude's store's own test/],
+  ["tested before that day's reading of Anthropic's rules", { rules: rulesRead("2026-12-22T09:00:00Z") }, /policy was not read within 1 day of the test/],
+  ["tested long before they were read", { rules: rulesRead("2026-12-26T18:30:00Z") }, /was not read within 1 day/],
+  ["tested with a rules page nobody read", { rules: {} }, /was not read within 1 day/],
 ]) {
   test(`a copy ${what} is refused`, () => assert.match(said(over), why, LETS_IN));
 }
 
-test("a release needs the pass whatever main held before, and never for its age", () => {
-  assert.match(said({ base: "now", runs: "", isRelease: true }), /has not passed Claude's store's own test/, LETS_IN);
-  assert.equal(said({ base: "now", isRelease: true, now: NOW + 90 * 24 * 3600 * 1000 }), "");
+test("what a page of Anthropic's rules says is told from its layout, and a changed rule is shown", () => {
+  const html = (rule) => `<html><script>var a = ${Math.random()}</script><nav>menu</nav><article class="x"><style>p { color: red }</style><svg><title>arrow</title></svg><h2>3.</h2><p>Developers <b>must</b>  document.</p><p>${rule}</p></article></html>`;
+  const before = ruleLines(html("Three examples."));
+  assert.deepEqual(before, ["3.", "Developers must document.", "Three examples."]);
+  assert.deepEqual(ruleLines("# Checklist\n\n| Keep it  small | Blocks |\n"), ["# Checklist", "| Keep it small | Blocks |"]);
+  const kept = compareRules(undefined, before);
+  assert.deepEqual(kept.added, before, "a page nobody has read counts as read");
+  assert.deepEqual(compareRules(kept.lines, ruleLines(html("Three examples."))), { lines: kept.lines, added: [], gone: 0 });
+  const after = compareRules(kept.lines, ruleLines(html("Five examples.")));
+  assert.deepEqual([after.added, after.gone], [["Five examples."], 1]);
 });
 
 test("the digest changes with a byte, a name, a file's right to run and a link, and is the same from disk and from a commit", () => {
@@ -124,7 +132,8 @@ test("the digest changes with a byte, a name, a file's right to run and a link, 
   step(() => writeFileSync(at("hooks/a.ts"), "two"));
   step(() => writeFileSync(at("icon.png"), Buffer.from([0x89, 0x50, 0xfe, 0x01])));
   step(() => chmodSync(at("hooks/a.ts"), 0o755));
-  step(() => writeFileSync(at("hooks/b.ts"), "two"));
+  step(() => writeFileSync(at("hooks/b.ts"), "three"));
+  step(() => renameSync(at("hooks/b.ts"), at("hooks/d.ts")));
   step(() => symlinkSync("a.ts", at("hooks/c.ts")));
 });
 
@@ -170,16 +179,17 @@ test("what the store's written limits say of the whole repository is refused, in
   assert.match(found([{ path: "a", size: 101 }]), /holds 101 bytes/);
 });
 
-test("the lock is one of the gates, and stands in the release job before anything is tagged", () => {
+test("the limits are one of the gates, and the lock stands in the release job between the release and the store's branch", () => {
   const gates = readFileSync(join(ROOT, "scripts/baseline.mjs"), "utf8");
   assert.match(gates, /\.\.\.CHECK\("check-store-test"\)/, LETS_IN);
   for (const list of ["REQUIRED", "FOLDER_SUITES"]) assert.match(gates, new RegExp(`const ${list} = \\[[^\\]]*"store-test"`), "these tests could vanish unseen");
   const job = readFileSync(join(ROOT, ".github/workflows/release.yml"), "utf8");
   const lock = job.indexOf('node scripts/checks/check-store-test.mjs --release "v$VERSION"');
-  assert.ok(lock > 0 && lock < job.indexOf('git tag -a "v$VERSION"'), LETS_IN);
+  assert.ok(lock > job.indexOf("gh release edit"), "a repair for people who install from GitHub waits for the store's test");
+  assert.ok(lock < job.indexOf(":refs/heads/directory"), LETS_IN);
 });
 
-test("the command: a changed copy is refused, its saved page is recorded, and then it passes", () => {
+test("the command: a changed copy merges, waits for its pass, its saved page is recorded, and then it may go to the store", () => {
   const repo = join(scratch, "whole");
   const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
   delete env.DAZZER_REPO_ROOT;
@@ -192,14 +202,16 @@ test("the command: a changed copy is refused, its saved page is recorded, and th
   git("commit", "-qm", "main");
   git("update-ref", "refs/remotes/origin/main", "HEAD");
   const check = () => node("scripts/checks/check-store-test.mjs");
-  assert.equal(check().status, 0, `an unchanged copy is refused: ${check().stdout}`);
+  const release = (tag) => node("scripts/checks/check-store-test.mjs", "--release", tag);
+  const readRules = (read) => writeFileSync(join(repo, RULES), JSON.stringify(Object.fromEntries(JSON.parse(readFileSync(join(repo, "source/store-test.json"), "utf8")).rules.pages.map((one) => [one, { read, lines: [] }]))));
+  readRules(new Date().toISOString());
 
   writeFileSync(join(repo, "store/claude/README.md"), "changed\n");
   git("add", "-A");
   git("commit", "-qm", "a change");
-  assert.equal(check().status, 1, LETS_IN);
-  assert.match(check().stdout, /has not passed Claude's store's own test/);
-  assert.equal(node("scripts/checks/check-store-test.mjs", "--release", "v0.0.1").status, 1, LETS_IN);
+  assert.equal(check().status, 0, `a change waits for the store's test before it may merge: ${check().stdout}`);
+  assert.match(release("v0.0.1").stdout, /has not passed Claude's store's own test/, LETS_IN);
+  assert.equal(release("v0.0.1").status, 1, LETS_IN);
 
   const tested = git("rev-parse", "--short=7", "HEAD");
   const known = JSON.parse(readFileSync(join(repo, "source/store-test.json"), "utf8")).warnings[0].title;
@@ -217,32 +229,39 @@ test("the command: a changed copy is refused, its saved page is recorded, and th
   assert.equal(runs(), before, "a page that is no reading left a line");
   const recorded = record({}, ...now());
   assert.equal(recorded.status, 0, recorded.stderr);
-  assert.equal(check().status, 0, check().stdout);
-  assert.equal(node("scripts/checks/check-store-test.mjs", "--release", "v0.0.1").status, 0);
+  assert.equal(release("v0.0.1").status, 0, release("v0.0.1").stdout);
+  readRules("2026-12-01T00:00:00Z");
+  assert.match(release("v0.0.1").stdout, /was not read within 1 day/, "nobody read Anthropic's rules for this version");
+  readRules(new Date().toISOString());
 
   git("add", "-A");
   git("commit", "-qm", "the pass");
   git("tag", "v0.0.2");
   writeFileSync(join(repo, "store/claude/README.md"), "changed again\n");
   git("commit", "-qam", "after the tag");
-  assert.equal(node("scripts/checks/check-store-test.mjs", "--release", "v0.0.2").status, 0, "a tag is judged by what is checked out, not by what it holds");
-  assert.equal(node("scripts/checks/check-store-test.mjs", "--release", "v0.0.3").status, 1, LETS_IN);
+  assert.equal(release("v0.0.2").status, 0, "a tag is judged by what is checked out, not by what it holds");
+  assert.equal(release("v0.0.3").status, 1, LETS_IN);
   git("tag", "v0.0.4");
   git("revert", "--no-edit", "HEAD");
-  assert.equal(node("scripts/checks/check-store-test.mjs", "--release", "v0.0.4").status, 1, `${LETS_IN}: directory moves to the tag, and the tag holds an untested copy`);
+  assert.equal(release("v0.0.4").status, 1, `${LETS_IN}: directory moves to the tag, and the tag holds an untested copy`);
 
   writeFileSync(join(repo, ".gitattributes"), "tests/** export-ignore\n");
   git("add", "-A");
   assert.match(check().stdout, /\.gitattributes +line 1 says export-ignore/, "a rule on the whole repository is not read");
-  assert.equal(node("scripts/checks/check-store-test.mjs", "--release", "v0.0.2").status, 1);
+  assert.equal(release("v0.0.2").status, 1);
   git("rm", "-qf", ".gitattributes");
   writeFileSync(join(repo, "store/claude/big.md"), "x".repeat(262144));
   assert.match(check().stdout, /big\.md +is 262144 bytes/, "a limit on the copy is not read");
   rmSync(join(repo, "store/claude/big.md"));
 
   assert.equal(check().status, 0, check().stdout);
+  writeFileSync(join(repo, "tests/store-test/runs.jsonl"), `${runs()}{"verdict":"passed"}\n`);
+  assert.equal(check().status, 1, "a line written by hand goes in unseen");
+  git("checkout", "-q", "--", "tests/store-test/runs.jsonl");
   assert.equal(record({ summary: "Validation passed: 1 warning, 1 policy hold", findings: [["Policy hold", HOLD], ["Warning", known]] }, ...now()).status, 1, "a refused page is recorded as if it were fine");
-  assert.equal(check().status, 1, LETS_IN);
+  assert.equal(release("v0.0.2").status, 1, LETS_IN);
+  git("update-ref", "refs/remotes/origin/directory", "v0.0.2");
+  assert.equal(release("v0.0.2").status, 0, "a version the store's branch already holds turns the release job red for ever");
 });
 
 test("send puts what is checked out on the store's test branch, and never needs force", () => {
@@ -255,12 +274,16 @@ test("send puts what is checked out on the store's test branch, and never needs 
   const send = () => spawnSync(process.execPath, ["scripts/store-test.mjs", "send"], { cwd: repo, encoding: "utf8", env });
   const branch = () => git("ls-remote", "origin", "refs/heads/store-test").split("\t")[0];
   for (const path of ["scripts", "source", "store/claude"]) cpSync(join(ROOT, path), join(repo, path), { recursive: true });
+  mkdirSync(dirname(join(repo, RULES)), { recursive: true });
   execFileSync("git", ["init", "-q", "--bare", origin], { env });
   git("init", "-q", "--initial-branch=main");
   git("add", "-A");
   git("commit", "-qm", "main");
   git("remote", "add", "origin", origin);
 
+  assert.match(send().stderr, /read Anthropic's rules first/, "a press is asked for before that day's reading of the rules");
+  const { pages } = JSON.parse(readFileSync(join(repo, "source/store-test.json"), "utf8")).rules;
+  writeFileSync(join(repo, RULES), JSON.stringify(Object.fromEntries(pages.map((one) => [one, { read: new Date().toISOString(), lines: [] }]))));
   assert.equal(send().status, 0, send().stderr);
   assert.equal(branch(), git("rev-parse", "HEAD"), "a branch that is not there yet does not start at the commit");
   git("checkout", "-q", "-b", "tested");
