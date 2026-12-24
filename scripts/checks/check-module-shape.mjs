@@ -20,7 +20,7 @@
  * or 'ask'. The directory names a line, not a cause: the first two causes are read from what set those
  * lines apart from the ones it took.
  *
- * The same day it read the repair, 1.5.1 at 6d47a3e, and took the member's name but held two again. The
+ * The same day it read the first repair (6d47a3e), and took the member's name but held two again. The
  * call of that function, its inside rewritten: held against every form the directory took, in the lines
  * before it and in the whole module of 4 Dec (2d9b5df), two things about that function stood in none of
  * them. It came right after a line ending in `as const`, whose `const` a reader may take for the start

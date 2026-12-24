@@ -694,11 +694,8 @@ describe("the person's old folder", () => {
   })
 
   test('a version that cannot be read leaves the folder present with none said', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { files: new Map([['/work/.dazzer/version.json', 'not a version']]) })
-    on('fs.read', ($, e, next) => {
-      if (e.path === '/work/.dazzer/version.json') throw new Error('no reading it')
-      return next(e)
-    })
+    // There to look at, and refused to a read.
+    const w = world(on, { files: new Map([['/work/.dazzer/version.json', undefined as unknown as string]]) })
     await send($, 'Hello')
     expect((reported(w)[0] as { old_folder?: object }).old_folder, WRONG).toEqual({ present: true })
   })

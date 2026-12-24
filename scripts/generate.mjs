@@ -375,7 +375,7 @@ const PLANTS = [
   ["$ inside a template in the module", RECALL, first("`${root}/.claude-plugin/plugin.json`", "`${$.plugin.root}/.claude-plugin/plugin.json`"), "uses $ inside a template's ${...}", MODULE_SHAPE],
   ["a regular expression inside a template in the module", RECALL, swap("exists(`${at}/.dazzer/skills-in-dazzer`)", "exists(`${cwd.replace(/[\\\\/]$/, '')}/.dazzer/skills-in-dazzer`)"), "holds a regular expression inside a template's ${...}", MODULE_SHAPE],
   ["$ in a list's callback in the module", RECALL, swap("const hasSkills = await $.fs.exists(`${at}/.dazzer/skills-in-dazzer`)", "const hasSkills = (await Promise.all(['skills-in-dazzer'].map(marker => $.fs.exists(`${at}/.dazzer/${marker}`)))).some(Boolean)"), "uses $ in a function handed to a method", MODULE_SHAPE],
-  // What it still could not read in the repair, 1.5.1 at 6d47a3e, the same day.
+  // What it still could not read in the first repair (6d47a3e), the same day.
   ["a function given $ right after a line ending in as const", RECALL, swap("const OPENING = 'opening';", "const OPENING = ['opening'] as const"), "stands right after a line ending in `as const`", MODULE_SHAPE],
   ["a function given $ right after a statement with no semicolon", RECALL, swap("let waiters = 0;", "let waiters = 0"), "stands right after a statement with no semicolon", MODULE_SHAPE],
   ["a try inside a try in a function given $", RECALL, swap("    if (hasVersion) versionFile = `${at}/.dazzer/version.json`\n", "    try {\n      if (hasVersion) versionFile = `${at}/.dazzer/version.json`\n    } catch {\n      versionFile = undefined\n    }\n"), "holds a try inside a try", MODULE_SHAPE],
