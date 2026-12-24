@@ -54,7 +54,8 @@
 // its first message, beside the recall and bounded as it is, so the lines from Dazzer's answer join
 // that message: what changed since the last chat, or that the rules could not be read, the person's
 // own versions standing in for Dazzer's, the lines Dazzer wrote about their skills, and their own
-// corrections Dazzer handed over when the same answer says the memory is on the core. An answer that
+// corrections Dazzer handed over, whatever the answer says of the core: that says only which rules
+// the check on each act holds. An answer that
 // misses the first message brings them with the next message that finds Dazzer, once, and the
 // corrections alone come again with the first message after a compaction that finds Dazzer.
 // A server offering recall that may be Dazzer, listed but not yet confirmed when the wait ends, gets
@@ -1026,7 +1027,7 @@ const startedAt = atom({ plugin: 'dazzer', key: 'startedAt' } as const, null as 
 const ownWays = atom({ plugin: 'dazzer', key: 'ownWays' } as const, [] as OwnWay[])
 /** The programs of the person's own skills, at the versions this chat was given, from Dazzer's last answer. */
 const programs = atom({ plugin: 'dazzer', key: 'programs' } as const, [] as Program[])
-/** The person's own corrections Dazzer handed over in its answer to this chat's load, when it says the memory is on the core; emptied by any later answer saying it is not. */
+/** The person's own corrections Dazzer handed over in its answer to this chat's load, whatever it says of the core; emptied only by the answer to a load that hands over none. */
 const corrections = atom({ plugin: 'dazzer', key: 'corrections' } as const, [] as Correction[])
 /** Whether the corrections have gone with a message in this chat; a compaction brings them again whatever this says. */
 const correctionsShown = atom({ plugin: 'dazzer', key: 'correctionsShown' } as const, false as boolean)
@@ -1554,6 +1555,12 @@ async function sendEvents($: EngineInterface, reporter: string, events: ReportEv
   return { blocks, more: !answer.notRecorded && answer.done.size > 0 }
 }
 
+/** Keeps the corrections an answer hands over, whatever it says of the core; only the answer to a load empties those kept. */
+async function keepCorrections($: EngineInterface, blocks: string[], loaded: boolean): Promise<void> {
+  const handed = correctionsOf(blocks) ?? []
+  if (loaded || handed.length > 0) await update($, corrections, (): Correction[] => handed)
+}
+
 /** Keeps what Dazzer's answer says for the chat: whether the memory is on the core, its live rules, the programs served, the person's own skills, their corrections, how much Dazzer says, and the start lines of an answer to its load. Of a picked workspace's answer (`to`), only its rules, beside the home one's, and its corrections, and only while it is still the pick; the home one's corrections only while the chat uses it. */
 async function keepRules($: EngineInterface, blocks: string[], loaded: boolean, to?: number): Promise<void> {
   const home = (await update($, rosters, asItStands))[0]?.acts
@@ -1562,8 +1569,7 @@ async function keepRules($: EngineInterface, blocks: string[], loaded: boolean, 
     if (to !== pick) return
     const its = coreOf(blocks)
     await update($, pickSaid, () => ({ workspace: to, said: its ?? { on: 'off' as const, rules: [] } }))
-    const said = its?.on === 'on' ? correctionsOf(blocks) : undefined
-    await update($, corrections, (): Correction[] => said ?? [])
+    await keepCorrections($, blocks, loaded)
     return
   }
   // Only the answer to a load says the mode, and each only where a value is stored in Dazzer.
@@ -1580,12 +1586,7 @@ async function keepRules($: EngineInterface, blocks: string[], loaded: boolean, 
   if (listed !== undefined || loaded) await update($, programs, (): Program[] => listed ?? [])
   const ways = ownWaysOf(blocks)
   if (ways !== undefined || loaded) await update($, ownWays, (): OwnWay[] => ways ?? [])
-  // Corrections are the core's: an answer that does not say the memory is on it hands over none,
-  // and any answer saying it is off or could not be checked clears those kept, so a compaction
-  // never brings them back.
-  const handed = core?.on === 'on' ? correctionsOf(blocks) : undefined
-  const isUsed = pick === null || pick === home
-  if (isUsed && (handed !== undefined || loaded || (core !== undefined && core.on !== 'on'))) await update($, corrections, (): Correction[] => handed ?? [])
+  if (pick === null || pick === home) await keepCorrections($, blocks, loaded)
   if (loaded) await update($, startKept, () => ({ lines: startLines(blocks), fromDazzer: linesFromDazzer(blocks) }))
 }
 

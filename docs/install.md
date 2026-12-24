@@ -119,8 +119,11 @@ lines, Claude Code turns automatic updates off by default for a marketplace like
 keep the version you installed until you update. To turn them on, type `/plugin`, go to
 **Marketplaces**, choose **dazzer**, and select **Enable auto-update**. An admin can turn them on for
 everyone by setting `"autoUpdate": true` on the `dazzer` entry of `extraKnownMarketplaces` in managed
-settings. Dazzer's rules come with the plugin, so a change to them reaches you with a plugin update:
-with automatic updates off, you keep the rules of the version you installed.
+settings, and you can for yourself by putting the same entry in your own settings file. Write the
+entry whole, with its `source` beside `autoUpdate`: when two settings files hold it, Claude Code uses
+the stronger file's and nothing of the other. Dazzer's rules come with the plugin, so a change to
+them reaches you with a plugin update: with automatic updates off, you keep the rules of the version
+you installed.
 
 To update by hand instead, type the lines below into a terminal, not into Claude Code, in this
 order, then restart Claude Code:

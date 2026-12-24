@@ -112,7 +112,7 @@ More checks, every other tool, updates and removal: [docs/install.md](docs/insta
   message and, after compaction, the chat's saved progress, or, with no Dazzer connection in the
   chat, one line saying how you connect it; elsewhere, short notes that start with `[Dazzer]`. A new
   Claude Code chat's first message waits a moment for the connector, at most the time set in
-  `/config`; when your memory uses Dazzer's core, that message, or the next one when Dazzer answers
+  `/config`; that message, or the next one when Dazzer answers
   late, may also carry your own saved corrections, handed over by Dazzer under `Your corrections:`,
   each after a fixed `- ` with no other words of Dazzer's added to them, and they come again after
   compaction. Line breaks and other control characters in them become spaces; direction controls

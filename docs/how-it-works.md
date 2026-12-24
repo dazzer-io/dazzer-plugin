@@ -94,7 +94,8 @@ version, so it reaches you by itself only when the plugin updates itself. Added 
 account, it does. Installed by
 typed lines, it does once you turn automatic updates on: type `/plugin`, go to **Marketplaces**,
 choose **dazzer**, and select **Enable auto-update**. An admin can turn them on for everyone with
-`"autoUpdate": true` on the `dazzer` entry of `extraKnownMarketplaces` in managed settings.
+`"autoUpdate": true` on the `dazzer` entry of `extraKnownMarketplaces` in managed settings, and you
+can for yourself with the same entry in your own settings file.
 [The install guide](install.md) has the steps.
 
 ### Before each message, in Claude Code
@@ -265,7 +266,7 @@ that answer comes only after the first message, the next message that finds Dazz
 lines, once; compaction never brings them back. A chat already open never gets a change, so a change
 is named in your next chat. No line asks your AI to read a rule or a skill from Dazzer: Dazzer's rules ride in the plugin.
 
-When Dazzer's answer says your memory uses Dazzer's core and hands over your own saved corrections,
+When Dazzer's answer hands over your own saved corrections, whether or not your memory uses Dazzer's core,
 the first message also carries them under the heading `Your corrections:`, one to a line, each after
 a fixed `- ` and with its name and summary as Dazzer handed it over and in its order: Dazzer chooses
 and sizes the list, at most your twenty newest, and the plugin trims nothing, adds no other words of Dazzer's to them and tells

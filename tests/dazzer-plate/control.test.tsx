@@ -1326,7 +1326,6 @@ describe('a picked workspace', () => {
 
   test('its rules and corrections stay once a verdict on one of its rules was reported to it', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { loads: { [BRAIN]: core([stops('team.no_mail', 'The team sends no mail.')], [correction('The team writes in English.')]) } })
-    on('session.compact', () => ({ messages: [{ role: 'user', text: 'Summary.', toolUses: [] }] }) as never)
     const ui = await open($, w)
     await ui.line.select({ key: 'workspace', value: String(BRAIN) })
     await settle(w)
@@ -1337,7 +1336,7 @@ describe('a picked workspace', () => {
     await settle(w)
     expect(reported(w).some(one => one.kind === 'verdict' && one.sentTo === BRAIN), `${PLACE}: no verdict went to it`).toBe(true)
     expect(await mail(), `${PLACE}: its rule stopped holding once a verdict on it was reported`).toContain('The team sends no mail.')
-    await $.session.compact({ trigger: 'manual', messages: [] } as never)
+    await compact($)
     await send($, 'Where were we?')
     expect(w.contexts.at(-1)!.filter(one => one.startsWith(W.startCorrections!)), `${PLACE}: its corrections were lost with it`).toEqual([`${W.startCorrections}\n- The team writes in English.`])
   })
