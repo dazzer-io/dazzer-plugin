@@ -20,6 +20,15 @@
  * or 'ask'. The directory names a line, not a cause: the first two causes are read from what set those
  * lines apart from the ones it took.
  *
+ * The same day it read the repair, 1.5.1 at 6d47a3e, and took the member's name but held two again. The
+ * call of that function, its inside rewritten: held against every form the directory took, in the lines
+ * before it and in the whole module of 4 Dec (2d9b5df), two things about that function stood in none of
+ * them. It came right after a line ending in `as const`, whose `const` a reader may take for the start
+ * of a declaration, and it held a try inside a try. So neither is written of a function given $, and the
+ * statement before one ends with a semicolon, which the directory asked for on 4 Dec (B1). And the
+ * tool.check hook, which read next(e)'s answer into a name and returned objects of its own: so there
+ * next(e) is written only as what a return hands back.
+ *
  * It reads the source with comments, strings and regular expressions blanked out, keeping every
  * offset, so each finding names its file and line.
  */
@@ -183,6 +192,30 @@ function namesTaken(file, names) {
   return taken;
 }
 
+/** Where the line that declares a function begins. */
+const lineOfFunction = (code, f) => code.lastIndexOf("\n", code.lastIndexOf("function", f.open)) + 1;
+
+/** Each function at the top of the file, by what about it stood in no form the directory took: it refused $ passed to one that had both (1.5.0 and 6d47a3e, 24 Dec 2026). */
+function unreadAt(code, functions) {
+  const why = new Map();
+  for (const f of functions) {
+    if (f.kind !== "function" || !f.topLevel || !f.name) continue;
+    const reasons = [];
+    if (/\bas\s+const$/.test(code.slice(0, lineOfFunction(code, f)).trimEnd())) reasons.push("stands right after a line ending in `as const`: put another declaration between them, or give that list its type");
+    const body = code.indexOf("{\n", f.shut);
+    const text = code.slice(body, closing(code, body));
+    for (const m of text.matchAll(/(?<![\w$.])try\s*\{/g)) {
+      const open = m.index + m[0].length - 1;
+      if (/(?<![\w$.])try\s*\{/.test(text.slice(open + 1, closing(text, open)))) {
+        reasons.push("holds a try inside a try: write them one after the other");
+        break;
+      }
+    }
+    if (reasons.length > 0) why.set(f.name, reasons);
+  }
+  return why;
+}
+
 /** Whether what a deciding hook returns at `at` is next(e) with its own event, or an object written there with a fixed 'deny' or 'ask'. */
 function isPlainAnswer(src, code, at, event, next) {
   const start = charFrom(code, at).index;
@@ -211,6 +244,12 @@ function answersOf(src, code, functions) {
     const body = charFrom(code, code.indexOf("=>", hook.shut) + 2).index;
     const returns = code[body] === "{" ? [...code.slice(body, closing(code, body)).matchAll(/(?<![\w$.])return\b/g)].map((r) => body + r.index + r[0].length) : [body];
     for (const at of returns) if (!isPlainAnswer(src, code, at, own, next)) faults.push([at, `answers ${event} with something other than return next(${own}) or an object written there with a fixed 'deny' or 'ask'`]);
+    // next.origin tells who asks; every other next is a call, and its answer is only handed back.
+    const end = code[body] === "{" ? closing(code, body) : shut;
+    for (const m of code.slice(body, end).matchAll(new RegExp(`(?<![\\w$.])${next.replace("$", "\\$")}(?![\\w$])(?!\\s*\\.\\s*origin\\b)`, "g"))) {
+      const at = body + m.index;
+      if (at !== body && wordBefore(code, at).word !== "return") faults.push([at, `uses ${next}(${own}) in ${event} other than as what a return hands back: the directory could not confirm the decision stays the person's`]);
+    }
   }
   return faults;
 }
@@ -224,6 +263,7 @@ function shapeOf(file, isModule) {
   const say = (at, message) => findings.push({ file: rel(file), line: lineAt(at), message });
   const imported = importsOf(src);
   const functions = functionsIn(code);
+  const unread = unreadAt(code, functions);
   const topLevel = new Set(functions.filter((f) => f.kind === "function" && f.topLevel && f.name).map((f) => f.name));
   const declared = new Set();
   const place = isModule ? "" : ", in a file that is not the plugin's listed module (a plugin lists one, and only it may take $ or on)";
@@ -297,6 +337,8 @@ function shapeOf(file, isModule) {
         say(at, `passes ${name} to ${callee.word}, which is not a function declared at the top of this file`);
       } else if (!isModule) {
         say(at, `passes ${name} to ${callee.word}${place}`);
+      } else {
+        for (const why of unread.get(callee.word) ?? []) say(at, `passes ${name} to ${callee.word}, which ${why}`);
       }
       continue;
     }
@@ -307,6 +349,11 @@ function shapeOf(file, isModule) {
     if (hasRegex) say(at, "holds a regular expression inside a template's ${...}: take the text into a name first");
     for (const m of hole.matchAll(/(?<![\w$.])\$(?![\w$])/g)) say(at + m.index, "uses $ inside a template's ${...}: take the value into a name first");
   }
+  for (const f of functions) {
+    if (f.kind !== "function" || !f.topLevel || !/^\(\s*\$(?![\w$])/.test(code.slice(f.open))) continue;
+    const before = code.slice(0, lineOfFunction(code, f)).trimEnd();
+    if (before !== "" && !/;$|(?:^|\n)\}$/.test(before)) say(lineOfFunction(code, f), `${f.name} is given $ and stands right after a statement with no semicolon: end that statement with one`);
+  }
   for (const at of handedOn(code, functions)) say(at, "uses $ in a function handed to a method (.map, .then): use it in a loop, or after an await, in the function that was given $");
   for (const [at, message] of answersOf(src, code, functions)) say(at, message);
   return findings.sort((a, b) => a.line - b.line);
@@ -314,8 +361,8 @@ function shapeOf(file, isModule) {
 
 runGate({
   id: "module-shape",
-  purpose: "Anthropic's plugin directory can read every plugin's hooks module (its check of 4 Dec 2026, B1 to B3 and B7, and its scan of 24 Dec 2026).",
-  rule: "$ and on are passed only whole to a function declared at the top of the listed module, each $ call is $.noun.method(...), each registration is on('event', hook) on its own line with no chained .catch, no other declaration is named $, on or next, nor takes the name of an engine function the module imports, no template holds $ or a regular expression in its ${...}, no callback of a method uses $, and a tool.check hook returns next(e) or an object with a fixed 'deny' or 'ask'",
+  purpose: "Anthropic's plugin directory can read every plugin's hooks module (its check of 4 Dec 2026, B1 to B3 and B7, and its two scans of 24 Dec 2026).",
+  rule: "$ and on are passed only whole to a function declared at the top of the listed module, each $ call is $.noun.method(...), each registration is on('event', hook) on its own line with no chained .catch, no other declaration is named $, on or next, nor takes the name of an engine function the module imports, no template holds $ or a regular expression in its ${...}, no callback of a method uses $, no function given $ follows a line ending in `as const` or holds a try inside a try, the statement before one ends with a semicolon, and a tool.check hook returns next(e) or an object with a fixed 'deny' or 'ask', and reads next(e)'s answer nowhere",
   assert(findings) {
     for (const hooks of ["plugins", "store"].flatMap((top) => walk(join(REPO_ROOT, top))).filter((file) => file.endsWith("/hooks.json"))) {
       const doc = readJson(hooks, findings);

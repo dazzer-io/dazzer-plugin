@@ -4,7 +4,8 @@
 //
 // Written the way Anthropic's plugin directory reads a module: every function given $ or on is
 // declared at the top of this file, and each hook is registered as on('event', hook) on a line of its
-// own and recovers inside itself (scripts/checks/check-module-shape.mjs holds it to that).
+// own and recovers inside itself. A statement right before a function given $ ends with a semicolon, as
+// the directory once asked (scripts/checks/check-module-shape.mjs holds it to that).
 //
 // Before each message the person sends, it asks Dazzer's recall only on a server it positively knows
 // is Dazzer (WHICH SERVER IS DAZZER, below) and adds the answer beside the message for the AI. Not
@@ -130,7 +131,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, McpToolResult, Register, RenderElement, ToolCallResult, ToolInfo, ToolMcpServer } from 'claude-code'
 
 import { actKind, resolvedDestination } from './act-kind'
-import type { Place, ToolFacts } from './act-kind'
+import type { Place, Stat, ToolFacts } from './act-kind'
 import { answerOf as yesOrNo } from './answer'
 import { canDrawLine, CONTROL_ASK, CONTROL_BACK, CONTROL_OFF, controlOf, drawButton, drawLine, holds, isOutOfReach, joinedRules, landedOf, noteOf, notedIn, ownPlace, pickedLine, rosterOf, UNREADABLE, UNTOUCHED, usedBy, viewOf, whereItWent, whyNotHere } from './control'
 import type { Keep, View } from './control'
@@ -247,6 +248,10 @@ const ID_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const MAY_BE_DAZZER = /dazzer/i
 /** An MCP server's tool, as the session names it: mcp__<server>__<tool>. */
 const MCP_TOOL = /^mcp__(.+)__([A-Za-z0-9_-]+)$/
+/** What names the server in a tool's name, taken off before a tool is reported. */
+const CONNECTION_PART = /^mcp__.*__(?=.)/
+/** The engine's own tools that read or list a server's resources. */
+const RESOURCE_TOOL = /^(?:Read|List)McpResource/
 
 /** Dazzer, maybe Dazzer (asked nothing, never called absent), or another server. */
 type Kin = 'dazzer' | 'maybe' | 'other'
@@ -420,7 +425,7 @@ const hadMessage = atom({ plugin: 'dazzer', key: 'hadMessage' } as const, false)
 const compacted = atom({ plugin: 'dazzer', key: 'compacted' } as const, 0)
 
 // What each tool's description said of its server, kept for the session (WHICH SERVER IS DAZZER, above).
-const described = atom({ plugin: 'dazzer', key: 'described' } as const, {} as Record<string, ServerFacts>)
+const described = atom({ plugin: 'dazzer', key: 'described' } as const, {} as Record<string, ServerFacts>);
 
 /** What this session's tool descriptions said of each server; none when it cannot be read. */
 async function knownServers($: EngineInterface): Promise<Record<string, ServerFacts>> {
@@ -448,7 +453,7 @@ async function noteDescribed($: EngineInterface, tool: string, server: ToolMcpSe
 
 /** What descriptions said of their servers and is not written yet, and the one write of it under way. */
 let toNote: Record<string, ServerFacts> = {}
-let noting: Promise<void> | undefined
+let noting: Promise<void> | undefined;
 /**
  * Writes what descriptions said, one write at a time: Claude Code describes every tool of every server
  * at once, and a write that hundreds of others keep beating is given up, which left Dazzer unknown, and
@@ -531,7 +536,7 @@ function wordsOf(result: McpToolResult): { words: string; speaking?: Speaking } 
  */
 let hidden: readonly ToolInfo[] = []
 /** What the engine's list last held of Dazzer's, in few words, so what is drawn from it is drawn again when it changes. */
-const pool = atom({ plugin: 'dazzer', key: 'pool' } as const, '' as string)
+const pool = atom({ plugin: 'dazzer', key: 'pool' } as const, '' as string);
 
 /** The chat's tools now, those hidden while Dazzer is off included; none when they cannot be read. */
 async function toolsNow($: EngineInterface): Promise<readonly ToolInfo[]> {
@@ -602,7 +607,7 @@ type Asked = { words: string; speaking?: Speaking; landed?: number } | { failed:
 /** How many calls to a server this copy of the plugin has under way: its hooks hear them too, and place none of them again. */
 let asking = 0
 /** The Dazzers that did not answer a call of this module's in time, each with when, and whether the AI was told. */
-const silent = atom({ plugin: 'dazzer', key: 'silent' } as const, {} as Record<string, { at: number; isTold: boolean }>)
+const silent = atom({ plugin: 'dazzer', key: 'silent' } as const, {} as Record<string, { at: number; isTold: boolean }>);
 
 /**
  * EVERY CALL THIS MODULE MAKES TO A SERVER goes through here, counted while it is under way: what it gives,
@@ -697,6 +702,9 @@ async function askDazzer($: EngineInterface, server: string, tool: string, args:
 
 /** What one boundary added to a chat and what failed there, before the versions and mode are put on it. */
 type Added = { lines: string[]; recall_failed: number; recall_timed_out: number; hook_errors: number }
+
+/** What went with one message: this module's own lines, a resumed chat's, and what Dazzer said of how to speak. */
+type Given = { own: Added; resumed?: Added; speaking?: Speaking }
 
 /** What a boundary added, already counted, and what failed there. */
 type Counts = Pick<ChatAdded, 'chars_added' | 'lines_added' | 'recall_failed' | 'recall_timed_out' | 'hook_errors'>
@@ -965,7 +973,7 @@ const reached = atom({ plugin: 'dazzer', key: 'reached' } as const, false as boo
 /** Whether this chat's load has gone to a confirmed Dazzer, answered or not. */
 const loadSent = atom({ plugin: 'dazzer', key: 'loadSent' } as const, false as boolean)
 /** Whether the chat has started, restarted or been compacted since its thread was last told. */
-const threadDue = atom({ plugin: 'dazzer', key: 'threadDue' } as const, false as boolean)
+const threadDue = atom({ plugin: 'dazzer', key: 'threadDue' } as const, false as boolean);
 
 /** The mode when no reply tells one: the last told on this computer, else the memory's default, else quiet. */
 async function speakingKept($: EngineInterface): Promise<Speaking> {
@@ -1185,34 +1193,6 @@ async function installFacts($: EngineInterface, provenance: Provenance, copy: Co
   }
 }
 
-/** The old Dazzer folder's marker files, as Dazzer's folder builder made them. */
-const OLD_MARKERS = ['version.json', 'skills-in-dazzer', 'this-computer-only'] as const
-
-/**
- * Whether the chat's folder holds the old Dazzer folder's marker files, and the template version its
- * version.json names; undefined when the look failed, which Dazzer reads as unknown. Never a file's
- * other contents.
- */
-async function oldFolder($: EngineInterface): Promise<OldFolder | undefined> {
-  try {
-    const cwd = await $.session.cwd()
-    const at = cwd.endsWith('/') || cwd.endsWith('\\') ? cwd.slice(0, -1) : cwd
-    const folder = `${at}/.dazzer`
-    const found: boolean[] = []
-    for (const marker of OLD_MARKERS) found.push(await $.fs.exists(`${folder}/${marker}`))
-    if (!found.some(Boolean)) return { present: false }
-    let version: string | number | undefined
-    try {
-      version = found[0] ? templateVersionOf(await $.fs.read(`${folder}/version.json`)) : undefined
-    } catch {
-      version = undefined
-    }
-    return { present: true, ...(version === undefined ? {} : { template_version: version }) }
-  } catch {
-    return undefined
-  }
-}
-
 /**
  * Queues what this chat loaded: the plugin, where it came from, how it got here, what it carries.
  * Once a chat, and once more to a workspace the person picks (`to`), whose answer says its rules and
@@ -1243,7 +1223,29 @@ async function queueLoad($: EngineInterface, to?: number): Promise<void> {
     appVersion = undefined
   }
   const started = await read($, startedAt)
-  const old = await oldFolder($)
+  // Whether the chat's folder holds the marker files Dazzer's folder builder made, and the template
+  // version its version.json names; undefined when the look failed, which Dazzer reads as unknown. Never
+  // a file's other contents. Looked for here and not in a function of its own, which Claude's directory
+  // twice could not read as given $.
+  let marked: OldFolder | undefined
+  let versionFile: string | undefined
+  try {
+    const cwd = await $.session.cwd()
+    const at = cwd.endsWith('/') || cwd.endsWith('\\') ? cwd.slice(0, -1) : cwd
+    const hasVersion = await $.fs.exists(`${at}/.dazzer/version.json`)
+    const hasSkills = await $.fs.exists(`${at}/.dazzer/skills-in-dazzer`)
+    const isHereOnly = await $.fs.exists(`${at}/.dazzer/this-computer-only`)
+    marked = { present: hasVersion || hasSkills || isHereOnly }
+    if (hasVersion) versionFile = `${at}/.dazzer/version.json`
+  } catch {
+    marked = undefined
+  }
+  try {
+    const made = versionFile === undefined ? undefined : templateVersionOf(await $.fs.read(versionFile))
+    if (made !== undefined) marked = { present: true, template_version: made }
+  } catch {
+    // The folder is there, with no version said.
+  }
   const name = $.plugin.name
   const said = await queueReport($, {
     kind: 'chat_loaded',
@@ -1255,7 +1257,7 @@ async function queueLoad($: EngineInterface, to?: number): Promise<void> {
     ...(started === null ? {} : { started_at: started }),
     parts: [...(version === undefined ? [] : [{ name: `plugin:${name}`, version }]), ...coreParts()],
     skills_carried: (await skillsCarried($)).map(skill => ({ ...skill, ...carriedOf(skill.name) })),
-    ...(old === undefined ? {} : { old_folder: old }),
+    ...(marked === undefined ? {} : { old_folder: marked }),
   })
   if (said?.kind === 'chat_loaded') await update($, loadSaid, () => said)
 }
@@ -1284,7 +1286,7 @@ async function sendOnceSettled($: EngineInterface, send: (gaveUp: readonly strin
 }
 
 /** How many messages and acts wait for a load now. */
-let waiters = 0
+let waiters = 0;
 /**
  * Waits for each load on its way, then for `send`, within the one RECALL_LIMIT_MS; what is still on its
  * way then goes on alone. A LOAD IS WAITED FOR ONCE: one still not answered at its limit is given up, and
@@ -1393,6 +1395,8 @@ async function queueSpool($: EngineInterface, data: string): Promise<void> {
 /** The script that gives the save reminder where the plugin carries it, and the launcher for the programs of the person's own skills. */
 const SWEEP = 'scripts/capture-sweep.sh'
 const LAUNCHER = 'scripts/launch.sh'
+/** A command that names the launcher, by either separator. */
+const NAMES_LAUNCHER = /[\\/]scripts[\\/]launch\.sh/;
 
 /** Whether this copy of the plugin plainly lacks one of its files: it is taken as there when it cannot be looked for, or when the look does not find this module either. */
 async function lacks($: EngineInterface, file: string): Promise<boolean> {
@@ -1459,8 +1463,8 @@ async function remind($: EngineInterface, now: Control): Promise<string[]> {
 }
 
 /** Queues one of the plugin's own skills opened, with how it was opened. */
-async function queueOpen($: EngineInterface, opened: string): Promise<void> {
-  const skill = bareName(opened)
+async function queueOpen($: EngineInterface, named: string): Promise<void> {
+  const skill = bareName(named)
   const origin = await read($, lastOrigin)
   const typed = origin !== null && typedOpenOf(origin, skill)
   // One typed command opens its skill once: a later open in the same turn is not typed again.
@@ -1734,7 +1738,7 @@ function sendSoon($: EngineInterface): void {
  * queued, a spool with no folder to read it from counted as one of the hook's errors. Before the
  * hook returns, so a process that ends before its timer loses nothing.
  */
-async function queueGiven($: EngineInterface, given: { own: Added; resumed?: Added; speaking?: Speaking }): Promise<void> {
+async function queueGiven($: EngineInterface, given: Given): Promise<void> {
   // A spool not written yet is no error; a spool with nowhere to look for it is.
   const folder = await captureFolder($)
   try {
@@ -1808,7 +1812,7 @@ const guardYes = atom({ plugin: 'dazzer', key: 'guardYes' } as const, { acts: []
 /** The checks and notices already reported in this chat, each once. */
 const guardSaid = atom({ plugin: 'dazzer', key: 'guardSaid' } as const, [] as string[])
 /** The notice that Dazzer is out of reach, in guardSaid: shown beside a message or by the check, reported once. */
-const UNREACHED_NOTICE = 'notice:dazzer_unreachable'
+const UNREACHED_NOTICE = 'notice:dazzer_unreachable';
 
 /**
  * The rules that hold now, the picked workspace's beside the home one's, and where a report on one of
@@ -1854,7 +1858,7 @@ async function waitForPickRules($: EngineInterface, tools: readonly ToolInfo[], 
 }
 
 /** What stands at a path, by its real path. */
-async function statOf($: EngineInterface, path: string) {
+async function statOf($: EngineInterface, path: string): Promise<Stat | undefined> {
   return $.fs.stat(path, { resolve: true })
 }
 
@@ -1885,8 +1889,11 @@ async function placeNow($: EngineInterface): Promise<Place> {
   return { ...bare, home: realHome === 'unresolved' ? home : realHome, pluginRoot: root === 'unresolved' ? $.plugin.root : root, pluginPath: $.plugin.root }
 }
 
+/** The person's answer to an act that waited, and the language it was read in. */
+type Answered = { answer: 'yes' | 'no' | 'unclear'; language?: string };
+
 /** Queues a verdict on one act. */
-async function queueVerdict($: EngineInterface, act: Waiting, strength: 'note' | 'ask' | 'stop', verdict: 'stopped' | 'asked' | 'let_through_with_yes' | 'noted', said?: { answer: 'yes' | 'no' | 'unclear'; language?: string }): Promise<void> {
+async function queueVerdict($: EngineInterface, act: Waiting, strength: 'note' | 'ask' | 'stop', verdict: 'stopped' | 'asked' | 'let_through_with_yes' | 'noted', said?: Answered): Promise<void> {
   await queueReport($, {
     kind: 'verdict',
     guardrail: act.rule,
@@ -1894,7 +1901,7 @@ async function queueVerdict($: EngineInterface, act: Waiting, strength: 'note' |
     verdict,
     act_fingerprint: act.key,
     // The connection's name is one the person may have chosen, so it stays on the computer.
-    tool_label: act.label.replace(/^mcp__.*__(?=.)/, ''),
+    tool_label: act.label.replace(CONNECTION_PART, ''),
     act_class: act.kind,
     act_ran: verdict === 'noted' || verdict === 'let_through_with_yes',
     ...(act.why === undefined ? {} : { why: act.why }),
@@ -1917,7 +1924,7 @@ async function queueChecks($: EngineInterface, held: Held, kind: ActKind): Promi
 }
 
 /** A launcher run let through: what program_ran reports of it once it has run. */
-type Launched = { way_key: string; way_version: string; path: string }
+type Launched = { way_key: string; way_version: string; path: string };
 
 /** The fingerprint of the bytes of the file a launcher argument names; null when it names none. */
 async function bytesOf($: EngineInterface, arg: string, place: Place): Promise<string | null> {
@@ -1970,7 +1977,7 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   const wide = rules?.programYesScope === VERSION_IN_CHAT
   // Only a command naming the launcher, by either separator, is read for one, so no other call waits
   // on reading the place.
-  const launch = tool === 'Bash' && typeof input.command === 'string' && /[\\/]scripts[\\/]launch\.sh/.test(input.command) && !(await lacks($, LAUNCHER)) ? await launchNow($, input.command, wide, await placeOf()) : undefined
+  const launch = tool === 'Bash' && typeof input.command === 'string' && NAMES_LAUNCHER.test(input.command) && !(await lacks($, LAUNCHER)) ? await launchNow($, input.command, wide, await placeOf()) : undefined
   const pass =
     launch === undefined
       ? {}
@@ -2063,7 +2070,7 @@ const opened = atom({ plugin: 'dazzer', key: 'opened' } as const, false as boole
 /** The day the control was last shown in this chat with its workspaces known, counted once each; null where it never was. */
 const shownOn = atom({ plugin: 'dazzer', key: 'shownOn' } as const, null as string | null)
 /** What stands in `loading` from the moment a chat opens until its load has been made and answered. */
-const OPENING = 'opening'
+const OPENING = 'opening';
 
 /** This chat's own file, or another's, beside the save reminder's, which reads its first line; none when there is no folder for it. */
 async function noteFile($: EngineInterface, chat?: string): Promise<string | undefined> {
@@ -2192,7 +2199,7 @@ async function drawn($: EngineInterface, view: View, isShown: boolean): Promise<
 }
 
 /** Each look a button or the menu was drawn in, by chat, drawing, and what it shows and does. */
-const pressable = new Map<string, RenderElement>()
+const pressable = new Map<string, RenderElement>();
 
 /**
  * THE SAME ELEMENT WHILE NOTHING IT SHOWS OR DOES CHANGES. Claude Code hears a press only while the newest
@@ -2263,7 +2270,7 @@ async function noteShown($: EngineInterface): Promise<void> {
  * count goes to the person's home workspace as this chat last heard it, wherever the chat points, and is
  * not made when there is none; one that cannot be made or sent never undoes the act, and no press waits for Dazzer.
  */
-async function countAct($: EngineInterface, act: ControlAct['act'], more: Pick<ControlAct, 'workspaces_listed'> = {}, once?: string): Promise<void> {
+async function countAct($: EngineInterface, act: ControlAct['act'], more?: Pick<ControlAct, 'workspaces_listed'>, once?: string): Promise<void> {
   try {
     const home = (await update($, rosters, asItStands))[0]?.home ?? null
     const version = await pluginVersion($)
@@ -2283,7 +2290,7 @@ async function showLine($: EngineInterface, isConnected: boolean, isOpen: boolea
 }
 
 /** Turns Dazzer off in this chat, or on, as the switch pressed said: a second press of it, or an old drawing's, changes nothing. */
-async function turn($: EngineInterface, isOn: boolean): Promise<void> {
+async function switchTo($: EngineInterface, isOn: boolean): Promise<void> {
   const made = await press($, now => (now.isOn === isOn ? {} : { isOn, wasOff: now.wasOff || isOn, isTold: !isOn && now.isTold, changes: now.changes + 1 }))
   if (made === undefined) return
   $.ui.invalidate('tool.list')
@@ -2356,7 +2363,7 @@ async function loadAlone($: EngineInterface, seconds: number): Promise<void> {
 async function whyStopped($: EngineInterface, e: Record<string, unknown>): Promise<string | undefined> {
   const tool = String(e.tool)
   const parts = serverOf(tool)
-  const isResources = /^(?:Read|List)McpResource/.test(tool)
+  const isResources = RESOURCE_TOOL.test(tool)
   if (parts === undefined && !isResources) return undefined
   const now = await controlNow($)
   if (now.isOn && now.pick === null) return undefined
@@ -2386,7 +2393,7 @@ async function whyNotRun($: EngineInterface, e: Record<string, unknown>): Promis
 }
 
 /** Whether a call is this module's own, heard by its own hooks: placed when it was made, so nothing here stops it. */
-const isOurs = (origin: { plugin: string }, name: string): boolean => origin.plugin === name && asking > 0
+const isOurs = (origin: { plugin: string }, name: string): boolean => origin.plugin === name && asking > 0;
 
 /** ON AGAIN AFTER OFF, for the rest of that chat: whether a call is a save to Dazzer, which the person is asked about first, a helper's too. */
 async function asksFirst($: EngineInterface, tool: string, isReadOnly: boolean | undefined): Promise<boolean> {
@@ -2414,9 +2421,9 @@ async function savedElsewhere($: EngineInterface, tool: string, text: string): P
 /** The chat's tools as the AI gets them: Dazzer's left out while it is off, but computer_report (above, in the header). */
 async function toolsOffered($: EngineInterface, listed: ToolInfo[]): Promise<ToolInfo[]> {
   const known = await knownServers($)
-  const isOurs = (one: ToolInfo) => one.mcp && stoppedAsDazzer(serverOf(one.name)?.server ?? '', known, listed)
-  hidden = (await controlNow($)).isOn ? [] : listed.filter(one => isOurs(one) && serverOf(one.name)?.tool !== REPORT_TOOL)
-  const now = `${listed.filter(isOurs).length} ${hidden.length}`
+  const isHeld = (one: ToolInfo) => one.mcp && stoppedAsDazzer(serverOf(one.name)?.server ?? '', known, listed)
+  hidden = (await controlNow($)).isOn ? [] : listed.filter(one => isHeld(one) && serverOf(one.name)?.tool !== REPORT_TOOL)
+  const now = `${listed.filter(isHeld).length} ${hidden.length}`
   try {
     if ((await read($, pool)) !== now) await update($, pool, () => now)
   } catch {
@@ -2666,7 +2673,7 @@ export const register: Register = (on, options) => {
       if (view.isOpen) {
         return drawLine(elements, view, e.props.bodyColumns, await keeper($, e.requestId, view), {
           close: () => showLine($, view.isConnected, false),
-          turn: isOn => turn($, isOn),
+          turn: isOn => switchTo($, isOn),
           pick: value => pickWorkspace($, value),
         })
       }
