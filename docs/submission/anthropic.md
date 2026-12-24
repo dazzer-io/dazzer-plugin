@@ -232,7 +232,7 @@ The publish page: "then the plugin bundle whose skills teach Claude how to use i
 - **Plugin path**: store/claude  
   _From: source/manifest.json store.folders.claude, the copy filed in Anthropic's directory_
 - **Branch or tag**: directory  
-  _From: the branch the last step of .github/workflows/release.yml moves forward to each released version's tag, and nothing else moves_
+  _From: the branch the last step of .github/workflows/release.yml moves forward to the tag of each released version the directory's own test has passed, and nothing else moves_
 
 ### 2.2 Listing details
 

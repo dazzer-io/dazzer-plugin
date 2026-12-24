@@ -318,7 +318,7 @@
               "id": "branch",
               "label": "Branch or tag",
               "value": "directory",
-              "source": "the branch the last step of .github/workflows/release.yml moves forward to each released version's tag, and nothing else moves"
+              "source": "the branch the last step of .github/workflows/release.yml moves forward to the tag of each released version the directory's own test has passed, and nothing else moves"
             }
           ]
         },

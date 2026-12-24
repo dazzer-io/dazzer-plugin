@@ -10,8 +10,7 @@
  * long a pass counts, the pages of Anthropic's rules, the warnings we have answered, and the
  * directory's written limits. tests/store-test/runs.jsonl holds one line a test, which
  * `node scripts/store-test.mjs record` writes from the portal's saved page, bound to the digest of the
- * copy in the commit the portal names. tests/store-test/rules.json holds when each page of the rules was
- * last read, which `node scripts/store-test.mjs rules` writes.
+ * copy in the commit the portal names, with when the pages of Anthropic's rules were last read.
  *
  * On every change it refuses what the directory's written limits would hold for a reviewer or block,
  * read from the files alone, so nobody presses its test for nothing. Some of them hold for the whole
@@ -23,7 +22,8 @@
  * older than maxAgeDays, taken within a day of reading every page of the rules, and with no warning
  * source/store-test.json leaves unanswered: what is a warning today can hold a version tomorrow. A
  * version directory already holds is with the store, so nothing is asked of it again. The pass may be
- * recorded after the release: the next run of the job then moves the branch.
+ * recorded after the release: the next run of the job then moves the branch. A copy nobody has tested yet
+ * waits, which is no fault, and ends with exit code 2; anything else that holds it ends with 1.
  *
  * What it cannot see: the directory's security scan, which runs only after a version is handed in, a
  * rule the directory changes after the test, and whether a line was written by hand. A person reads
@@ -39,6 +39,7 @@ import { REPO_ROOT, runGate } from "./lib/gate.mjs";
 
 export const SETTINGS = "source/store-test.json";
 export const RUNS = "tests/store-test/runs.jsonl";
+/** When each page of Anthropic's rules was last read, and a hash of each of its lines. */
 export const RULES = "tests/store-test/rules.json";
 const DAY_MS = 24 * 3600 * 1000;
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -105,17 +106,17 @@ function readRuns(runs, now) {
   return { findings, tests };
 }
 
-/** The pages of Anthropic's rules nobody read within a day of `at`. */
-export const rulesUnread = ({ settings, rules, at }) => settings.rules.pages.filter((page) => !(Math.abs(at - Date.parse(rules[page]?.read)) <= settings.rules.withinDays * DAY_MS));
+/** Whether Anthropic's rules, last read at `read`, were read near enough to the moment `at`. */
+export const isRulesReadNear = (settings, read, at) => Math.abs(at - Date.parse(read)) <= settings.rules.withinDays * DAY_MS;
 
 /** What keeps a copy from the store: nothing when its newest test is a pass that counts. */
-export function judge({ head, runs, rules, settings, now = Date.now() }) {
+export function judge({ head, runs, settings, now = Date.now() }) {
   const { findings, tests } = readRuns(runs, now);
-  const fail = (message) => findings.push({ file: RUNS, message });
+  const fail = (message, over) => findings.push({ file: RUNS, message, ...over });
   const bound = tests.filter((line) => line.copy === settings.copy && line.digest === head);
   const newest = bound.sort((a, b) => Date.parse(a.read) - Date.parse(b.read)).at(-1);
   if (newest === undefined) {
-    fail(`${settings.copy} (${String(head).slice(0, 12)}) has not passed Claude's store's own test: run node scripts/store-test.mjs rules, then send, have it tested at ${settings.page}, save the page, and run node scripts/store-test.mjs record <page> --read <when it was tested>`);
+    fail(`${settings.copy} (${String(head).slice(0, 12)}) has not passed Claude's store's own test: run node scripts/store-test.mjs rules, then send, have it tested at ${settings.page}, save the page, and run node scripts/store-test.mjs record <page> --read <when it was tested>`, { isWaiting: true });
     return findings;
   }
   if (newest.verdict !== "passed" || newest.held.length > 0) {
@@ -125,8 +126,8 @@ export function judge({ head, runs, rules, settings, now = Date.now() }) {
   if (now - Date.parse(newest.read) > settings.maxAgeDays * DAY_MS) {
     fail(`the store's pass of this copy was read on ${newest.read}, older than ${settings.maxAgeDays} days, and its rules may have changed: have it tested again`);
   }
-  for (const page of rulesUnread({ settings, rules, at: Date.parse(newest.read) })) {
-    findings.push({ file: RULES, message: `${page} was not read within ${settings.rules.withinDays} day of the test: run node scripts/store-test.mjs rules, put right what a changed rule asks, and have it tested again` });
+  if (!isRulesReadNear(settings, newest.rulesRead, Date.parse(newest.read))) {
+    fail(`Anthropic's rules were not read within ${settings.rules.withinDays} day of the test: run node scripts/store-test.mjs rules, put right what a changed rule asks, and record the page again, tested again where that day is past`);
   }
   const answered = new Set(settings.warnings.map((one) => one.title));
   for (const title of newest.warnings) {
@@ -221,8 +222,7 @@ if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[
       const root = REPO_ROOT;
       const settings = JSON.parse(readFileSync(join(root, SETTINGS), "utf8"));
       const { copy } = settings;
-      const held = (path, none) => (existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : none);
-      const runs = held(RUNS, "");
+      const runs = existsSync(join(root, RUNS)) ? readFileSync(join(root, RUNS), "utf8") : "";
       findings.push(...repositoryFindings({ ...wholeRepository(root), copy, limits: settings.limits }));
       if (at < 0) return findings.push(...limitFindings({ root, copy, limits: settings.limits }), ...readRuns(runs, Date.now()).findings);
 
@@ -231,7 +231,11 @@ if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[
       const tagged = commitOf(root, `refs/tags/${tag}`);
       if (tagged !== undefined && tagged === commitOf(root, "refs/remotes/origin/directory")) return;
       // Not tagged yet: what is checked out is what would be.
-      findings.push(...judge({ head: copyDigest({ root, copy, commit: tagged ?? "HEAD" }), runs, rules: JSON.parse(held(RULES, "{}")), settings }));
+      findings.push(...judge({ head: copyDigest({ root, copy, commit: tagged ?? "HEAD" }), runs, settings }));
+      if (findings.length === 1 && findings[0].isWaiting) {
+        process.stdout.write(`wait store-test - ${findings[0].message}\n`);
+        process.exit(2);
+      }
     },
   });
 }

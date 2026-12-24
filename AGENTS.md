@@ -143,7 +143,7 @@ message. Everything under `plugins/` ships to every user, and this repository is
    `source/store-test.json`, which hands nothing in, as the last step before the release; save the whole
    page as text, run `node scripts/store-test.mjs record <page> --read <when it was tested>`, and commit
    what these wrote. Never write a line by hand. Recorded after the release, the pass moves the branch
-   when it reaches main. The word "passed" on that page is no pass by itself: it stood over 1.5.0's three
+   when it reaches main; until then the job ends green and warns that the store waits. The word "passed" on that page is no pass by itself: it stood over 1.5.0's three
    policy holds. A refusal becomes a rule in `scripts/checks/check-module-shape.mjs` or the check it
    belongs to, seen refusing the refused files, before the repair. A new warning is read, then put right
    or answered in `source/store-test.json`. `scripts/checks/check-store-test.mjs` holds the branch to all

@@ -130,7 +130,8 @@ const GATES = [
   // Structure only: on 14 Dec 2026 it passed a copy whose description gave the web address
   // Anthropic's directory refused, so the words are store-copy's, from store.readers.
   { id: "store-validate", name: "Claude Code's strict directory check passes Anthropic's store copy", validate: true },
-  // The directory's own answer: on 23 Dec 2026 it refused 1.5.0, which passed the check above.
+  // What the directory's own test would hold and files alone can show: on 23 Dec 2026 it refused 1.5.0,
+  // which passed the check above. Its test itself holds the branch directory, in release.yml.
   { id: "store-test", name: "the copy for Claude's store is within the store's written limits", ...CHECK("check-store-test") },
   // What Dazzer serves Anthropic's directory, held to Anthropic's rules as Dazzer exported them.
   { id: "directory-rules", name: "Anthropic's store copy matches what Dazzer serves its directory, by its rules", ...CHECK("check-directory-rules") },
