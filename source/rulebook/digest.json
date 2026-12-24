@@ -4,7 +4,7 @@
     {
       "name": "capturing-what-settles",
       "key": "brain.capture.protocol",
-      "sha256": "d86111f8e275b63fce2b8540f43f2234a4f38c998a326c19324b1ff0110f7e1d"
+      "sha256": "995d1bc768fcbc3d22d879f923f4f0a8efbee6d9de041c305f7370ba1b03a8d6"
     },
     {
       "name": "checking-before-answering",
@@ -14,7 +14,7 @@
     {
       "name": "handing-over-documents",
       "key": "brain.documents.protocol",
-      "sha256": "bc438cabd93c207661afcc7a7ff63ad2e3e6a8dcbd7ff23e09de1aa062bc9b9d"
+      "sha256": "3630b5b9ad4734dc6574bb7ec30c3e28130142218f1b27b8cb4e9dc7ffc28b24"
     },
     {
       "name": "keeping-your-place",
@@ -37,5 +37,5 @@
       "sha256": "9528e73e2fcb4121461704ca8e8ac53d3bfe53e895ec18ff56da0a9c483961bd"
     }
   ],
-  "sha256": "0779b1427b79f15a25a1c9e4d42a8e15d82fe2365cb20b0b75ca86f8776b1ff3"
+  "sha256": "c31c8245ab98fa3150be8bf28196a39dde597b2d7e58ab37af858c5d623038be"
 }
