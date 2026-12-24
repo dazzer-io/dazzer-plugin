@@ -124,10 +124,11 @@ is in the chat, no connection is known by its tools, and nothing goes to one:
 - another that offers a tool only Dazzer has, or all six of Dazzer's main tools, so of two Dazzer
   accounts neither is asked, since the plugin does not guess which one you mean;
 - one seen earlier in the chat with a tool only Dazzer has, though its sign-in has run out or it has
-  left the chat since: the plugin asks again in a new chat without it;
+  left the chat since: the plugin asks again without it in a new chat, or once this one is closed and
+  opened again;
 - the Dazzer this computer last confirmed, when it is another one;
 - one Claude Code has not described yet that offers `recall`, that is named for Dazzer, whether
-  connected or not, or that is connected and has none of its tools listed yet;
+  connected or not, or that is connected and lists none of its tools, for as long as it lists none;
 - a connector named by its id that is still connecting.
 
 A connection a plugin brings, as this plugin's copy from Claude's store does, does not count among
@@ -136,8 +137,9 @@ last confirmed: people signed in on their Claude account never sign in to it.
 
 **What this cannot tell apart.** A connector you or your organization added to your Claude account
 that copies Dazzer's tools, with no other Dazzer in the chat, would be taken for Dazzer and sent what
-Dazzer is sent. Nor can the plugin know of a second Dazzer that the desktop app leaves out of the chat, or that
-has not connected and has no name saying so: the one that is there is then asked.
+Dazzer is sent. Nor can the plugin know of a second Dazzer that the desktop app leaves out of the chat, that
+has not connected and has no name saying so, or that has every tool only Dazzer has switched off and
+one of the main six as well: the other one is then asked.
 
 A connection is never taken for Dazzer because its name holds "dazzer", because it offers fewer of
 Dazzer's tools than that, or because it is named by a connector's id: it is asked nothing, and sent
