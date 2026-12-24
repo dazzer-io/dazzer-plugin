@@ -1568,7 +1568,8 @@ async function keepRules($: EngineInterface, blocks: string[], loaded: boolean, 
   if (to !== undefined && to !== home) {
     if (to !== pick) return
     const its = coreOf(blocks)
-    await update($, pickSaid, () => ({ workspace: to, said: its ?? { on: 'off' as const, rules: [] } }))
+    // Only the answer to a load says the rules: one to a verdict says nothing of them, and they stay.
+    if (its !== undefined || loaded) await update($, pickSaid, () => ({ workspace: to, said: its ?? { on: 'off' as const, rules: [] } }))
     await keepCorrections($, blocks, loaded)
     return
   }
