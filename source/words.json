@@ -430,7 +430,7 @@
     },
     {
       "event": "tool.check",
-      "says": "asks you first, each time, before your AI saves anything to Dazzer in a chat where you turned Dazzer off and on again, since what was said while it was off is still in the chat; you allow it or not. A save your own permission rules refuse stays refused; one that only a hook you set up yourself refuses becomes this question. If you set Claude Code to skip permission questions, this one may be skipped too. A read is not asked about, and every other verdict passes unchanged."
+      "says": "asks you first, each time, before your AI saves anything to Dazzer in a chat where you turned Dazzer off and on again, since what was said while it was off is still in the chat; you allow it or not. A save your own permission rules refuse stays refused; one that only a hook you set up yourself refuses becomes this question. In a chat where you set Claude Code to skip permission questions, this one is not asked, and a hook you set up yourself still refuses. A read is not asked about, and every other verdict passes unchanged."
     },
     {
       "event": "tool.run",

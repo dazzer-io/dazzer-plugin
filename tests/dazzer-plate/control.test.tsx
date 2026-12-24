@@ -1936,6 +1936,26 @@ describe('no drift: what the button says is what happens', () => {
     expect(await run('another'), DRIFT).toEqual({ result: {} })
   })
 
+  test('rule 8: where Claude Code is set to skip its questions, a save goes on whole, so the person\'s own hook still refuses it', { options: NO_HOLD }, async () => {
+    const { hooks, engine, from } = byHand(backOn())
+    Object.assign(engine.tool, { check: async () => ({ decision: 'allow' }) })
+    const get = engine.state.get
+    /** What the hook answers in a chat whose mode reads `mode`, with a hook of the person's own refusing the save. */
+    const refusal = { decision: 'deny', reason: 'a made-up hook', hook: 'PreToolUse' }
+    const said = (mode: () => unknown) => {
+      engine.state.get = async (one: { key: string }) => (one.key === 'mode' ? { value: await mode(), version: 1 } : get(one)) as never
+      return hooks.get('tool.check')!(engine, { tool: SAVE, input: {}, tool_use_id: 'one' }, from('engine', () => refusal))
+    }
+    expect(await said(() => 'bypassPermissions'), DRIFT).toEqual(refusal)
+    // Nothing is held back as it runs either: a save nobody refuses there runs, as that person set it to.
+    expect(await hooks.get('tool.run')!(engine, { tool: SAVE, tool_use_id: 'one' }, from('engine', () => ({ result: {} }))), DRIFT).toEqual({ result: {} })
+    const asks = { decision: 'ask', reason: W.controlAsk! }
+    for (const other of ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'a word it does not know', undefined]) {
+      expect(await said(() => other), `${DRIFT}: ${other}`).toEqual(asks)
+    }
+    expect(await said(() => Promise.reject(new Error('no mode on this version'))), DRIFT).toEqual(asks)
+  })
+
   test('rule 8: a look that fails leaves the engine\'s answer, and nothing is asked where Dazzer was never off', async () => {
     const { hooks, engine, from } = byHand(backOn())
     engine.state.get = async () => Promise.reject(new Error('the state is unavailable'))

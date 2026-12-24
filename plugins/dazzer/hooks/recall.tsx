@@ -2426,6 +2426,19 @@ async function wouldRefuse($: EngineInterface, tool: string, input: unknown): Pr
   }
 }
 
+/**
+ * Whether the chat is set to skip Claude Code's permission questions, as the engine names its mode. Its
+ * pages do not say that a plugin's question is shown there, and they do say a person's own hook still
+ * refuses. A mode that cannot be read, or another word, is no such setting, and the person is asked.
+ */
+async function skipsQuestions($: EngineInterface): Promise<boolean> {
+  try {
+    return (await $.state.get({ plugin: 'engine', key: 'mode' })).value === 'bypassPermissions'
+  } catch {
+    return false
+  }
+}
+
 /** Beside a save the AI made: the line telling it where the save went, when that is not where this chat shows. An alarm, never the guard. */
 async function savedElsewhere($: EngineInterface, tool: string, text: string): Promise<string | undefined> {
   const server = serverOf(tool)?.server
@@ -2716,12 +2729,14 @@ export const register: Register = (on, options) => {
   })
 
   // Once Dazzer was off in this chat, each save the AI makes to it after is the person's to allow. One
-  // Claude Code refuses anyway goes on to that refusal, whole. Each answer is next(e) itself or an object
-  // written here with a fixed decision, and next is used for nothing else: the directory reads no other.
+  // Claude Code refuses anyway goes on to that refusal, whole; so does each save in a chat set to skip its
+  // questions, where ours in place of the person's own hook could let through what that hook refuses. Each
+  // answer is next(e) itself or an object written here with a fixed decision, and next is used for nothing
+  // else: the directory reads no other.
   on('tool.check', { tool: /^mcp__/ }, async ($, e, next) => {
     let asks = false
     try {
-      asks = !isOwnTool(e.tool) && (await asksFirst($, e.tool, e.isReadOnly))
+      asks = !isOwnTool(e.tool) && (await asksFirst($, e.tool, e.isReadOnly)) && !(await skipsQuestions($))
     } catch {
       // The engine's own verdict stands.
     }
