@@ -1870,18 +1870,34 @@ describe('no drift: what the button says is what happens', () => {
     expect((await check($, 'mcp__claude_ai_Dazzer__remember')).decision, DRIFT).toBe('ask')
   })
 
-  test('rule 8: a refusal beneath stands with its own reason, and Dazzer\'s own calls and a look that fails leave the engine\'s answer', async () => {
+  test('rule 8: a refusal beneath stands with its own reason, and a look that fails leaves the engine\'s answer', async () => {
     const { hooks, engine, from } = byHand(backOn())
-    const said = (verdict: Record<string, unknown>, by = 'engine') => hooks.get('tool.check')!(engine, { tool: 'mcp__claude_ai_Dazzer__remember', input: {} }, from(by, () => verdict))
+    const said = (verdict: Record<string, unknown>) => hooks.get('tool.check')!(engine, { tool: 'mcp__claude_ai_Dazzer__remember', input: {} }, from('engine', () => verdict))
     const asks = { decision: 'ask', reason: W.controlAsk! }
     expect(await said({ decision: 'deny', reason: 'a made-up rule' }), DRIFT).toEqual({ decision: 'deny', reason: 'a made-up rule' })
     expect(await said({ decision: 'allow' }), DRIFT).toEqual(asks)
     expect(await said({ decision: 'ask', reason: 'a made-up question' }), DRIFT).toEqual(asks)
-    expect(await said({ decision: 'allow', rule: 'made-up' }, 'dazzer'), `${DRIFT}: Dazzer's own call`).toEqual({ decision: 'allow', rule: 'made-up' })
     engine.state.get = async () => Promise.reject(new Error('the state is unavailable'))
     engine.tool.list = async () => Promise.reject(new Error('no list'))
     const beneath = { decision: 'allow', rule: 'made-up' }
     expect(await said(beneath), `${DRIFT}: a look that failed`).toEqual(beneath)
+  })
+
+  test('rule 8: a call this module itself is making is never asked about', async () => {
+    const { hooks, engine, from } = byHand(backOn())
+    const beneath = { decision: 'allow', rule: 'made-up' }
+    const check = () => hooks.get('tool.check')!(engine, { tool: 'mcp__claude_ai_Dazzer__computer_report', input: {} }, from('dazzer', () => beneath))
+    const during: unknown[] = []
+    const call = engine.mcp.call
+    engine.mcp.call = async (server: string, name: string, args: Record<string, unknown>) => {
+      during.push(await check())
+      return call(server, name, args)
+    }
+    await hooks.get('prompt.submit')!(engine, { text: 'What did we settle?', origin: { kind: 'composer' } }, async () => ({ text: '' }))
+    expect(during.length > 0, `${DRIFT}: the module made no call`).toBe(true)
+    for (const verdict of during) expect(verdict, DRIFT).toEqual(beneath)
+    // By the same name with none on its way, it is another copy's call: a save, so the person is asked.
+    expect((await check()).decision, DRIFT).toBe('ask')
   })
 
   test('rule 8: the AI is told once, with the first message whatever it is, a command or a notice included', { options: NO_HOLD }, async ($, on) => {
