@@ -1303,6 +1303,8 @@ describe('the reminders module', () => {
     ["the desktop app's Dazzer, not told yet", { name: DESKTOP_DAZZER, scope: 'sdk', state: 'connected' }],
     ['a connector named by its id, still connecting', { name: DESKTOP_DAZZER, scope: 'sdk', state: 'pending' }],
     ['one named for Dazzer, connected, its address not stated', { name: 'dazzer', scope: 'user', state: 'connected' }],
+    ["the account's connector in the desktop app, its connection failed", { name: DESKTOP_DAZZER, scope: 'sdk', state: 'failed' }],
+    ["the account's connector in the desktop app, switched off", { name: DESKTOP_DAZZER, scope: 'sdk', state: 'disabled' }],
   ] as const) {
     test(`the store copy's own connection waiting for a sign-in, beside ${what}: nobody is told to sign in`, { options: NO_HOLD }, async ($, on) => {
       const r = reminders(on, () => OTHER_TOOLS, () => said('never'), () => [...OTHERS_CONNECTED, STORE_SIGN_IN, other])
@@ -1311,6 +1313,37 @@ describe('the reminders module', () => {
       expect(r.sent[1]!.context, `${MISSES}: told to sign in with a Dazzer that may be ready beside it`).toEqual([RECALL_LINE])
     })
   }
+
+  test("the store copy's own connection waiting for a sign-in, once the account's Dazzer answered and left the chat: nobody is told to sign in", { options: NO_HOLD }, async ($, on) => {
+    let isHere = true
+    const r = reminders(on, () => (isHere ? ACCOUNT_TOOLS : OTHER_TOOLS), () => said('Recorded: nothing new.'), () => [STORE_SIGN_IN, ...(isHere ? [{ ...ACCOUNT_SIGN_IN, state: 'connected' } as const] : [])])
+    await send($, 'Hello')
+    isHere = false
+    await send($, 'Again')
+
+    expect(r.calls.some(call => call.server === 'claude_ai_Dazzer'), 'the first message was not looked up').toBe(true)
+    expect(r.sent[1]!.context, `${MISSES}: told to sign in to a second Dazzer`).toEqual([RECALL_LINE])
+  })
+
+  // The Dazzer this computer last confirmed is the one the person uses here.
+  for (const [last, isTold] of [[DESKTOP_DAZZER, false], ['plugin_dazzer_dazzer', true]] as const) {
+    test(`the store copy's own connection waiting for a sign-in, on a computer that last confirmed ${isTold ? 'that one' : "the account's"}: the person is ${isTold ? '' : 'not '}told to sign in`, { options: NO_HOLD }, async ($, on) => {
+      on('store.get', { key: 'known_dazzer' } as never, () => ({ value: { server: last } }) as never)
+      const r = reminders(on, () => OTHER_TOOLS, () => said('never'), () => [...OTHERS_CONNECTED, STORE_SIGN_IN])
+      for (const text of ['Hello', 'Again']) await send($, text)
+
+      expect(r.sent[1]!.context.map(line => line.startsWith(SIGN_IN_START)), MISSES).toEqual([isTold])
+    })
+  }
+
+  // Claude Code may list a tool of its own for a server that waits for a sign-in.
+  test("the store copy's own connection waiting for a sign-in, with a tool listed for signing in: the person is still told to", { options: NO_HOLD }, async ($, on) => {
+    const listed = [...OTHER_TOOLS, tool('mcp__plugin_dazzer_dazzer__authenticate')]
+    const r = reminders(on, () => listed, () => said('never'), () => [...OTHERS_CONNECTED, STORE_SIGN_IN])
+    for (const text of ['Hello', 'Again']) await send($, text)
+
+    expect(r.sent[1]!.context.map(line => line.startsWith(SIGN_IN_START)), MISSES).toEqual([true])
+  })
 
   test('when the engine does not say which servers the chat has, the first message waits the hold and is never told Dazzer is out of reach', { options: HOLD }, async ($, on) => {
     const r = reminders(on, () => OTHER_TOOLS, () => said('never'), () => undefined)

@@ -198,8 +198,9 @@ added in a terminal before Claude Code states its address: then the fixed line a
 whose name holds "dazzer" and which Claude Code describes with no address stays one that may be
 Dazzer, so while it is connected with its `recall` listed, the sign-in line does not come. Connecting wins first, then
 connected, then the sign-in. The connection this plugin's copy from Claude's store brings has no address
-until you sign in to it, so while it waits for that the line comes from your second message on, and only
-when no other connection that may be Dazzer is connected or connecting. Only on a message after the chat's
+until you sign in to it. While it waits for that, the line comes from your second message on, and only
+when every other connection that may be Dazzer waits for a sign-in too, and this computer last confirmed
+no other Dazzer or, with none confirmed, none has answered in this chat. Only on a message after the chat's
 first, when that list holds no connection that is or may be Dazzer, does it add one line telling
 your AI that Dazzer is not connected here and how you connect it. Whatever happens, your message
 goes on, and no message shows you a hook error.
@@ -260,11 +261,15 @@ in and was listed 1.0 to 1.6 seconds after that, 3.35 to 5.22 seconds in, so a f
 straight away found no Dazzer. So on a chat's first message only, when Dazzer is not listed yet, the
 module holds the message and looks again every quarter second, for at most the **Startup hold**
 (4 seconds on the clock unless you change it), and lets it go the moment Dazzer is listed and known.
-What Claude Code says of the connections while the message waits counts too. It also lets it go as soon as Claude
-Code says every Dazzer connection it lists waits for a sign-in, failed or is switched off. In the
+How Claude Code describes a connection while the message waits counts too, and so does a change in how
+one stands, in the desktop app, where the button is drawn again with it. It also lets it go as soon as Claude
+Code says every connection known as Dazzer waits for a sign-in, failed or is switched off. The one this
+plugin's copy from Claude's store brings is not known as Dazzer until you sign in to it, so with that one
+alone the message waits the whole hold. In the
 desktop app it also lets it go as soon as every connection Claude Code lists that is or may be
 Dazzer is a connector named by its id and connected: no wait makes such a connector known as Dazzer
-before Claude Code describes it, so a ready desktop chat does not sit out the hold. The one exception:
+before Claude Code describes it. With the store copy's connection beside them it waits for that
+description, within the hold. The one exception:
 Dazzer is described, and another connection has just connected with none of its tools listed yet. Then
 the message waits for those tools, within the same hold, since they tell that the other is no Dazzer. In those
 8 chats a first message waited 0.28 to 3.36 seconds, and Dazzer answered it every time; a 1.5
@@ -327,7 +332,8 @@ the replacement character (U+FFFD). Nothing else changes. One with no name is it
 and one with no summary is left out. With none, or from a Dazzer that hands over none, nothing is added. When that answer comes only
 after the first message, the next message that finds Dazzer carries them, once. A later message
 carries them again only after compaction, with the first message that finds Dazzer. Only a later answer
-to the report of what the chat loaded that hands over none clears them; any other answer keeps them.
+to the report of what the chat loaded that hands over none clears them, and so does choosing another
+workspace, whose own then come; any other answer keeps them.
 
 ### A chat an agent starts
 

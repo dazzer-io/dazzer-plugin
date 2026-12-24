@@ -14,7 +14,8 @@
 // server that is or may be Dazzer. A chat's first message waits for Dazzer for at most the Startup
 // hold option.
 // After a compaction, the next message that finds Dazzer also asks its resume, once. Nothing here
-// ever stops a message. What a session has seen is kept in its own state, never in this module.
+// ever stops a message. What a session has seen is kept in its own state, save how its servers are
+// reached and stand, which this module holds for a message that waits and for the chat after a clear.
 // Recall is asked for the reply a hook adds (reply_as hook), so Dazzer tells it from the AI's own,
 // and the AI reads that reply's context, the very words the plain reply holds.
 //
@@ -424,8 +425,8 @@ const STORE_CONNECTION = 'plugin:dazzer:dazzer'
 
 /**
  * Why no Dazzer recall is listed now. `sign-in` only when no Dazzer is connecting or connected;
- * `store-sign-in` when only the store copy's own connection waits for one and no other may be Dazzer
- * and ready; `absent` only when the engine's list is read and neither it nor the tools hold a server
+ * `store-sign-in` when only the store copy's own connection waits for one and every other that may be
+ * Dazzer, however it stands, waits for one too; `absent` only when the engine's list is read and neither it nor the tools hold a server
  * that is or may be Dazzer; otherwise `connecting` or `unready`.
  */
 type Unlisted = 'connecting' | 'sign-in' | 'store-sign-in' | 'unready' | 'absent'
@@ -447,11 +448,27 @@ function whyUnlisted(
   }
   if (dazzer.length > 0) return 'unready'
   const listed = tools.flatMap(one => (one.mcp ? [serverOf(one.name)?.server] : [])).filter((one): one is string => one !== undefined)
-  if (listed.some(one => kinOf(one, known, tools, engine) !== 'other')) return 'unready'
-  const isReady = engine.some(one => (one.state === 'connected' || one.state === 'pending') && kinOf(spelled(one.name), known, tools, engine) !== 'other')
-  if (!isReady && engine.some(one => one.name === STORE_CONNECTION && one.state === 'needs-auth')) return 'store-sign-in'
+  const isStoreWaiting = engine.some(one => one.name === STORE_CONNECTION && one.state === 'needs-auth')
+  // Its own tools say nothing while it waits: the engine may list one there for signing in.
+  if (listed.some(one => !(isStoreWaiting && one === spelled(STORE_CONNECTION)) && kinOf(one, known, tools, engine) !== 'other')) return 'unready'
+  // One that failed or is switched off counts too: it may be the Dazzer on the person's account.
+  const hasOther = engine.some(one => one.state !== 'needs-auth' && kinOf(spelled(one.name), known, tools, engine) !== 'other')
+  if (isStoreWaiting && !hasOther) return 'store-sign-in'
   if (engine.some(one => kinOf(spelled(one.name), known, tools, engine) !== 'other')) return 'unready'
   return servers === undefined ? 'unready' : 'absent'
+}
+
+/**
+ * Why no Dazzer recall is listed, as this computer and this chat know it too. A person who uses the
+ * Dazzer on their account never signs in to the store copy's own connection, so nobody is told to once
+ * this computer last confirmed another Dazzer or, with none confirmed, one answered this chat.
+ */
+async function whyNow($: EngineInterface, tools: readonly ToolInfo[]): Promise<Unlisted> {
+  const why = whyUnlisted(tools, await engineServers($), await knownServers($, tools))
+  if (why !== 'store-sign-in') return why
+  const last = (await lastConfirmed($))?.server
+  const hasAnother = last === undefined ? await read($, reached) : last !== spelled(STORE_CONNECTION)
+  return hasAnother ? 'unready' : why
 }
 
 /**
@@ -977,7 +994,7 @@ async function beside(
   if (server === undefined) {
     // One reading decides both the line and the start's, so they never disagree; a server described
     // as Dazzer after the wait reads as present, never absent.
-    const why = whyUnlisted(tools, await engineServers($), await knownServers($, tools))
+    const why = await whyNow($, tools)
     const line = lineWithout(why, isFirst)
     const speaking = await speakingKept($)
     const quiet = speaking === 'quiet'
@@ -1065,7 +1082,7 @@ async function beside(
   const unanswered = 'words' in asked || (quiet && (await outOfReach($, quiet))) ? undefined : await silentLine($, askedAt)
   if (unanswered !== undefined) recalled = { ...recalled, lines: unanswered }
   else if (!('words' in asked) && (await outOfReach($, quiet))) {
-    const waits = whyUnlisted(tools, await engineServers($), await knownServers($, tools)) === 'sign-in'
+    const waits = (await whyNow($, tools)) === 'sign-in'
     // On full the AI may still reach Dazzer on its own connection, so it is told the lookup did not
     // run, once a chat, and no out-of-reach showing is noted; quiet keeps the out-of-reach line.
     let instead: string[]
