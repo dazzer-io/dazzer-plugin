@@ -27,7 +27,7 @@
  * of a declaration, and it held a try inside a try. So neither is written of a function given $, and the
  * statement before one ends with a semicolon, which the directory asked for on 4 Dec (B1). And the
  * tool.check hook, which read next(e)'s answer into a name and returned objects of its own: so there
- * next(e) is written only as what a return hands back.
+ * next is written only in return next(e), and no answer is read.
  *
  * It reads the source with comments, strings and regular expressions blanked out, keeping every
  * offset, so each finding names its file and line.
@@ -244,11 +244,11 @@ function answersOf(src, code, functions) {
     const body = charFrom(code, code.indexOf("=>", hook.shut) + 2).index;
     const returns = code[body] === "{" ? [...code.slice(body, closing(code, body)).matchAll(/(?<![\w$.])return\b/g)].map((r) => body + r.index + r[0].length) : [body];
     for (const at of returns) if (!isPlainAnswer(src, code, at, own, next)) faults.push([at, `answers ${event} with something other than return next(${own}) or an object written there with a fixed 'deny' or 'ask'`]);
-    // next.origin tells who asks; every other next is a call, and its answer is only handed back.
+    // Its parameters are used for nothing else, as the directory asks: next.origin is not read there either.
     const end = code[body] === "{" ? closing(code, body) : shut;
-    for (const m of code.slice(body, end).matchAll(new RegExp(`(?<![\\w$.])${next.replace("$", "\\$")}(?![\\w$])(?!\\s*\\.\\s*origin\\b)`, "g"))) {
+    for (const m of code.slice(body, end).matchAll(new RegExp(`(?<![\\w$.])${next.replace("$", "\\$")}(?![\\w$])`, "g"))) {
       const at = body + m.index;
-      if (at !== body && wordBefore(code, at).word !== "return") faults.push([at, `uses ${next}(${own}) in ${event} other than as what a return hands back: the directory could not confirm the decision stays the person's`]);
+      if (at !== body && wordBefore(code, at).word !== "return") faults.push([at, `uses ${next} in ${event} other than in return ${next}(${own}): the directory could not confirm the decision stays the person's`]);
     }
   }
   return faults;

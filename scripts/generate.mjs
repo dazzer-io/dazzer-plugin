@@ -380,7 +380,8 @@ const PLANTS = [
   ["a function given $ right after a statement with no semicolon", RECALL, swap("let waiters = 0;", "let waiters = 0"), "stands right after a statement with no semicolon", MODULE_SHAPE],
   ["a try inside a try in a function given $", RECALL, swap("    if (hasVersion) versionFile = `${at}/.dazzer/version.json`\n", "    try {\n      if (hasVersion) versionFile = `${at}/.dazzer/version.json`\n    } catch {\n      versionFile = undefined\n    }\n"), "holds a try inside a try", MODULE_SHAPE],
   ["a member named as one of the engine's own functions", "plugins/dazzer/types/index.d.ts", swap("said: GuardRead }", "read: GuardRead }"), "gives the name read to something else than the engine's own", MODULE_SHAPE],
-  ["a permission answer returned by its name", RECALL, swap("if (beneath.decision === 'deny') return { decision: 'deny', reason: beneath.reason }", "if (beneath.decision === 'deny') return beneath"), "answers tool.check with something other than return next(e)", MODULE_SHAPE],
+  ["a permission answer returned by its name", RECALL, swap("if (!asks) return next(e)", "const beneath = await next(e)\n    if (!asks) return beneath"), "answers tool.check with something other than return next(e)", MODULE_SHAPE],
+  ["the permission answer from beneath read in a deciding hook", RECALL, swap("if (!asks) return next(e)", "if (!asks || (await next(e)).decision === 'deny') return next(e)"), "uses next in tool.check other than in return next(e)", MODULE_SHAPE],
   ["a permission allowed by the module", RECALL, swap("return { decision: 'ask', reason: CONTROL_ASK }", "return { decision: 'allow' }"), "answers tool.check with something other than return next(e)", MODULE_SHAPE],
   // What Anthropic's directory refused as R7 until both were gone: a root or a parent-folder step in
   // the script's comments, and a root read alone to tell the tool (probes of 4 Dec 2026).

@@ -1610,7 +1610,8 @@ describe('what is kept, and what is counted', () => {
 describe('no drift: what the button says is what happens', () => {
   /** What each rule below says when a call, a press or a state goes its own way. */
   const DRIFT = 'no drift: the button said one thing and a call did another'
-  const save = ($: Engine, input: Record<string, unknown> = {}) => callTool($, 'mcp__claude_ai_Dazzer__remember', { text: 'x', ...input })
+  const SAVE = 'mcp__claude_ai_Dazzer__remember'
+  const save = ($: Engine, input: Record<string, unknown> = {}) => callTool($, SAVE, { text: 'x', ...input })
   const run = ($: Engine, name: string, input: Record<string, unknown> = {}) => $.tool.run({ tool: name, tool_use_id: 'made-up', ...input } as never) as unknown as Promise<{ deny?: string }>
   const check = ($: Engine, name: string, more: Record<string, unknown> = {}) => $.tool.check({ tool: name, input: {}, tool_use_id: 'made-up', ...more } as never) as unknown as Promise<{ decision: string; reason?: string }>
   const label = async (ui: { foot: Drawing }) => /"label":"([^"]*)"/.exec(JSON.stringify(await ui.foot.drawn()))?.[1]
@@ -1890,7 +1891,6 @@ describe('no drift: what the button says is what happens', () => {
   test('rule 8: on again after off, each save asks the person first, a helper\'s too; reads and other tools do not', { options: NO_HOLD }, async ($, on) => {
     const w = world(on)
     const ui = await open($, w)
-    const SAVE = 'mcp__claude_ai_Dazzer__remember'
     expect(await check($, SAVE), DRIFT).toEqual({ decision: 'allow' })
     await ui.line.press({ key: 'power' })
     await ui.line.press({ key: 'power' })
@@ -1906,17 +1906,47 @@ describe('no drift: what the button says is what happens', () => {
     expect((await check($, 'mcp__claude_ai_Dazzer__remember')).decision, DRIFT).toBe('ask')
   })
 
-  test('rule 8: a refusal beneath stands with its own reason, and a look that fails leaves the engine\'s answer', async () => {
+  test('rule 8: a save Claude Code refuses goes back whole, its rule named; anything else, a query that fails included, is asked about', { options: NO_HOLD }, async () => {
     const { hooks, engine, from } = byHand(backOn())
-    const said = (verdict: Record<string, unknown>) => hooks.get('tool.check')!(engine, { tool: 'mcp__claude_ai_Dazzer__remember', input: {} }, from('engine', () => verdict))
+    const queried: unknown[] = []
+    /** What the hook answers when Claude Code, asked first, gives `query`, and its verdict on the call itself is `verdict`. */
+    const said = (query: () => unknown, verdict: Record<string, unknown> = { decision: 'allow' }) => {
+      Object.assign(engine.tool, { check: async (one: unknown) => (queried.push(one), query()) })
+      return hooks.get('tool.check')!(engine, { tool: SAVE, input: { text: 'x' }, tool_use_id: 'made-up' }, from('engine', () => verdict))
+    }
+    const refusal = { decision: 'deny', reason: 'a made-up rule', rule: 'mcp__claude_ai_Dazzer__*' }
+    expect(await said(() => refusal, refusal), DRIFT).toEqual(refusal)
+    expect(queried, DRIFT).toEqual([{ tool: SAVE, input: { text: 'x' } }])
     const asks = { decision: 'ask', reason: W.controlAsk! }
-    expect(await said({ decision: 'deny', reason: 'a made-up rule' }), DRIFT).toEqual({ decision: 'deny', reason: 'a made-up rule' })
-    expect(await said({ decision: 'allow' }), DRIFT).toEqual(asks)
-    expect(await said({ decision: 'ask', reason: 'a made-up question' }), DRIFT).toEqual(asks)
+    for (const other of [{ decision: 'allow' }, { decision: 'ask', reason: 'a made-up question' }, { decision: 'a word it does not know' }, {}, undefined]) {
+      expect(await said(() => other), `${DRIFT}: ${JSON.stringify(other)}`).toEqual(asks)
+    }
+    expect(await said(() => Promise.reject(new Error('no query on this version'))), DRIFT).toEqual(asks)
+    // A person's own PreToolUse hook is not in the query's answer, so its refusal becomes the question.
+    expect(await said(() => ({ decision: 'allow' }), { decision: 'deny', reason: 'a made-up hook', hook: 'PreToolUse' }), DRIFT).toEqual(asks)
+  })
+
+  test('rule 8: a save it was told is refused never runs without a word', { options: NO_HOLD }, async () => {
+    const { hooks, engine, from } = byHand(backOn())
+    Object.assign(engine.tool, { check: async () => ({ decision: 'deny', reason: 'a made-up mode' }) })
+    const allowed = { decision: 'allow' }
+    expect(await hooks.get('tool.check')!(engine, { tool: SAVE, input: {}, tool_use_id: 'one' }, from('engine', () => allowed)), DRIFT).toEqual(allowed)
+    const run = (id: string) => hooks.get('tool.run')!(engine, { tool: SAVE, tool_use_id: id }, from('engine', () => ({ result: {} })))
+    expect(await run('one'), DRIFT).toEqual({ deny: W.controlAsk! })
+    expect(await run('another'), DRIFT).toEqual({ result: {} })
+  })
+
+  test('rule 8: a look that fails leaves the engine\'s answer, and nothing is asked where Dazzer was never off', async () => {
+    const { hooks, engine, from } = byHand(backOn())
     engine.state.get = async () => Promise.reject(new Error('the state is unavailable'))
     engine.tool.list = async () => Promise.reject(new Error('no list'))
     const beneath = { decision: 'allow', rule: 'made-up' }
-    expect(await said(beneath), `${DRIFT}: a look that failed`).toEqual(beneath)
+    expect(await hooks.get('tool.check')!(engine, { tool: SAVE, input: {} }, from('engine', () => beneath)), `${DRIFT}: a look that failed`).toEqual(beneath)
+    const never = byHand(null)
+    let queries = 0
+    Object.assign(never.engine.tool, { check: async () => (queries++, { decision: 'deny' }) })
+    expect(await never.hooks.get('tool.check')!(never.engine, { tool: SAVE, input: {} }, from('engine', () => beneath)), DRIFT).toEqual(beneath)
+    expect(queries, DRIFT).toBe(0)
   })
 
   test('rule 8: a call this module itself is making is never asked about', async () => {

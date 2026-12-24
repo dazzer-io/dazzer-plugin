@@ -2393,7 +2393,13 @@ async function whyNotRun($: EngineInterface, e: Record<string, unknown>): Promis
 }
 
 /** Whether a call is this module's own, heard by its own hooks: placed when it was made, so nothing here stops it. */
-const isOurs = (origin: { plugin: string }, name: string): boolean => origin.plugin === name && asking > 0;
+const isOurs = (origin: { plugin: string }, name: string): boolean => origin.plugin === name && asking > 0
+/** The tools this module calls itself. */
+const OWN_TOOLS = ['recall', 'resume', REPORT_TOOL]
+/** The same where a permission is decided, by the tool's name while such a call is on its way: none of the three is a save the AI can make. */
+const isOwnTool = (tool: string): boolean => asking > 0 && OWN_TOOLS.includes(serverOf(tool)?.tool ?? '')
+/** The calls sent on for Claude Code to refuse, by their ids: one of them that runs all the same is stopped there. */
+const sentToRefuse = new Set<string>();
 
 /** ON AGAIN AFTER OFF, for the rest of that chat: whether a call is a save to Dazzer, which the person is asked about first, a helper's too. */
 async function asksFirst($: EngineInterface, tool: string, isReadOnly: boolean | undefined): Promise<boolean> {
@@ -2404,6 +2410,19 @@ async function asksFirst($: EngineInterface, tool: string, isReadOnly: boolean |
   } catch {
     // Whose tool it is cannot be told: its server's name decides.
     return MAY_BE_DAZZER.test(server)
+  }
+}
+
+/**
+ * Whether Claude Code would refuse a call: its verdict by the rules, the mode and other plugins, asked for
+ * on its own. It asks no hook a person set up in their settings, so that hook's refusal is not known here.
+ * A query that fails, or answers another word, is no refusal, and the person is then asked.
+ */
+async function wouldRefuse($: EngineInterface, tool: string, input: unknown): Promise<boolean> {
+  try {
+    return (await $.tool.check({ tool, input })).decision === 'deny'
+  } catch {
+    return false
   }
 }
 
@@ -2696,27 +2715,31 @@ export const register: Register = (on, options) => {
     return done
   })
 
-  // Once Dazzer was off in this chat, each save the AI makes to it after is the person's to allow. Each
-  // answer is next(e) itself or an object written here with a fixed decision: the directory reads no other.
+  // Once Dazzer was off in this chat, each save the AI makes to it after is the person's to allow. One
+  // Claude Code refuses anyway goes on to that refusal, whole. Each answer is next(e) itself or an object
+  // written here with a fixed decision, and next is used for nothing else: the directory reads no other.
   on('tool.check', { tool: /^mcp__/ }, async ($, e, next) => {
     let asks = false
     try {
-      asks = !isOurs(next.origin, $.plugin.name) && (await asksFirst($, e.tool, e.isReadOnly))
+      asks = !isOwnTool(e.tool) && (await asksFirst($, e.tool, e.isReadOnly))
     } catch {
       // The engine's own verdict stands.
     }
     if (!asks) return next(e)
-    // A refusal beneath stands, with its own reason; anything less is asked.
-    const beneath = await next(e)
-    if (beneath.decision === 'deny') return { decision: 'deny', reason: beneath.reason }
+    if (await wouldRefuse($, e.tool, e.input)) {
+      if (e.tool_use_id !== undefined) sentToRefuse.add(e.tool_use_id)
+      return next(e)
+    }
     return { decision: 'ask', reason: CONTROL_ASK }
   })
 
-  // The last look, as a call runs: a press made while its permission waited counts.
+  // The last look, as a call runs: a press made while its permission waited counts, and a save sent on to
+  // be refused, which nobody was asked about, does not run.
   on('tool.run', { tool: /^mcp__|^(?:Read|List)McpResource/ }, async ($, e, next) => {
     if (isOurs(next.origin, $.plugin.name)) return next(e)
     const why = await whyNotRun($, e as unknown as Record<string, unknown>)
     if (why !== undefined) return { deny: why }
+    if (sentToRefuse.delete(e.tool_use_id)) return { deny: CONTROL_ASK }
     return next(e)
   })
 
