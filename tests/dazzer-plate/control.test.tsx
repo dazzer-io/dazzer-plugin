@@ -721,6 +721,34 @@ describe('the list is there before the first message', () => {
     expect(asked(w).map(call => `${call.server} ${call.tool}`), LOAD).toEqual([`${CONNECTOR} recall`])
   })
 
+  const BESIDE_LISTLESS = [{ name: CONNECTOR, scope: 'sdk', state: 'connected' }, { name: 'c1d2e3f4-0a1b-4c2d-8e3f-5a6b7c8d9e0f', scope: 'sdk', state: 'connected' }]
+
+  test('the desktop connector beside another that never lists a tool, the chat open for four seconds: its first message is looked up, and the name and the menu come with it', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { tools: DESKTOP, servers: BESIDE_LISTLESS })
+    await describeConnector($)
+    const ui = await open($, w)
+    expect(w.calls, 'sent something while another connector could still list its tools').toEqual([])
+    for (let n = 0; n < 16; n++) await w.clock.advance(250)
+    await send($, 'Hello')
+    await ui.foot.drawn()
+    await settle(w)
+    expect(asked(w).map(call => `${call.server} ${call.tool}`), LOAD).toEqual([`${CONNECTOR} recall`])
+    expect(loads(w), LOAD).toHaveLength(1)
+    expect(JSON.stringify(await ui.foot.drawn()), LOAD).toContain('Dazzer on · Northwind')
+    expect(JSON.stringify(await ui.line.drawn()), LOAD).toContain('"Select"')
+  })
+
+  test('the same, the first message sent as the chat opens: it goes without the lookup, and the next is looked up', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { tools: DESKTOP, servers: BESIDE_LISTLESS })
+    await describeConnector($)
+    await open($, w)
+    await send($, 'Hello')
+    expect(asked(w), LOAD).toEqual([])
+    for (let n = 0; n < 16; n++) await w.clock.advance(250)
+    await send($, 'Again')
+    expect(asked(w).map(call => `${call.server} ${call.tool}`), LOAD).toEqual([`${CONNECTOR} recall`])
+  })
+
   /** The desktop connector beside Dazzer by its address, as a person has who added both, and the engine's list of the two. */
   const BOTH = [...DESKTOP, ...NAMES.map(name => tool(`mcp__dazzer__${name}`))]
   const servers = (state: string, name = 'dazzer') => [{ name: CONNECTOR, scope: 'sdk', state: 'connected' }, { name, scope: 'user', state }]

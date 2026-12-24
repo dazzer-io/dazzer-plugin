@@ -473,15 +473,108 @@ describe('the reminders module', () => {
     })
   }
 
-  test("a chat's first message waits for the other connector's tools, and is then asked about", { options: HOLD }, async ($, on) => {
+  // A connection with nothing to list, as one with every tool switched off, never lists any. Its tools
+  // get as long to come as a chat's first message waits; one that still lists none then has none.
+  const TOOLS_COME_MS = 4_000
+  for (const [what, name] of [
+    ['another connector', DESKTOP_NOTES],
+    ['a server the person added', 'our-memory'],
+  ] as const) {
+    test(`${what} that stays connected and never lists a tool: the lookup is off for four seconds, never for the whole chat`, { options: NO_HOLD }, async ($, on) => {
+      const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+      const r = reminders(on, () => dazzer, () => said('Recorded: nothing new.'), () => [...connectedFor(dazzer), { name, scope: 'sdk', state: 'connected' }])
+      await describeDesktop($, DESKTOP_DAZZER)
+      await send($, 'Hello')
+      await runFor(r, TOOLS_COME_MS - 250)
+      await send($, 'While its tools may still be on their way')
+      expect(r.calls, WRONG_ONE).toEqual([])
+      expect(r.sent[0]!.context, 'the AI was not asked to look it up itself').toContain(RECALL_LINE)
+      await runFor(r, 250)
+      await send($, 'Again')
+      await send($, 'And again')
+      expect(r.calls.map(call => call.server), DESKTOP_MISSED).toEqual([DESKTOP_DAZZER, DESKTOP_DAZZER])
+    })
+  }
+
+  test('a connector that lists no tool holds no first message back', { options: HOLD }, async ($, on) => {
     const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
-    const listed = (now: number) => (now < 750 ? dazzer : [...dazzer, tool(`mcp__${DESKTOP_NOTES}__list_notes`)])
-    const r = reminders(on, listed, () => said('Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_NOTES, scope: 'sdk', state: 'connected' }])
+    const r = reminders(on, () => dazzer, () => said('Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_NOTES, scope: 'sdk', state: 'connected' }])
+    await send($, 'Hello')
+    expect(r.sent, 'the first message sat out the hold').toHaveLength(1)
+  })
+
+  test('one connector never lists a tool, and another connects later: that one gets its own four seconds', { options: NO_HOLD }, async ($, on) => {
+    const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+    let listed = dazzer
+    let second: 'none' | 'pending' | 'connected' = 'none'
+    const r = reminders(on, () => listed, () => said('Recorded: nothing new.'), () => [
+      ...connectedFor(dazzer),
+      { name: DESKTOP_NOTES, scope: 'sdk', state: 'connected' },
+      ...(second === 'none' ? [] : [{ name: DESKTOP_LOOKALIKE, scope: 'sdk', state: second }]),
+    ])
     await describeDesktop($, DESKTOP_DAZZER)
-    const sent = send($, 'Hello')
-    await runFor(r, 1_500)
-    await sent
+    await send($, 'Hello')
+    await runFor(r, TOOLS_COME_MS)
+    await send($, 'Again')
     expect(askedOf(r), DESKTOP_MISSED).toEqual([DESKTOP_DAZZER])
+    second = 'pending'
+    await send($, 'While it connects')
+    await runFor(r, TOOLS_COME_MS)
+    second = 'connected'
+    await send($, 'Its tools on their way')
+    await runFor(r, TOOLS_COME_MS - 250)
+    await send($, 'Still on their way')
+    listed = [...dazzer, ...desktopTools(DESKTOP_LOOKALIKE, DESKTOP_DAZZER_TOOLS)]
+    await send($, 'With its tools listed')
+    await describeDesktop($, DESKTOP_LOOKALIKE)
+    await runFor(r, TOOLS_COME_MS)
+    await send($, 'With its tools described')
+    expect(r.calls, WRONG_ONE).toHaveLength(1)
+  })
+
+  test('a connector that listed no tool for long lists the tools of a second Dazzer: neither is asked from then on', { options: NO_HOLD }, async ($, on) => {
+    const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+    let listed = dazzer
+    const r = reminders(on, () => listed, () => said('Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_LOOKALIKE, scope: 'sdk', state: 'connected' }])
+    await describeDesktop($, DESKTOP_DAZZER)
+    await send($, 'Hello')
+    await runFor(r, TOOLS_COME_MS)
+    await send($, 'Again')
+    expect(askedOf(r), DESKTOP_MISSED).toEqual([DESKTOP_DAZZER])
+    listed = [...dazzer, ...desktopTools(DESKTOP_LOOKALIKE, DESKTOP_DAZZER_TOOLS)]
+    await send($, 'With its tools listed')
+    expect(r.calls, WRONG_ONE).toHaveLength(1)
+  })
+
+  test("the chat's tools cannot be read for a message: no connector is taken to list none for that", { options: NO_HOLD }, async ($, on) => {
+    const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+    let isRead = false
+    const listed = () => {
+      if (!isRead) throw new Error('the list is unavailable')
+      return dazzer
+    }
+    const r = reminders(on, listed, () => said('Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_LOOKALIKE, scope: 'sdk', state: 'connected' }])
+    await describeDesktop($, DESKTOP_DAZZER)
+    await send($, 'Hello')
+    await runFor(r, TOOLS_COME_MS)
+    isRead = true
+    await send($, 'Again')
+    expect(r.calls, WRONG_ONE).toEqual([])
+    await runFor(r, TOOLS_COME_MS)
+    await send($, 'And again')
+    expect(askedOf(r), DESKTOP_MISSED).toEqual([DESKTOP_DAZZER])
+  })
+
+  test('the report waits those four seconds too, and goes with the next message', { options: NO_HOLD }, async ($, on) => {
+    const dazzer = desktopTools(DESKTOP_DAZZER, [...DESKTOP_DAZZER_TOOLS, 'computer_report'])
+    const r = reminders(on, () => dazzer, () => said('Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_NOTES, scope: 'sdk', state: 'connected' }])
+    await describeDesktop($, DESKTOP_DAZZER, [...DESKTOP_DAZZER_TOOLS, 'computer_report'])
+    await send($, 'Hello')
+    await runFor(r, TOOLS_COME_MS)
+    expect(r.calls, WRONG_ONE).toEqual([])
+    await send($, 'Again')
+    await runFor(r, 1_000)
+    expect(r.calls.map(call => `${call.server} ${call.tool}`), DESKTOP_MISSED).toContain(`${DESKTOP_DAZZER} computer_report`)
   })
 
   test('a connector whose tools have two underscores in their names is seen as listed: it keeps nothing from the desktop connector', { options: NO_HOLD }, async ($, on) => {

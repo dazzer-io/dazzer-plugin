@@ -41,6 +41,10 @@ at least three tools only Dazzer has. One such name could be another product's t
 - **No guess.** Of two known by their tools alone, neither is asked: the chat stays as it was.
 - **Not known yet is not "not Dazzer".** A connection listed as connected before its tools are, and a
   connector still connecting, may be Dazzer until its tools say otherwise.
+- **Never listed is not "not known yet".** A connection that stays connected and lists no tool, as one
+  with every tool switched off, counts for the first four seconds a chat sees it so, as long as a first
+  message waits for Dazzer, and no longer. Otherwise one of them would keep
+  a person's lookups off for good, with nothing to tell them why.
 - **What the chat saw stands.** A server seen with a tool only Dazzer has counts for the rest of the
   chat, so a second account whose sign-in runs out does not hand its place to the first.
 - **One rule for both.** A connector whose id is stated was known by one such tool, and was chosen by its
@@ -59,8 +63,10 @@ named by an id with one such tool, whatever else the chat held.
   with no other Dazzer in the chat, is taken for Dazzer. The README and how-it-works say so.
 - Bad: a second Dazzer the app leaves out of the chat, or one that has not connected under a name that
   does not say Dazzer, cannot be seen, so the one that is there is asked.
-- Bad: a connection that stays connected and never lists a tool keeps the account's connector from being
-  asked, in every chat it is in. None of the 40 connected ones read in the app on 24 Dec 2026 does.
+- Bad: where a connection never lists a tool, a message sent in a chat's first four seconds goes
+  without the lookup. None of the 40 connected ones read in the app on 24 Dec 2026 does that.
+- Bad: a second Dazzer whose tools take longer than four seconds to be listed is not counted until they
+  are, so the first one is asked meanwhile.
 - When the app states the address or the id for every connector, an address decides alone again.
 
 ## Confirmation

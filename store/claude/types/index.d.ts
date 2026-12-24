@@ -228,6 +228,11 @@ declare module 'claude-code' {
        */
       described: Record<string, ServerFacts>
       /**
+       * Since when each server has been connected with none of its tools listed, in milliseconds, by
+       * the same names: one that lists none for long has none, and keeps nothing from Dazzer.
+       */
+      toolless: Record<string, number>
+      /**
        * Whether this session has had a message from the person: only its first waits for Dazzer, and
        * until it has, the reminders never say Dazzer is not connected.
        */
