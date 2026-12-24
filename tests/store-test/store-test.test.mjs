@@ -157,7 +157,7 @@ test("what the store's written limits would hold is refused before anybody press
 });
 
 test("what the store's written limits say of the whole repository is refused, in any folder", () => {
-  const limits = { repositoryFiles: 5, repositoryBytes: 100 };
+  const limits = { repositoryFiles: 7, repositoryBytes: 100 };
   const found = (files, attributes = {}) => repositoryFindings({ files: files.map((one) => (typeof one === "string" ? { path: one, size: 1 } : one)), attributes, copy: "store/claude", limits }).map((one) => `${one.file} ${one.message}`).join(" | ");
   assert.equal(found(["docs/a.md", "docs/con-text.md", "store/claude/README.md"], { ".gitattributes": "*.sh text eol=lf\n# export-ignore stands here in a comment\n", "docs/.gitattributes": "*.psd filter=lfs\n" }), "", "a sound repository was refused");
   for (const name of ["docs/a:b.md", "docs/a.", "docs/a ", "docs./a.md", "docs/con.md", "PRN", "docs/com1.txt"]) assert.match(found([name]), /a name Windows or macOS cannot hold/, `${LETS_IN}: ${name}`);
@@ -166,7 +166,7 @@ test("what the store's written limits say of the whole repository is refused, in
   assert.match(found(["a"], { "docs/.gitattributes": "docs/* export-ignore\n" }), /docs\/\.gitattributes line 1 says export-ignore/);
   assert.match(found(["a"], { ".gitattributes": "\nversion.txt export-subst\n" }), /line 2 says export-subst/);
   for (const path of [".gitattributes", "store/.gitattributes", "store/claude/hooks/.gitattributes"]) assert.match(found(["a"], { [path]: "*.png filter=lfs diff=lfs\n" }), /says filter/, `${LETS_IN}: ${path}`);
-  assert.match(found(["1", "2", "3", "4", "5"]), /holds 5 files/);
+  assert.match(found(["1", "2", "3", "4", "5", "6/7"]), /holds 7 files/);
   assert.match(found([{ path: "a", size: 101 }]), /holds 101 bytes/);
 });
 
@@ -232,11 +232,11 @@ test("the command: a changed copy is refused, its saved page is recorded, and th
 
   writeFileSync(join(repo, ".gitattributes"), "tests/** export-ignore\n");
   git("add", "-A");
-  assert.match(check().stdout, /\.gitattributes line 1 says export-ignore/, "a rule on the whole repository is not read");
+  assert.match(check().stdout, /\.gitattributes +line 1 says export-ignore/, "a rule on the whole repository is not read");
   assert.equal(node("scripts/checks/check-store-test.mjs", "--release", "v0.0.2").status, 1);
   git("rm", "-qf", ".gitattributes");
   writeFileSync(join(repo, "store/claude/big.md"), "x".repeat(262144));
-  assert.match(check().stdout, /big\.md is 262144 bytes/, "a limit on the copy is not read");
+  assert.match(check().stdout, /big\.md +is 262144 bytes/, "a limit on the copy is not read");
   rmSync(join(repo, "store/claude/big.md"));
 
   assert.equal(check().status, 0, check().stdout);
