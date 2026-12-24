@@ -658,7 +658,8 @@ describe('the reminders module', () => {
       return said('Recorded: nothing new.')
     }
     const listed = () => (hasConnected ? [...dazzer, ...desktopTools(DESKTOP_LOOKALIKE, DESKTOP_DAZZER_TOOLS)] : dazzer)
-    const r = reminders(on, listed, answer, () => connectedFor(listed()))
+    // Within one message Claude Code shows its list of servers as it stood when the message began.
+    const r = reminders(on, listed, answer, () => connectedFor(dazzer))
     await describeDesktop($, DESKTOP_DAZZER)
     await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
     await send($, 'Hello')

@@ -928,15 +928,16 @@ async function beside(
     limit = Math.max(0, limit - ((await $.clock.now()) - from))
   }
   // Dazzer acted elsewhere than this chat showed: that answer goes, and what was asked is asked again where it showed.
-  // Which server is Dazzer is told anew before each call: another may have joined the chat since.
+  // Which server is Dazzer is told anew before each call: another may have joined the chat since. Only the
+  // list of tools shows it by then: the list of servers stands as it was when the message began.
   let askedAt = server
   const ask = async (tool: string, how: (at: string, placed: Record<string, number>) => Promise<Asked>): Promise<Asked | undefined> => {
     for (;;) {
       // The person may turn Dazzer off, or change its workspace, while an answer is on its way: nothing is asked after.
       if (await hasMoved($, then)) return undefined
       const listed = await update($, rosters, asItStands)
-      const known = await knownServers($, tools)
-      const at = dazzerServers(tools, tool, known).find(one => then.pick === null || holds(listed.find(its => its.server === one), then.pick))
+      const listedNow = await toolsNow($)
+      const at = dazzerServers(listedNow, tool, await knownServers($, listedNow)).find(one => then.pick === null || holds(listed.find(its => its.server === one), then.pick))
       const placed = at === undefined ? undefined : ownPlace(then, listed.find(its => its.server === at), tool)
       if (at === undefined || placed === undefined) return undefined
       askedAt = at
