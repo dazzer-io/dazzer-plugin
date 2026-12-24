@@ -169,9 +169,9 @@ const RUNS_ON = { "dazzer-plate": "dazzer" };
 const pluginOf = (entry) => RUNS_ON[entry] ?? entry;
 
 /** The suites that must be there: found tests that vanish would otherwise just stop running. */
-const REQUIRED = ["capture-sweep", "own-place", "dazzer-plate", "core-in-plugin", "directory-rules-plants", "consent-wording", "leak-before-push", "strict-validate"];
+const REQUIRED = ["capture-sweep", "own-place", "dazzer-plate", "core-in-plugin", "directory-rules-plants", "consent-wording", "leak-before-push", "strict-validate", "store-test"];
 /** The required suites that are folders, which a shell-suites run leaves out. */
-const FOLDER_SUITES = ["dazzer-plate", "core-in-plugin", "directory-rules-plants", "consent-wording", "leak-before-push", "strict-validate"];
+const FOLDER_SUITES = ["dazzer-plate", "core-in-plugin", "directory-rules-plants", "consent-wording", "leak-before-push", "strict-validate", "store-test"];
 
 /** The cases the sweep suite keeps, each the kind that once hid a defect. */
 const SWEEP_CASES = {

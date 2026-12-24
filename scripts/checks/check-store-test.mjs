@@ -22,7 +22,8 @@
  * age is not read there, since a job may run again long after.
  *
  * On every change it also refuses what the directory's written limits would hold for a reviewer or
- * block, read from the files alone, so nobody presses its test for nothing.
+ * block, read from the files alone, so nobody presses its test for nothing. Some of them hold for the
+ * whole repository, its file names and .gitattributes: a change there leaves the copy as it was.
  *
  * What it cannot see: the directory's security scan, which runs only after a version is handed in, a
  * rule the directory changes after the test, and whether a line was written by hand. A person reads
@@ -31,7 +32,7 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { baseCommit } from "./check-quiet-run.mjs";
@@ -43,16 +44,22 @@ const DAY_MS = 24 * 3600 * 1000;
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const git = (root, ...args) => execFileSync("git", ["-C", root, ...args], { maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
 
-/** The copy's files as they stand on disk: path from the copy, git's mode for it, and its bytes. */
-function onDisk(folder, under = "") {
-  return readdirSync(join(folder, under), { withFileTypes: true }).flatMap((entry) => {
-    const path = under === "" ? entry.name : `${under}/${entry.name}`;
-    if (entry.isDirectory()) return onDisk(folder, path);
-    const full = join(folder, path);
-    if (entry.isSymbolicLink()) return [{ path, mode: "120000", bytes: Buffer.from(readlinkSync(full)) }];
-    return [{ path, mode: lstatSync(full).mode & 0o100 ? "100755" : "100644", bytes: readFileSync(full) }];
+/** The files under `where` as they stand on disk, those git ignores left out: they never reach the store. */
+function onDisk(root, where = ".") {
+  const listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", where).toString("utf8").split("\0");
+  return [...new Set(listed)].flatMap((path) => {
+    const stat = path === "" ? undefined : lstatSync(join(root, path), { throwIfNoEntry: false });
+    return stat === undefined || stat.isDirectory() ? [] : [{ path, stat }];
   });
 }
+
+/** The copy's files on disk: path from the copy, git's mode for it, and its bytes. */
+const copyOnDisk = (root, copy) =>
+  onDisk(root, copy).map(({ path, stat }) => {
+    const full = join(root, path);
+    const isLink = stat.isSymbolicLink();
+    return { path: path.slice(copy.length + 1), mode: isLink ? "120000" : stat.mode & 0o100 ? "100755" : "100644", bytes: isLink ? Buffer.from(readlinkSync(full)) : readFileSync(full) };
+  });
 
 /** The copy's files in a commit, in the same form. */
 function inCommit(root, copy, commit) {
@@ -63,9 +70,14 @@ function inCommit(root, copy, commit) {
   });
 }
 
+const copyFiles = ({ root, copy, commit }) => (commit === undefined ? copyOnDisk(root, copy) : inCommit(root, copy, commit));
+
+/** The bytes the copy holds in all, which the directory's page says of what it tested. */
+export const copySize = (where) => copyFiles(where).reduce((sum, { bytes }) => sum + bytes.length, 0);
+
 /** SHA-256 over each file's path, mode and SHA-256, in path order; undefined where the copy is not there. */
-export function copyDigest({ root, copy, commit }) {
-  const files = commit === undefined ? (existsSync(join(root, copy)) ? onDisk(join(root, copy)) : []) : inCommit(root, copy, commit);
+export function copyDigest(where) {
+  const files = copyFiles(where);
   if (files.length === 0) return undefined;
   const lines = files.map(({ path, mode, bytes }) => `${path}\n${mode}\n${sha256(bytes)}\n`);
   return sha256(lines.sort().join(""));
@@ -95,7 +107,7 @@ export function judge({ base, head, runs, settings, now = Date.now(), isRelease 
   const fail = (message) => findings.push({ file: RUNS, message });
   const newest = bound.sort((a, b) => Date.parse(a.read) - Date.parse(b.read)).at(-1);
   if (newest === undefined) {
-    fail(`${settings.copy} (${String(head).slice(0, 12)}) has not passed Claude's store's own test: move the branch ${settings.branch} to this commit, have it tested at ${settings.page}, save the page, and run node scripts/store-test.mjs record <page>`);
+    fail(`${settings.copy} (${String(head).slice(0, 12)}) has not passed Claude's store's own test: run node scripts/store-test.mjs send, have it tested at ${settings.page}, save the page, and run node scripts/store-test.mjs record <page> --read <when it was tested>`);
     return findings;
   }
   if (newest.verdict !== "passed" || newest.held.length > 0) {
@@ -114,8 +126,8 @@ export function judge({ base, head, runs, settings, now = Date.now(), isRelease 
 
 /** What the directory's written limits would hold or block, read from the files alone. */
 export function limitFindings({ root, copy, limits }) {
-  if (!existsSync(join(root, copy))) return [{ file: copy, message: "is missing" }];
-  const files = onDisk(join(root, copy));
+  const files = copyOnDisk(root, copy);
+  if (files.length === 0) return [{ file: copy, message: "is missing" }];
   const findings = [];
   const fail = (path, message) => findings.push({ file: join(copy, path), message: `${message} (${limits.page})` });
   if (files.length > limits.files) fail("", `holds ${files.length} files, and the directory holds a plugin of more than ${limits.files} for a reviewer`);
@@ -133,6 +145,53 @@ export function limitFindings({ root, copy, limits }) {
   return findings;
 }
 
+const DEVICE = /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i;
+const holdsName = (part) => !/[<>:"|?*\\\u0000-\u001f]|[. ]$/.test(part) && !DEVICE.test(part);
+
+/**
+ * What stops the directory's test of the whole repository, wherever it stands: `files` are the tracked
+ * ones with their sizes, `attributes` each .gitattributes by its path. A change outside the copy never
+ * comes to the directory's test, so these are held on every change.
+ */
+export function repositoryFindings({ files, attributes, copy, limits }) {
+  const findings = [];
+  const fail = (file, message) => findings.push({ file, message: `${message}, and the directory reads no repository like that` });
+  const names = new Map();
+  let bytes = 0;
+  for (const { path, size } of files) {
+    bytes += size;
+    const parts = path.split("/");
+    parts.forEach((part, at) => {
+      const upTo = parts.slice(0, at + 1).join("/");
+      const other = names.get(upTo.toLowerCase());
+      if (other === upTo) return;
+      if (other !== undefined) return fail(upTo, `differs only in capitals from ${other}`);
+      names.set(upTo.toLowerCase(), upTo);
+      if (!holdsName(part)) fail(upTo, "has a name Windows or macOS cannot hold");
+    });
+  }
+  if (names.size >= limits.repositoryFiles) fail(".", `holds ${names.size} files and folders, not fewer than ${limits.repositoryFiles}`);
+  if (bytes > limits.repositoryBytes) fail(".", `holds ${bytes} bytes, more than ${limits.repositoryBytes}`);
+  for (const [path, text] of Object.entries(attributes)) {
+    const folder = path.split("/").slice(0, -1).join("/");
+    const isNearCopy = folder === "" || `${copy}/`.startsWith(`${folder}/`) || `${folder}/`.startsWith(`${copy}/`);
+    const refused = ["export-ignore", "export-subst", ...(isNearCopy ? ["filter", "ident", "working-tree-encoding"] : [])];
+    text.split("\n").forEach((line, at) => {
+      if (line.trim() === "" || line.trim().startsWith("#")) return;
+      const said = line.trim().split(/\s+/).slice(1).map((one) => one.split("=")[0]);
+      for (const one of refused) if (said.includes(one)) fail(path, `line ${at + 1} says ${one}`);
+    });
+  }
+  return findings;
+}
+
+/** The whole repository as repositoryFindings reads it. */
+function wholeRepository(root) {
+  const files = onDisk(root).map(({ path, stat }) => ({ path, size: stat.size }));
+  const attributes = Object.fromEntries(files.filter(({ path }) => path.split("/").at(-1) === ".gitattributes").map(({ path }) => [path, readFileSync(join(root, path), "utf8")]));
+  return { files, attributes };
+}
+
 if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   runGate({
     id: "store-test",
@@ -142,6 +201,7 @@ if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[
       const settings = JSON.parse(readFileSync(join(root, SETTINGS), "utf8"));
       const { copy } = settings;
       const runs = existsSync(join(root, RUNS)) ? readFileSync(join(root, RUNS), "utf8") : "";
+      findings.push(...repositoryFindings({ ...wholeRepository(root), copy, limits: settings.limits }));
       const at = process.argv.indexOf("--release");
       if (at > 0) {
         const tag = process.argv[at + 1];

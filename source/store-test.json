@@ -8,6 +8,8 @@
   "limits": {
     "page": "https://claude.com/docs/plugins/pre-submission-checklist.md",
     "read": "2026-12-25",
+    "repositoryFiles": 10000,
+    "repositoryBytes": 52428800,
     "files": 512,
     "bytes": 262144,
     "images": [
@@ -51,15 +53,15 @@
     },
     {
       "title": "Mod writes a file that other tools run or obey",
-      "why": "It keeps a few small files of its own in the plugin's data folder; the README lists each."
+      "why": "It keeps a few small files of its own in the plugin's data folder, or in .dazzer in the home folder where Claude Code names none; the README says what each holds."
     },
     {
       "title": "Mod has a hook that can run on a permission check",
-      "why": "It holds a call only for a rule the person's own workspace set; the README says what it decides and when."
+      "why": "It asks the person before a save in a chat where Dazzer was turned off and on again, and passes every other verdict on; the README says so."
     },
     {
       "title": "Mod takes, or can take, a permission decision out of the user’s hands",
-      "why": "It answers only with a refusal or a question, never with a yes; scripts/checks/check-module-shape.mjs holds it to that."
+      "why": "It answers only with a question, never with a yes, which scripts/checks/check-module-shape.mjs holds it to; the README says the one thing it changes, that a save only a hook of the person's own refuses becomes that question."
     },
     {
       "title": "Mod may change a tool’s input before it runs",

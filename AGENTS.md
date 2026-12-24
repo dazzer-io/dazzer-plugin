@@ -136,14 +136,16 @@ message. Everything under `plugins/` ships to every user, and this repository is
 9. **What ships to Claude's store has passed the store's own test first.** 1.5.0 was released with every
    check here green, Claude Code's strict directory check included, and the directory refused it: that
    check applies none of the directory's rules for a hooks module, and says so. So a change to
-   `store/claude/` merges only once the directory has tested exactly those files. Move the branch
-   `store-test` to the commit, never forced; somebody signed in to the directory presses Re-validate at
-   the page in `source/store-test.json`, which hands nothing in; save the whole page as text and run
-   `node scripts/store-test.mjs record <page>`; commit the line it writes. Never write one by hand. The
+   `store/claude/` merges only once the directory has tested exactly those files. Run
+   `node scripts/store-test.mjs send`, which puts them on the branch `store-test`; somebody signed in to
+   the directory presses Re-validate at the page in `source/store-test.json`, which hands nothing in;
+   save the whole page as text, run `node scripts/store-test.mjs record <page> --read <when it was
+   tested>`, and commit the line it writes. Never write one by hand. The
    word "passed" on that page is no pass by itself: it stood over 1.5.0's three policy holds. A refusal
    becomes a rule in `scripts/checks/check-module-shape.mjs` or the check it belongs to, seen refusing
    the refused files, before the repair. A new warning is read, then put right or answered in
-   `source/store-test.json`. `scripts/checks/check-store-test.mjs` holds all of this.
+   `source/store-test.json`. `scripts/checks/check-store-test.mjs` holds each change and each release to
+   the pass, to the warnings we have answered and to the directory's written limits; the rest is on you.
 
 A new design decision gets one short file of its own in `docs/decisions/`, numbered after the last
 one, with its context, the options considered and the outcome. `README.md` stays a landing page: no
