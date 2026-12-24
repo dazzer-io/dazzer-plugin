@@ -29,7 +29,7 @@ export type Strength = 'none' | 'note' | 'ask' | 'stop'
 /** One act as the guard judges it. */
 export type Act = { kind: ActKind; server?: string; text: string }
 /** What this chat holds: Dazzer's last answer (null for none yet), and the yeses the person gave. */
-export type GuardChat = { read: GuardRead | null; yes: { acts: readonly string[]; servers: readonly string[] } }
+export type GuardChat = { said: GuardRead | null; yes: { acts: readonly string[]; servers: readonly string[] } }
 
 /** How one act is held. */
 export type Held = {
@@ -124,8 +124,8 @@ function strongest(rules: readonly Rule[], act: Act, chat: GuardChat): { strengt
 }
 
 /** The rule a verdict kept while no rule could be read is kept on once one can: the strongest that applies to an act of its class. */
-export function ruleForClass(read: GuardRead, kind: string): string | undefined {
-  return strongest(read.rules, { kind: kind as ActKind, text: '' }, { read, yes: { acts: [], servers: [] } }).rule?.key
+export function ruleForClass(said: GuardRead, kind: string): string | undefined {
+  return strongest(said.rules, { kind: kind as ActKind, text: '' }, { said, yes: { acts: [], servers: [] } }).rule?.key
 }
 
 /**
@@ -135,7 +135,7 @@ export function ruleForClass(read: GuardRead, kind: string): string | undefined 
 export function judgeAct(act: Act, key: string, chat: GuardChat): Held {
   const none: Held = { strength: 'none', rule: null, checks: [] }
   if (act.kind === 'dazzer') return none
-  return chat.read?.on === 'on' ? byRules(act, key, chat.read.rules, chat) : none
+  return chat.said?.on === 'on' ? byRules(act, key, chat.said.rules, chat) : none
 }
 
 /** How one act is held by live rules read from Dazzer's answer. */

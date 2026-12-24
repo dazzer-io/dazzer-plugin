@@ -10,17 +10,31 @@
  * take the names it keeps for $, on or a hook's third parameter (next). A plugin lists one module,
  * so every function given $ or on lives in that module file and nowhere else.
  *
+ * On 24 Dec 2026 its scan refused Claude's store copy at 1.5.0 over three more, none of which Claude
+ * Code's own strict check sees: a call of a function that used $ inside a template's ${...}, beside a
+ * regular expression, and in a callback of a list's map; a member named read, the engine's own
+ * function, in a type written in place; and a tool.check hook that kept next(e)'s answer in a name and
+ * returned the name. So here $ and a regular expression stay out of every ${...}, $ out of a method's
+ * callback, no declaration, member or key takes the name of a function the module imports from the
+ * engine, and a tool.check hook returns next(e) itself or an object written there with a fixed 'deny'
+ * or 'ask'. The directory names a line, not a cause: the first two causes are read from what set those
+ * lines apart from the ones it took.
+ *
  * It reads the source with comments, strings and regular expressions blanked out, keeping every
  * offset, so each finding names its file and line.
  */
 
 import { dirname, join, relative } from "node:path";
 import { REPO_ROOT, exists, read, readJson, rel, runGate, walk } from "./lib/gate.mjs";
-import { CLOSE, OPEN, blank, closing } from "./lib/module-code.mjs";
+import { CLOSE, OPEN, blank, closing, holesIn } from "./lib/module-code.mjs";
 
 /** The names the directory keeps: the capability object, the registrar, a hook's third parameter. */
 const KEPT = new Set(["$", "on", "next"]);
 const IDENT = /[\w$]/;
+/** The events whose hook answers for the person: its answer is next(e)'s own, or a refusal or a question. */
+const DECIDES = new Set(["tool.check"]);
+/** An answer a deciding hook may write itself: never an 'allow', nor a value read from elsewhere. */
+const FIXED_ANSWER = /^\{\s*decision:\s*(['"])(?:deny|ask)\1\s*[,}]/;
 /** What the review of the 1.1.0 release found, said by each of its findings still standing here. */
 const REVIEW_FAILS =
   "the review of the release still finds its fault: a send the module never makes, a host that never runs the reminder, a hook that stops the event, or the code reader written twice";
@@ -137,6 +151,70 @@ function importsOf(src) {
   return from;
 }
 
+/** Each use of $ in a function handed to a method that is not the engine's own ($.clock.after is): a list's map, a promise's then. */
+function handedOn(code, functions) {
+  const uses = new Set();
+  for (const f of functions) {
+    if (f.kind !== "arrow") continue;
+    const start = f.bare ? f.bare.at : f.open;
+    const around = enclosing(code, start);
+    if (around?.char !== "(" || !wordBefore(code, around.index).isMethod || /(?<![\w$.])\$\s*\.\s*\w+\s*\.\s*\w+\s*$/.test(code.slice(0, around.index))) continue;
+    const from = code.indexOf("=>", f.shut);
+    for (const m of code.slice(from, closing(code, around.index)).matchAll(/(?<![\w$.])\$(?![\w$])/g)) uses.add(from + m.index);
+  }
+  return uses;
+}
+
+/** The functions the module imports from the engine: their names are the engine's in every file of the plugin. */
+const engineNames = (file) => [...importsOf(read(file))].filter(([, from]) => from === "claude-code").map(([name]) => name);
+
+/** Each place a file gives one of the engine's names to something else: a member, a key, a parameter or a local. */
+function namesTaken(file, names) {
+  if (names.length === 0) return [];
+  const code = blank(read(file));
+  const any = names.join("|");
+  const taken = [];
+  for (const m of code.matchAll(new RegExp(`(?<![\\w$.])(${any})\\s*\\??\\s*:|\\b(?:const|let|var|function)\\s+(${any})(?![\\w$])`, "g"))) {
+    // A question mark before it is a condition's, whose two answers a colon parts.
+    if (m[1] !== undefined && code.slice(0, m.index).trimEnd().at(-1) === "?") continue;
+    const name = m[1] ?? m[2];
+    taken.push({ file: rel(file), line: code.slice(0, m.index).split("\n").length, message: `gives the name ${name} to something else than the engine's own ${name}(), which the module imports: the directory could not follow it, so name it for what it holds` });
+  }
+  return taken;
+}
+
+/** Whether what a deciding hook returns at `at` is next(e) with its own event, or an object written there with a fixed 'deny' or 'ask'. */
+function isPlainAnswer(src, code, at, event, next) {
+  const start = charFrom(code, at).index;
+  const call = code.slice(start).match(/^([\w$]+)\s*\(\s*([\w$]+)\s*\)/);
+  if (call) return call[1] === next && call[2] === event && /^[^\S\n]*(?:[;}]|\n|$)/.test(code.slice(start + call[0].length));
+  if (code[start] !== "{") return false;
+  const shut = closing(code, start);
+  const text = src.slice(start, shut + 1);
+  return FIXED_ANSWER.test(text) && !code.slice(start, shut).includes("...") && /^[^\S\n]*(?:[;}]|\n|$)/.test(code.slice(shut + 1));
+}
+
+/** Each answer of a deciding hook the directory could not confirm leaves the decision with the person. */
+function answersOf(src, code, functions) {
+  const faults = [];
+  for (const m of code.matchAll(/(?<![\w$.])on\s*\(/g)) {
+    const open = m.index + m[0].length - 1;
+    const event = src.slice(open + 1).match(/^\s*(['"])([^'"]+)\1/)?.[2];
+    if (!DECIDES.has(event)) continue;
+    const shut = closing(code, open);
+    const hook = functions.find((f) => f.kind === "arrow" && f.open > open && f.shut < shut && enclosing(code, f.open)?.index === open);
+    const [, own, next] = hook === undefined || hook.bare ? [] : paramNames(code, hook.open, hook.shut).map((one) => one.name);
+    if (next === undefined) {
+      faults.push([m.index, `registers ${event} with a hook not written there as ($, e, next) => ...`]);
+      continue;
+    }
+    const body = charFrom(code, code.indexOf("=>", hook.shut) + 2).index;
+    const returns = code[body] === "{" ? [...code.slice(body, closing(code, body)).matchAll(/(?<![\w$.])return\b/g)].map((r) => body + r.index + r[0].length) : [body];
+    for (const at of returns) if (!isPlainAnswer(src, code, at, own, next)) faults.push([at, `answers ${event} with something other than return next(${own}) or an object written there with a fixed 'deny' or 'ask'`]);
+  }
+  return faults;
+}
+
 /** Each finding the directory's reading rule gives one file. */
 function shapeOf(file, isModule) {
   const src = read(file);
@@ -224,13 +302,20 @@ function shapeOf(file, isModule) {
     }
     say(at, `uses ${name} other than as ${name === "$" ? "$.noun.method(...)" : "on('event', hook)"} or as one whole argument`);
   }
+  // A template's ${...} is code too, blanked above with the template: a value is named before it goes in.
+  for (const { at, code: hole, hasRegex } of holesIn(src)) {
+    if (hasRegex) say(at, "holds a regular expression inside a template's ${...}: take the text into a name first");
+    for (const m of hole.matchAll(/(?<![\w$.])\$(?![\w$])/g)) say(at + m.index, "uses $ inside a template's ${...}: take the value into a name first");
+  }
+  for (const at of handedOn(code, functions)) say(at, "uses $ in a function handed to a method (.map, .then): use it in a loop, or after an await, in the function that was given $");
+  for (const [at, message] of answersOf(src, code, functions)) say(at, message);
   return findings.sort((a, b) => a.line - b.line);
 }
 
 runGate({
   id: "module-shape",
-  purpose: "Anthropic's plugin directory can read every plugin's hooks module (its check of 4 Dec 2026, B1 to B3 and B7).",
-  rule: "$ and on are passed only whole to a function declared at the top of the listed module, each $ call is $.noun.method(...), each registration is on('event', hook) on its own line with no chained .catch, and no other declaration is named $, on or next",
+  purpose: "Anthropic's plugin directory can read every plugin's hooks module (its check of 4 Dec 2026, B1 to B3 and B7, and its scan of 24 Dec 2026).",
+  rule: "$ and on are passed only whole to a function declared at the top of the listed module, each $ call is $.noun.method(...), each registration is on('event', hook) on its own line with no chained .catch, no other declaration is named $, on or next, nor takes the name of an engine function the module imports, no template holds $ or a regular expression in its ${...}, no callback of a method uses $, and a tool.check hook returns next(e) or an object with a fixed 'deny' or 'ask'",
   assert(findings) {
     for (const hooks of ["plugins", "store"].flatMap((top) => walk(join(REPO_ROOT, top))).filter((file) => file.endsWith("/hooks.json"))) {
       const doc = readJson(hooks, findings);
@@ -239,8 +324,9 @@ runGate({
       for (const m of modules) if (!exists(m)) findings.push({ file: rel(hooks), message: `lists the module ${relative(dirname(hooks), m)}, which is not there` });
       // Every code file of the plugin is read: a helper the module imports is where $ must not go.
       const plugin = dirname(dirname(hooks));
-      for (const file of walk(plugin).filter((f) => /\.(?:ts|tsx|js|jsx|mjs)$/.test(f) && !f.endsWith(".d.ts"))) {
-        findings.push(...shapeOf(file, modules.has(file)));
+      const engine = [...new Set([...modules].filter((m) => exists(m)).flatMap(engineNames))];
+      for (const file of walk(plugin).filter((f) => /\.(?:ts|tsx|js|jsx|mjs)$/.test(f))) {
+        findings.push(...namesTaken(file, engine), ...(file.endsWith(".d.ts") ? [] : shapeOf(file, modules.has(file))));
       }
     }
     // The code reader is written once: two copies drifted apart (the review of 1.1.0), so a check

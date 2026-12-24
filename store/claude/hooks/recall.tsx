@@ -143,7 +143,7 @@ import type { Run } from './remind'
 import { answerOf, appOf, BATCH_MOST, copyHashOf, copyOf, fencedName, marketplaceOf, pluginsRootOf, provenanceOf, QUEUE_MOST, REPORT_TOOL, routeOf, sha256Hex, sizeOf, spoolLinesOf, templateVersionOf, updatePathOf, withQueued } from './report'
 import type { Copy, LastChat, Unkeyed } from './report'
 import { carriedOf, coreParts, correctionLines, correctionsOf, linesFromDazzer, ownWayOf, ownWaysOf, speakingOf, START_UNCONFIRMED, START_UNREACHED, startLines } from './start'
-import type { ActKind, ChatAdded, ChatLoaded, Control, ControlAct, Correction, DazzerPromptOrigin as Origin, GuardRead, OldFolder, OwnWay, Program, Provenance, Queue, ReportEvent, Roster, ServerFacts, Speaking, Unconfirmed, UpdatePath, Waiting, Work, Yes } from '../types'
+import type { ActKind, ChatAdded, ChatLoaded, Control, ControlAct, Correction, DazzerPromptOrigin as Origin, GuardRead, OldFolder, OwnWay, PickSaid, Program, Provenance, Queue, ReportEvent, Roster, ServerFacts, Speaking, Unconfirmed, UpdatePath, Waiting, Work, Yes } from '../types'
 
 /** What Dazzer is asked with each message: source/words.json's recallHook, the message in place of ${prompt}. */
 const RECALL_HOOK = 'What I and my team have recorded that applies to this message: ${prompt}'
@@ -1116,7 +1116,8 @@ async function queueReport($: EngineInterface, event: Unkeyed, to?: number, once
 /** The plugin's version, from the listing the generator writes; undefined when it cannot be read. */
 async function pluginVersion($: EngineInterface): Promise<string | undefined> {
   try {
-    const version = JSON.parse(await $.fs.read(`${$.plugin.root}/.claude-plugin/plugin.json`)).version
+    const root = $.plugin.root
+    const version = JSON.parse(await $.fs.read(`${root}/.claude-plugin/plugin.json`)).version
     return typeof version === 'string' ? version : undefined
   } catch {
     return undefined
@@ -1155,7 +1156,8 @@ async function pluginProvenance($: EngineInterface): Promise<{ provenance: Prove
 /** The skills the plugin carries, by folder name: carried, never said to be loaded. */
 async function skillsCarried($: EngineInterface): Promise<{ name: string }[]> {
   try {
-    return (await $.fs.list(`${$.plugin.root}/skills`)).filter(entry => entry.kind === 'dir').map(entry => ({ name: entry.name }))
+    const root = $.plugin.root
+    return (await $.fs.list(`${root}/skills`)).filter(entry => entry.kind === 'dir').map(entry => ({ name: entry.name }))
   } catch {
     return []
   }
@@ -1192,8 +1194,11 @@ const OLD_MARKERS = ['version.json', 'skills-in-dazzer', 'this-computer-only'] a
  */
 async function oldFolder($: EngineInterface): Promise<OldFolder | undefined> {
   try {
-    const folder = `${(await $.session.cwd()).replace(/[\\/]$/, '')}/.dazzer`
-    const found = await Promise.all(OLD_MARKERS.map(marker => $.fs.exists(`${folder}/${marker}`)))
+    const cwd = await $.session.cwd()
+    const at = cwd.endsWith('/') || cwd.endsWith('\\') ? cwd.slice(0, -1) : cwd
+    const folder = `${at}/.dazzer`
+    const found: boolean[] = []
+    for (const marker of OLD_MARKERS) found.push(await $.fs.exists(`${folder}/${marker}`))
     if (!found.some(Boolean)) return { present: false }
     let version: string | number | undefined
     try {
@@ -1237,7 +1242,8 @@ async function queueLoad($: EngineInterface, to?: number): Promise<void> {
     appVersion = undefined
   }
   const started = await read($, startedAt)
-  const folder = await oldFolder($)
+  const old = await oldFolder($)
+  const name = $.plugin.name
   const said = await queueReport($, {
     kind: 'chat_loaded',
     ...(appVersion === undefined ? {} : { app_version: appVersion }),
@@ -1246,9 +1252,9 @@ async function queueLoad($: EngineInterface, to?: number): Promise<void> {
     ...(marketplace === undefined ? {} : { marketplace }),
     ...facts,
     ...(started === null ? {} : { started_at: started }),
-    parts: [...(version === undefined ? [] : [{ name: `plugin:${$.plugin.name}`, version }]), ...coreParts()],
+    parts: [...(version === undefined ? [] : [{ name: `plugin:${name}`, version }]), ...coreParts()],
     skills_carried: (await skillsCarried($)).map(skill => ({ ...skill, ...carriedOf(skill.name) })),
-    ...(folder === undefined ? {} : { old_folder: folder }),
+    ...(old === undefined ? {} : { old_folder: old }),
   })
   if (said?.kind === 'chat_loaded') await update($, loadSaid, () => said)
 }
@@ -1269,6 +1275,13 @@ async function loadsAwaited($: EngineInterface): Promise<string[]> {
   return [...queued, ...(await update($, loading, asItStands))].filter(one => !Object.hasOwn(gaveUp, one))
 }
 
+/** Once each load on its way is settled, `send`, told those given up. */
+async function sendOnceSettled($: EngineInterface, send: (gaveUp: readonly string[]) => Promise<void>): Promise<true> {
+  await loadsSettled($)
+  await send(Object.keys(await update($, givenUp, asItStands)))
+  return true
+}
+
 /** How many messages and acts wait for a load now. */
 let waiters = 0
 /**
@@ -1281,8 +1294,7 @@ async function waitForLoads($: EngineInterface, send: (gaveUp: readonly string[]
   const before = await loadsAwaited($)
   waiters += 1
   try {
-    const sending = loadsSettled($).then(async () => send(Object.keys(await update($, givenUp, asItStands))))
-    if (await within($, sending.then(() => true))) return
+    if (await within($, sendOnceSettled($, send))) return
   } finally {
     waiters -= 1
   }
@@ -1365,7 +1377,8 @@ async function captureFolder($: EngineInterface): Promise<string | undefined> {
 async function queueSpool($: EngineInterface, data: string): Promise<void> {
   let text: string
   try {
-    text = await $.fs.read(`${data}/capture/${fencedName(await $.session.id())}.added`)
+    const chat = fencedName(await $.session.id())
+    text = await $.fs.read(`${data}/capture/${chat}.added`)
   } catch {
     return
   }
@@ -1383,7 +1396,8 @@ const LAUNCHER = 'scripts/launch.sh'
 /** Whether this copy of the plugin plainly lacks one of its files: it is taken as there when it cannot be looked for, or when the look does not find this module either. */
 async function lacks($: EngineInterface, file: string): Promise<boolean> {
   try {
-    return !(await $.fs.exists(`${$.plugin.root}/${file}`)) && (await $.fs.exists(`${$.plugin.root}/hooks/recall.tsx`))
+    const root = $.plugin.root
+    return !(await $.fs.exists(`${root}/${file}`)) && (await $.fs.exists(`${root}/hooks/recall.tsx`))
   } catch {
     return false
   }
@@ -1433,7 +1447,8 @@ async function remind($: EngineInterface, now: Control): Promise<string[]> {
   if (run.status === 'quiet' && run.reason !== 'cannot-record') return []
   let words: string | undefined
   try {
-    if (run.status === 'fired') words = reminderOf(await $.fs.read(`${$.plugin.root}/prompts/capture-tap.txt`), now.changes > 0, fencedName(await $.session.id()))
+    const root = $.plugin.root
+    if (run.status === 'fired') words = reminderOf(await $.fs.read(`${root}/prompts/capture-tap.txt`), now.changes > 0, fencedName(await $.session.id()))
   } catch {
     // Without its words there is no reminder, and that is what is reported.
   }
@@ -1546,7 +1561,7 @@ async function keepRules($: EngineInterface, blocks: string[], loaded: boolean, 
   if (to !== undefined && to !== home) {
     if (to !== pick) return
     const its = coreOf(blocks)
-    await update($, pickRead, () => ({ workspace: to, read: its ?? { on: 'off' as const, rules: [] } }))
+    await update($, pickSaid, () => ({ workspace: to, said: its ?? { on: 'off' as const, rules: [] } }))
     const said = its?.on === 'on' ? correctionsOf(blocks) : undefined
     await update($, corrections, (): Correction[] => said ?? [])
     return
@@ -1590,7 +1605,7 @@ async function keepRoster($: EngineInterface, server: string, blocks: string[], 
   if (now[0]!.server !== server) return
   await update($, reports, (queue): Queue => (queue.events.every(one => one.to === undefined || holds(said, one.to)) ? queue : { ...queue, events: queue.events.filter(one => one.to === undefined || holds(said, one.to)) }))
   const { pick } = await controlNow($)
-  if (pick === null || pick === said.acts || !holds(said, pick) || (await update($, pickRead, asItStands))?.workspace === pick || (await isPickLoading($))) return
+  if (pick === null || pick === said.acts || !holds(said, pick) || (await update($, pickSaid, asItStands))?.workspace === pick || (await isPickLoading($))) return
   await queueLoad($, pick)
 }
 
@@ -1781,7 +1796,7 @@ async function keepOnRules($: EngineInterface): Promise<void> {
 /** Dazzer's last answer about the core and the live rules; null until one is read. */
 const guardRead = atom({ plugin: 'dazzer', key: 'guardRead' } as const, null as GuardRead | null)
 /** The same from the workspace the person picked, and which one it is; null until one is read. */
-const pickRead = atom({ plugin: 'dazzer', key: 'pickRead' } as const, null as { workspace: number; read: GuardRead } | null)
+const pickSaid = atom({ plugin: 'dazzer', key: 'pickSaid' } as const, null as PickSaid | null)
 /** The load an act waited for to have the picked workspace's rules: no act waits for it again, whether it failed or never came. */
 const pickWaited = atom({ plugin: 'dazzer', key: 'pickWaited' } as const, null as string | null)
 /** The act asked about, waiting for the person's own next message. */
@@ -1799,10 +1814,10 @@ const UNREACHED_NOTICE = 'notice:dazzer_unreachable'
  */
 async function rulesNow($: EngineInterface): Promise<{ rules: GuardRead | null; placeOf: (rule: string | null) => number | undefined }> {
   const home = await update($, guardRead, asItStands)
-  const picked = await update($, pickRead, asItStands)
+  const picked = await update($, pickSaid, asItStands)
   if (picked === null || picked.workspace !== (await controlNow($)).pick) return { rules: home, placeOf: () => undefined }
   const has = (its: GuardRead | null, rule: string | null) => its !== null && its.rules.some(one => one.key === rule)
-  return { rules: joinedRules(home, picked.read), placeOf: rule => (has(picked.read, rule) && !has(home, rule) ? picked.workspace : undefined) }
+  return { rules: joinedRules(home, picked.said), placeOf: rule => (has(picked.said, rule) && !has(home, rule) ? picked.workspace : undefined) }
 }
 
 /** The kinds of act a workspace's rules may hold, so the ones waited for. */
@@ -1825,7 +1840,7 @@ async function waitForPickRules($: EngineInterface, tools: readonly ToolInfo[], 
   const reporter = dazzerServers(tools, REPORT_TOOL, known)[0]
   const { pick } = await controlNow($)
   const its = (await update($, rosters, asItStands))[0]
-  if (reporter === undefined || pick === null || !holds(its, pick) || pick === its?.acts || (await update($, pickRead, asItStands))?.workspace === pick) return
+  if (reporter === undefined || pick === null || !holds(its, pick) || pick === its?.acts || (await update($, pickSaid, asItStands))?.workspace === pick) return
   // What a connection known only by KNOWN_DAZZER answered may hold them already.
   await settleUnconfirmed($, tools, known, reporter, true)
   const load = (await update($, reports, asItStands)).events.find(one => one.kind === 'chat_loaded' && one.to === pick)?.event_key
@@ -1836,9 +1851,14 @@ async function waitForPickRules($: EngineInterface, tools: readonly ToolInfo[], 
   await update($, pickWaited, () => load)
 }
 
+/** What stands at a path, by its real path. */
+async function statOf($: EngineInterface, path: string) {
+  return $.fs.stat(path, { resolve: true })
+}
+
 /** The engine's facts the act is read against: the chat's folder, the home folder, the plugin's own, by their real paths. */
 async function placeNow($: EngineInterface): Promise<Place> {
-  const stat = (path: string) => $.fs.stat(path, { resolve: true })
+  const stat = (path: string) => statOf($, path)
   let platform: string | undefined
   let home: string | undefined
   let cwd = '/'
@@ -1975,7 +1995,7 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   const { kind, failed } = act ?? (await kindOf(facts, input, placeOf, launch !== undefined))
   const key = launch?.key ?? (await fingerprintOf(tool, input))
   const yes = await read($, guardYes)
-  let held = judgeAct({ kind, ...(parts === undefined ? {} : { server: parts.server }), text: JSON.stringify(input) }, key, { read: ruled, yes })
+  let held = judgeAct({ kind, ...(parts === undefined ? {} : { server: parts.server }), text: JSON.stringify(input) }, key, { said: ruled, yes })
   if (failed && held.strength !== 'none') held = { ...held, why: 'classifier_failed', checks: [...held.checks, { guardrail: held.rule, why: 'classifier_failed' }] }
   const waiting: Waiting = { key, ...(parts === undefined ? {} : { server: parts.server }), kind, rule: held.rule, ...(held.why === undefined ? {} : { why: held.why }), label: tool }
 
@@ -2046,7 +2066,9 @@ const OPENING = 'opening'
 /** This chat's own file, or another's, beside the save reminder's, which reads its first line; none when there is no folder for it. */
 async function noteFile($: EngineInterface, chat?: string): Promise<string | undefined> {
   const folder = await captureFolder($)
-  return folder === undefined ? undefined : `${folder}/capture/${fencedName(chat ?? (await $.session.id()))}.control`
+  if (folder === undefined) return undefined
+  const name = fencedName(chat ?? (await $.session.id()))
+  return `${folder}/capture/${name}.control`
 }
 
 /** The control this chat's own file holds; undefined when there is none, off when it is there and cannot be read. */
@@ -2125,10 +2147,10 @@ async function settleControl($: EngineInterface): Promise<Control> {
   return now
 }
 
-/** Whether Dazzer was turned off, or its workspace changed, since `then`: an answer to what was asked then is dropped. */
-async function hasMoved($: EngineInterface, then: Control): Promise<boolean> {
+/** Whether Dazzer was turned off, or its workspace changed, since `was`: an answer to what was asked then is dropped. */
+async function hasMoved($: EngineInterface, was: Control): Promise<boolean> {
   const now = await controlNow($)
-  return now.isOn !== then.isOn || now.pick !== then.pick
+  return now.isOn !== was.isOn || now.pick !== was.pick
 }
 
 /** What the button and the line say now. Each read draws them again when what it read changes. */
@@ -2665,22 +2687,28 @@ export const register: Register = (on, options) => {
     return done
   })
 
-  // Once Dazzer was off in this chat, each save the AI makes to it after is the person's to allow.
+  // Once Dazzer was off in this chat, each save the AI makes to it after is the person's to allow. Each
+  // answer is next(e) itself or an object written here with a fixed decision: the directory reads no other.
   on('tool.check', { tool: /^mcp__/ }, async ($, e, next) => {
-    const verdict = await next(e)
+    let asks = false
     try {
-      if (verdict.decision !== 'deny' && !isOurs(next.origin, $.plugin.name) && (await asksFirst($, e.tool, e.isReadOnly))) return { decision: 'ask', reason: CONTROL_ASK }
+      asks = !isOurs(next.origin, $.plugin.name) && (await asksFirst($, e.tool, e.isReadOnly))
     } catch {
       // The engine's own verdict stands.
     }
-    return verdict
+    if (!asks) return next(e)
+    // A refusal beneath stands, with its own reason; anything less is asked.
+    const beneath = await next(e)
+    if (beneath.decision === 'deny') return { decision: 'deny', reason: beneath.reason }
+    return { decision: 'ask', reason: CONTROL_ASK }
   })
 
   // The last look, as a call runs: a press made while its permission waited counts.
   on('tool.run', { tool: /^mcp__|^(?:Read|List)McpResource/ }, async ($, e, next) => {
     if (isOurs(next.origin, $.plugin.name)) return next(e)
     const why = await whyNotRun($, e as unknown as Record<string, unknown>)
-    return why === undefined ? next(e) : { deny: why }
+    if (why !== undefined) return { deny: why }
+    return next(e)
   })
 
   // Each call an AI or another plugin makes: one to Dazzer is refused while it is off, or when it does

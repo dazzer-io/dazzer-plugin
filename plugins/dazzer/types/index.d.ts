@@ -201,6 +201,8 @@ export type Why = 'unclassified' | 'dazzer_unreachable' | 'classifier_failed' | 
 export type Rule = { key: string; matcher: unknown; strength: string; words?: string }
 /** What Dazzer's last answer said: whether the memory is on the core, its live computer rules, and how far a program's yes reaches. */
 export type GuardRead = { on: 'on' | 'off' | 'could_not_check'; rules: Rule[]; programYesScope?: string }
+/** The same from the workspace the person picked, and which one it is. */
+export type PickSaid = { workspace: number; said: GuardRead }
 
 /**
  * What a connection known only by KNOWN_DAZZER answered and took off the queue: Dazzer's latest
@@ -295,7 +297,7 @@ declare module 'claude-code' {
       /** Dazzer's last answer about the core and the live rules; null until one is read. */
       guardRead: GuardRead | null
       /** The same from the workspace the person picked, and which one it is; null until one is read. */
-      pickRead: { workspace: number; read: GuardRead } | null
+      pickSaid: PickSaid | null
       /** The load an act waited for to have the picked workspace's rules, which no act waits for again; null for none. */
       pickWaited: string | null
       /** The act asked about, waiting for the person's own next message; null for none. */
