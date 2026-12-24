@@ -173,7 +173,8 @@ describe('the reminders module', () => {
   const DEFAULT_HOLD_MS = 4000
 
   type Sent = { text: string; context: readonly string[] }
-  type Reminders = { calls: Call[]; sent: Sent[]; clock: MockClock; listed: () => number }
+  /** `enteredAt`: when each message went on, by the held clock. */
+  type Reminders = { calls: Call[]; sent: Sent[]; enteredAt: number[]; clock: MockClock; listed: () => number }
 
   const said = (text: string): McpAnswer => ({ content: [{ type: 'text', text }], isError: false })
   /** What a compaction leaves: one summary message. */
@@ -193,7 +194,7 @@ describe('the reminders module', () => {
     mode: 'full' | 'quiet' = 'full',
   ): Reminders {
     let lists = 0
-    const r: Reminders = { calls: [], sent: [], clock: mock.clock(on, { now: 0 }), listed: () => lists }
+    const r: Reminders = { calls: [], sent: [], enteredAt: [], clock: mock.clock(on, { now: 0 }), listed: () => lists }
     storeTold(on, mode)
     on('tool.list', () => {
       lists += 1
@@ -215,6 +216,7 @@ describe('the reminders module', () => {
     on('session.compact', () => ({ messages: [SUMMARY] }))
     on('prompt.submit', ($, e) => {
       r.sent.push({ text: e.text, context: e.context ?? [] })
+      r.enteredAt.push(r.clock.now())
       return { text: e.text, context: e.context }
     })
     return r
@@ -1179,6 +1181,40 @@ describe('the reminders module', () => {
     // It looked again every quarter second until Dazzer was there: at 0, 250, 500 and 750 ms; and once
     // more as it asked, since who is Dazzer is told anew before each call.
     expect(r.listed()).toBe(5)
+  })
+
+  // Claude Code answers every read of its state within one event as it stood when the event began. A
+  // message that waits is one event, so each look it takes must reach past that, or it waits for nothing.
+  test("the desktop app's Dazzer described while a first message waits is asked on that message, as soon as it is", { options: {} }, async ($, on) => {
+    const WAITS_BLIND = 'a first message that waits for Dazzer never sees it arrive'
+    // The connection the store's copy brings, which the desktop app lists beside the account's connector.
+    const OWN: EngineServer = { name: 'plugin:dazzer:dazzer', scope: 'plugin', state: 'needs-auth' }
+    const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+    const r = reminders(on, () => dazzer, () => said('Recorded: the project is called Lumen.'), () => [...connectedFor(dazzer), OWN])
+    const first = send($, 'What is our project called?')
+    await runFor(r, 500)
+    expect(r.sent, 'the first message did not wait for the descriptions').toHaveLength(0)
+    await describeDesktop($, DESKTOP_DAZZER)
+    const at = r.clock.now()
+    await runFor(r, DEFAULT_HOLD_MS)
+    await first
+
+    expect(r.calls.map(call => call.server), WAITS_BLIND).toEqual([DESKTOP_DAZZER])
+    expect(r.sent[0]!.context, WAITS_BLIND).toEqual(['Recorded: the project is called Lumen.', THREAD])
+    expect(r.enteredAt[0]! - at, 'the first message sat out the hold with Dazzer there').toBeLessThanOrEqual(250)
+  })
+
+  test('a server described anew while a first message waits is taken as described last', { options: {} }, async ($, on) => {
+    const memory = desktopTools('memory', WHOLE_SET)
+    const r = reminders(on, () => memory, () => said('Recorded: the project is called Lumen.'))
+    await describeServer($, 'memory', 'https://memory.example.com')
+    const first = send($, 'What is our project called?')
+    await runFor(r, 500)
+    expect(r.calls, 'a server at another address was asked').toEqual([])
+    await describeServer($, 'memory', DAZZER_ORIGIN)
+    await runFor(r, DEFAULT_HOLD_MS)
+    await first
+    expect(r.calls.map(call => call.server), 'a message that waits goes by what a server was before').toEqual(['memory'])
   })
 
   test('with the Startup hold option not set, the first message waits the manifest default for Dazzer', { options: {} }, async ($, on) => {

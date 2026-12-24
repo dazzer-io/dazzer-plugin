@@ -1864,9 +1864,9 @@ describe('no drift: what the button says is what happens', () => {
    * raise: a session.load, and the tool.call the engine raises for a plugin's own call to a server,
    * this one's included.
    */
-  function byHand(kept: Control | null) {
+  function byHand(kept: Control | null, hold = 0) {
     const hooks = new Map<string, (...given: unknown[]) => Promise<Record<string, unknown>>>()
-    register(((event: string, matcher: unknown, hook?: unknown) => hooks.set(event === 'ui.render' ? `${event} ${(matcher as { component: string }).component}` : event, (hook ?? matcher) as never)) as never, { startup_hold_seconds: 0 } as never)
+    register(((event: string, matcher: unknown, hook?: unknown) => hooks.set(event === 'ui.render' ? `${event} ${(matcher as { component: string }).component}` : event, (hook ?? matcher) as never)) as never, { startup_hold_seconds: hold } as never)
     const files = new Map<string, string>()
     const state = new Map<string, unknown>([['control', kept]])
     const went: string[] = []
@@ -1899,7 +1899,7 @@ describe('no drift: what the button says is what happens', () => {
         rename: async (one: string, to: string) => void (files.set(to, files.get(one)!), files.delete(one)),
       },
     }
-    return { hooks, files, went, from, engine }
+    return { hooks, files, state, went, from, engine }
   }
   /** What a conversation begun in this chat's window finds: its own file, and any other left. */
   async function loadedInItsWindow(kept: Control | null, e: Record<string, unknown>): Promise<Map<string, string>> {
@@ -2054,6 +2054,96 @@ describe('no drift: what the button says is what happens', () => {
     Object.assign(never.engine.tool, { check: async () => (queries++, { decision: 'deny' }) })
     expect(await never.hooks.get('tool.check')!(never.engine, { tool: SAVE, input: {} }, from('engine', () => beneath)), DRIFT).toEqual(beneath)
     expect(queries, DRIFT).toBe(0)
+  })
+
+  /** A chat in the desktop app whose Dazzer connector is described, and whose first message waits up to `hold` seconds: the clock moves as the module sleeps. */
+  async function waiting(hold: number, slept: (at: number) => Promise<void> = async () => {}) {
+    const made = byHand(null, hold)
+    const { hooks, engine, from } = made
+    const clock = { at: 0 }
+    engine.tool.list = async () => DESKTOP
+    Object.assign(engine.clock, {
+      now: async () => clock.at,
+      sleep: async (ms: number) => {
+        clock.at += ms
+        await slept(clock.at)
+      },
+    })
+    for (const name of [...NAMES, 'remember_many', 'report_gap']) {
+      await hooks.get('tool.describe')!(engine, { tool: `mcp__${CONNECTOR}__${name}`, description: name, mcpServer: { type: 'sdk' } }, from('engine', () => ({ description: name })))
+    }
+    const send = () => hooks.get('prompt.submit')!(engine, { text: 'What did we settle?', origin: { kind: 'composer' } }, async () => ({ text: '' }))
+    /** The button drawn again, as the engine does at each change of its list of connections. */
+    const draw = (servers: unknown, version: number) => {
+      const now = { ...engine, state: { ...engine.state, get: async (ref: { key: string }) => (ref.key === 'servers' ? { value: servers, version } : engine.state.get(ref)) } }
+      return hooks.get('ui.render SessionMode')!(now, { component: 'SessionMode', surface: 'desktop', props: { modes: [] } }, async () => ({}))
+    }
+    return { ...made, clock, send, draw }
+  }
+  /** The engine's list of that chat's connections, with the one the store's copy brings standing as `state`. */
+  const beside = (state: string) => [
+    { name: 'gmail', scope: 'user', state: 'connected' },
+    { name: CONNECTOR, scope: 'sdk', state: 'connected' },
+    { name: 'plugin:dazzer:dazzer', scope: 'plugin', state },
+  ]
+
+  test("the plugin's own connection found signed out while a first message waits no longer stands for a second Dazzer", async () => {
+    // Claude Code answers each read of its list within one event as it stood when the event began, so
+    // `state` keeps what the message saw as it arrived; each change draws the button again, which reads it anew.
+    const one = await waiting(4, async at => {
+      if (at === 500) await one.draw(beside('needs-auth'), 2)
+    })
+    one.state.set('servers', beside('pending'))
+    await one.send()
+    expect(one.went, `${SLOW}: it never saw the connection settle`).toContain('recall')
+    expect(one.clock.at, `${SLOW}: it sat out the hold with Dazzer there`).toBe(500)
+  })
+
+  test('the first message after a chat is cleared goes by what was told of the servers before, and does not wait', async () => {
+    // A cleared chat is a new session, which begins with none of the module's kept values; Claude Code
+    // describes its tools again only once a message of it goes to the AI.
+    const one = await waiting(4)
+    one.state.clear()
+    one.state.set('servers', beside('needs-auth'))
+    await one.send()
+    expect(one.went, `${SLOW}: Dazzer was forgotten as the chat was cleared`).toContain('recall')
+    expect(one.clock.at, SLOW).toBe(0)
+  })
+
+  test('a list of connections drawn before the one a message reads is not taken over it', async () => {
+    const one = await waiting(4)
+    await one.draw(beside('pending'), 1)
+    const get = one.engine.state.get
+    one.engine.state.get = async (ref: { key: string }) => (ref.key === 'servers' ? { value: beside('needs-auth'), version: 2 } : get(ref))
+    await one.send()
+    expect(one.went, `${SLOW}: it went by an older list`).toContain('recall')
+    expect(one.clock.at, SLOW).toBe(0)
+  })
+
+  test('the Startup hold is time on the clock: looks that are slow to answer do not make it longer, nor does a clock set back', async () => {
+    const one = await waiting(4)
+    one.state.set('servers', beside('pending'))
+    // On a busy computer each reading of the tools takes time of its own.
+    let looks = 0
+    one.engine.tool.list = async () => {
+      looks += 1
+      one.clock.at += 750
+      return DESKTOP
+    }
+    await one.send()
+    expect(one.went, 'a Dazzer not told apart was asked').not.toContain('recall')
+    // One look as it arrives, and one after each step of a quarter second, until four seconds have passed; the rest of the message reads the tools twice more.
+    expect(looks, `${SLOW}: a hold of four seconds counted only its own sleeps`).toBeLessThanOrEqual(8)
+
+    let steps = 0
+    const back = await waiting(4, async at => {
+      // The wait is ended here should it go on for good, so this fails rather than hangs.
+      if ((steps += 1) > 100) throw new Error('still waiting')
+      if (at >= 1000) back.clock.at -= 1000
+    })
+    back.state.set('servers', beside('pending'))
+    await back.send()
+    expect(steps, `${SLOW}: a clock set back held it for good`).toBe(16)
   })
 
   test('rule 8: a call this module itself is making is never asked about', async () => {

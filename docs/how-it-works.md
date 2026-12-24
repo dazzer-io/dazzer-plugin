@@ -257,7 +257,8 @@ runs of 2 Dec 2026 (8 new chats, the plugin at f28d530) it finished connecting 2
 in and was listed 1.0 to 1.6 seconds after that, 3.35 to 5.22 seconds in, so a first message sent
 straight away found no Dazzer. So on a chat's first message only, when Dazzer is not listed yet, the
 module holds the message and looks again every quarter second, for at most the **Startup hold**
-(4 seconds unless you change it), and lets it go the moment Dazzer is listed, or as soon as Claude
+(4 seconds on the clock unless you change it), and lets it go the moment Dazzer is listed and known,
+from what Claude Code said of the connections while the message waited too, or as soon as Claude
 Code says every Dazzer connection it lists waits for a sign-in, failed or is switched off. In the
 desktop app it also lets it go as soon as every connection Claude Code lists that is or may be
 Dazzer is a connector named by its id and connected: no wait makes such a connector known as Dazzer

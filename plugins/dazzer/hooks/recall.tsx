@@ -533,7 +533,7 @@ const toolless = atom({ plugin: 'dazzer', key: 'toolless' } as const, {} as Reco
 /** What this session's tool descriptions said of each server, and which one the chat's tools tell is Dazzer; none when it cannot be read. */
 async function knownServers($: EngineInterface, tools: readonly ToolInfo[]): Promise<Record<string, Known>> {
   try {
-    const known = await read($, described)
+    const known = withSeen(await read($, described), saidOfServers)
     // Most chats hold no such connector, and read nothing more.
     if (!Object.entries(known).some(([server, facts]) => isAccountConnector(server, facts))) return known
     const told = await toldByTools($, known, tools)
@@ -564,6 +564,7 @@ async function noteDescribed($: EngineInterface, tool: string, server: ToolMcpSe
   const was = Object.prototype.hasOwnProperty.call(known, name) ? known[name] : undefined
   if (was?.type === facts.type && was?.origin === facts.origin && was?.connectorId === facts.connectorId && (was?.own || !facts.own)) return
   toNote = withSeen(toNote, { [name]: facts })
+  saidOfServers = withSeen(saidOfServers, { [name]: facts })
   noting ??= writeNoted($)
   await noting
 }
@@ -575,6 +576,12 @@ function withSeen(older: Readonly<Record<string, ServerFacts>>, newer: Readonly<
   return all
 }
 
+/**
+ * What descriptions said of their servers since this copy of the module loaded. A read of `described`
+ * within one event is of the moment the event began, so a message that waits would never see Dazzer
+ * described meanwhile; and to write in order to read past that (asItStands) draws the button again.
+ */
+let saidOfServers: Record<string, ServerFacts> = {}
 /** What descriptions said of their servers and is not written yet, and the one write of it under way. */
 let toNote: Record<string, ServerFacts> = {}
 let noting: Promise<void> | undefined;
@@ -595,10 +602,20 @@ async function writeNoted($: EngineInterface): Promise<void> {
   }
 }
 
-/** The engine's own list of the session's servers and how each connection stands; undefined when it does not say. */
+/** The newest reading any event of this chat took of the engine's list of servers; none before one is taken. */
+let serversRead: { value: unknown; version: number } | undefined;
+
+/**
+ * The engine's own list of the session's servers and how each connection stands; undefined when it does
+ * not say. A read within one event is of the moment the event began, and the engine's own values cannot
+ * be written to read past that. The desktop app draws the button again at each change of the list, which
+ * reads it anew, so a message that waits goes by the newest reading any event took.
+ */
 async function engineServers($: EngineInterface): Promise<readonly EngineServer[] | undefined> {
   try {
-    const servers = (await $.state.get({ plugin: 'engine', key: 'servers' })).value
+    const got = await $.state.get({ plugin: 'engine', key: 'servers' })
+    if (serversRead === undefined || got.version >= serversRead.version) serversRead = got
+    const servers = serversRead.value
     return Array.isArray(servers) ? servers.filter(one => typeof one?.name === 'string' && typeof one?.state === 'string') : undefined
   } catch {
     return undefined
@@ -721,11 +738,15 @@ function desktopReady(
 /**
  * Waits for Dazzer's recall to be listed, looking again every step, for at most `seconds`, or until
  * the engine says every Dazzer server it lists has stopped short of ready, or the desktop app's
- * connectors that may be Dazzer are all connected.
+ * connectors that may be Dazzer are all connected. The limit is time on the clock, a look that is slow
+ * to answer included.
  */
 async function waitForDazzer($: EngineInterface, seconds: number): Promise<{ server: string | undefined; tools: readonly ToolInfo[] }> {
+  const hold = seconds * 1000
+  const from = await $.clock.now()
   let now = await lookNow($)
-  for (let waited = 0; now.server === undefined && waited < seconds * 1000; waited += HOLD_STEP_MS) {
+  // The sleeps are counted beside the clock, which can be set back meanwhile.
+  for (let slept = 0; now.server === undefined && slept < hold && (await $.clock.now()) - from < hold; slept += HOLD_STEP_MS) {
     const servers = await engineServers($)
     const known = await knownServers($, now.tools)
     if (settledUnready(servers, known) || desktopReady(servers, known, now.tools)) break
@@ -2662,6 +2683,10 @@ async function afterCall($: EngineInterface, e: Record<string, unknown>, ran: To
 // Each hook is registered as on('event', hook) alone, the form Anthropic's plugin directory reads, so
 // each recovers inside itself: whatever fails in its own work, the event goes on once, unchanged.
 export const register: Register = (on, options) => {
+  // A module that starts was told nothing yet.
+  saidOfServers = {}
+  serversRead = undefined
+
   // Before each message the person sends.
   on('prompt.submit', async ($, e, next) => {
     const origin = originOf(e)
