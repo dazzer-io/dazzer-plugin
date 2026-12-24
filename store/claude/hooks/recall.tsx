@@ -560,11 +560,11 @@ async function noteDescribed($: EngineInterface, tool: string, server: ToolMcpSe
   if (server.origin !== undefined) facts.origin = server.origin
   if (server.connectorId !== undefined) facts.connectorId = server.connectorId
   if (isDazzersOwn(serverOf(tool)!.tool)) facts.own = true
+  saidOfServers = withSeen(saidOfServers, { [name]: facts })
   const known = await read($, described)
   const was = Object.prototype.hasOwnProperty.call(known, name) ? known[name] : undefined
   if (was?.type === facts.type && was?.origin === facts.origin && was?.connectorId === facts.connectorId && (was?.own || !facts.own)) return
   toNote = withSeen(toNote, { [name]: facts })
-  saidOfServers = withSeen(saidOfServers, { [name]: facts })
   noting ??= writeNoted($)
   await noting
 }
@@ -577,9 +577,10 @@ function withSeen(older: Readonly<Record<string, ServerFacts>>, newer: Readonly<
 }
 
 /**
- * What descriptions said of their servers since this copy of the module loaded. A read of `described`
- * within one event is of the moment the event began, so a message that waits would never see Dazzer
- * described meanwhile; and to write in order to read past that (asItStands) draws the button again.
+ * What descriptions said of their servers, as it stands: a read of `described` within one event is of the
+ * moment the event began, so a message that waits would never see Dazzer described meanwhile, and to
+ * write in order to read past that (asItStands) draws the button again. It outlives a chat that is
+ * cleared, whose first message would wait for descriptions that come only after it (keepConnected).
  */
 let saidOfServers: Record<string, ServerFacts> = {}
 /** What descriptions said of their servers and is not written yet, and the one write of it under way. */
@@ -602,7 +603,7 @@ async function writeNoted($: EngineInterface): Promise<void> {
   }
 }
 
-/** The newest reading any event of this chat took of the engine's list of servers; none before one is taken. */
+/** The newest reading any event took of the engine's list of servers since the chat began in this window; none before one is taken. */
 let serversRead: { value: unknown; version: number } | undefined;
 
 /**
@@ -619,6 +620,24 @@ async function engineServers($: EngineInterface): Promise<readonly EngineServer[
     return Array.isArray(servers) ? servers.filter(one => typeof one?.name === 'string' && typeof one?.state === 'string') : undefined
   } catch {
     return undefined
+  }
+}
+
+/**
+ * For the conversation that begins in this window: how each server still connected is reached stays
+ * known. What one was seen to offer does not, nor one that is signed out or gone, so a second Dazzer
+ * that left stands in no new chat's way.
+ */
+async function keepConnected($: EngineInterface): Promise<void> {
+  serversRead = undefined
+  const servers = (await engineServers($)) ?? []
+  const said = saidOfServers
+  saidOfServers = {}
+  for (const one of servers) {
+    const name = spelled(one.name)
+    if (one.state !== 'connected' || !Object.hasOwn(said, name)) continue
+    const { own: _own, ...facts } = said[name]!
+    saidOfServers[name] = facts
   }
 }
 
@@ -953,8 +972,8 @@ async function beside(
     limit = Math.max(0, limit - ((await $.clock.now()) - from))
   }
   // Dazzer acted elsewhere than this chat showed: that answer goes, and what was asked is asked again where it showed.
-  // Which server is Dazzer is told anew before each call: another may have joined the chat since. Only the
-  // list of tools shows it by then: the list of servers stands as it was when the message began.
+  // Which server is Dazzer is told anew before each call: another may have joined the chat since. The list
+  // of tools always shows it by then; the list of servers may stand as it was when the message began.
   let askedAt = server
   const ask = async (tool: string, how: (at: string, placed: Record<string, number>) => Promise<Asked>): Promise<Asked | undefined> => {
     for (;;) {
@@ -2915,6 +2934,7 @@ export const register: Register = (on, options) => {
     const was = await controlNow($)
     const done = await next(e)
     try {
+      await keepConnected($)
       if (e.id === undefined && done.id !== undefined) await carryOver($, was, done.id, (e.messages?.length ?? 0) > 0)
     } catch {
       // The new conversation starts as any chat does.

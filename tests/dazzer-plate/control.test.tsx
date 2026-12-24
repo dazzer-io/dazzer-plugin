@@ -2069,16 +2069,24 @@ describe('no drift: what the button says is what happens', () => {
         await slept(clock.at)
       },
     })
-    for (const name of [...NAMES, 'remember_many', 'report_gap']) {
-      await hooks.get('tool.describe')!(engine, { tool: `mcp__${CONNECTOR}__${name}`, description: name, mcpServer: { type: 'sdk' } }, from('engine', () => ({ description: name })))
-    }
+    const describe = (server: string, name: string, mcpServer: Record<string, unknown> = { type: 'sdk' }) => hooks.get('tool.describe')!(engine, { tool: `mcp__${server}__${name}`, description: name, mcpServer }, from('engine', () => ({ description: name })))
+    for (const name of [...NAMES, 'remember_many', 'report_gap']) await describe(CONNECTOR, name)
     const send = () => hooks.get('prompt.submit')!(engine, { text: 'What did we settle?', origin: { kind: 'composer' } }, async () => ({ text: '' }))
     /** The button drawn again, as the engine does at each change of its list of connections. */
     const draw = (servers: unknown, version: number) => {
       const now = { ...engine, state: { ...engine.state, get: async (ref: { key: string }) => (ref.key === 'servers' ? { value: servers, version } : engine.state.get(ref)) } }
       return hooks.get('ui.render SessionMode')!(now, { component: 'SessionMode', surface: 'desktop', props: { modes: [] } }, async () => ({}))
     }
-    return { ...made, clock, send, draw }
+    /**
+     * The chat cleared: a new session, which begins with none of the module's kept values, and in which
+     * Claude Code describes its tools again only once a message of it goes to the AI.
+     */
+    const clear = async (servers: unknown) => {
+      made.state.clear()
+      made.state.set('servers', servers)
+      await hooks.get('session.load')!(engine, { messages: [] }, async () => ({ id: 'chat-new' }))
+    }
+    return { ...made, clock, send, draw, describe, clear }
   }
   /** The engine's list of that chat's connections, with the one the store's copy brings standing as `state`. */
   const beside = (state: string) => [
@@ -2100,14 +2108,48 @@ describe('no drift: what the button says is what happens', () => {
   })
 
   test('the first message after a chat is cleared goes by what was told of the servers before, and does not wait', async () => {
-    // A cleared chat is a new session, which begins with none of the module's kept values; Claude Code
-    // describes its tools again only once a message of it goes to the AI.
     const one = await waiting(4)
-    one.state.clear()
-    one.state.set('servers', beside('needs-auth'))
+    await one.clear(beside('needs-auth'))
     await one.send()
     expect(one.went, `${SLOW}: Dazzer was forgotten as the chat was cleared`).toContain('recall')
     expect(one.clock.at, SLOW).toBe(0)
+  })
+
+  for (const [what, left] of [['signed out', 'needs-auth'], ['gone', undefined]] as const) {
+    test(`a second Dazzer ${what} since is forgotten as the chat is cleared, and the one left is asked`, async () => {
+      const SECOND = '9d2e4c6a-5555-4666-8777-888899990000'
+      const one = await waiting(4)
+      await one.describe(SECOND, 'report_gap')
+      const servers = [...beside('needs-auth'), ...(left === undefined ? [] : [{ name: SECOND, scope: 'sdk', state: left }])]
+      one.state.set('servers', servers)
+      await one.send()
+      expect(one.went, 'of two Dazzers one was picked').not.toContain('recall')
+      await one.clear(servers)
+      await one.send()
+      expect(one.went, `${DRIFT}: a Dazzer no longer there still stood in the way in a new chat`).toContain('recall')
+    })
+  }
+
+  test('a server described at an address again is taken at that address, though what came between was not kept', async () => {
+    const one = await waiting(0)
+    one.engine.tool.list = async () => NAMES.map(name => tool(`mcp__memory__${name}`))
+    const [dazzers, another] = ['https://graph.dazzer.io', 'https://memory.example.com'].map(origin => ({ type: 'http', origin }))
+    await one.describe('memory', 'recall', another)
+    const set = one.engine.state.set
+    one.engine.state.set = async () => Promise.reject(new Error('not written'))
+    await one.describe('memory', 'recall', dazzers)
+    one.engine.state.set = set
+    await one.describe('memory', 'recall', another)
+    await one.send()
+    expect(one.went, `${DRIFT}: a message went to an address that is not Dazzer's`).toEqual([])
+  })
+
+  test('a chat that is cleared reads the list of connections anew, whatever version it stands at', async () => {
+    const one = await waiting(4)
+    await one.draw(beside('pending'), 12)
+    await one.clear(beside('needs-auth'))
+    await one.send()
+    expect(one.went, `${SLOW}: it went by the list of the chat before`).toContain('recall')
   })
 
   test('a list of connections drawn before the one a message reads is not taken over it', async () => {
