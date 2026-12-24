@@ -754,18 +754,31 @@ function desktopReady(
   return mayBe.length > 0 && mayBe.every(one => ID_NAME.test(spelled(one.name)) && one.state === 'connected')
 }
 
+/** The time on the clock, or undefined when it does not answer. */
+async function clockNow($: EngineInterface): Promise<number | undefined> {
+  try {
+    return await $.clock.now()
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Waits for Dazzer's recall to be listed, looking again every step, for at most `seconds`, or until
  * the engine says every Dazzer server it lists has stopped short of ready, or the desktop app's
  * connectors that may be Dazzer are all connected. The limit is time on the clock, a look that is slow
- * to answer included.
+ * to answer included. A clock that does not answer costs no lookup: then the sleeps alone are counted.
  */
 async function waitForDazzer($: EngineInterface, seconds: number): Promise<{ server: string | undefined; tools: readonly ToolInfo[] }> {
   const hold = seconds * 1000
-  const from = await $.clock.now()
+  const from = await clockNow($)
+  const passed = async (): Promise<number> => {
+    const at = from === undefined ? undefined : await clockNow($)
+    return from === undefined || at === undefined ? 0 : at - from
+  }
   let now = await lookNow($)
   // The sleeps are counted beside the clock, which can be set back meanwhile.
-  for (let slept = 0; now.server === undefined && slept < hold && (await $.clock.now()) - from < hold; slept += HOLD_STEP_MS) {
+  for (let slept = 0; now.server === undefined && slept < hold && (await passed()) < hold; slept += HOLD_STEP_MS) {
     const servers = await engineServers($)
     const known = await knownServers($, now.tools)
     if (settledUnready(servers, known) || desktopReady(servers, known, now.tools)) break
