@@ -1336,6 +1336,26 @@ describe('the reminders module', () => {
     })
   }
 
+  test("the store copy's own connection waiting for a sign-in, confirmed here once, after the account's Dazzer answered this chat and left it: nobody is told to sign in", { options: NO_HOLD }, async ($, on) => {
+    on('store.get', { key: 'known_dazzer' } as never, () => ({ value: { server: 'plugin_dazzer_dazzer' } }) as never)
+    let isHere = true
+    const r = reminders(on, () => (isHere ? ACCOUNT_TOOLS : OTHER_TOOLS), () => said('Recorded: nothing new.'), () => [STORE_SIGN_IN, ...(isHere ? [{ ...ACCOUNT_SIGN_IN, state: 'connected' } as const] : [])])
+    await send($, 'Hello')
+    isHere = false
+    await send($, 'Again')
+
+    expect(r.calls.some(call => call.server === 'claude_ai_Dazzer'), 'the first message was not looked up').toBe(true)
+    expect(r.sent[1]!.context, `${MISSES}: told to sign in to a second Dazzer`).toEqual([RECALL_LINE])
+  })
+
+  test("the store copy's own connection waiting for a sign-in, the plugin's store not readable: each message keeps the line asking the AI to call recall", { options: NO_HOLD }, async ($, on) => {
+    on('store.get', { key: 'known_dazzer' } as never, () => ({ deny: 'the store is unavailable' }) as never)
+    const r = reminders(on, () => OTHER_TOOLS, () => said('never'), () => [...OTHERS_CONNECTED, STORE_SIGN_IN])
+    for (const text of ['Hello', 'Again']) await send($, text)
+
+    expect(r.sent.map(one => one.context), MISSES).toEqual([[RECALL_LINE, START_UNCONFIRMED, THREAD], [RECALL_LINE]])
+  })
+
   // Claude Code may list a tool of its own for a server that waits for a sign-in.
   test("the store copy's own connection waiting for a sign-in, with a tool listed for signing in: the person is still told to", { options: NO_HOLD }, async ($, on) => {
     const listed = [...OTHER_TOOLS, tool('mcp__plugin_dazzer_dazzer__authenticate')]

@@ -199,8 +199,8 @@ whose name holds "dazzer" and which Claude Code describes with no address stays 
 Dazzer, so while it is connected with its `recall` listed, the sign-in line does not come. Connecting wins first, then
 connected, then the sign-in. The connection this plugin's copy from Claude's store brings has no address
 until you sign in to it. While it waits for that, the line comes from your second message on, and only
-when every other connection that may be Dazzer waits for a sign-in too, and this computer last confirmed
-no other Dazzer or, with none confirmed, none has answered in this chat. Only on a message after the chat's
+when every other connection that may be Dazzer waits for a sign-in too, no Dazzer has answered in this
+chat, and this computer last confirmed no other. Only on a message after the chat's
 first, when that list holds no connection that is or may be Dazzer, does it add one line telling
 your AI that Dazzer is not connected here and how you connect it. Whatever happens, your message
 goes on, and no message shows you a hook error.

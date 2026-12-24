@@ -461,14 +461,18 @@ function whyUnlisted(
 /**
  * Why no Dazzer recall is listed, as this computer and this chat know it too. A person who uses the
  * Dazzer on their account never signs in to the store copy's own connection, so nobody is told to once
- * this computer last confirmed another Dazzer or, with none confirmed, one answered this chat.
+ * one answered this chat or this computer last confirmed another, or when that cannot be read.
  */
 async function whyNow($: EngineInterface, tools: readonly ToolInfo[]): Promise<Unlisted> {
   const why = whyUnlisted(tools, await engineServers($), await knownServers($, tools))
   if (why !== 'store-sign-in') return why
-  const last = (await lastConfirmed($))?.server
-  const hasAnother = last === undefined ? await read($, reached) : last !== spelled(STORE_CONNECTION)
-  return hasAnother ? 'unready' : why
+  if (await read($, reached)) return 'unready'
+  try {
+    const last = (await lastConfirmed($))?.server
+    return last === undefined || last === spelled(STORE_CONNECTION) ? why : 'unready'
+  } catch {
+    return 'unready'
+  }
 }
 
 /**
