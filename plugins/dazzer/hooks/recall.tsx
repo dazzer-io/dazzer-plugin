@@ -253,6 +253,8 @@ const OWN_TOOLS_TOLD = 3
 const ID_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** A name that may be Dazzer's: enough to not call Dazzer absent, never enough to send it anything. */
 const MAY_BE_DAZZER = /dazzer/i
+/** Where Claude Code says a server is set up, when that is one folder alone. */
+const FOLDER_SCOPES = ['project', 'local'] as const
 /** An MCP server's tool, as the session names it: mcp__<server>__<tool>. */
 const MCP_TOOL = /^mcp__(.+)__([A-Za-z0-9_-]+)$/
 /** What names the server in a tool's name, taken off before a tool is reported. */
@@ -307,10 +309,11 @@ function offersOf(tools: readonly ToolInfo[]): Map<string, { recall: boolean; ma
  * Whether anything in the chat but `server` is Dazzer or may still turn out to be. What is known of a
  * server stands for the whole chat, listed now or not: Dazzer's address, or a tool only Dazzer has. So
  * does the Dazzer last confirmed on this computer (`last`). One not described yet may be Dazzer when it
- * lists a recall, is named for Dazzer however its connection stands, is connected with none of its tools
- * listed yet, unless none are to come (`toolless`), or is named by a connector's id and still
- * connecting. A connection a plugin brings, as this one's copy from Claude's store does, is no other
- * Dazzer while it waits for a sign-in nobody made here. Yes when the engine does not list the servers.
+ * lists a recall, is named for Dazzer, is connected with none of its tools listed yet, unless none are
+ * to come (`toolless`), or is named by a connector's id and still connecting. One named for Dazzer that
+ * waits for a sign-in, failed or is switched off is no other Dazzer, whoever added it, as the store's
+ * copy of this plugin and the terminal's own command leave one behind; but one set up for this folder
+ * alone is the person's choice here, however it stands. Yes when the engine does not list the servers.
  */
 function hasOtherDazzer(
   server: string,
@@ -337,7 +340,8 @@ function hasOtherDazzer(
     const listed = engine.get(other)
     if (listed?.state === 'connected' && !listsTools(other, tools) && !toolless.includes(other)) return true
     if (ID_NAME.test(other)) return listed?.state === 'pending'
-    return MAY_BE_DAZZER.test(other) && !(listed?.name.startsWith('plugin:') && listed.state !== 'connected' && listed.state !== 'pending')
+    if (!MAY_BE_DAZZER.test(other)) return false
+    return listed === undefined || listed.state === 'connected' || listed.state === 'pending' || FOLDER_SCOPES.some(one => one === listed.scope)
   })
 }
 
@@ -413,7 +417,7 @@ function isDazzersTool(server: string, tool: string | undefined, known: Readonly
 }
 
 /** The session's MCP servers as the engine lists them; undefined when it does not say. */
-type EngineServer = { name: string; state: string }
+type EngineServer = { name: string; scope: string; state: string }
 
 /**
  * Why no Dazzer recall is listed now. `sign-in` only when no Dazzer is connecting or connected;

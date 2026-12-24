@@ -378,16 +378,35 @@ describe('the reminders module', () => {
     expect(askedOf(r), WRONG_ONE).toEqual(['dazzer'])
   })
 
-  for (const state of ['pending', 'needs-auth', 'failed', 'disabled'] as const) {
-    test(`a server named for Dazzer that is ${state}: the desktop connector beside it is asked nothing`, { options: NO_HOLD }, async ($, on) => {
+  // The terminal's own command leaves one behind for every folder, which nobody signs in to once the
+  // connector is on the Claude account: that one is still Dazzer. One set up for a folder alone is the
+  // person's choice there, so it counts however it stands.
+  for (const [scope, state, isAsked] of [
+    ['user', 'needs-auth', true], ['user', 'failed', true], ['user', 'disabled', true], ['user', 'pending', false],
+    ...(['project', 'local'] as const).flatMap(scope => (['needs-auth', 'failed', 'disabled', 'pending'] as const).map(state => [scope, state, false] as const)),
+  ] as const) {
+    test(`a server named for Dazzer, ${scope === 'user' ? 'set up for every folder' : `set up for this folder alone (${scope})`}, ${state} and never confirmed here: the desktop connector is ${isAsked ? 'asked' : 'asked nothing'}`, { options: NO_HOLD }, async ($, on) => {
       const listed = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
-      const r = reminders(on, () => listed, () => said('never'), () => [...connectedFor(listed), { name: 'dazzer', scope: 'user', state }])
+      const r = reminders(on, () => listed, () => said('Recorded: nothing new.'), () => [...connectedFor(listed), { name: 'dazzer', scope, state }])
       await describeDesktop($, DESKTOP_DAZZER)
       await send($, 'Hello')
       await send($, 'Again')
-      expect(r.calls, WRONG_ONE).toEqual([])
+      expect(askedOf(r), isAsked ? DESKTOP_MISSED : WRONG_ONE).toEqual(isAsked ? [DESKTOP_DAZZER] : [])
     })
   }
+
+  test("Dazzer by its address, set up for every folder, its sign-in run out in the chat: the desktop connector is asked nothing", { options: NO_HOLD }, async ($, on) => {
+    let listed = [...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), ...TERMINAL_DAZZER]
+    let state: 'connected' | 'needs-auth' = 'connected'
+    const r = reminders(on, () => listed, () => said('Recorded: nothing new.'), () => [...connectedFor(desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)), { name: 'dazzer', scope: 'user', state }])
+    await describeDesktop($, DESKTOP_DAZZER)
+    await describeServer($, 'dazzer', DAZZER_ORIGIN)
+    await send($, 'Hello')
+    listed = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+    state = 'needs-auth'
+    await send($, 'Its sign-in ran out')
+    expect(askedOf(r), WRONG_ONE).toEqual(['dazzer'])
+  })
 
   // The copy from Claude's store brings a connection of its own, which stays listed, never signed in, beside
   // the account's connector the person signed in to: that one is still Dazzer.

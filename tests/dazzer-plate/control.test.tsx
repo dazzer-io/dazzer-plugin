@@ -781,6 +781,7 @@ describe('the list is there before the first message', () => {
   for (const [what, name, state] of [
     ['under a name of its own, out of reach', 'our-memory', 'failed'],
     ["on the plugin's own connection, its sign-in run out", 'plugin:dazzer:dazzer', 'needs-auth'],
+    ['set up for every folder, its sign-in run out', 'dazzer', 'needs-auth'],
   ] as const) {
     test(`the last Dazzer kept here ${what}: the desktop connector is sent nothing`, { options: NO_HOLD }, async ($, on) => {
       const store = new Map<string, unknown>([['speaking', 'full'], ['known_dazzer', { server: name.replaceAll(':', '_'), tools: 'made up' }]])
