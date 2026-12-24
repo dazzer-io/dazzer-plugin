@@ -291,6 +291,12 @@ describe('what else quiet leaves out', () => {
     for (const text of ['One', 'Two']) await send($, text)
     expect(w.contexts, WRONG).toEqual([[W.signInLine], []])
   })
+
+  test("the store copy's own connection waiting for a sign-in: the person hears it once a chat, with the second message", { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { tools: [tool('Read', false)], servers: [{ name: 'plugin:dazzer:dazzer', scope: 'plugin', state: 'needs-auth' }], store: toldQuiet() })
+    for (const text of ['One', 'Two', 'Three']) await send($, text)
+    expect(w.contexts, WRONG).toEqual([[], [W.signInLine], []])
+  })
 })
 
 describe("the chat's thread", () => {

@@ -419,12 +419,16 @@ function isDazzersTool(server: string, tool: string | undefined, known: Readonly
 /** The session's MCP servers as the engine lists them; undefined when it does not say. */
 type EngineServer = { name: string; scope: string; state: string }
 
+/** The connection this plugin's copy from Claude's store brings, as the engine names it: with no address until someone signs in to it. */
+const STORE_CONNECTION = 'plugin:dazzer:dazzer'
+
 /**
  * Why no Dazzer recall is listed now. `sign-in` only when no Dazzer is connecting or connected;
- * `absent` only when the engine's list is read and neither it nor the tools hold a server that is or
- * may be Dazzer; otherwise `connecting` or `unready`.
+ * `store-sign-in` when only the store copy's own connection waits for one and no other may be Dazzer
+ * and ready; `absent` only when the engine's list is read and neither it nor the tools hold a server
+ * that is or may be Dazzer; otherwise `connecting` or `unready`.
  */
-type Unlisted = 'connecting' | 'sign-in' | 'unready' | 'absent'
+type Unlisted = 'connecting' | 'sign-in' | 'store-sign-in' | 'unready' | 'absent'
 
 function whyUnlisted(
   tools: readonly ToolInfo[],
@@ -444,6 +448,8 @@ function whyUnlisted(
   if (dazzer.length > 0) return 'unready'
   const listed = tools.flatMap(one => (one.mcp ? [serverOf(one.name)?.server] : [])).filter((one): one is string => one !== undefined)
   if (listed.some(one => kinOf(one, known, tools, engine) !== 'other')) return 'unready'
+  const isReady = engine.some(one => (one.state === 'connected' || one.state === 'pending') && kinOf(spelled(one.name), known, tools, engine) !== 'other')
+  if (!isReady && engine.some(one => one.name === STORE_CONNECTION && one.state === 'needs-auth')) return 'store-sign-in'
   if (engine.some(one => kinOf(spelled(one.name), known, tools, engine) !== 'other')) return 'unready'
   return servers === undefined ? 'unready' : 'absent'
 }
@@ -938,10 +944,12 @@ function addedBy(asked: Asked, instead: string[] = []): Added {
 
 /**
  * The line for a message Dazzer was not asked about, by why its recall is not listed. A chat's first
- * message never gets the connect line: Dazzer may be listed only after the wait.
+ * message never gets the connect line, nor the sign-in line for the store copy's own connection alone:
+ * the Dazzer on the person's account may be listed only after the wait.
  */
 function lineWithout(why: Unlisted, isFirst: boolean): string {
-  return why === 'absent' && !isFirst ? CONNECT_LINE : why === 'sign-in' ? SIGN_IN_LINE : RECALL_LINE
+  if (why === 'absent' && !isFirst) return CONNECT_LINE
+  return why === 'sign-in' || (why === 'store-sign-in' && !isFirst) ? SIGN_IN_LINE : RECALL_LINE
 }
 
 /**

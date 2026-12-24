@@ -1286,6 +1286,32 @@ describe('the reminders module', () => {
     expect(r.listed()).toBe(1)
   })
 
+  // The connection this plugin's copy from Claude's store brings has no address until someone signs in to it.
+  const STORE_SIGN_IN: EngineServer = { name: 'plugin:dazzer:dazzer', scope: 'plugin', state: 'needs-auth' }
+
+  test("the store copy's own connection waiting for a sign-in, with no other Dazzer: from the second message on the person is told to sign in", { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => OTHER_TOOLS, () => said('never'), () => [...OTHERS_CONNECTED, STORE_SIGN_IN])
+    for (const text of ['Hello', 'Again']) await send($, text)
+
+    expect(r.calls).toEqual([])
+    // Early in a chat the account's connector may not be listed yet, and it needs no sign-in here.
+    expect(r.sent[0]!.context, `${MISSES}: told to sign in before the chat's connections were all listed`).toEqual([RECALL_LINE, START_UNCONFIRMED, THREAD])
+    expect(r.sent[1]!.context.map(line => line.startsWith(SIGN_IN_START)), `${MISSES}: nobody was told that the store copy waits for a sign-in`).toEqual([true])
+  })
+
+  for (const [what, other] of [
+    ["the desktop app's Dazzer, not told yet", { name: DESKTOP_DAZZER, scope: 'sdk', state: 'connected' }],
+    ['a connector named by its id, still connecting', { name: DESKTOP_DAZZER, scope: 'sdk', state: 'pending' }],
+    ['one named for Dazzer, connected, its address not stated', { name: 'dazzer', scope: 'user', state: 'connected' }],
+  ] as const) {
+    test(`the store copy's own connection waiting for a sign-in, beside ${what}: nobody is told to sign in`, { options: NO_HOLD }, async ($, on) => {
+      const r = reminders(on, () => OTHER_TOOLS, () => said('never'), () => [...OTHERS_CONNECTED, STORE_SIGN_IN, other])
+      for (const text of ['Hello', 'Again']) await send($, text)
+
+      expect(r.sent[1]!.context, `${MISSES}: told to sign in with a Dazzer that may be ready beside it`).toEqual([RECALL_LINE])
+    })
+  }
+
   test('when the engine does not say which servers the chat has, the first message waits the hold and is never told Dazzer is out of reach', { options: HOLD }, async ($, on) => {
     const r = reminders(on, () => OTHER_TOOLS, () => said('never'), () => undefined)
     let entered = false

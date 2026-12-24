@@ -197,7 +197,9 @@ that may be Dazzer is connected with its `recall` listed, which your AI can call
 added in a terminal before Claude Code states its address: then the fixed line again. A connection
 whose name holds "dazzer" and which Claude Code describes with no address stays one that may be
 Dazzer, so while it is connected with its `recall` listed, the sign-in line does not come. Connecting wins first, then
-connected, then the sign-in. Only on a message after the chat's
+connected, then the sign-in. The connection this plugin's copy from Claude's store brings has no address
+until you sign in to it, so while it waits for that the line comes from your second message on, and only
+when no other connection that may be Dazzer is connected or connecting. Only on a message after the chat's
 first, when that list holds no connection that is or may be Dazzer, does it add one line telling
 your AI that Dazzer is not connected here and how you connect it. Whatever happens, your message
 goes on, and no message shows you a hook error.
@@ -322,12 +324,10 @@ supplementary variation selectors (U+E0000-U+E007F, U+E0100-U+E01EF) are taken o
 half-space or a Devanagari half-form, or inside an emoji sequence, as in a family or a flag, stays,
 so the words mean what you wrote. A backtick becomes an apostrophe, and half of a broken character
 the replacement character (U+FFFD). Nothing else changes. One with no name is its summary alone,
-and one with no summary is left out. With none, from a Dazzer that hands over none, or from an
-answer that does not say your memory uses the core, nothing is added. When that answer comes only
+and one with no summary is left out. With none, or from a Dazzer that hands over none, nothing is added. When that answer comes only
 after the first message, the next message that finds Dazzer carries them, once. A later message
-carries them again only after compaction, with the first message that finds Dazzer, unless a later
-answer has said your memory is off the core or that it could not be checked: such an answer clears
-them, while one that says nothing of the core, or says it is on with no list, keeps them.
+carries them again only after compaction, with the first message that finds Dazzer. Only a later answer
+to the report of what the chat loaded that hands over none clears them; any other answer keeps them.
 
 ### A chat an agent starts
 
@@ -449,7 +449,8 @@ What was said before you turned Dazzer off, and what your AI already read from i
 
 **After off and on again**, for the rest of that chat, you are asked about each save your AI makes to
 Dazzer, and you allow it or not: what was said while Dazzer was off is still in the chat, and a save
-could hold it. A read is not asked about. With your next message your AI is told, once, to leave what
+could hold it. In a chat where you set Claude Code to skip permission questions, this one is not asked
+either. A read is not asked about. With your next message your AI is told, once, to leave what
 was said meanwhile out of lookups and saves, and the prompt to save asks only about what came since.
 
 **With a workspace chosen**, the plugin's own questions name it. Your next message tells your AI which
