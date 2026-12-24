@@ -427,6 +427,8 @@ const PLANTS = [
   ["Anthropic's store copy with no LICENSE", `${STORE_CLAUDE}/LICENSE`, GONE, "list no plugin without a licence", STORE_COPY],
   ["the open store copy with no LICENSE", `${STORE_OPEN}/LICENSE`, GONE, "list no plugin without a licence", STORE_COPY],
   ["Anthropic's store README under the word floor", `${STORE_CLAUDE}/README.md`, "# Dazzer\n\nA memory for your AI.\n", "a store listing needs a README of at least 40", STORE_COPY],
+  ["Anthropic's store README with two example prompts", `${STORE_CLAUDE}/README.md`, swap("- **Pick up where you left off.**", "**Pick up where you left off.**"), "at least three working examples of prompts", STORE_COPY],
+  ["Anthropic's store README not saying what to do when something fails", `${STORE_CLAUDE}/README.md`, swap("## If something does not work", "## More"), "how users can troubleshoot issues", STORE_COPY],
   ["the open store README under the word floor", `${STORE_OPEN}/README.md`, GONE, "a store listing needs a README of at least 40", STORE_COPY],
   ["Anthropic's layout with no icon file", STORE_ICON_FILE, GONE, "Anthropic's layout has no icon file", STORE_COPY],
   ["Anthropic's layout naming no icon", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, jsonDoc((doc) => ("icon" in doc ? void delete doc.icon : false)), "Anthropic's layout names no icon", STORE_COPY],
