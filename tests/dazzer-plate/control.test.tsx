@@ -2081,10 +2081,12 @@ describe('no drift: what the button says is what happens', () => {
      * The chat cleared: a new session, which begins with none of the module's kept values, and in which
      * Claude Code describes its tools again only once a message of it goes to the AI.
      */
-    const clear = async (servers: unknown) => {
+    const clear = async (servers: unknown, before?: unknown) => {
       made.state.clear()
       made.state.set('servers', servers)
-      await hooks.get('session.load')!(engine, { messages: [] }, async () => ({ id: 'chat-new' }))
+      // Given, `before` is what the engine answers within that event: its list as the event began, at a version of its own.
+      const within = { ...engine, state: { ...engine.state, get: async (ref: { key: string }) => (before !== undefined && ref.key === 'servers' ? { value: before, version: 12 } : engine.state.get(ref)) } }
+      await hooks.get('session.load')!(within, { messages: [] }, async () => ({ id: 'chat-new' }))
     }
     return { ...made, clock, send, draw, describe, clear }
   }
@@ -2174,6 +2176,86 @@ describe('no drift: what the button says is what happens', () => {
     await one.send()
     expect(one.went, `${SLOW}: it went by the list of the chat before`).toContain('recall')
   })
+
+  test('the list read as a chat is cleared, of the moment before it was, is not gone by after', async () => {
+    const one = await waiting(4)
+    // Within that event the engine still answers with the list of the chat before, at the version it stood at there.
+    await one.clear(beside('needs-auth'), beside('pending'))
+    await one.send()
+    expect(one.went, `${SLOW}: it went by the list of the chat before`).toContain('recall')
+    expect(one.clock.at, SLOW).toBe(0)
+  })
+
+  test('a second Dazzer the old chat saw connected, signed out by the time the chat is cleared, is forgotten though the new list counts from one again', async () => {
+    const one = await waiting(4)
+    await one.describe('work', 'recall', { type: 'http', origin: 'https://graph.dazzer.io' })
+    const work = (state: string) => [...beside('needs-auth'), { name: 'work', scope: 'user', state }]
+    await one.draw(work('connected'), 12)
+    await one.clear(work('needs-auth'))
+    await one.send()
+    expect(one.went, `${DRIFT}: a Dazzer no longer there still stood in the way in a new chat`).toContain('recall')
+  })
+
+  for (const [what, left] of [['connecting again as', 'pending'], ['in a list that cannot be read as', undefined]] as const) {
+    test(`a Dazzer known by its address, ${what} the chat is cleared, stays known`, async () => {
+      const one = await waiting(4)
+      const work = (state: string) => [{ name: 'work', scope: 'user', state }]
+      one.engine.tool.list = async () => NAMES.map(name => tool(`mcp__work__${name}`))
+      await one.describe('work', 'recall', { type: 'http', origin: 'https://graph.dazzer.io' })
+      await one.clear(work('connected'), left === undefined ? 'no list' : work(left))
+      await one.send()
+      expect(one.went, `${SLOW}: Dazzer was forgotten as the chat was cleared`).toContain('recall')
+      expect(one.clock.at, SLOW).toBe(0)
+    })
+  }
+
+  const OTHER_CONNECTOR = 'c1d2e3f4-0a1b-4c2d-8e3f-5a6b7c8d9e0f'
+  for (const [what, name, scope] of [['connector', OTHER_CONNECTOR, 'sdk'], ['server added in a terminal', 'notes', 'user']] as const) {
+    test(`another ${what} that connects while a first message waits, its tools listed a second later: Dazzer is asked then, and no later`, async () => {
+      // As this repository's copy leaves it, which brings no connection of its own.
+      const servers = (state: string) => [...beside('needs-auth').slice(0, 2), { name, scope, state }]
+      const one = await waiting(4, async at => {
+        if (at === 500) await one.draw(servers('connected'), 2)
+        if (at === 1500) one.engine.tool.list = async () => [...DESKTOP, tool(`mcp__${name}__search`)]
+      })
+      // Named by no id, one still connecting stands in nobody's way, so it starts connected.
+      one.state.set('servers', servers(name === OTHER_CONNECTOR ? 'pending' : 'connected'))
+      await one.send()
+      expect(one.went, `${SLOW}: it went without the lookup with time left`).toContain('recall')
+      expect(one.clock.at, SLOW).toBe(1500)
+    })
+  }
+
+  test('no wait for the tools of another connector while Dazzer itself is not described: they would not tell it', async () => {
+    const one = await waiting(4)
+    await one.clear([{ name: CONNECTOR, scope: 'sdk', state: 'connected' }, { name: OTHER_CONNECTOR, scope: 'sdk', state: 'connected' }], [])
+    await one.send()
+    expect(one.went, 'a Dazzer not told apart was asked').not.toContain('recall')
+    expect(one.clock.at, `${SLOW}: it waited for what could not help`).toBe(0)
+  })
+
+  for (const [what, fails] of [['from the start', 0], ['halfway', 750]] as const) {
+    test(`a clock that stops answering ${what} takes no lookup from a first message that waits, and holds it no longer`, async () => {
+      const run = async (settles: number) => {
+        let steps = 0
+        const one = await waiting(4, async at => {
+          // The wait is ended here should it go on for good, so this fails rather than hangs.
+          if ((steps += 1) > 100) throw new Error('still waiting')
+          if (at === settles) await one.draw(beside('needs-auth'), 2)
+        })
+        one.engine.clock.now = async () => (one.clock.at >= fails ? Promise.reject(new Error('no clock')) : one.clock.at)
+        one.state.set('servers', beside('pending'))
+        await one.send()
+        return { went: one.went, steps }
+      }
+      const came = await run(1000)
+      expect(came.went, `${SLOW}: a clock that failed cost the lookup`).toContain('recall')
+      expect(came.steps, SLOW).toBe(4)
+      const never = await run(-1)
+      expect(never.went, 'a Dazzer not told apart was asked').not.toContain('recall')
+      expect(never.steps, `${SLOW}: a clock that failed held it for longer`).toBe(16)
+    })
+  }
 
   test('a list of connections drawn before the one a message reads is not taken over it', async () => {
     const one = await waiting(4)

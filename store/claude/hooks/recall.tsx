@@ -624,21 +624,19 @@ async function engineServers($: EngineInterface): Promise<readonly EngineServer[
 }
 
 /**
- * For the conversation that begins in this window: how each server still connected is reached stays
- * known. What one was seen to offer does not, nor one that is signed out or gone, so a second Dazzer
- * that left stands in no new chat's way.
+ * For the conversation that begins in this window: how each server still connected, or connecting
+ * again, is reached stays known. What one was seen to offer does not, nor one that is signed out or
+ * gone, so a second Dazzer that left stands in no new chat's way. A list that cannot be read forgets none.
  */
 async function keepConnected($: EngineInterface): Promise<void> {
   serversRead = undefined
-  const servers = (await engineServers($)) ?? []
-  const said = saidOfServers
+  const servers = await engineServers($)
+  // Read within the event that clears the chat, that list is of the moment before: the next event reads its own.
+  serversRead = undefined
+  const here = servers?.filter(one => one.state === 'connected' || one.state === 'pending').map(one => spelled(one.name))
+  const said = Object.entries(saidOfServers)
   saidOfServers = {}
-  for (const one of servers) {
-    const name = spelled(one.name)
-    if (one.state !== 'connected' || !Object.hasOwn(said, name)) continue
-    const { own: _own, ...facts } = said[name]!
-    saidOfServers[name] = facts
-  }
+  for (const [name, { own: _own, ...facts }] of said) if (here === undefined || here.includes(name)) saidOfServers[name] = facts
 }
 
 /**
@@ -754,6 +752,25 @@ function desktopReady(
   return mayBe.length > 0 && mayBe.every(one => ID_NAME.test(spelled(one.name)) && one.state === 'connected')
 }
 
+/**
+ * Whether Dazzer is told by its tools but for servers just connected, none of whose tools are listed
+ * yet: theirs are on their way, so a little more waiting tells it.
+ */
+async function waitsForTools(
+  $: EngineInterface,
+  servers: readonly EngineServer[] | undefined,
+  known: Readonly<Record<string, Known>>,
+  tools: readonly ToolInfo[],
+): Promise<boolean> {
+  const due = (servers ?? []).filter(one => one.state === 'connected' && !listsTools(spelled(one.name), tools)).map(one => spelled(one.name))
+  if (due.length === 0) return false
+  try {
+    return knownByTools(known, tools, servers, (await lastConfirmed($))?.server, due) !== undefined
+  } catch {
+    return false
+  }
+}
+
 /** The time on the clock, or undefined when it does not answer. */
 async function clockNow($: EngineInterface): Promise<number | undefined> {
   try {
@@ -766,8 +783,9 @@ async function clockNow($: EngineInterface): Promise<number | undefined> {
 /**
  * Waits for Dazzer's recall to be listed, looking again every step, for at most `seconds`, or until
  * the engine says every Dazzer server it lists has stopped short of ready, or the desktop app's
- * connectors that may be Dazzer are all connected. The limit is time on the clock, a look that is slow
- * to answer included. A clock that does not answer costs no lookup: then the sleeps alone are counted.
+ * connectors that may be Dazzer are all connected and no other server's tools are what it waits for. The
+ * limit is time on the clock, a look that is slow to answer included; the sleeps alone are counted once
+ * the clock does not answer.
  */
 async function waitForDazzer($: EngineInterface, seconds: number): Promise<{ server: string | undefined; tools: readonly ToolInfo[] }> {
   const hold = seconds * 1000
@@ -781,7 +799,7 @@ async function waitForDazzer($: EngineInterface, seconds: number): Promise<{ ser
   for (let slept = 0; now.server === undefined && slept < hold && (await passed()) < hold; slept += HOLD_STEP_MS) {
     const servers = await engineServers($)
     const known = await knownServers($, now.tools)
-    if (settledUnready(servers, known) || desktopReady(servers, known, now.tools)) break
+    if (settledUnready(servers, known) || (desktopReady(servers, known, now.tools) && !(await waitsForTools($, servers, known, now.tools)))) break
     await $.clock.sleep(HOLD_STEP_MS)
     now = await lookNow($)
   }

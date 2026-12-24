@@ -125,7 +125,7 @@ is in the chat, no connection is known by its tools, and nothing goes to one:
   accounts neither is asked, since the plugin does not guess which one you mean;
 - one seen earlier in the chat with a tool only Dazzer has, though its sign-in has run out or it has
   left the chat since: the plugin asks again without it in a new chat, once this one is cleared, or
-  once it is closed and opened again;
+  once it is closed and opened again, unless it is the one in the next line;
 - the Dazzer this computer last confirmed, when it is another one;
 - one Claude Code has not described yet that offers `recall`, or that is named for Dazzer and is
   connected or still connecting;
@@ -262,7 +262,9 @@ What Claude Code says of the connections while the message waits counts too. It 
 Code says every Dazzer connection it lists waits for a sign-in, failed or is switched off. In the
 desktop app it also lets it go as soon as every connection Claude Code lists that is or may be
 Dazzer is a connector named by its id and connected: no wait makes such a connector known as Dazzer
-before Claude Code describes it, so a ready desktop chat does not sit out the hold. In those
+before Claude Code describes it, so a ready desktop chat does not sit out the hold. The one exception:
+Dazzer is described, and another connection has just connected with none of its tools listed yet. Then
+the message waits for those tools, within the same hold, since they tell that the other is no Dazzer. In those
 8 chats a first message waited 0.28 to 3.36 seconds, and Dazzer answered it every time; a 1.5
 second wait had missed the connector in 6 of 8 earlier runs.
 
