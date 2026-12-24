@@ -92,11 +92,13 @@ function record({ copy }, file, read) {
   const text = readFileSync(file, "utf8");
   const page = readPage(text);
   const commit = git("rev-parse", "--verify", `${page.commit}^{commit}`);
-  if (Date.parse(read) < Date.parse(git("show", "-s", "--format=%cI", commit))) throw new Error(`${read} is before the commit it tested was made: --read is when the store tested it`);
+  const tested = new Date(read);
+  if (tested > new Date()) throw new Error(`${read} is still to come: --read is when the store tested it`);
+  if (tested < Date.parse(git("show", "-s", "--format=%cI", commit))) throw new Error(`${read} is before the commit it tested was made: --read is when the store tested it`);
   const digest = copyDigest({ root: REPO_ROOT, copy, commit });
   const bytes = copySize({ root: REPO_ROOT, copy, commit });
   if (Math.abs(bytes - page.size.bytes) > page.size.within) throw new Error(`the store tested ${page.size.bytes} bytes and ${copy} holds ${bytes} at ${page.commit}: it tested another folder`);
-  const line = { v: 1, copy, digest, commit, branch: page.branch, read, verdict: page.verdict, held: page.held, warnings: page.warnings, page_sha256: createHash("sha256").update(text).digest("hex") };
+  const line = { v: 1, copy, digest, commit, branch: page.branch, read: tested.toISOString(), verdict: page.verdict, held: page.held, warnings: page.warnings, page_sha256: createHash("sha256").update(text).digest("hex") };
   mkdirSync(dirname(join(REPO_ROOT, RUNS)), { recursive: true });
   appendFileSync(join(REPO_ROOT, RUNS), `${JSON.stringify(line)}\n`);
   return { page, commit };

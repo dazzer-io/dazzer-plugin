@@ -213,6 +213,7 @@ test("the command: a changed copy is refused, its saved page is recorded, and th
   assert.match(record({ size: "438.4 kB" }, ...now()).stderr, /tested another folder/, `${LETS_IN}: the store tested plugins/dazzer`);
   assert.match(record({}).stderr, /--read/, `${LETS_IN}: an old page counts as read now`);
   assert.match(record({}, "--read", "2026-12-01T00:00:00Z").stderr, /before the commit it tested/);
+  assert.match(record({}, "--read", new Date(Date.now() + 3600000).toISOString()).stderr, /still to come/, "a pass dated ahead would outrank every later refusal");
   assert.equal(runs(), before, "a page that is no reading left a line");
   const recorded = record({}, ...now());
   assert.equal(recorded.status, 0, recorded.stderr);

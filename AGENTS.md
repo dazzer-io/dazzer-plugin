@@ -146,6 +146,8 @@ message. Everything under `plugins/` ships to every user, and this repository is
    the refused files, before the repair. A new warning is read, then put right or answered in
    `source/store-test.json`. `scripts/checks/check-store-test.mjs` holds each change and each release to
    the pass, to the warnings we have answered and to the directory's written limits; the rest is on you.
+   A pass counts for a change for the days `maxAgeDays` gives, so putting older files back needs a fresh
+   press too.
 
 A new design decision gets one short file of its own in `docs/decisions/`, numbered after the last
 one, with its context, the options considered and the outcome. `README.md` stays a landing page: no
