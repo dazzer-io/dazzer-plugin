@@ -173,9 +173,9 @@ function setUp(name, releases = {}, storeTested = "passed") {
     mkdirSync(dirname(join(repo, file)), { recursive: true });
     cpSync(join(ROOT, file), join(repo, file), { verbatimSymlinks: true });
   }
-  storeTest(repo, storeTested === "never" ? undefined : storeTested);
   git(dir, "init", "--quiet", "--bare", "--initial-branch=main", origin);
   git(repo, "init", "--quiet", "--initial-branch=main");
+  storeTest(repo, storeTested === "never" ? undefined : storeTested);
   git(repo, "add", "-A");
   git(repo, "-c", "user.name=Release test", "-c", "user.email=release-test@example.invalid", "commit", "--quiet", "-m", "the tree under test");
   git(repo, "remote", "add", "origin", origin);

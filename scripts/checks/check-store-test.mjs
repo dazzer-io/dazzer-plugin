@@ -149,9 +149,9 @@ const DEVICE = /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i;
 const holdsName = (part) => !/[<>:"|?*\\\u0000-\u001f]|[. ]$/.test(part) && !DEVICE.test(part);
 
 /**
- * What stops the directory's test of the whole repository, wherever it stands: `files` are the tracked
- * ones with their sizes, `attributes` each .gitattributes by its path. A change outside the copy never
- * comes to the directory's test, so these are held on every change.
+ * What stops the directory's test of the whole repository, wherever it stands: `files` are its files
+ * with their sizes, those git ignores left out, `attributes` each .gitattributes by its path. A change
+ * outside the copy never comes to the directory's test, so these are held on every change.
  */
 export function repositoryFindings({ files, attributes, copy, limits }) {
   const findings = [];

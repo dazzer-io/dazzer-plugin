@@ -61,7 +61,7 @@
     },
     {
       "title": "Mod takes, or can take, a permission decision out of the user’s hands",
-      "why": "It answers only with a question, never with a yes, which scripts/checks/check-module-shape.mjs holds it to; the README says the one thing it changes, that a save only a hook of the person's own refuses becomes that question."
+      "why": "It never answers with a yes. tool.check only asks, which scripts/checks/check-module-shape.mjs holds it to, and the README says that a save only a hook of the person's own refuses becomes that question. tool.run only refuses: a call while Dazzer is off or for another workspace, or a save already refused."
     },
     {
       "title": "Mod may change a tool’s input before it runs",
