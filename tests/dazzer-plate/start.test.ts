@@ -311,8 +311,8 @@ describe("the lines from Dazzer's answer", () => {
 describe("the person's own corrections", () => {
   /** What the proof says when the corrections Dazzer handed over do not reach the first message as handed over. */
   const MISSING = "plugin corrections start: the corrections Dazzer handed over are not in the chat's first message"
-  /** What the proof says when corrections reach a chat whose answer does not say the memory is on the core. */
-  const OFF_CORE = 'plugin corrections review fix: corrections printed on a chat whose core is off'
+  /** What the proof says when a chat's corrections hang on the core, which says only which rules are checked. */
+  const OFF_CORE = 'plugin corrections: the corrections Dazzer handed over did not come on a chat whose core is off'
   /** What the proof says when words handed over leave their line, or keep what the plate takes out. */
   const POSING = 'plugin corrections review fix: a correction left its own line or kept a hidden character'
 
@@ -328,6 +328,8 @@ describe("the person's own corrections", () => {
   for (const [none, reply] of [
     ['an empty list', { core: { on: 'on' }, rules: [], corrections: [] }],
     ['a Dazzer that hands over none', { core: { on: 'on' }, rules: [] }],
+    ['an empty list off the core', { core: { on: 'off' }, rules: [], corrections: [] }],
+    ['a Dazzer off the core that hands over none', { core: { on: 'off' }, rules: [] }],
   ] as const) {
     test(`${none} adds nothing`, { options: NO_PLATE }, async ($, on) => {
       const w = world(on, reply)
@@ -350,7 +352,7 @@ describe("the person's own corrections", () => {
   })
 
   for (const core of ['off', 'could_not_check'] as const) {
-    test(`an answer saying the core is ${core} carries none, on any message or after a compaction`, { options: NO_PLATE }, async ($, on) => {
+    test(`an answer saying the core is ${core} carries them all the same, once, and again after a compaction`, { options: NO_PLATE }, async ($, on) => {
       const w = world(on, { core: { on: core }, rules: [], corrections: HANDED })
       on('session.compact', () => ({ messages: [SUMMARY] }))
       await send($, 'Hello')
@@ -359,17 +361,17 @@ describe("the person's own corrections", () => {
       await settle(w)
       await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
       await send($, 'Where were we?')
-      const said = JSON.stringify(w.contexts)
-      expect(said.includes(W.startCorrections!) || said.includes('Lantern'), `${OFF_CORE}: ${said}`).toBe(false)
+      expect(carrying(w), `${OFF_CORE}: ${JSON.stringify(w.contexts)}`).toEqual([0, 2])
     })
   }
 
-  // Only an answer saying the core is not on clears them; one silent about the core, or on with no
-  // list, keeps them, so the message after a compaction (the third) carries them again.
+  // Only the answer to the chat's load can empty them: a later one keeps them, whatever it says of the
+  // core, so the message after a compaction (the third) carries them again.
   for (const [later, reply, carried] of [
-    ['saying the core is off clears them: nothing prints', { core: { on: 'off' }, rules: [] }, [0]],
-    ['saying the core could not be checked clears them: nothing prints', { core: { on: 'could_not_check' }, rules: [] }, [0]],
+    ['saying the core is off keeps them: they print again', { core: { on: 'off' }, rules: [] }, [0, 2]],
+    ['saying the core could not be checked keeps them: they print again', { core: { on: 'could_not_check' }, rules: [] }, [0, 2]],
     ['saying the core is on, with no list, keeps them: they print again', { core: { on: 'on' }, rules: [] }, [0, 2]],
+    ['with an empty list keeps them: they print again', { core: { on: 'off' }, rules: [], corrections: [] }, [0, 2]],
     ['with no core keeps them: they print again', {}, [0, 2]],
   ] as const) {
     test(`a later answer ${later} after a compaction`, { options: NO_PLATE }, async ($, on) => {
