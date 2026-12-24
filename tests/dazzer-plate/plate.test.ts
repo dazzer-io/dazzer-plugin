@@ -546,6 +546,27 @@ describe('the reminders module', () => {
     expect(r.calls, WRONG_ONE).toHaveLength(1)
   })
 
+  test('a second Dazzer listed its tools a while ago, not described yet, and connects again later: it gets its own four seconds', { options: NO_HOLD }, async ($, on) => {
+    const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+    let listed = [...dazzer, ...desktopTools(DESKTOP_LOOKALIKE, DESKTOP_DAZZER_TOOLS)]
+    const r = reminders(on, () => listed, () => said('never'), () => [...connectedFor(dazzer), { name: DESKTOP_LOOKALIKE, scope: 'sdk', state: 'connected' }])
+    await describeDesktop($, DESKTOP_DAZZER)
+    await send($, 'Both listed')
+    await runFor(r, TOOLS_COME_MS)
+    listed = dazzer
+    await send($, 'The second connects again, its tools on their way')
+    expect(r.calls, WRONG_ONE).toEqual([])
+  })
+
+  test('which connectors list no tool cannot be kept: the message still carries the answer Dazzer gave', { options: NO_HOLD }, async ($, on) => {
+    const listed = [...TERMINAL_DAZZER]
+    const r = reminders(on, () => listed, () => said('Recorded: the project is called Lumen.'), () => [...connectedFor(listed), { name: 'claude.ai Notes', scope: 'claudeai', state: 'connected' }])
+    on('state.set', { plugin: 'dazzer', key: 'toolless' } as never, () => ({ deny: 'the state is unavailable' }) as never)
+    await describeServer($, 'dazzer', DAZZER_ORIGIN)
+    await send($, 'What is our project called?')
+    expect(r.sent[0]!.context, 'the answer Dazzer gave was thrown away').toContain('Recorded: the project is called Lumen.')
+  })
+
   test("the chat's tools cannot be read for a message: no connector is taken to list none for that", { options: NO_HOLD }, async ($, on) => {
     const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
     let isRead = false
@@ -1134,8 +1155,9 @@ describe('the reminders module', () => {
 
     expect(r.calls.map(call => call.tool)).toEqual(['recall'])
     expect(r.sent[0]!.context).toEqual(['Recorded: the project is called Lumen.', THREAD])
-    // It looked again every quarter second until Dazzer was there: at 0, 250, 500 and 750 ms.
-    expect(r.listed()).toBe(4)
+    // It looked again every quarter second until Dazzer was there: at 0, 250, 500 and 750 ms; and once
+    // more as it asked, since who is Dazzer is told anew before each call.
+    expect(r.listed()).toBe(5)
   })
 
   test('with the Startup hold option not set, the first message waits the manifest default for Dazzer', { options: {} }, async ($, on) => {

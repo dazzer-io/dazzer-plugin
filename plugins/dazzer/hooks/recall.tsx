@@ -2716,11 +2716,11 @@ export const register: Register = (on, options) => {
       const found = await beside($, e.text, holdSeconds(options.startup_hold_seconds), isFirst, seen)
       listed = found.tools
       sentWith = found.sent
-      await noteToolless($, found.tools)
       const added = [...found.added, ...(await backAgain($))]
       given = { own: { ...found.own, lines: [...found.own.lines, ...added.slice(found.added.length)] }, ...(found.resumed === undefined ? {} : { resumed: found.resumed }), speaking: found.speaking }
       passed = { ...e, context: [...(e.context ?? []), ...added, ...(await remind($, await controlNow($).catch(() => UNREADABLE)))] }
       if (found.pickedUp && seen) await update($, compacted, now => (now === seen ? 0 : now))
+      await noteToolless($, found.tools)
     } catch {
       // The message goes on untouched whatever happens here.
       errors += 1
