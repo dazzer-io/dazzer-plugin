@@ -246,9 +246,9 @@ function answersOf(src, code, functions) {
     for (const at of returns) if (!isPlainAnswer(src, code, at, own, next)) faults.push([at, `answers ${event} with something other than return next(${own}) or an object written there with a fixed 'deny' or 'ask'`]);
     // Its parameters are used for nothing else, as the directory asks: next.origin is not read there either.
     const end = code[body] === "{" ? closing(code, body) : shut;
-    for (const m of code.slice(body, end).matchAll(new RegExp(`(?<![\\w$.])${next.replace("$", "\\$")}(?![\\w$])`, "g"))) {
+    for (const m of code.slice(body, end).matchAll(/(?<![\w$.])[\w$]+/g)) {
       const at = body + m.index;
-      if (at !== body && wordBefore(code, at).word !== "return") faults.push([at, `uses ${next} in ${event} other than in return ${next}(${own}): the directory could not confirm the decision stays the person's`]);
+      if (m[0] === next && at !== body && wordBefore(code, at).word !== "return") faults.push([at, `uses ${next} in ${event} other than in return ${next}(${own}): the directory could not confirm the decision stays the person's`]);
     }
   }
   return faults;
