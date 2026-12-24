@@ -124,8 +124,8 @@ is in the chat, no connection is known by its tools, and nothing goes to one:
 - another that offers a tool only Dazzer has, or all six of Dazzer's main tools, so of two Dazzer
   accounts neither is asked, since the plugin does not guess which one you mean;
 - one seen earlier in the chat with a tool only Dazzer has, though its sign-in has run out or it has
-  left the chat since: the plugin asks again without it in a new chat, or once this one is closed and
-  opened again;
+  left the chat since: the plugin asks again without it in a new chat, once this one is cleared, or
+  once it is closed and opened again;
 - the Dazzer this computer last confirmed, when it is another one;
 - one Claude Code has not described yet that offers `recall`, or that is named for Dazzer and is
   connected or still connecting;

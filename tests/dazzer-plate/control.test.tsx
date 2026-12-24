@@ -2130,6 +2130,29 @@ describe('no drift: what the button says is what happens', () => {
     })
   }
 
+  test('a second Dazzer known by its address, signed out since, is forgotten as the chat is cleared', async () => {
+    const one = await waiting(4)
+    await one.describe('work', 'recall', { type: 'http', origin: 'https://graph.dazzer.io' })
+    const servers = [...beside('needs-auth'), { name: 'work', scope: 'user', state: 'needs-auth' }]
+    one.state.set('servers', servers)
+    await one.send()
+    expect(one.went, 'of two Dazzers one was picked').not.toContain('recall')
+    await one.clear(servers)
+    await one.send()
+    expect(one.went, `${DRIFT}: an address nobody is signed in to still stood in the way in a new chat`).toContain('recall')
+  })
+
+  test('what a second Dazzer was seen to offer is forgotten as the chat is cleared, though it is connected until then', async () => {
+    const SECOND = '9d2e4c6a-5555-4666-8777-888899990000'
+    const one = await waiting(4)
+    await one.describe(SECOND, 'report_gap')
+    const servers = (state: string) => [...beside('needs-auth'), { name: SECOND, scope: 'sdk', state }]
+    await one.clear(servers('connected'))
+    one.state.set('servers', servers('needs-auth'))
+    await one.send()
+    expect(one.went, `${DRIFT}: a Dazzer signed out before the new chat saw it still stood in its way`).toContain('recall')
+  })
+
   test('a server described at an address again is taken at that address, though what came between was not kept', async () => {
     const one = await waiting(0)
     one.engine.tool.list = async () => NAMES.map(name => tool(`mcp__memory__${name}`))
