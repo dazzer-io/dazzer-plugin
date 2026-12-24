@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { RULES, RUNS, SETTINGS, copyDigest } from "../../scripts/checks/check-store-test.mjs";
+import { RUNS, SETTINGS, copyDigest } from "../../scripts/checks/check-store-test.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const WORKFLOW = ".github/workflows/release.yml";
@@ -152,11 +152,10 @@ const git = (cwd, ...args) => {
 /** No setting of this machine reaches a run: no signing, no address rewritten to a real remote. */
 const gitEnv = () => ({ ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" });
 
-/** The store's own test of this tree's copy and the day's reading of its rules, as scripts/store-test.mjs writes them. */
+/** The store's own test of this tree's copy, as scripts/store-test.mjs writes it. */
 function storeTest(repo, verdict) {
-  const { copy, rules } = JSON.parse(readFileSync(join(ROOT, SETTINGS), "utf8"));
-  writeFileSync(join(repo, RULES), JSON.stringify(Object.fromEntries(rules.pages.map((one) => [one, { read: new Date().toISOString(), lines: [] }]))));
-  const line = { v: 1, copy, digest: copyDigest({ root: repo, copy }), commit: "the tree under test", read: new Date().toISOString(), verdict, held: verdict === "passed" ? [] : ["Policy hold: made up"], warnings: [] };
+  const { copy } = JSON.parse(readFileSync(join(ROOT, SETTINGS), "utf8"));
+  const line = { v: 1, copy, digest: copyDigest({ root: repo, copy }), commit: "the tree under test", read: new Date().toISOString(), verdict, rulesRead: new Date().toISOString(), held: verdict === "passed" ? [] : ["Policy hold: made up"], warnings: [] };
   writeFileSync(join(repo, RUNS), verdict === undefined ? "" : `${JSON.stringify(line)}\n`);
 }
 
@@ -270,10 +269,14 @@ for (const [what, storeTested] of [["never tested by Claude's store", "never"], 
   test(`(e) a version whose store copy was ${what}: people on GitHub get it, directory stays, and its pass moves directory`, () => {
     const c = setUp(`store-${storeTested}`, {}, storeTested);
     const run = runJob(c);
-    assert.equal(run.ok, false, `the job gave the store a version ${what}:\n${run.log}`);
-    assert.equal(run.step, "Hold it to the store's own test", `the job stopped elsewhere, at "${run.step}", saying:\n${run.said}`);
     assert.equal(refOf(c, "refs/heads/directory"), "", `a version ${what} reached the branch Claude's store reads`);
     assert.equal(stateOf(c).releases[TAG]?.isDraft, false, "a repair for people who install from GitHub waits for the store's test");
+    if (storeTested === "never") {
+      assert.ok(run.ok, `a version that only waits for its test looks like a broken release:\n${run.log}`);
+      assert.match(run.log, /^::warning title=Claude's store::/m, "nobody is told that the store waits");
+    } else {
+      assert.deepEqual([run.ok, run.step], [false, "Move the directory branch to it, once the store has passed it"], `a refusal is not heard:\n${run.log}`);
+    }
 
     storeTest(c.repo, "passed");
     git(c.repo, "add", "-A");
