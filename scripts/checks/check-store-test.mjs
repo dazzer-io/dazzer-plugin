@@ -1,29 +1,29 @@
 #!/usr/bin/env node
 /**
- * @purpose Refuses a change to the copy filed in Anthropic's plugin directory, store/claude, until the
- * directory's own test has passed exactly those files, so a version the store would refuse is never
- * released. On 23 Dec 2026 version 1.5.0 was released with every check here green, Claude Code's strict
- * directory check among them, and the store refused it. That check says why itself: the directory "has
- * rules of its own" for a hooks module, "these checks apply none of them", and "the developer portal's
- * own validation applies those rules". So what counts is the portal's answer, not ours.
+ * @purpose Keeps a version Claude's plugin store would refuse from ever reaching the store. On 23 Dec
+ * 2026 version 1.5.0 was released with every check here green, Claude Code's strict directory check
+ * among them, and the store refused it. That check says why itself: the directory "has rules of its own"
+ * for a hooks module, "these checks apply none of them", and "the developer portal's own validation
+ * applies those rules". So what counts is the portal's answer, not ours.
  *
  * source/store-test.json holds the settings: the copy, the portal's page and the branch it tests, how
- * long a pass counts, the warnings we have answered, and the directory's written limits.
- * tests/store-test/runs.jsonl holds one line a test, which `node scripts/store-test.mjs record` writes
- * from the portal's saved page, bound to the digest of the copy in the commit the portal names.
+ * long a pass counts, the pages of Anthropic's rules, the warnings we have answered, and the
+ * directory's written limits. tests/store-test/runs.jsonl holds one line a test, which
+ * `node scripts/store-test.mjs record` writes from the portal's saved page, bound to the digest of the
+ * copy in the commit the portal names. tests/store-test/rules.json holds when each page of the rules was
+ * last read, which `node scripts/store-test.mjs rules` writes.
  *
- * Read against where the change starts (its merge base with origin/main), a copy whose digest did not
- * change passes. One that did needs the newest line bound to its digest to be a pass with nothing held,
- * no older than maxAgeDays, whose every warning is one source/store-test.json answers: a new warning is
- * read by a person first, since what is a warning today can hold a version tomorrow.
+ * On every change it refuses what the directory's written limits would hold for a reviewer or block,
+ * read from the files alone, so nobody presses its test for nothing. Some of them hold for the whole
+ * repository, its file names and .gitattributes. It asks for no pass there: people install from GitHub
+ * too, and a repair for them never waits for the store.
  *
- * With --release <tag> it is the release job's lock, before anything is tagged: the copy at that tag, or
- * at the commit checked out when the tag is not made yet, needs its pass whatever main held before. Its
- * age is not read there, since a job may run again long after.
- *
- * On every change it also refuses what the directory's written limits would hold for a reviewer or
- * block, read from the files alone, so nobody presses its test for nothing. Some of them hold for the
- * whole repository, its file names and .gitattributes: a change there leaves the copy as it was.
+ * With --release <tag> it is the lock on the branch directory, the only one the store reads, which the
+ * release job moves last. The copy at that tag needs its newest test to be a pass with nothing held, no
+ * older than maxAgeDays, taken within a day of reading every page of the rules, and with no warning
+ * source/store-test.json leaves unanswered: what is a warning today can hold a version tomorrow. A
+ * version directory already holds is with the store, so nothing is asked of it again. The pass may be
+ * recorded after the release: the next run of the job then moves the branch.
  *
  * What it cannot see: the directory's security scan, which runs only after a version is handed in, a
  * rule the directory changes after the test, and whether a line was written by hand. A person reads
@@ -35,11 +35,11 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { baseCommit } from "./check-quiet-run.mjs";
 import { REPO_ROOT, runGate } from "./lib/gate.mjs";
 
 export const SETTINGS = "source/store-test.json";
 export const RUNS = "tests/store-test/runs.jsonl";
+export const RULES = "tests/store-test/rules.json";
 const DAY_MS = 24 * 3600 * 1000;
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const git = (root, ...args) => execFileSync("git", ["-C", root, ...args], { maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
@@ -87,10 +87,10 @@ export function copyDigest(where) {
 const isLine = (line, now) =>
   line?.v === 1 && typeof line.digest === "string" && ["passed", "refused"].includes(line.verdict) && Array.isArray(line.held) && Array.isArray(line.warnings) && Date.parse(line.read) <= now;
 
-/** The findings for one copy: none when it did not change, or when its newest test is a pass that counts. */
-export function judge({ base, head, runs, settings, now = Date.now(), isRelease = false }) {
+/** The record's lines, and a finding for each that the recorder did not write. */
+function readRuns(runs, now) {
   const findings = [];
-  const bound = [];
+  const tests = [];
   runs.split("\n").forEach((text, at) => {
     if (text.trim() === "") return;
     let line;
@@ -99,23 +99,34 @@ export function judge({ base, head, runs, settings, now = Date.now(), isRelease 
     } catch {
       line = undefined;
     }
-    if (!isLine(line, now)) findings.push({ file: RUNS, line: at + 1, message: "is not a line scripts/store-test.mjs writes" });
-    else if (line.copy === settings.copy && line.digest === head) bound.push(line);
+    if (isLine(line, now)) tests.push(line);
+    else findings.push({ file: RUNS, line: at + 1, message: "is not a line scripts/store-test.mjs writes" });
   });
-  if (!isRelease && base !== undefined && base === head) return findings;
+  return { findings, tests };
+}
 
+/** The pages of Anthropic's rules nobody read within a day of `at`. */
+export const rulesUnread = ({ settings, rules, at }) => settings.rules.pages.filter((page) => !(Math.abs(at - Date.parse(rules[page]?.read)) <= settings.rules.withinDays * DAY_MS));
+
+/** What keeps a copy from the store: nothing when its newest test is a pass that counts. */
+export function judge({ head, runs, rules, settings, now = Date.now() }) {
+  const { findings, tests } = readRuns(runs, now);
   const fail = (message) => findings.push({ file: RUNS, message });
+  const bound = tests.filter((line) => line.copy === settings.copy && line.digest === head);
   const newest = bound.sort((a, b) => Date.parse(a.read) - Date.parse(b.read)).at(-1);
   if (newest === undefined) {
-    fail(`${settings.copy} (${String(head).slice(0, 12)}) has not passed Claude's store's own test: run node scripts/store-test.mjs send, have it tested at ${settings.page}, save the page, and run node scripts/store-test.mjs record <page> --read <when it was tested>`);
+    fail(`${settings.copy} (${String(head).slice(0, 12)}) has not passed Claude's store's own test: run node scripts/store-test.mjs rules, then send, have it tested at ${settings.page}, save the page, and run node scripts/store-test.mjs record <page> --read <when it was tested>`);
     return findings;
   }
   if (newest.verdict !== "passed" || newest.held.length > 0) {
     fail(`Claude's store refused this copy at ${newest.commit}: ${newest.held.join("; ") || "no reason was recorded"}`);
     return findings;
   }
-  if (!isRelease && now - Date.parse(newest.read) > settings.maxAgeDays * DAY_MS) {
+  if (now - Date.parse(newest.read) > settings.maxAgeDays * DAY_MS) {
     fail(`the store's pass of this copy was read on ${newest.read}, older than ${settings.maxAgeDays} days, and its rules may have changed: have it tested again`);
+  }
+  for (const page of rulesUnread({ settings, rules, at: Date.parse(newest.read) })) {
+    findings.push({ file: RULES, message: `${page} was not read within ${settings.rules.withinDays} day of the test: run node scripts/store-test.mjs rules, put right what a changed rule asks, and have it tested again` });
   }
   const answered = new Set(settings.warnings.map((one) => one.title));
   for (const title of newest.warnings) {
@@ -192,31 +203,35 @@ function wholeRepository(root) {
   return { files, attributes };
 }
 
+/** The commit a ref names, or undefined. */
+function commitOf(root, ref) {
+  try {
+    return git(root, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`).toString("utf8").trim();
+  } catch {
+    return undefined;
+  }
+}
+
 if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const at = process.argv.indexOf("--release");
   runGate({
     id: "store-test",
-    rule: "Claude's store has passed exactly the copy that ships to it",
+    rule: at > 0 ? "Claude's store has passed exactly the copy that goes to it" : "The copy for Claude's store is within the store's written limits",
     assert(findings) {
       const root = REPO_ROOT;
       const settings = JSON.parse(readFileSync(join(root, SETTINGS), "utf8"));
       const { copy } = settings;
-      const runs = existsSync(join(root, RUNS)) ? readFileSync(join(root, RUNS), "utf8") : "";
+      const held = (path, none) => (existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : none);
+      const runs = held(RUNS, "");
       findings.push(...repositoryFindings({ ...wholeRepository(root), copy, limits: settings.limits }));
-      const at = process.argv.indexOf("--release");
-      if (at > 0) {
-        const tag = process.argv[at + 1];
-        if (!/^v\d+\.\d+\.\d+$/.test(tag ?? "")) return findings.push({ file: RUNS, message: `--release needs a tag of the shape v1.2.3, not ${tag}` });
-        let commit = "HEAD";
-        try {
-          commit = git(root, "rev-parse", "--verify", "--quiet", `refs/tags/${tag}^{commit}`).toString("utf8").trim();
-        } catch {
-          // Not tagged yet: what is checked out is what would be.
-        }
-        return findings.push(...judge({ head: copyDigest({ root, copy, commit }), runs, settings, isRelease: true }));
-      }
-      const start = baseCommit();
-      const base = start === undefined ? undefined : copyDigest({ root, copy, commit: start });
-      findings.push(...limitFindings({ root, copy, limits: settings.limits }), ...judge({ base, head: copyDigest({ root, copy }), runs, settings }));
+      if (at < 0) return findings.push(...limitFindings({ root, copy, limits: settings.limits }), ...readRuns(runs, Date.now()).findings);
+
+      const tag = process.argv[at + 1];
+      if (!/^v\d+\.\d+\.\d+$/.test(tag ?? "")) return findings.push({ file: RUNS, message: `--release needs a tag of the shape v1.2.3, not ${tag}` });
+      const tagged = commitOf(root, `refs/tags/${tag}`);
+      if (tagged !== undefined && tagged === commitOf(root, "refs/remotes/origin/directory")) return;
+      // Not tagged yet: what is checked out is what would be.
+      findings.push(...judge({ head: copyDigest({ root, copy, commit: tagged ?? "HEAD" }), runs, rules: JSON.parse(held(RULES, "{}")), settings }));
     },
   });
 }

@@ -91,9 +91,8 @@ message. Everything under `plugins/` ships to every user, and this repository is
    publishes it as the latest release. Last, it moves the
    branch `directory` forward to the tagged commit, never forced: Claude's plugin directory reads
    `store/claude/` from that branch, so it never scans a commit the Gates have not passed, and no
-   other workflow here can move it. People install from `main` or download a file from the release;
-   nothing else publishes. Before all of it the job holds the version to the store's own test
-   (rule 9 below), and releases nothing without a pass.
+   other workflow here can move it. That last step alone waits for the store's own test (rule 9 below).
+   People install from `main` or download a file from the release; nothing else publishes.
 
 ## Rules that exist because something broke
 
@@ -133,19 +132,23 @@ message. Everything under `plugins/` ships to every user, and this repository is
    and the next version carries them. `tests/release/release-steps.test.mjs` runs the job's steps
    against a fake GitHub that refuses as GitHub does.
 
-9. **What ships to Claude's store has passed the store's own test first.** 1.5.0 was released with every
+9. **What reaches Claude's store has passed the store's own test first.** 1.5.0 was released with every
    check here green, Claude Code's strict directory check included, and the directory refused it: that
-   check applies none of the directory's rules for a hooks module, and says so. So a change to
-   `store/claude/` merges only once the directory has tested exactly those files. Run
-   `node scripts/store-test.mjs send`, which puts them on the branch `store-test`; somebody signed in to
-   the directory presses Re-validate at the page in `source/store-test.json`, which hands nothing in;
-   save the whole page as text, run `node scripts/store-test.mjs record <page> --read <when it was
-   tested>`, and commit the line it writes. Never write one by hand. The
-   word "passed" on that page is no pass by itself: it stood over 1.5.0's three policy holds. A refusal
-   becomes a rule in `scripts/checks/check-module-shape.mjs` or the check it belongs to, seen refusing
-   the refused files, before the repair. A new warning is read, then put right or answered in
-   `source/store-test.json`. `scripts/checks/check-store-test.mjs` holds each change and each release to
-   the pass, to the warnings we have answered and to the directory's written limits; the rest is on you.
+   check applies none of the directory's rules for a hooks module, and says so. So the release job moves
+   the branch `directory`, the only one the store reads, to a version the directory has tested, those
+   files exactly, and passed. A merge and a release on GitHub never wait for it. For each version meant
+   for the store: run `node scripts/store-test.mjs rules`, which reads Anthropic's own rules and shows
+   what changed since the last version; then `node scripts/store-test.mjs send`, which puts the files on
+   the branch `store-test`; somebody signed in to the directory presses Re-validate at the page in
+   `source/store-test.json`, which hands nothing in, as the last step before the release; save the whole
+   page as text, run `node scripts/store-test.mjs record <page> --read <when it was tested>`, and commit
+   what these wrote. Never write a line by hand. Recorded after the release, the pass moves the branch
+   when it reaches main. The word "passed" on that page is no pass by itself: it stood over 1.5.0's three
+   policy holds. A refusal becomes a rule in `scripts/checks/check-module-shape.mjs` or the check it
+   belongs to, seen refusing the refused files, before the repair. A new warning is read, then put right
+   or answered in `source/store-test.json`. `scripts/checks/check-store-test.mjs` holds the branch to all
+   of this, and each change to the directory's written limits; the rest is on you. A pass counts for the
+   days `maxAgeDays` gives, so putting older files back in the store needs a fresh press too.
 
 A new design decision gets one short file of its own in `docs/decisions/`, numbered after the last
 one, with its context, the options considered and the outcome. `README.md` stays a landing page: no

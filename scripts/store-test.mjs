@@ -4,12 +4,18 @@
  * store's own page, so nobody types the outcome: the check that lets a version out
  * (scripts/checks/check-store-test.mjs) reads only this.
  *
+ *   node scripts/store-test.mjs rules [--taken]
  *   node scripts/store-test.mjs send
  *   node scripts/store-test.mjs record <the page's text, saved> --read <when it was tested, ISO>
  *
- * send puts the commit checked out on the branch source/store-test.json names, never by force: where
- * that branch holds an older version merged here as one commit of its own, it goes on from there with a
- * commit that holds exactly the files checked out.
+ * rules reads every page of Anthropic's rules source/store-test.json names and opens every link in the
+ * copy's README and manifest. A page that says what it said when it was last read is marked read now. One
+ * that changed is refused with its new lines, until somebody has read them, put right what they ask, and
+ * run it with --taken. tests/store-test/rules.json keeps a short hash of each line, never the words.
+ *
+ * send, which needs that reading from the last day, puts the commit checked out on the branch
+ * source/store-test.json names, never by force: where that branch holds an older version merged here as
+ * one commit of its own, it goes on from there with a commit that holds exactly the files checked out.
  *
  * The page is step 1 of the store's submission form (source/store-test.json's page), after Validate or
  * Re-validate on that branch; the test hands nothing in. The tested commit is read from the page and
@@ -24,10 +30,10 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { RUNS, SETTINGS, copyDigest, copySize } from "./checks/check-store-test.mjs";
+import { RULES, RUNS, SETTINGS, copyDigest, copySize, rulesUnread } from "./checks/check-store-test.mjs";
 import { REPO_ROOT } from "./checks/lib/gate.mjs";
 
 /** The kinds of finding a version passes with; any other holds it, one nobody has seen included. */
@@ -62,6 +68,73 @@ export function readPage(text) {
   return { branch: source[1], commit: source[2], size: { bytes: Math.round(Number(tested[1]) * unit), within: unit / 20 }, verdict: held.length === 0 ? "passed" : "refused", held, warnings };
 }
 
+/** What a web page holds that nobody reads as words, and the tags a line ends at. */
+const UNREAD = /^(?:script|style|svg)$/;
+const ENDS_LINE = /^(?:\/(?:p|li|h\d|div|tr)|br)$/;
+
+/** A page of the rules as lines of words: a web page's article, or the Markdown as it stands. */
+export function ruleLines(text) {
+  let words = "";
+  let unread;
+  // Split at each tag, so every second part is one.
+  (text.match(/<article[\s\S]*<\/article>/)?.[0] ?? text).split(/(<[^<>]*>)/).forEach((part, at) => {
+    if (at % 2 === 0) {
+      if (unread === undefined) words += part;
+      return;
+    }
+    const tag = part.match(/^<(\/?[a-z0-9]*)/i)[1].toLowerCase();
+    if (unread !== undefined) {
+      if (tag === `/${unread}`) unread = undefined;
+    } else if (UNREAD.test(tag) && !part.endsWith("/>")) unread = tag;
+    else if (ENDS_LINE.test(tag)) words += "\n";
+  });
+  return words.split("\n").map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean);
+}
+
+/** The page's lines as short hashes, those not there when it was last read, and how many are gone. */
+export function compareRules(before, lines) {
+  const hashes = lines.map((line) => createHash("sha256").update(line).digest("hex").slice(0, 12));
+  const known = new Set(before);
+  return { lines: hashes, added: lines.filter((_, at) => !known.has(hashes[at])), gone: [...known].filter((one) => !hashes.includes(one)).length };
+}
+
+const rulesRead = () => (existsSync(join(REPO_ROOT, RULES)) ? JSON.parse(readFileSync(join(REPO_ROOT, RULES), "utf8")) : {});
+/** A page, or the reason there is none. Some of Claude's own pages answer nobody who is not signed in. */
+async function open(url) {
+  try {
+    const answer = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(30000) });
+    return { status: answer.status, text: await answer.text() };
+  } catch (error) {
+    return { status: 0, text: error.message };
+  }
+}
+
+/** Reads the rules and opens the copy's links; what is left for somebody to read or put right. */
+async function readRules({ copy, rules: { pages } }, isTaken) {
+  const kept = rulesRead();
+  const left = [];
+  for (const page of pages) {
+    const { status, text } = await open(page);
+    const lines = ruleLines(text);
+    // A page that is only a frame, or an error in the shape of a page, holds no rules.
+    if (status !== 200 || lines.length < 20) {
+      left.push(`${page} could not be read (${status}, ${lines.length} lines)`);
+      continue;
+    }
+    const now = compareRules(kept[page]?.lines, lines);
+    if ((now.added.length > 0 || now.gone > 0) && !isTaken) left.push(`${page} changed since it was last read, ${now.added.length} new lines and ${now.gone} gone:${now.added.map((line) => `\n    ${line.slice(0, 300)}`).join("")}`);
+    else kept[page] = { read: new Date().toISOString(), lines: now.lines };
+  }
+  writeFileSync(join(REPO_ROOT, RULES), `${JSON.stringify(Object.fromEntries(pages.filter((page) => kept[page]).map((page) => [page, kept[page]])), null, 1)}\n`);
+  // An address in code marks is named, not linked.
+  const said = ["README.md", ".claude-plugin/plugin.json"].map((path) => readFileSync(join(REPO_ROOT, copy, path), "utf8")).join("\n").replace(/`[^`\n]*`/g, " ");
+  for (const link of new Set(said.match(/https:\/\/[^\s"'`<>()\]]+/g)?.map((one) => one.replace(/[.,;:]+$/, "")))) {
+    const { status } = await open(link);
+    if (status === 0 || status === 404 || status === 410 || status >= 500) left.push(`${copy} links to ${link}, which does not open (${status})`);
+  }
+  return left;
+}
+
 const git = (...args) => execFileSync("git", ["-C", REPO_ROOT, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 const succeeds = (...args) => {
   try {
@@ -73,7 +146,10 @@ const succeeds = (...args) => {
 };
 
 /** Puts the commit checked out on the test branch, as a move forward. */
-function send({ copy, branch }) {
+function send(settings) {
+  const { copy, branch } = settings;
+  const unread = rulesUnread({ settings, rules: rulesRead(), at: Date.now() });
+  if (unread.length > 0) throw new Error(`read Anthropic's rules first, with node scripts/store-test.mjs rules: ${unread.join(", ")}`);
   if (git("status", "--porcelain", "--", copy) !== "") throw new Error(`${copy} holds changes that are not committed: the store would test it without them`);
   const head = git("rev-parse", "HEAD");
   let sent = head;
@@ -92,11 +168,13 @@ function record({ copy }, file, read) {
   const text = readFileSync(file, "utf8");
   const page = readPage(text);
   const commit = git("rev-parse", "--verify", `${page.commit}^{commit}`);
-  if (Date.parse(read) < Date.parse(git("show", "-s", "--format=%cI", commit))) throw new Error(`${read} is before the commit it tested was made: --read is when the store tested it`);
+  const tested = new Date(read);
+  if (tested > new Date()) throw new Error(`${read} is still to come: --read is when the store tested it`);
+  if (tested < Date.parse(git("show", "-s", "--format=%cI", commit))) throw new Error(`${read} is before the commit it tested was made: --read is when the store tested it`);
   const digest = copyDigest({ root: REPO_ROOT, copy, commit });
   const bytes = copySize({ root: REPO_ROOT, copy, commit });
   if (Math.abs(bytes - page.size.bytes) > page.size.within) throw new Error(`the store tested ${page.size.bytes} bytes and ${copy} holds ${bytes} at ${page.commit}: it tested another folder`);
-  const line = { v: 1, copy, digest, commit, branch: page.branch, read, verdict: page.verdict, held: page.held, warnings: page.warnings, page_sha256: createHash("sha256").update(text).digest("hex") };
+  const line = { v: 1, copy, digest, commit, branch: page.branch, read: tested.toISOString(), verdict: page.verdict, held: page.held, warnings: page.warnings, page_sha256: createHash("sha256").update(text).digest("hex") };
   mkdirSync(dirname(join(REPO_ROOT, RUNS)), { recursive: true });
   appendFileSync(join(REPO_ROOT, RUNS), `${JSON.stringify(line)}\n`);
   return { page, commit };
@@ -106,14 +184,18 @@ if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[
   const [command, file, flag, read] = process.argv.slice(2);
   const settings = JSON.parse(readFileSync(join(REPO_ROOT, SETTINGS), "utf8"));
   try {
-    if (command === "send" && file === undefined) {
+    if (command === "rules" && (file === undefined || file === "--taken")) {
+      const left = await readRules(settings, file === "--taken");
+      console.log(left.length === 0 ? "Anthropic's rules are read, and the copy's links open" : left.join("\n"));
+      process.exitCode = left.length === 0 ? 0 : 1;
+    } else if (command === "send" && file === undefined) {
       console.log(`${send(settings)}. Now have it tested at ${settings.page}`);
     } else if (command === "record" && file && flag === "--read" && !Number.isNaN(Date.parse(read))) {
       const { page, commit } = record(settings, file, read);
       console.log(`${page.verdict}: ${settings.copy} at ${commit.slice(0, 7)}, ${page.warnings.length} warnings${page.held.map((one) => `\n  ${one}`).join("")}`);
       process.exitCode = page.verdict === "passed" ? 0 : 1;
     } else {
-      console.error("usage: node scripts/store-test.mjs send\n       node scripts/store-test.mjs record <the page's text, saved> --read <when the store tested it, ISO>");
+      console.error("usage: node scripts/store-test.mjs rules [--taken]\n       node scripts/store-test.mjs send\n       node scripts/store-test.mjs record <the page's text, saved> --read <when the store tested it, ISO>");
       process.exitCode = 2;
     }
   } catch (error) {
