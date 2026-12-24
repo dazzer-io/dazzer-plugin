@@ -221,8 +221,8 @@ declare module 'claude-code' {
     'dazzer': {
       /**
        * What each MCP server's tool descriptions said of it in this session, by the server's name
-       * as a tool name spells it (`claude_ai_Dazzer`): how Dazzer is told by its address, or, for an
-       * account connector the host vouches for with no address, by its connectorId and its tools.
+       * as a tool name spells it (`claude_ai_Dazzer`): how Dazzer is told by its address, or, for a
+       * connector of the account with no address stated, by its tools.
        */
       described: Record<string, ServerFacts>
       /**

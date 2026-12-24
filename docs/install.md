@@ -84,7 +84,7 @@ Owner says which are permitted.
 The plugin then reaches Claude Code from your account on its own, and updates itself.
 
 **Before each message** the plugin asks Dazzer what applies to your message, only through a
-connection it knows is Dazzer, and on a chat's first message it waits a moment for the connector:
+connection that counts as your Dazzer, and on a chat's first message it waits a moment for the connector:
 [how it works](how-it-works.md#before-each-message-in-claude-code). To change the most it waits, or
 set 0 for none, open `/config` and set **Startup hold**; an admin can set it for everyone
 ([how](how-it-works.md#settings)). Where your organization manages Claude Code, the pick-up after

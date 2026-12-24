@@ -6,6 +6,8 @@ date: 2026-12-05
 # Four things: the plugin keeps the check, the pick-up, the save reminder and the skills
 
 > **Superseded in part, 21 Dec 2026, by [decision 0007](0007-one-control-in-the-chat.md):** the plugin draws one control in the chat again.
+>
+> **And 24 Dec 2026, by [decision 0009](0009-the-desktop-connector-is-known-by-its-tools.md):** a connector the desktop app describes with no address may be known by its tools.
 
 ## Context and Problem Statement
 

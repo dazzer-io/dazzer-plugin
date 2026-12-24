@@ -313,6 +313,173 @@ describe('the reminders module', () => {
     expect(r.sent.map(one => one.context), DESKTOP_MISSED).toEqual([['Recorded: the project is called Lumen.', THREAD], ['Recorded: the project is called Lumen.']])
   })
 
+  // THE DESKTOP APP'S CONNECTOR AS THE APP REALLY DESCRIBES IT (read in the app, 24 Dec 2026): its
+  // transport, `sdk`, and nothing more, no address and no connector id, though its name is that id. It is
+  // Dazzer only by all of these together: that description, that name, recall and three tools only Dazzer
+  // has, and only while nothing else in the chat is or may be Dazzer.
+  const BY_TOOLS = 'the desktop connector known by its tools'
+  const WRONG_ONE = `${BY_TOOLS} was sent words of a chat that may have another Dazzer`
+  /** The desktop app describing a connector as it does today. */
+  const describeDesktop = ($: Engine, id: string, tools: readonly string[] = DESKTOP_DAZZER_TOOLS) => describeServer($, id, undefined, tools, 'sdk')
+  const TERMINAL_DAZZER = [...WHOLE_SET, ...DAZZER_OWN].map(name => tool(`mcp__dazzer__${name}`))
+  const askedOf = (r: Reminders) => [...new Set(r.calls.map(call => call.server))]
+
+  test('in the desktop app, a connector described by its transport alone is Dazzer by its name, recall and three tools only Dazzer has', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), () => said('Recorded: the project is called Lumen.'))
+    await describeDesktop($, DESKTOP_DAZZER)
+    await send($, 'What is our project called?')
+    await send($, 'And who leads it?')
+
+    expect(r.calls.map(call => `${call.server} ${call.tool}`), DESKTOP_MISSED).toEqual([`${DESKTOP_DAZZER} recall`, `${DESKTOP_DAZZER} recall`])
+    expect(r.sent.map(one => one.context), DESKTOP_MISSED).toEqual([['Recorded: the project is called Lumen.', THREAD], ['Recorded: the project is called Lumen.']])
+  })
+
+  for (const [what, id, tools, type] of [
+    ['two tools only Dazzer has', DESKTOP_DAZZER, [...WHOLE_SET, ...DAZZER_OWN.slice(0, 2)], 'sdk'],
+    ['no recall', DESKTOP_DAZZER, [...DESKTOP_DAZZER_TOOLS.filter(name => name !== 'recall'), 'computer_report'], 'sdk'],
+    ['a name that is no connector id', 'notes', DESKTOP_DAZZER_TOOLS, 'sdk'],
+    ['another transport', DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS, 'http'],
+  ] as const) {
+    test(`in the desktop app, a connector is not Dazzer by its tools with ${what}`, { options: NO_HOLD }, async ($, on) => {
+      const r = reminders(on, () => desktopTools(id, tools), () => said('never'))
+      await describeServer($, id, undefined, tools, type)
+      await send($, 'Hello')
+      await send($, 'Again')
+      await runFor(r, 1_000)
+      expect(r.calls, `${BY_TOOLS}, with ${what}, was sent the message`).toEqual([])
+    })
+  }
+
+  for (const [order, listed] of [
+    ['first', [...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), ...TERMINAL_DAZZER]],
+    ['last', [...TERMINAL_DAZZER, ...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)]],
+  ] as const) {
+    test(`Dazzer by its address beside a desktop connector listed ${order}: only the one with the address is asked`, { options: NO_HOLD }, async ($, on) => {
+      const r = reminders(on, () => [...listed], () => said('Recorded: nothing new.'))
+      await describeDesktop($, DESKTOP_DAZZER)
+      await send($, 'Before the address is stated')
+      expect(r.calls, WRONG_ONE).toEqual([])
+      await describeServer($, 'dazzer', DAZZER_ORIGIN)
+      await send($, 'Once it is')
+      await send($, 'And again')
+      expect(askedOf(r), WRONG_ONE).toEqual(['dazzer'])
+      expect(r.calls).toHaveLength(2)
+    })
+  }
+
+  test('Dazzer by its address, no longer listed: the desktop connector is still asked nothing', { options: NO_HOLD }, async ($, on) => {
+    let listed = [...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), ...TERMINAL_DAZZER]
+    const r = reminders(on, () => listed, () => said('Recorded: nothing new.'))
+    await describeDesktop($, DESKTOP_DAZZER)
+    await describeServer($, 'dazzer', DAZZER_ORIGIN)
+    await send($, 'Hello')
+    listed = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+    await send($, 'Its server is gone')
+    expect(askedOf(r), WRONG_ONE).toEqual(['dazzer'])
+  })
+
+  for (const state of ['pending', 'needs-auth', 'failed', 'disabled'] as const) {
+    test(`a server named for Dazzer that is ${state}: the desktop connector beside it is asked nothing`, { options: NO_HOLD }, async ($, on) => {
+      const listed = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+      const r = reminders(on, () => listed, () => said('never'), () => [...connectedFor(listed), { name: 'dazzer', scope: 'user', state }])
+      await describeDesktop($, DESKTOP_DAZZER)
+      await send($, 'Hello')
+      await send($, 'Again')
+      expect(r.calls, WRONG_ONE).toEqual([])
+    })
+  }
+
+  // The copy from Claude's store brings a connection of its own, which stays listed, never signed in, beside
+  // the account's connector the person signed in to: that one is still Dazzer.
+  for (const [state, isAsked] of [['needs-auth', true], ['failed', true], ['disabled', true], ['pending', false], ['connected', false]] as const) {
+    test(`the plugin's own connection, ${state} and never confirmed here: the desktop connector is ${isAsked ? 'asked' : 'asked nothing until it is told apart'}`, { options: NO_HOLD }, async ($, on) => {
+      const listed = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+      const r = reminders(on, () => listed, () => said('Recorded: nothing new.'), () => [...connectedFor(listed), { name: 'plugin:dazzer:dazzer', scope: 'plugin', state }])
+      await describeDesktop($, DESKTOP_DAZZER)
+      await send($, 'Hello')
+      expect(askedOf(r), isAsked ? DESKTOP_MISSED : WRONG_ONE).toEqual(isAsked ? [DESKTOP_DAZZER] : [])
+    })
+  }
+
+  test('a connector whose id the host states is held to the same: beside a server that may be Dazzer it is asked nothing', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => [...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), ...TERMINAL_DAZZER], () => said('never'))
+    await describeServer($, DESKTOP_DAZZER, undefined, DESKTOP_DAZZER_TOOLS, 'sdk', DESKTOP_DAZZER)
+    await send($, 'Hello')
+    expect(r.calls, WRONG_ONE).toEqual([])
+  })
+
+  test('another server offering a recall, not described yet, may be Dazzer: the desktop connector is asked only once it is told to be another', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => [...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), tool('mcp__our-memory__recall')], () => said('Recorded: nothing new.'))
+    await describeDesktop($, DESKTOP_DAZZER)
+    await send($, 'Hello')
+    expect(r.calls, WRONG_ONE).toEqual([])
+    await describeServer($, 'our-memory', 'https://memory.example', ['recall'])
+    await send($, 'Again')
+    expect(askedOf(r), DESKTOP_MISSED).toEqual([DESKTOP_DAZZER])
+  })
+
+  test('a server named for Dazzer that a description says is another keeps nothing from the desktop connector', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => [...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), tool('mcp__dazzer-bridge__status')], () => said('Recorded: nothing new.'))
+    await describeDesktop($, DESKTOP_DAZZER)
+    await describeServer($, 'dazzer-bridge', undefined, ['status'], 'stdio')
+    await send($, 'Hello')
+    expect(askedOf(r), DESKTOP_MISSED).toEqual([DESKTOP_DAZZER])
+  })
+
+  for (const [what, second] of [
+    ['two Dazzer accounts', DESKTOP_DAZZER_TOOLS],
+    ['a second one with most of its tools off', ['recall', 'list_types']],
+    ['a second one with recall off', DESKTOP_DAZZER_TOOLS.filter(name => name !== 'recall')],
+  ] as const) {
+    test(`in the desktop app, ${what}: neither is guessed at, and both are asked nothing`, { options: NO_HOLD }, async ($, on) => {
+      const r = reminders(on, () => [...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), ...desktopTools(DESKTOP_LOOKALIKE, second)], () => said('never'))
+      await describeDesktop($, DESKTOP_DAZZER)
+      await send($, 'Before the second is described')
+      await describeDesktop($, DESKTOP_LOOKALIKE, second)
+      await send($, 'Once both are')
+      expect(r.calls, WRONG_ONE).toEqual([])
+      expect(r.sent[1]!.context, 'one that may be Dazzer was called absent').toEqual([RECALL_LINE])
+    })
+  }
+
+  test('in the desktop app, another connector still connecting may be a second Dazzer: nothing is asked until it has', { options: NO_HOLD }, async ($, on) => {
+    const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+    let hasConnected = false
+    const listed = () => (hasConnected ? [...dazzer, tool(`mcp__${DESKTOP_NOTES}__list_notes`)] : dazzer)
+    const r = reminders(on, listed, () => said('Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_NOTES, scope: 'sdk', state: hasConnected ? 'connected' : 'pending' }])
+    await describeDesktop($, DESKTOP_DAZZER)
+    await send($, 'Hello')
+    expect(r.calls, WRONG_ONE).toEqual([])
+    hasConnected = true
+    await send($, 'Again')
+    expect(askedOf(r), DESKTOP_MISSED).toEqual([DESKTOP_DAZZER])
+  })
+
+  test("the plugin's store cannot be read: Dazzer by its address is still asked, and the desktop connector beside it is not", { options: NO_HOLD }, async ($, on) => {
+    const listed = [...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), ...TERMINAL_DAZZER]
+    on('store.get', { key: 'known_dazzer' } as never, () => ({ deny: 'the store is unavailable' }) as never)
+    const r = reminders(on, () => listed, () => said('Recorded: nothing new.'))
+    await describeDesktop($, DESKTOP_DAZZER)
+    await describeServer($, 'dazzer', DAZZER_ORIGIN)
+    await send($, 'Hello')
+    expect(askedOf(r), MISSES).toEqual(['dazzer'])
+  })
+
+  test("the plugin's store cannot be read: which Dazzer was confirmed last cannot be told, so the desktop connector is asked nothing", { options: NO_HOLD }, async ($, on) => {
+    on('store.get', { key: 'known_dazzer' } as never, () => ({ deny: 'the store is unavailable' }) as never)
+    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), () => said('never'))
+    await describeDesktop($, DESKTOP_DAZZER)
+    await send($, 'Hello')
+    expect(r.calls, WRONG_ONE).toEqual([])
+  })
+
+  test("the engine's list of servers not given: a second Dazzer cannot be ruled out, so the desktop connector is asked nothing", { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), () => said('never'), () => undefined)
+    await describeDesktop($, DESKTOP_DAZZER)
+    await send($, 'Hello')
+    expect(r.calls, WRONG_ONE).toEqual([])
+  })
+
   test("in the desktop app, Dazzer's connector with one of the six switched off is still Dazzer, found by a tool only Dazzer has", { options: NO_HOLD }, async ($, on) => {
     const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, ONE_OFF), () => said('Recorded: the project is called Lumen.'))
     await describeServer($, DESKTOP_DAZZER, undefined, ONE_OFF, 'sdk', DESKTOP_DAZZER)

@@ -90,9 +90,9 @@ const fileOf = (chat: string) => `/data/capture/${chat}.control`
 const tool = (name: string, mcp = true): ToolInfo => ({ name, description: name, mcp })
 const NAMES = ['recall', 'remember', 'checkpoint', 'resume', 'list_types', 'computer_report']
 const DAZZER = [tool('Read', false), tool('Bash', false), tool('mcp__gmail__send_email'), ...NAMES.map(name => tool(`mcp__claude_ai_Dazzer__${name}`))]
-/** The desktop app's Dazzer: an account connector named by its id, with no address. */
+/** The desktop app's Dazzer: an account connector named by its id, with no address, known by recall and three tools only Dazzer has. */
 const CONNECTOR = '5f0c1a2b-1111-4222-8333-444455556666'
-const DESKTOP = [tool('Read', false), tool('mcp__gmail__send_email'), ...NAMES.map(name => tool(`mcp__${CONNECTOR}__${name}`))]
+const DESKTOP = [tool('Read', false), tool('mcp__gmail__send_email'), ...[...NAMES, 'remember_many', 'report_gap'].map(name => tool(`mcp__${CONNECTOR}__${name}`))]
 const NO_DAZZER = [tool('Read', false), tool('mcp__gmail__send_email')]
 /** Dazzer added by its address among a dozen other servers of many tools each, as a person's own setup has it. */
 const OTHERS = ['alpha-mail', 'bravo-docs', 'charlie-sheets', 'delta-chat', 'echo-design', 'foxtrot-errors', 'golf-deploy', 'hotel-calendar', 'india-drive', 'juliet-notes', 'kilo-search', 'lima-domains', 'mike-models']
@@ -128,6 +128,8 @@ type Setting = {
   failingTools?: string[]
   /** What a second connection to Dazzer lists. */
   second?: unknown
+  /** The chat's servers as the engine lists them, where they are not the ones the tools come from alone. */
+  servers?: { name: string; scope: string; state: string }[]
   /** Each lookup says this person is on quiet. */
   quiet?: boolean
   /** The control cannot be read. */
@@ -205,7 +207,7 @@ function world(on: On, setting: Setting = {}): World {
     return { value: { isSet: true, version } } as never
   })
   on('tool.list', ($, e, next) => ({ value: (w.setting.tools ?? DAZZER).filter(one => next.origin.plugin !== 'dazzer' || w.pool === undefined || w.pool.includes(one.name)) }))
-  on('state.get', { plugin: 'engine', key: 'servers' }, () => ({ value: { value: (w.setting.tools ?? DAZZER) === NO_DAZZER ? [] : [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }].map(one => (w.setting.tools === DESKTOP ? { ...one, name: CONNECTOR } : one)), version: 1 } }))
+  on('state.get', { plugin: 'engine', key: 'servers' }, () => ({ value: { value: w.setting.servers ?? ((w.setting.tools ?? DAZZER) === NO_DAZZER ? [] : [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }].map(one => (w.setting.tools === DESKTOP ? { ...one, name: CONNECTOR } : one))), version: 1 } }))
   on('tool.describe', ($, e) => ({ description: e.description }))
   on('session.usage', ($, e) => {
     w.counted.push((e as { breakdown?: unknown }).breakdown)
@@ -334,8 +336,8 @@ const callTool = ($: Engine, name: string, input: Record<string, unknown> = {}) 
 const SUMMARY = { role: 'user', text: 'Summary of the chat so far.', toolUses: [] }
 const compact = ($: Engine) => $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
 
-/** Claude Code describing the desktop connector's tools, as it does once a chat's first request goes. */
-const describeConnector = ($: Engine) => $.tool.describe({ tool: `mcp__${CONNECTOR}__recall`, description: 'recall', provider: { plugin: 'mcp', tier: 'core' }, mcpServer: { name: CONNECTOR, type: 'sdk', connectorId: 'made-up-id' } } as never)
+/** Claude Code describing the desktop connector's tools, as it does once a chat's first request goes: its transport and nothing more. */
+const describeConnector = ($: Engine) => $.tool.describe({ tool: `mcp__${CONNECTOR}__recall`, description: 'recall', provider: { plugin: 'mcp', tier: 'core' }, mcpServer: { type: 'sdk' } } as never)
 
 /** Claude Code describing every tool of every server at once, each with its server's address. */
 const describeMany = ($: Engine, address = 'https://graph.dazzer.io') =>
@@ -706,6 +708,62 @@ describe('the list is there before the first message', () => {
     expect((await callTool($, 'mcp__gmail__send_email')).deny, LOAD).toContain('Home sends no mail.')
     expect(loads(w), LOAD).toHaveLength(2)
   })
+
+  test('a first use of the desktop connector, as the app describes it: the name, the menu, the lookup and one report', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { tools: DESKTOP })
+    await describeConnector($)
+    const ui = await open($, w)
+    await settle(w)
+    expect(JSON.stringify(await ui.foot.drawn()), LOAD).toContain('Dazzer on · Northwind')
+    expect(JSON.stringify(await ui.line.drawn()), LOAD).toContain('"Select"')
+    expect(loads(w), LOAD).toHaveLength(1)
+    await send($, 'Hello')
+    expect(asked(w).map(call => `${call.server} ${call.tool}`), LOAD).toEqual([`${CONNECTOR} recall`])
+  })
+
+  /** The desktop connector beside Dazzer by its address, as a person has who added both, and the engine's list of the two. */
+  const BOTH = [...DESKTOP, ...NAMES.map(name => tool(`mcp__dazzer__${name}`))]
+  const servers = (state: string, name = 'dazzer') => [{ name: CONNECTOR, scope: 'sdk', state: 'connected' }, { name, scope: 'user', state }]
+  const describeAddress = ($: Engine) => $.tool.describe({ tool: 'mcp__dazzer__recall', description: 'recall', provider: { plugin: 'mcp:dazzer', tier: 'user' }, mcpServer: { type: 'http', origin: 'https://graph.dazzer.io' } } as never)
+  const WRONG = 'the desktop connector was sent something beside a Dazzer known by its address'
+
+  test('the desktop connector beside Dazzer by its address: every report and lookup goes to the address, none to the connector', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { tools: BOTH, servers: servers('connected') })
+    await describeConnector($)
+    const ui = await open($, w)
+    await settle(w)
+    expect(w.calls, WRONG).toEqual([])
+    await describeAddress($)
+    await ui.foot.drawn()
+    await settle(w)
+    await send($, 'Hello')
+    await settle(w)
+    expect([...new Set(w.calls.map(call => call.server))], WRONG).toEqual(['dazzer'])
+    expect(JSON.stringify(await ui.foot.drawn()), LOAD).toContain('Dazzer on · Northwind')
+  })
+
+  test('the desktop connector this computer kept as the last Dazzer, beside one whose address is not stated yet: sent nothing', { options: NO_HOLD }, async ($, on) => {
+    const store = new Map<string, unknown>([['speaking', 'full'], ['known_dazzer', { server: CONNECTOR, tools: await toolsPrintOf(CONNECTOR, BOTH) }]])
+    const w = world(on, { tools: BOTH, servers: servers('connected'), store })
+    await send($, 'Hello')
+    await settle(w)
+    expect(w.calls, WRONG).toEqual([])
+  })
+
+  for (const [what, name, state] of [
+    ['under a name of its own, out of reach', 'our-memory', 'failed'],
+    ["on the plugin's own connection, its sign-in run out", 'plugin:dazzer:dazzer', 'needs-auth'],
+  ] as const) {
+    test(`the last Dazzer kept here ${what}: the desktop connector is sent nothing`, { options: NO_HOLD }, async ($, on) => {
+      const store = new Map<string, unknown>([['speaking', 'full'], ['known_dazzer', { server: name.replaceAll(':', '_'), tools: 'made up' }]])
+      const w = world(on, { tools: DESKTOP, servers: servers(state, name), store })
+      await describeConnector($)
+      await open($, w)
+      await send($, 'Hello')
+      await settle(w)
+      expect(w.calls, WRONG).toEqual([])
+    })
+  }
 
   test('a first use, Dazzer added by its address among many servers: the list comes before any message, and the first message is looked up', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { tools: MANY })

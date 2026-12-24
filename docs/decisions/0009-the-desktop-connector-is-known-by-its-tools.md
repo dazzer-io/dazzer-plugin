@@ -1,0 +1,63 @@
+---
+status: proposed
+date: 2026-12-24
+---
+
+# In the desktop app, the account's Dazzer connector is known by its tools
+
+## Context and Problem Statement
+
+[Decision 0004](0004-four-things.md) has the plugin call only a Dazzer it positively knows: by its
+address, by the account connector's name, or by a description in which the host vouches for the
+connector's id. It counted on the Claude desktop app giving that id. Read in the app on 24 Dec 2026
+(19.56994.1, Claude Code 2.1.355), it does not: each of nine account connectors was described by its
+transport alone, `sdk`, with no address and no id. So a person whose only Dazzer is the connector on
+their Claude account, as everybody who adds Dazzer from Claude's store and works in the app, got a
+button that named no workspace, no lookup before a message and no computer rules.
+
+How can that connector be known, without a person's words going to anything but their Dazzer?
+
+## Decision Drivers
+
+- **A person's words go only to their own Dazzer**, and never to the wrong one of two.
+- **The page says what is true.** What the plugin cannot tell is written where people read it.
+- **No new request to the server or to Anthropic's reviewer** for this repair.
+
+## Considered Options
+
+1. Have Dazzer's server prove itself to the plugin. The module can only make a digest, so the proof
+   would be one any connector passes on by asking Dazzer itself.
+2. Know the connector by its tools, under conditions.
+3. Wait for the desktop app to state the address or the id.
+
+## Decision Outcome
+
+Chosen: **option 2**. A connector counts when all of these hold: the desktop app describes it as run by
+itself and gives no address (or gives its id), its name is a connector's id, and it offers `recall` and
+at least three tools only Dazzer has. One such name could be another product's too; three together are Dazzer's or a copy of it.
+
+- **An address always wins.** Beside a connection at Dazzer's address, or one that may turn out to be
+  Dazzer, nothing goes to one known by its tools.
+- **No guess.** Of two known by their tools alone, neither is asked: the chat stays as it was.
+- **One rule for both.** A connector whose id is stated was known by one such tool, and was chosen by its
+  place in the list; it is now held to the same.
+- **The plugin's own connection is no second Dazzer while nobody signed in to it.** The store's copy
+  brings one, which stays listed beside the connector the person did sign in to.
+
+This is not the ask decision 0004 dropped. That one sent words before any description, to any server
+named by an id with one such tool, whatever else the chat held.
+
+## Consequences
+
+- Good: in the desktop app the account's Dazzer is named, looked up before each message and reported, as
+  everywhere else.
+- Bad: a connector the person added to their own account that copies Dazzer's tools, with no other
+  Dazzer in the chat, is taken for Dazzer. The README and how-it-works say so.
+- Bad: a second Dazzer the app leaves out of the chat, or one that has not connected under a name that
+  does not say Dazzer, cannot be seen, so the one that is there is asked.
+- When the app states the address or the id for every connector, an address decides alone again.
+
+## Confirmation
+
+`tests/dazzer-plate/plate.test.ts` and `control.test.tsx` hold the module to each condition, each way
+round: with it the connector is asked, without it nothing is sent.

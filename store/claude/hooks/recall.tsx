@@ -206,9 +206,13 @@ const LAUNCH_OWN_VERSION = 'Only the Dazzer plugin adds --served or --unserved t
 
 // ---------------------------------------------------------------------------------------------
 // WHICH SERVER IS DAZZER. A server whose tools Claude Code describes at Dazzer's own address; with no
-// address stated, the Claude account's connector named Dazzer; in the desktop app, an account
-// connector described with a connectorId the host vouches for, offering recall and a tool only Dazzer
-// has. Anything else that may be Dazzer (a name holding "dazzer", a connector named by its id) is asked
+// address stated, the Claude account's connector named Dazzer; with neither, a connector of the
+// account known by its tools: recall and three tools only Dazzer has, and nothing else in the chat that
+// is or may still turn out to be Dazzer (knownByTools). The desktop app gives no address for the
+// account's connectors, only that it runs them and their id as their name (read there, 24 Dec 2026).
+// So a stated address always decides, two known by their tools alone are never chosen between, and a
+// connector the person added that copies Dazzer's tools would be taken for it: the README says so.
+// Anything else that may be Dazzer (a name holding "dazzer", a connector named by its id) is asked
 // nothing, and only keeps the reminders from calling Dazzer absent; the one that matches the Dazzer
 // last confirmed gets the chat's reports (KNOWN_DAZZER). Claude Code gives a server's
 // address only in a tool's description (`tool.describe`), kept for the session in `described`.
@@ -242,6 +246,8 @@ const DAZZER_OWN_TOOLS = [
   'drop_way',
   'remember_many',
 ] as const
+/** How many of those a connector must list to be known by its tools: any one name may be another product's too. */
+const OWN_TOOLS_TOLD = 3
 /** A server named by a connector's id, as the desktop app names each one: any 8-4-4-4-12 hex name. */
 const ID_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** A name that may be Dazzer's: enough to not call Dazzer absent, never enough to send it anything. */
@@ -252,6 +258,9 @@ const MCP_TOOL = /^mcp__(.+)__([A-Za-z0-9_-]+)$/
 const CONNECTION_PART = /^mcp__.*__(?=.)/
 /** The engine's own tools that read or list a server's resources. */
 const RESOURCE_TOOL = /^(?:Read|List)McpResource/
+
+/** What is known of a server: what its tools' descriptions said, and whether it is the one Dazzer known by its tools. */
+type Known = ServerFacts & { byTools?: true }
 
 /** Dazzer, maybe Dazzer (asked nothing, never called absent), or another server. */
 type Kin = 'dazzer' | 'maybe' | 'other'
@@ -272,22 +281,93 @@ function dazzerOffer(server: string, tools: readonly ToolInfo[]): { recall: bool
   return { recall: has('recall'), wholeSet: DAZZER_TOOL_SET.every(has), own: DAZZER_OWN_TOOLS.some(has) }
 }
 
+/** What each server lists of Dazzer's: whether its recall, and how many of the tools only Dazzer has. */
+function offersOf(tools: readonly ToolInfo[]): Map<string, { recall: boolean; own: number }> {
+  const offers = new Map<string, { recall: boolean; own: number }>()
+  for (const listed of tools) {
+    const parts = listed.mcp ? serverOf(listed.name) : undefined
+    if (parts === undefined) continue
+    const offer = offers.get(parts.server) ?? { recall: false, own: 0 }
+    if (parts.tool === 'recall') offer.recall = true
+    if (DAZZER_OWN_TOOLS.some(one => one === parts.tool)) offer.own += 1
+    offers.set(parts.server, offer)
+  }
+  return offers
+}
+
 /**
- * Which a server is (WHICH SERVER IS DAZZER, above). Only an address, the account connector's name or a
- * vouched connectorId with Dazzer's tools makes it Dazzer; `servers`, the engine's list, only ever makes
- * one named by a connector's id maybe. With no tools given, none is judged by its tools.
+ * Whether anything in the chat but `server` is Dazzer or may still turn out to be: at Dazzer's address,
+ * listed now or not; listing a tool only Dazzer has; the Dazzer last confirmed on this computer (`last`);
+ * or, not described yet, listing a recall, named for Dazzer however its connection stands, or named by a
+ * connector's id and still connecting. A connection a plugin brings, as this one's copy from Claude's
+ * store does, is no other Dazzer while it waits for a sign-in nobody made here. Yes when the engine does
+ * not list the servers.
+ */
+function hasOtherDazzer(
+  server: string,
+  known: Readonly<Record<string, Known>>,
+  tools: readonly ToolInfo[],
+  servers: readonly EngineServer[] | undefined,
+  last: string | undefined,
+): boolean {
+  if (servers === undefined) return true
+  const offers = offersOf(tools)
+  const engine = new Map(servers.map(one => [spelled(one.name), one] as const))
+  return [...new Set([...Object.keys(known), ...offers.keys(), ...engine.keys()])].some(other => {
+    if (other === server) return false
+    const facts = Object.hasOwn(known, other) ? known[other] : undefined
+    if (facts?.origin !== undefined) return facts.origin === DAZZER_ORIGIN
+    const offer = offers.get(other)
+    if (offer !== undefined && offer.own > 0) return true
+    // Described with no address: a program on this computer has none, whatever its name.
+    if (facts !== undefined) return MAY_BE_DAZZER.test(other) && facts.type !== 'stdio'
+    if (offer?.recall || other === last) return true
+    const listed = engine.get(other)
+    if (ID_NAME.test(other)) return listed?.state === 'pending'
+    return MAY_BE_DAZZER.test(other) && !(listed?.name.startsWith('plugin:') && listed.state !== 'connected' && listed.state !== 'pending')
+  })
+}
+
+/**
+ * The one server known as Dazzer by its tools (WHICH SERVER IS DAZZER, above): the account's connector,
+ * by the id stated for it or, with none, by the desktop app's transport and the id it is named by.
+ */
+function knownByTools(
+  known: Readonly<Record<string, ServerFacts>>,
+  tools: readonly ToolInfo[],
+  servers: readonly EngineServer[] | undefined,
+  last: string | undefined,
+): string | undefined {
+  const offers = offersOf(tools)
+  const found = Object.entries(known).find(([server, facts]) => {
+    const offer = offers.get(server)
+    if (!offer?.recall || offer.own < OWN_TOOLS_TOLD) return false
+    return isAccountConnector(server, facts)
+  })?.[0]
+  return found === undefined || hasOtherDazzer(found, known, tools, servers, last) ? undefined : found
+}
+
+/** Whether a server described with no address is a connector of the person's Claude account. */
+function isAccountConnector(server: string, facts: ServerFacts): boolean {
+  return facts.origin === undefined && (facts.connectorId !== undefined || (facts.type === 'sdk' && ID_NAME.test(server)))
+}
+
+/**
+ * Which a server is (WHICH SERVER IS DAZZER, above). Only an address, the account connector's name or
+ * being the one known by its tools makes it Dazzer; `servers`, the engine's list, only ever makes one
+ * named by a connector's id maybe. With no tools given, none is told maybe by its tools.
  */
 function kinOf(
   server: string,
-  known: Readonly<Record<string, ServerFacts>>,
+  known: Readonly<Record<string, Known>>,
   tools: readonly ToolInfo[] = [],
   servers: readonly EngineServer[] = [],
 ): Kin {
   const facts = Object.prototype.hasOwnProperty.call(known, server) ? known[server] : undefined
   if (facts?.origin !== undefined) return facts.origin === DAZZER_ORIGIN ? 'dazzer' : 'other'
   if (ACCOUNT_DAZZER.test(server) && (facts === undefined || facts.type === 'claudeai-proxy')) return 'dazzer'
+  if (facts?.byTools) return 'dazzer'
   const offer = dazzerOffer(server, tools)
-  if (offer.recall && offer.own && facts?.connectorId !== undefined) return 'dazzer'
   // The desktop app's Dazzer whenever its recall is not listed, described or not.
   if (ID_NAME.test(server) && servers.some(one => spelled(one.name) === server)) return 'maybe'
   if (offer.recall && facts?.connectorId !== undefined) return 'maybe'
@@ -300,7 +380,7 @@ function kinOf(
  * told apart yet whose tools are Dazzer's; one named by a connector's id by any tool only Dazzer has,
  * its recall blocked or not. Never enough to send it anything (kinOf is).
  */
-function looksDazzer(server: string, known: Readonly<Record<string, ServerFacts>>, tools: readonly ToolInfo[]): boolean {
+function looksDazzer(server: string, known: Readonly<Record<string, Known>>, tools: readonly ToolInfo[]): boolean {
   const kind = kinOf(server, known, tools)
   const offer = dazzerOffer(server, tools)
   const facts = Object.prototype.hasOwnProperty.call(known, server) ? known[server] : undefined
@@ -309,12 +389,12 @@ function looksDazzer(server: string, known: Readonly<Record<string, ServerFacts>
 }
 
 /** The same, and any server named for Dazzer that is not known to be another: stopping one too many while off beats one too few. */
-function stoppedAsDazzer(server: string, known: Readonly<Record<string, ServerFacts>>, tools: readonly ToolInfo[]): boolean {
+function stoppedAsDazzer(server: string, known: Readonly<Record<string, Known>>, tools: readonly ToolInfo[]): boolean {
   return looksDazzer(server, known, tools) || (MAY_BE_DAZZER.test(server) && kinOf(server, known, tools) === 'maybe')
 }
 
 /** Whether a tool is stopped as Dazzer's: by its server, or by its own name when the chat's tools cannot be read, since no server can be told by them then. */
-function isDazzersTool(server: string, tool: string | undefined, known: Readonly<Record<string, ServerFacts>>, tools: readonly ToolInfo[]): boolean {
+function isDazzersTool(server: string, tool: string | undefined, known: Readonly<Record<string, Known>>, tools: readonly ToolInfo[]): boolean {
   return stoppedAsDazzer(server, known, tools) || (tools.length === 0 && [...DAZZER_TOOL_SET, ...DAZZER_OWN_TOOLS].some(one => one === tool))
 }
 
@@ -331,7 +411,7 @@ type Unlisted = 'connecting' | 'sign-in' | 'unready' | 'absent'
 function whyUnlisted(
   tools: readonly ToolInfo[],
   servers: readonly EngineServer[] | undefined,
-  known: Readonly<Record<string, ServerFacts>>,
+  known: Readonly<Record<string, Known>>,
 ): Unlisted {
   const engine = servers ?? []
   const dazzer = engine.filter(one => kinOf(spelled(one.name), known, tools, engine) === 'dazzer')
@@ -355,7 +435,7 @@ function whyUnlisted(
  * failed or switched off), so waiting longer cannot bring it: false while none is listed, or one is
  * connecting or connected.
  */
-function settledUnready(servers: readonly EngineServer[] | undefined, known: Readonly<Record<string, ServerFacts>>): boolean {
+function settledUnready(servers: readonly EngineServer[] | undefined, known: Readonly<Record<string, Known>>): boolean {
   const dazzer = (servers ?? []).filter(one => kinOf(spelled(one.name), known) === 'dazzer')
   return dazzer.length > 0 && dazzer.every(one => one.state === 'needs-auth' || one.state === 'failed' || one.state === 'disabled')
 }
@@ -427,12 +507,25 @@ const compacted = atom({ plugin: 'dazzer', key: 'compacted' } as const, 0)
 // What each tool's description said of its server, kept for the session (WHICH SERVER IS DAZZER, above).
 const described = atom({ plugin: 'dazzer', key: 'described' } as const, {} as Record<string, ServerFacts>);
 
-/** What this session's tool descriptions said of each server; none when it cannot be read. */
-async function knownServers($: EngineInterface): Promise<Record<string, ServerFacts>> {
+/** What this session's tool descriptions said of each server, and which one the chat's tools tell is Dazzer; none when it cannot be read. */
+async function knownServers($: EngineInterface, tools: readonly ToolInfo[]): Promise<Record<string, Known>> {
   try {
-    return await read($, described)
+    const known = await read($, described)
+    // Most chats hold no such connector, and read nothing more.
+    if (!Object.entries(known).some(([server, facts]) => isAccountConnector(server, facts))) return known
+    const told = await toldByTools($, known, tools)
+    return told === undefined ? known : { ...known, [told]: { ...known[told]!, byTools: true } }
   } catch {
     return {}
+  }
+}
+
+/** The one server known as Dazzer by its tools now (knownByTools); none when what it goes by cannot be read, which takes no address away. */
+async function toldByTools($: EngineInterface, known: Readonly<Record<string, ServerFacts>>, tools: readonly ToolInfo[]): Promise<string | undefined> {
+  try {
+    return knownByTools(known, tools, await engineServers($), (await lastConfirmed($))?.server)
+  } catch {
+    return undefined
   }
 }
 
@@ -485,7 +578,7 @@ async function engineServers($: EngineInterface): Promise<readonly EngineServer[
  * The Dazzer servers offering `tool`, the account connector's first, each once, in the order the
  * session lists them. The engine's list is not read: it only ever makes a server maybe Dazzer.
  */
-function dazzerServers(tools: readonly ToolInfo[], tool: string, known: Readonly<Record<string, ServerFacts>> = {}): string[] {
+function dazzerServers(tools: readonly ToolInfo[], tool: string, known: Readonly<Record<string, Known>> = {}): string[] {
   const found: string[] = []
   for (const listed of tools) {
     if (!listed.mcp) continue
@@ -552,7 +645,7 @@ async function toolsNow($: EngineInterface): Promise<readonly ToolInfo[]> {
 /** Where Dazzer stands now: its server offering recall, if listed, and the tools listed. */
 async function lookNow($: EngineInterface): Promise<{ server: string | undefined; tools: readonly ToolInfo[] }> {
   const tools = await toolsNow($)
-  return { server: dazzerServers(tools, 'recall', await knownServers($))[0], tools }
+  return { server: dazzerServers(tools, 'recall', await knownServers($, tools))[0], tools }
 }
 
 /**
@@ -562,7 +655,7 @@ async function lookNow($: EngineInterface): Promise<{ server: string | undefined
  */
 function desktopReady(
   servers: readonly EngineServer[] | undefined,
-  known: Readonly<Record<string, ServerFacts>>,
+  known: Readonly<Record<string, Known>>,
   tools: readonly ToolInfo[],
 ): boolean {
   const engine = servers ?? []
@@ -579,7 +672,7 @@ async function waitForDazzer($: EngineInterface, seconds: number): Promise<{ ser
   let now = await lookNow($)
   for (let waited = 0; now.server === undefined && waited < seconds * 1000; waited += HOLD_STEP_MS) {
     const servers = await engineServers($)
-    const known = await knownServers($)
+    const known = await knownServers($, now.tools)
     if (settledUnready(servers, known) || desktopReady(servers, known, now.tools)) break
     await $.clock.sleep(HOLD_STEP_MS)
     now = await lookNow($)
@@ -750,7 +843,7 @@ async function beside(
   if (server === undefined) {
     // One reading decides both the line and the start's, so they never disagree; a server described
     // as Dazzer after the wait reads as present, never absent.
-    const why = whyUnlisted(tools, await engineServers($), await knownServers($))
+    const why = whyUnlisted(tools, await engineServers($), await knownServers($, tools))
     const line = lineWithout(why, isFirst)
     const speaking = await speakingKept($)
     const quiet = speaking === 'quiet'
@@ -784,7 +877,7 @@ async function beside(
     limit = Math.max(0, limit - ((await $.clock.now()) - from))
   }
   // Dazzer acted elsewhere than this chat showed: that answer goes, and what was asked is asked again where it showed.
-  const known = await knownServers($)
+  const known = await knownServers($, tools)
   let askedAt = server
   const ask = async (tool: string, how: (at: string, placed: Record<string, number>) => Promise<Asked>): Promise<Asked | undefined> => {
     for (;;) {
@@ -836,7 +929,7 @@ async function beside(
   const unanswered = 'words' in asked || (quiet && (await outOfReach($, quiet))) ? undefined : await silentLine($, askedAt)
   if (unanswered !== undefined) recalled = { ...recalled, lines: unanswered }
   else if (!('words' in asked) && (await outOfReach($, quiet))) {
-    const waits = whyUnlisted(tools, await engineServers($), await knownServers($)) === 'sign-in'
+    const waits = whyUnlisted(tools, await engineServers($), await knownServers($, tools)) === 'sign-in'
     // On full the AI may still reach Dazzer on its own connection, so it is told the lookup did not
     // run, once a chat, and no out-of-reach showing is noted; quiet keeps the out-of-reach line.
     let instead: string[]
@@ -896,7 +989,7 @@ async function startOfChat(
       // Beside the sign-in line, "not confirmed yet" would tell the AI something other than what stands.
       return { lines: quiet || why === 'sign-in' ? [] : [START_UNCONFIRMED], sent: [] }
     }
-    const reporter = dazzerServers(tools, REPORT_TOOL, await knownServers($))[0]
+    const reporter = dazzerServers(tools, REPORT_TOOL, await knownServers($, tools))[0]
     if (reporter === undefined) return { lines: [], sent: [] }
     const sent: string[] = []
     // One sent when the chat opened is waited for, never sent twice.
@@ -1068,7 +1161,13 @@ const INSTALL_KEY = 'install_key'
  */
 const KNOWN_DAZZER = 'known_dazzer'
 /** What a connection known only by KNOWN_DAZZER answered and took off the queue, until it can be settled; null for none. */
-const unconfirmed = atom({ plugin: 'dazzer', key: 'unconfirmed' } as const, null as Unconfirmed | null)
+const unconfirmed = atom({ plugin: 'dazzer', key: 'unconfirmed' } as const, null as Unconfirmed | null);
+
+/** What KNOWN_DAZZER holds; undefined when nothing it can hold is there. */
+async function lastConfirmed($: EngineInterface): Promise<{ server: string; tools?: unknown } | undefined> {
+  const kept = (await $.store.get(KNOWN_DAZZER)) as { server?: unknown; tools?: unknown } | null
+  return typeof kept?.server === 'string' ? { server: kept.server, tools: kept.tools } : undefined
+}
 
 /** A fingerprint of one server's tools as listed: each tool's name and description. */
 export async function toolsPrintOf(server: string, tools: readonly ToolInfo[]): Promise<string> {
@@ -1081,7 +1180,7 @@ async function keepKnown($: EngineInterface, server: string, tools: readonly Too
   if (kinOf(server, {}, tools) === 'dazzer') return
   try {
     const kept = { server, tools: await toolsPrintOf(server, tools) }
-    const was = (await $.store.get(KNOWN_DAZZER)) as { server?: unknown; tools?: unknown } | null
+    const was = await lastConfirmed($)
     if (was?.server !== kept.server || was?.tools !== kept.tools) await $.store.set(KNOWN_DAZZER, kept)
   } catch {
     // The next chat then waits for Claude Code's description, as before.
@@ -1090,14 +1189,16 @@ async function keepKnown($: EngineInterface, server: string, tools: readonly Too
 
 /**
  * The listed server offering computer_report that matches KNOWN_DAZZER, by name and the fingerprint
- * of its tools; none when any description of it is known, since that decides, or nothing matches.
+ * of its tools; none when any description of it is known, since that decides, or nothing matches. One
+ * named as the account's connectors are was told by its tools, so it gets nothing beside another Dazzer.
  */
-async function knownReporter($: EngineInterface, tools: readonly ToolInfo[], known: Readonly<Record<string, ServerFacts>>): Promise<string | undefined> {
+async function knownReporter($: EngineInterface, tools: readonly ToolInfo[], known: Readonly<Record<string, Known>>): Promise<string | undefined> {
   try {
-    const kept = (await $.store.get(KNOWN_DAZZER)) as { server?: unknown; tools?: unknown } | null
+    const kept = await lastConfirmed($)
     const server = kept?.server
-    if (typeof server !== 'string' || Object.hasOwn(known, server)) return undefined
+    if (server === undefined || Object.hasOwn(known, server)) return undefined
     if (!tools.some(one => one.mcp && one.name === `mcp__${server}__${REPORT_TOOL}`)) return undefined
+    if ((ID_NAME.test(server) || ACCOUNT.test(server)) && hasOtherDazzer(server, known, tools, await engineServers($), server)) return undefined
     return kept?.tools === (await toolsPrintOf(server, tools)) ? server : undefined
   } catch {
     return undefined
@@ -1665,7 +1766,7 @@ async function askOthers($: EngineInterface, reporters: readonly string[]): Prom
  * longer matches, every event it let go is queued again ahead of the rest, so a confirmed Dazzer gets
  * it as it would have had no Dazzer been kept. Until then it is kept.
  */
-async function settleUnconfirmed($: EngineInterface, tools: readonly ToolInfo[], known: Readonly<Record<string, ServerFacts>>, reporter: string | undefined, confirmed: boolean): Promise<void> {
+async function settleUnconfirmed($: EngineInterface, tools: readonly ToolInfo[], known: Readonly<Record<string, Known>>, reporter: string | undefined, confirmed: boolean): Promise<void> {
   const held = await read($, unconfirmed)
   if (held === null) return
   if (kinOf(held.server, known, tools) === 'dazzer') {
@@ -1699,7 +1800,7 @@ async function settleUnconfirmed($: EngineInterface, tools: readonly ToolInfo[],
  * never keeps another's waiting. Each key that went, answered or on its way, is added to `went`.
  */
 async function sendReports($: EngineInterface, tools: readonly ToolInfo[], sent: readonly string[], went: string[] = []): Promise<void> {
-  const known = await knownServers($)
+  const known = await knownServers($, tools)
   const confirmedReporter = dazzerServers(tools, REPORT_TOOL, known)[0]
   const confirmed = confirmedReporter !== undefined
   if (confirmed) await keepKnown($, confirmedReporter, tools)
@@ -1842,7 +1943,7 @@ async function kindOf(facts: ToolFacts, input: Record<string, unknown>, placeOf:
  * Waits for the rules of the workspace the person picked, once for each pick. Rules that do not come
  * hold nothing, as the home one's do (hooks/guard.tsx), and hold from when they do.
  */
-async function waitForPickRules($: EngineInterface, tools: readonly ToolInfo[], known: Readonly<Record<string, ServerFacts>>): Promise<void> {
+async function waitForPickRules($: EngineInterface, tools: readonly ToolInfo[], known: Readonly<Record<string, Known>>): Promise<void> {
   const reporter = dazzerServers(tools, REPORT_TOOL, known)[0]
   const { pick } = await controlNow($)
   const its = (await update($, rosters, asItStands))[0]
@@ -1966,7 +2067,7 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   // A copy that carries no launcher says nothing of it, and reads such a command as any other.
   if (tool === 'Bash' && typeof input.command === 'string' && namesItsOwnVersion(input.command) && !(await lacks($, LAUNCHER))) return { deny: LAUNCH_OWN_VERSION }
   const tools = await toolsNow($)
-  const known = await knownServers($)
+  const known = await knownServers($, tools)
   const parts = serverOf(tool)
   const dazzer = parts !== undefined && kinOf(parts.server, known, tools) === 'dazzer'
   let { rules } = await rulesNow($)
@@ -2054,7 +2155,9 @@ async function answerWaiting($: EngineInterface, text: string, origin: Origin): 
 /** Whether a tool is Dazzer's computer_report, which only this module may call. */
 async function isDazzerReport($: EngineInterface, tool: string): Promise<boolean> {
   const parts = serverOf(tool)
-  return parts?.tool === REPORT_TOOL && kinOf(parts.server, await knownServers($), await toolsNow($)) === 'dazzer'
+  if (parts?.tool !== REPORT_TOOL) return false
+  const tools = await toolsNow($)
+  return kinOf(parts.server, await knownServers($, tools), tools) === 'dazzer'
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2166,8 +2269,8 @@ async function hasMoved($: EngineInterface, was: Control): Promise<boolean> {
 async function viewNow($: EngineInterface): Promise<View> {
   const servers = (await engineServers($)) ?? []
   await read($, pool)
-  const known = await knownServers($)
   const tools = await toolsNow($)
+  const known = await knownServers($, tools)
   const isConnected = tools.some(one => {
     const parts = one.mcp ? serverOf(one.name) : undefined
     return parts !== undefined && looksDazzer(parts.server, known, tools) && !servers.some(server => spelled(server.name) === parts.server && server.state !== 'connected')
@@ -2232,7 +2335,7 @@ async function timeNow($: EngineInterface): Promise<string> {
  */
 async function openChat($: EngineInterface): Promise<void> {
   const tools = await toolsNow($)
-  const known = await knownServers($)
+  const known = await knownServers($, tools)
   if ((dazzerServers(tools, REPORT_TOOL, known)[0] ?? (await knownReporter($, tools, known))) === undefined) {
     const isUntold = tools.some(one => one.mcp && serverOf(one.name)?.tool === REPORT_TOOL && !Object.hasOwn(known, serverOf(one.name)!.server))
     if (isUntold) await $.session.usage({ breakdown: 'summary' })
@@ -2368,7 +2471,7 @@ async function whyStopped($: EngineInterface, e: Record<string, unknown>): Promi
   const now = await controlNow($)
   if (now.isOn && now.pick === null) return undefined
   const tools = await toolsNow($)
-  const known = await knownServers($)
+  const known = await knownServers($, tools)
   const named = parts?.server ?? (typeof e.server === 'string' ? spelled(e.server) : undefined)
   const asked = named === undefined ? tools.flatMap(one => (one.mcp ? [serverOf(one.name)?.server ?? ''] : [])) : [named]
   const server = asked.find(one => isDazzersTool(one, parts?.tool, known, tools))
@@ -2406,7 +2509,8 @@ async function asksFirst($: EngineInterface, tool: string, isReadOnly: boolean |
   const server = serverOf(tool)?.server
   if (server === undefined || isReadOnly === true || !(await controlNow($)).wasOff) return false
   try {
-    return isDazzersTool(server, serverOf(tool)?.tool, await knownServers($), await toolsNow($))
+    const tools = await toolsNow($)
+    return isDazzersTool(server, serverOf(tool)?.tool, await knownServers($, tools), tools)
   } catch {
     // Whose tool it is cannot be told: its server's name decides.
     return MAY_BE_DAZZER.test(server)
@@ -2452,7 +2556,7 @@ async function savedElsewhere($: EngineInterface, tool: string, text: string): P
 
 /** The chat's tools as the AI gets them: Dazzer's left out while it is off, but computer_report (above, in the header). */
 async function toolsOffered($: EngineInterface, listed: ToolInfo[]): Promise<ToolInfo[]> {
-  const known = await knownServers($)
+  const known = await knownServers($, listed)
   const isHeld = (one: ToolInfo) => one.mcp && stoppedAsDazzer(serverOf(one.name)?.server ?? '', known, listed)
   hidden = (await controlNow($)).isOn ? [] : listed.filter(one => isHeld(one) && serverOf(one.name)?.tool !== REPORT_TOOL)
   const now = `${listed.filter(isHeld).length} ${hidden.length}`
@@ -2469,7 +2573,13 @@ async function isDazzersSkill($: EngineInterface, skill: string, pluginName: str
   if (pluginName === $.plugin.name) return true
   if (source !== 'mcp') return false
   const server = serverOf(skill)?.server ?? (skill.includes(':') ? spelled(skill.slice(0, skill.indexOf(':'))) : '')
-  return stoppedAsDazzer(server, await knownServers($), await toolsNow($)) || ownWayOf(await read($, ownWays), skill) !== undefined
+  return (await isStopped($, server)) || ownWayOf(await read($, ownWays), skill) !== undefined
+}
+
+/** Whether a server is stopped as Dazzer, by the chat's tools now (stoppedAsDazzer). */
+async function isStopped($: EngineInterface, server: string): Promise<boolean> {
+  const tools = await toolsNow($)
+  return stoppedAsDazzer(server, await knownServers($, tools), tools)
 }
 
 /** What the AI reads once its call to Dazzer has run: as it came, with one line where a save went elsewhere than this chat shows. */
@@ -2480,7 +2590,7 @@ async function afterCall($: EngineInterface, e: Record<string, unknown>, ran: To
     if (server === undefined || ran.deny !== undefined || ran.text === undefined) return ran
     const { pick } = await controlNow($)
     if (ran.isError === true) {
-      if (pick !== null && isOutOfReach([ran.text, ...ran.text.split('\n')]) && stoppedAsDazzer(server, await knownServers($), await toolsNow($))) await placeGone($, server, pick)
+      if (pick !== null && isOutOfReach([ran.text, ...ran.text.split('\n')]) && (await isStopped($, server))) await placeGone($, server, pick)
       return ran
     }
     await noteAnswers($, server)
