@@ -10,6 +10,7 @@
 # GitHub did. Last, it moves the branch directory to the
 # released version, the one branch Claude's plugin directory reads, so the directory never scans a
 # commit that had not passed our checks (14 Dec 2026: it refused v1.3.12 for words nothing here knew).
+# Before any of it, the version's store copy is held to the directory's own test: no pass, no release.
 #
 # Under our Automation rules: this repository is public, so the job runs on GitHub's machine, for
 # the reason beside runs-on; it signs in only with the workflow's own token, never a person's; and it
@@ -43,9 +44,10 @@ jobs:
     steps:
       # The checkout keeps its credential because a later step pushes the tag with it, and the
       # release step hands the same token to gh as GH_TOKEN to draft, fill and publish the release.
-      # The one repository code this job runs is scripts/pack.mjs, on a push to main and never a
-      # pull request, so it is reviewed main, and it uses Node's own modules only: nothing is
-      # installed, and no third-party package reaches that credential.
+      # The repository code this job runs is scripts/checks/check-store-test.mjs, with the two files it
+      # imports, and scripts/pack.mjs, on a push to main and never a pull request, so it is reviewed
+      # main, and they use Node's own modules only: nothing is installed, and no third-party package
+      # reaches that credential.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
         with:
           fetch-depth: 0
@@ -66,6 +68,23 @@ jobs:
           echo "value=$v" >> "$GITHUB_OUTPUT"
           echo "shipped version is $v"
 
+      # pack.mjs imports crc32 from node:zlib, so Node is set up as gates.yml sets it.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # The last lock, before anything is tagged or published: the copy this version ships to Claude's
+      # store has passed the store's own test, by the record in tests/store-test/runs.jsonl. The Gates
+      # hold the same on each change; this holds it here too, for a merge that went round them. 1.5.0
+      # passed every check there was on 23 Dec 2026 and the store refused it.
+      - name: Hold it to the store's own test
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -eu
+          node scripts/checks/check-store-test.mjs --release "v$VERSION"
+
       - name: Tag it, if it is not already tagged
         env:
           VERSION: ${{ steps.version.outputs.value }}
@@ -80,12 +99,6 @@ jobs:
           git tag -a "v$VERSION" -m "v$VERSION"
           git push origin "v$VERSION"
           echo "tagged v$VERSION"
-
-      # pack.mjs imports crc32 from node:zlib, so Node is set up as gates.yml sets it.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          package-manager-cache: false
 
       # The tagged tree is packed, so a file attached to v<version> is that version's, and both files
       # exist before any release does.
