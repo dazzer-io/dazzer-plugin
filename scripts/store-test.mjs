@@ -68,10 +68,26 @@ export function readPage(text) {
   return { branch: source[1], commit: source[2], size: { bytes: Math.round(Number(tested[1]) * unit), within: unit / 20 }, verdict: held.length === 0 ? "passed" : "refused", held, warnings };
 }
 
+/** What a web page holds that nobody reads as words, and the tags a line ends at. */
+const UNREAD = /^(?:script|style|svg)$/;
+const ENDS_LINE = /^(?:\/(?:p|li|h\d|div|tr)|br)$/;
+
 /** A page of the rules as lines of words: a web page's article, or the Markdown as it stands. */
 export function ruleLines(text) {
-  const article = text.match(/<article[\s\S]*<\/article>/)?.[0] ?? text;
-  const words = article.replace(/<(script|style|svg)[\s\S]*?<\/\1>/g, " ").replace(/<\/(?:p|li|h\d|div|tr)>|<br\s*\/?>/g, "\n").replace(/<[^>]+>/g, "");
+  let words = "";
+  let unread;
+  // Split at each tag, so every second part is one.
+  (text.match(/<article[\s\S]*<\/article>/)?.[0] ?? text).split(/(<[^<>]*>)/).forEach((part, at) => {
+    if (at % 2 === 0) {
+      if (unread === undefined) words += part;
+      return;
+    }
+    const tag = part.match(/^<(\/?[a-z0-9]*)/i)[1].toLowerCase();
+    if (unread !== undefined) {
+      if (tag === `/${unread}`) unread = undefined;
+    } else if (UNREAD.test(tag) && !part.endsWith("/>")) unread = tag;
+    else if (ENDS_LINE.test(tag)) words += "\n";
+  });
   return words.split("\n").map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean);
 }
 

@@ -100,7 +100,7 @@ for (const [what, over, why] of [
 }
 
 test("what a page of Anthropic's rules says is told from its layout, and a changed rule is shown", () => {
-  const html = (rule) => `<html><script>var a = ${Math.random()}</script><nav>menu</nav><article class="x"><h2>3.</h2><p>Developers <b>must</b>  document.</p><p>${rule}</p></article></html>`;
+  const html = (rule) => `<html><script>var a = ${Math.random()}</script><nav>menu</nav><article class="x"><style>p { color: red }</style><svg><title>arrow</title></svg><h2>3.</h2><p>Developers <b>must</b>  document.</p><p>${rule}</p></article></html>`;
   const before = ruleLines(html("Three examples."));
   assert.deepEqual(before, ["3.", "Developers must document.", "Three examples."]);
   assert.deepEqual(ruleLines("# Checklist\n\n| Keep it  small | Blocks |\n"), ["# Checklist", "| Keep it small | Blocks |"]);
