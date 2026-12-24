@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { RUNS, SETTINGS, copyDigest } from "../../scripts/checks/check-store-test.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const WORKFLOW = ".github/workflows/release.yml";
@@ -151,8 +152,15 @@ const git = (cwd, ...args) => {
 /** No setting of this machine reaches a run: no signing, no address rewritten to a real remote. */
 const gitEnv = () => ({ ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" });
 
+/** The store's own test of this tree's copy, as scripts/store-test.mjs writes it: the job releases nothing without a pass. */
+function storeTest(repo, verdict) {
+  const { copy } = JSON.parse(readFileSync(join(ROOT, SETTINGS), "utf8"));
+  const line = { v: 1, copy, digest: copyDigest({ root: repo, copy }), commit: "the tree under test", read: new Date().toISOString(), verdict, held: verdict === "passed" ? [] : ["Policy hold: made up"], warnings: [] };
+  writeFileSync(join(repo, RUNS), verdict === undefined ? "" : `${JSON.stringify(line)}\n`);
+}
+
 /** A fresh repository holding this tree's tracked files as they stand, one commit on main, a bare origin. */
-function setUp(name, releases = {}) {
+function setUp(name, releases = {}, storeTested = "passed") {
   const dir = join(scratch, name);
   const repo = join(dir, "repo");
   const origin = join(dir, "origin.git");
@@ -167,6 +175,7 @@ function setUp(name, releases = {}) {
   }
   git(dir, "init", "--quiet", "--bare", "--initial-branch=main", origin);
   git(repo, "init", "--quiet", "--initial-branch=main");
+  storeTest(repo, storeTested === "never" ? undefined : storeTested);
   git(repo, "add", "-A");
   git(repo, "-c", "user.name=Release test", "-c", "user.email=release-test@example.invalid", "commit", "--quiet", "-m", "the tree under test");
   git(repo, "remote", "add", "origin", origin);
@@ -255,3 +264,13 @@ test(`(d) a published release holding no files, as v1.3.13 is: the job fails say
   assert.match(run.said, new RegExp(`${TAG.replace(/\./g, "\\.")} is locked without its plugin files and the next version must carry them`), `the job failed at "${run.step}" without saying ${TAG} is locked without its files:\n${run.said}`);
   assert.equal(refOf(c, "refs/heads/directory"), "", "directory moved to a version that has no plugin files");
 });
+
+for (const [what, storeTested] of [["never tested by Claude's store", "never"], ["refused by Claude's store", "refused"]]) {
+  test(`(e) a version whose store copy was ${what}: nothing is tagged or released, and directory stays`, () => {
+    const c = setUp(`store-${storeTested}`, {}, storeTested);
+    const run = runJob(c);
+    assert.equal(run.ok, false, `the job released a version ${what}:\n${run.log}`);
+    assert.equal(run.step, "Hold it to the store's own test", `the job stopped elsewhere, at "${run.step}", saying:\n${run.said}`);
+    assert.deepEqual([tagCommit(c), refOf(c, "refs/heads/directory"), Object.keys(stateOf(c).releases)], ["", "", []], `a version ${what} reached people`);
+  });
+}
