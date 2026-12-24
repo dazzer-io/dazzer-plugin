@@ -455,6 +455,123 @@ describe('the reminders module', () => {
     expect(askedOf(r), DESKTOP_MISSED).toEqual([DESKTOP_DAZZER])
   })
 
+  // A connection is listed as connected a moment before its tools are: until then, nothing tells it apart.
+  for (const [what, name, theirs] of [
+    ['another connector', DESKTOP_NOTES, `mcp__${DESKTOP_NOTES}__list_notes`],
+    ['a server the person added', 'our-memory', 'mcp__our-memory__list_notes'],
+  ] as const) {
+    test(`${what}, connected with its tools not listed yet, may be a second Dazzer: the desktop connector is asked nothing until they are`, { options: NO_HOLD }, async ($, on) => {
+      const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+      let listed = dazzer
+      const r = reminders(on, () => listed, () => said('Recorded: nothing new.'), () => [...connectedFor(dazzer), { name, scope: 'sdk', state: 'connected' }])
+      await describeDesktop($, DESKTOP_DAZZER)
+      await send($, 'Hello')
+      expect(r.calls, WRONG_ONE).toEqual([])
+      listed = [...dazzer, tool(theirs)]
+      await send($, 'Again')
+      expect(askedOf(r), DESKTOP_MISSED).toEqual([DESKTOP_DAZZER])
+    })
+  }
+
+  test("a chat's first message waits for the other connector's tools, and is then asked about", { options: HOLD }, async ($, on) => {
+    const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+    const listed = (now: number) => (now < 750 ? dazzer : [...dazzer, tool(`mcp__${DESKTOP_NOTES}__list_notes`)])
+    const r = reminders(on, listed, () => said('Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_NOTES, scope: 'sdk', state: 'connected' }])
+    await describeDesktop($, DESKTOP_DAZZER)
+    const sent = send($, 'Hello')
+    await runFor(r, 1_500)
+    await sent
+    expect(askedOf(r), DESKTOP_MISSED).toEqual([DESKTOP_DAZZER])
+  })
+
+  test('a connector whose tools have two underscores in their names is seen as listed: it keeps nothing from the desktop connector', { options: NO_HOLD }, async ($, on) => {
+    const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+    const r = reminders(on, () => [...dazzer, tool(`mcp__${DESKTOP_NOTES}__cloud___run_script`)], () => said('Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_NOTES, scope: 'sdk', state: 'connected' }])
+    await describeDesktop($, DESKTOP_DAZZER)
+    await send($, 'Hello')
+    expect(askedOf(r), DESKTOP_MISSED).toEqual([DESKTOP_DAZZER])
+  })
+
+  // What this chat saw of a server stands when its tools leave the list: a second Dazzer whose sign-in
+  // ran out is still a second Dazzer, and a connector seen to be another one still is.
+  for (const state of ['pending', 'needs-auth', 'failed', 'disabled', undefined] as const) {
+    const how = state === undefined ? 'no longer in the chat' : `now ${state}`
+    test(`in the desktop app, a second Dazzer this chat has seen, ${how}: the one left is asked nothing`, { options: NO_HOLD }, async ($, on) => {
+      const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+      const both = [...dazzer, ...desktopTools(DESKTOP_LOOKALIKE, DESKTOP_DAZZER_TOOLS)]
+      let isThere = true
+      const r = reminders(on, () => (isThere ? both : dazzer), () => said('never'), () =>
+        isThere ? connectedFor(both) : [...connectedFor(dazzer), ...(state === undefined ? [] : [{ name: DESKTOP_LOOKALIKE, scope: 'sdk', state }])])
+      await describeDesktop($, DESKTOP_DAZZER)
+      await describeDesktop($, DESKTOP_LOOKALIKE)
+      await send($, 'With both')
+      isThere = false
+      await send($, 'With one left')
+      await send($, 'And again')
+      expect(r.calls, WRONG_ONE).toEqual([])
+    })
+
+    test(`in the desktop app, a connector this chat has seen to be another, ${how}: Dazzer's is still asked`, { options: NO_HOLD }, async ($, on) => {
+      const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+      const both = [...dazzer, tool(`mcp__${DESKTOP_NOTES}__list_notes`)]
+      let isThere = true
+      const r = reminders(on, () => (isThere ? both : dazzer), () => said('Recorded: nothing new.'), () =>
+        isThere ? connectedFor(both) : [...connectedFor(dazzer), ...(state === undefined ? [] : [{ name: DESKTOP_NOTES, scope: 'sdk', state }])])
+      await describeDesktop($, DESKTOP_DAZZER)
+      await describeDesktop($, DESKTOP_NOTES, ['list_notes'])
+      await send($, 'With both')
+      isThere = false
+      await send($, 'With one left')
+      expect(r.calls.map(call => call.server), DESKTOP_MISSED).toEqual([DESKTOP_DAZZER, DESKTOP_DAZZER])
+    })
+  }
+
+  test('all tools described at once, the ones only Dazzer has first: a second Dazzer gone since is still one this chat has seen', { options: NO_HOLD }, async ($, on) => {
+    const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+    let isThere = true
+    const r = reminders(on, () => (isThere ? [...dazzer, ...desktopTools(DESKTOP_LOOKALIKE, DESKTOP_DAZZER_TOOLS)] : dazzer), () => said('never'))
+    await Promise.all([DESKTOP_DAZZER, DESKTOP_LOOKALIKE].flatMap(id => [...DAZZER_OWN, ...WHOLE_SET].map(name => describeDesktop($, id, [name]))))
+    await send($, 'With both')
+    isThere = false
+    await send($, 'With one left')
+    expect(r.calls, WRONG_ONE).toEqual([])
+  })
+
+  test('in the desktop app, a second connector with the whole set and every tool only Dazzer has switched off: neither is asked', { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => [...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), ...desktopTools(DESKTOP_LOOKALIKE, WHOLE_SET)], () => said('never'))
+    await describeDesktop($, DESKTOP_DAZZER)
+    await describeDesktop($, DESKTOP_LOOKALIKE, WHOLE_SET)
+    await send($, 'Hello')
+    expect(r.calls, WRONG_ONE).toEqual([])
+  })
+
+  test('another connector finishes connecting after a message went on: the reports behind that message wait too', { options: NO_HOLD }, async ($, on) => {
+    const dazzer = desktopTools(DESKTOP_DAZZER, [...DESKTOP_DAZZER_TOOLS, 'computer_report'])
+    let hasConnected = false
+    const listed = () => (hasConnected ? [...dazzer, ...desktopTools(DESKTOP_LOOKALIKE, DESKTOP_DAZZER_TOOLS)] : dazzer)
+    const r = reminders(on, listed, () => said('never'), () => [...connectedFor(dazzer), { name: DESKTOP_LOOKALIKE, scope: 'sdk', state: hasConnected ? 'connected' : 'pending' }])
+    await describeDesktop($, DESKTOP_DAZZER, [...DESKTOP_DAZZER_TOOLS, 'computer_report'])
+    await send($, 'Hello')
+    hasConnected = true
+    await runFor(r, 1_000)
+    expect(r.calls, WRONG_ONE).toEqual([])
+  })
+
+  test('another connector connects while the pick-up is on its way: the message is not asked about', { options: NO_HOLD }, async ($, on) => {
+    const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+    let hasConnected = false
+    const answer = () => {
+      hasConnected = true
+      return said('Recorded: nothing new.')
+    }
+    const listed = () => (hasConnected ? [...dazzer, ...desktopTools(DESKTOP_LOOKALIKE, DESKTOP_DAZZER_TOOLS)] : dazzer)
+    const r = reminders(on, listed, answer, () => connectedFor(listed()))
+    await describeDesktop($, DESKTOP_DAZZER)
+    await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
+    await send($, 'Hello')
+    expect(r.calls.map(call => `${call.server} ${call.tool}`), WRONG_ONE).toEqual([`${DESKTOP_DAZZER} resume`])
+  })
+
   test("the plugin's store cannot be read: Dazzer by its address is still asked, and the desktop connector beside it is not", { options: NO_HOLD }, async ($, on) => {
     const listed = [...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), ...TERMINAL_DAZZER]
     on('store.get', { key: 'known_dazzer' } as never, () => ({ deny: 'the store is unavailable' }) as never)

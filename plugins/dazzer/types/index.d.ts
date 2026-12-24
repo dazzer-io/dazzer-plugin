@@ -19,6 +19,8 @@ export type ServerFacts = {
    * the id a host such as the desktop app states on its own `sdk` server. Never one a file wrote.
    */
   connectorId?: string
+  /** A tool only Dazzer has was described on it in this session. */
+  own?: true
 }
 
 /** What a chat keeps of the control. */
