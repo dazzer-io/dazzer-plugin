@@ -130,6 +130,8 @@ const GATES = [
   // Structure only: on 14 Dec 2026 it passed a copy whose description gave the web address
   // Anthropic's directory refused, so the words are store-copy's, from store.readers.
   { id: "store-validate", name: "Claude Code's strict directory check passes Anthropic's store copy", validate: true },
+  // The directory's own answer: on 23 Dec 2026 it refused 1.5.0, which passed the check above.
+  { id: "store-test", name: "Claude's store has passed exactly the copy that ships to it", ...CHECK("check-store-test") },
   // What Dazzer serves Anthropic's directory, held to Anthropic's rules as Dazzer exported them.
   { id: "directory-rules", name: "Anthropic's store copy matches what Dazzer serves its directory, by its rules", ...CHECK("check-directory-rules") },
   // The words Dazzer's rules setting refuses, held to every rule copy: Anthropic refused "needs no fresh yes".
