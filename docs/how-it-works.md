@@ -129,14 +129,17 @@ is in the chat, no connection is known by its tools, and nothing goes to one:
 - the Dazzer this computer last confirmed, when it is another one;
 - one Claude Code has not described yet that offers `recall`, or that is named for Dazzer, whether
   connected or not;
-- one that is connected and lists none of its tools, for the first four seconds the chat sees it so:
-  its tools may still be on their way. One that lists none after that has none, as one with every tool
-  switched off;
+- one that is connected and lists none of its tools, until four seconds after the chat first noted it
+  so, as it opens or with a message: its tools may still be on their way. One that lists none after
+  that has none, as one with every tool switched off;
 - a connector named by its id that is still connecting.
 
 A connection a plugin brings, as this plugin's copy from Claude's store does, does not count among
 them while it waits for a sign-in, failed or is switched off, unless it is the Dazzer this computer
-last confirmed: people signed in on their Claude account never sign in to it.
+last confirmed: people signed in on their Claude account never sign in to it. Someone who did sign in to
+it once, signs out for good and goes on with the connector alone gets no lookup by the plugin and no
+workspace name, and the plugin does not tell them why: signing in there again brings both back. Their
+AI is still asked to call `recall` itself with each message.
 
 **What this cannot tell apart.** A connector you or your organization added to your Claude account
 that copies Dazzer's tools, with no other Dazzer in the chat, would be taken for Dazzer and sent what
