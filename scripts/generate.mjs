@@ -371,6 +371,18 @@ const PLANTS = [
   ["a shipped sentence repeating the rulebook", "plugins/dazzer/instructions/copilot.md", (text, copy) => (text ? `${text}\n${rulebookLine(copy)}\n` : null), "repeats seven words of", NOT_RESTATED],
   ["a shipped line teaching a verb in its own words", "plugins/dazzer/instructions/copilot.md", (text) => (text ? `${text}\n- **remember** - keep what the person settles, put another way.\n` : null), "a list that defines what a verb does", NOT_RESTATED],
   ["a second code reader in the checks", "scripts/checks/check-quillpad.mjs", "function blank(src) {\n  return src;\n}\n", "declares its own blank(), the code reader written twice", MODULE_SHAPE],
+  // What Anthropic's directory could not read in the store copy at 1.5.0 (24 Dec 2026), each put back.
+  ["$ inside a template in the module", RECALL, first("`${root}/.claude-plugin/plugin.json`", "`${$.plugin.root}/.claude-plugin/plugin.json`"), "uses $ inside a template's ${...}", MODULE_SHAPE],
+  ["a regular expression inside a template in the module", RECALL, swap("exists(`${at}/.dazzer/skills-in-dazzer`)", "exists(`${cwd.replace(/[\\\\/]$/, '')}/.dazzer/skills-in-dazzer`)"), "holds a regular expression inside a template's ${...}", MODULE_SHAPE],
+  ["$ in a list's callback in the module", RECALL, swap("const hasSkills = await $.fs.exists(`${at}/.dazzer/skills-in-dazzer`)", "const hasSkills = (await Promise.all(['skills-in-dazzer'].map(marker => $.fs.exists(`${at}/.dazzer/${marker}`)))).some(Boolean)"), "uses $ in a function handed to a method", MODULE_SHAPE],
+  // What it still could not read in the first repair (6d47a3e), the same day.
+  ["a function given $ right after a line ending in as const", RECALL, swap("const OPENING = 'opening';", "const OPENING = ['opening'] as const"), "stands right after a line ending in `as const`", MODULE_SHAPE],
+  ["a function given $ right after a statement with no semicolon", RECALL, swap("let waiters = 0;", "let waiters = 0"), "stands right after a statement with no semicolon", MODULE_SHAPE],
+  ["a try inside a try in a function given $", RECALL, swap("    if (hasVersion) versionFile = `${at}/.dazzer/version.json`\n", "    try {\n      if (hasVersion) versionFile = `${at}/.dazzer/version.json`\n    } catch {\n      versionFile = undefined\n    }\n"), "holds a try inside a try", MODULE_SHAPE],
+  ["a member named as one of the engine's own functions", "plugins/dazzer/types/index.d.ts", swap("said: GuardRead }", "read: GuardRead }"), "gives the name read to something else than the engine's own", MODULE_SHAPE],
+  ["a permission answer returned by its name", RECALL, swap("if (!asks) return next(e)", "const beneath = await next(e)\n    if (!asks) return beneath"), "answers tool.check with something other than return next(e)", MODULE_SHAPE],
+  ["the permission answer from beneath read in a deciding hook", RECALL, swap("if (!asks) return next(e)", "if (!asks || (await next(e)).decision === 'deny') return next(e)"), "uses next in tool.check other than in return next(e)", MODULE_SHAPE],
+  ["a permission allowed by the module", RECALL, swap("return { decision: 'ask', reason: CONTROL_ASK }", "return { decision: 'allow' }"), "answers tool.check with something other than return next(e)", MODULE_SHAPE],
   // What Anthropic's directory refused as R7 until both were gone: a root or a parent-folder step in
   // the script's comments, and a root read alone to tell the tool (probes of 4 Dec 2026).
   ["a comment in the save reminder's script naming the root", SWEEP_SCRIPT, first("# Which tool are we running inside?", "# Which tool are we running inside, from ${CLAUDE_PLUGIN_ROOT}?"), 'a comment holds "${"', TRIGGER_PATHS],
@@ -404,7 +416,8 @@ const PLANTS = [
   ["a server other than Dazzer's in Anthropic's store copy", `${STORE_CLAUDE}/.mcp.json`, swap('"url": "https://graph.dazzer.io/mcp/directory"', '"url": "https://graph.dazzer.example/mcp"'), "declares https://graph.dazzer.example/mcp", STORE_COPY],
   ["Anthropic's store copy at the open copy's address", `${STORE_CLAUDE}/.mcp.json`, swap('"url": "https://graph.dazzer.io/mcp/directory"', '"url": "https://graph.dazzer.io/mcp"'), "declares https://graph.dazzer.io/mcp", STORE_COPY],
   ["Anthropic's store copy's server sending no install route", `${STORE_CLAUDE}/.mcp.json`, jsonDoc((doc) => (doc.mcpServers?.dazzer?.headers ? void delete doc.mcpServers.dazzer.headers["X-Dazzer-Distribution"] : false)), "sends no install route"],
-  ["Anthropic's store copy's server sending another version", `${STORE_CLAUDE}/.mcp.json`, jsonDoc((doc) => (doc.mcpServers?.dazzer?.headers ? void (doc.mcpServers.dazzer.headers["X-Dazzer-Plugin-Version"] = "9.9.9") : false)), "not the plugin's"],
+  ["Anthropic's store copy's server sending another version", `${STORE_CLAUDE}/.mcp.json`, jsonDoc((doc) => (doc.mcpServers?.dazzer?.headers ? void (doc.mcpServers.dazzer.headers["X-Dazzer-Plugin-Version"] = "9.9.9") : false)), "not the fixed 1.5.0"],
+  ["Anthropic's store copy's server sending the plugin's own version", `${STORE_CLAUDE}/.mcp.json`, (text, copy) => jsonDoc((doc) => (doc.mcpServers?.dazzer?.headers ? void (doc.mcpServers.dazzer.headers["X-Dazzer-Plugin-Version"] = JSON.parse(readFileSync(join(copy, "source", "manifest.json"), "utf8")).version) : false))(text), "not the fixed 1.5.0"],
   ["Anthropic's store copy giving its server the open layout's type", `${STORE_CLAUDE}/.mcp.json`, swap('"type": "http"', '"type": "streamable-http"'), "gives its server type", STORE_COPY],
   ["an open store copy file missing", `${STORE_OPEN}/mcp.json`, GONE, "is missing, so the store that reads this layout cannot take the copy", STORE_COPY],
   ["an Anthropic store copy file missing", `${STORE_CLAUDE}/.mcp.json`, GONE, "is missing, so the store that reads this layout cannot take the copy", STORE_COPY],
@@ -1038,7 +1051,16 @@ const STORE = manifest.store;
 const STORE_LOGO = "./assets/logo.png";
 const storePlugin = manifest.plugins.find((plugin) => plugin.name === STORE.plugin);
 const storeIdentity = { name: storePlugin.name, version: manifest.version, description: STORE.description, author: manifest.publisher, homepage: manifest.homepage, repository: manifest.repository, license: manifest.license, keywords: storePlugin.keywords };
-const STORE_HEADERS = { "X-Dazzer-Distribution": STORE.route, "X-Dazzer-Plugin-Version": manifest.version };
+/**
+ * What Anthropic's copy's connection sends as X-Dazzer-Plugin-Version, the same in every release. It is
+ * no version. Claude Code asks for a new sign-in when a connection's header changes (tried on 2.1.355,
+ * 24 Dec 2026), so a number that moved would sign people out at each update; and it cannot go, since the
+ * server lists the report tool only to a plugin that says 1.5.0 or later. So the calls of every later
+ * release count as 1.5.0, the true version comes only from the module's own report, and a later gate
+ * reads something else, or costs each person one sign-in.
+ */
+const STORE_SENDS = "1.5.0";
+const STORE_HEADERS = { "X-Dazzer-Distribution": STORE.route, "X-Dazzer-Plugin-Version": STORE_SENDS };
 /** Each field of the open copy a reader of it refuses or skips, with the reader's name and words; a
  * reader of another copy is held to its rules by check-store-copy, never by leaving fields out here. */
 const REFUSED = [].concat(STORE.readers ?? []).filter((reader) => (reader?.copy ?? "open") === "open").flatMap((reader) => [].concat(reader?.refuses ?? []).map((refusal) => ({ reader: reader?.name, ...refusal })));
@@ -1351,7 +1373,7 @@ if (storeText !== undefined) {
   if (storeOnDisk.forceRemoveDeletedPlugins !== true) problems.push(`${MARKETPLACE}: forceRemoveDeletedPlugins is not true, so a retired plugin stays installed on people's computers`);
 }
 
-// Anthropic's copy's server says its way in and the plugin's version, or no call through it is counted
+// Anthropic's copy's server says its way in and the one number it always sends (STORE_SENDS), or no call through it is counted
 // as the one plugin; the open copy sends neither, since its readers refuse fixed headers. Read as the
 // marketplace is above: with --check, the copy on disk.
 const onDisk = (path) => (check ? (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : undefined) : files.get(path));
@@ -1361,7 +1383,7 @@ for (const path of [`${STORE_CLAUDE}/.mcp.json`]) {
   for (const [name, server] of Object.entries(parse(path, text).mcpServers ?? {})) {
     const sent = server?.headers ?? {};
     if (sent["X-Dazzer-Distribution"] !== STORE.route) problems.push(`${path}: a store copy's server sends no install route: ${name} lacks X-Dazzer-Distribution: ${STORE.route}, so no call through it reads as the one plugin`);
-    if (sent["X-Dazzer-Plugin-Version"] !== manifest.version) problems.push(`${path}: server ${name} sends version ${JSON.stringify(sent["X-Dazzer-Plugin-Version"])}, not the plugin's ${manifest.version}`);
+    if (sent["X-Dazzer-Plugin-Version"] !== STORE_SENDS) problems.push(`${path}: server ${name} sends version ${JSON.stringify(sent["X-Dazzer-Plugin-Version"])}, not the fixed ${STORE_SENDS}: a changed number asks each person to sign in again`);
   }
 }
 // The open copy carries nothing a reader in store.readers refuses: a file or folder from its root, or a

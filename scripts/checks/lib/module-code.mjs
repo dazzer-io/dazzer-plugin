@@ -8,8 +8,12 @@
 
 const IDENT = /[\w$]/;
 
-/** The source with comments, strings, templates and regular expressions blanked, newlines kept. */
-export function blank(src) {
+/**
+ * The source with comments, strings, templates and regular expressions blanked, newlines kept.
+ * `note`, when given, is told each template and each regular expression with its offsets, so a check
+ * can read what a template holds between its ${ and }, which is code and is blanked here with it.
+ */
+export function blank(src, note) {
   const blanked = (text) => text.replace(/[^\n]/g, " ");
   let out = "";
   let i = 0;
@@ -49,6 +53,7 @@ export function blank(src) {
         j += 1;
       }
       out += "`" + blanked(src.slice(i + 1, j)) + "`";
+      note?.("template", i, j + 1);
       i = j + 1;
     } else if (c === "/" && (/^$|[(,=:[!&|?{};+\-*%~^]/.test(before().char) || ["return", "typeof", "case"].includes(before().word))) {
       let j = i + 1;
@@ -61,6 +66,7 @@ export function blank(src) {
       }
       while (IDENT.test(src[j + 1] ?? "")) j += 1;
       out += "/" + blanked(src.slice(i + 1, j + 1));
+      note?.("regex", i, j + 1);
       i = j + 1;
     } else {
       out += c;
@@ -68,6 +74,35 @@ export function blank(src) {
     }
   }
   return out;
+}
+
+/** Each ${...} of the templates in `src`, one inside another included: where its code starts, that code blanked, and whether it holds a regular expression. */
+export function holesIn(src) {
+  const templates = [];
+  blank(src, (kind, start, end) => kind === "template" && templates.push([start, end]));
+  const holes = [];
+  for (const [start, end] of templates) {
+    for (let i = start + 1; i < end - 1; i++) {
+      if (src[i] === "\\") i += 1;
+      else if (src[i] === "$" && src[i + 1] === "{") {
+        let depth = 1;
+        let j = i + 2;
+        while (j < end - 1 && depth > 0) {
+          if (src[j] === "\\") j += 1;
+          else if (src[j] === "{") depth += 1;
+          else if (src[j] === "}") depth -= 1;
+          j += 1;
+        }
+        const at = i + 2;
+        const text = src.slice(at, j - 1);
+        let hasRegex = false;
+        const code = blank(text, (kind) => void (hasRegex ||= kind === "regex"));
+        holes.push({ at, code, hasRegex }, ...holesIn(text).map((hole) => ({ ...hole, at: hole.at + at })));
+        i = j - 1;
+      }
+    }
+  }
+  return holes;
 }
 
 export const OPEN = { "(": ")", "[": "]", "{": "}" };

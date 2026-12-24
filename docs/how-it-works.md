@@ -3,11 +3,12 @@
 The Dazzer plugin carries Dazzer's rules as skills, and hooks that act at set
 points in a chat: when it starts, when you send a message, at the end of a reply, or after the chat
 is compacted. In Claude Code the plugin's module asks Dazzer itself what applies before each
-message, and where the chat stood after compaction, but only when a connection it knows is Dazzer is
+message, and where the chat stood after compaction, but only when a connection that counts as Dazzer is
 listed in the chat: one at
-Dazzer's address; the connector on your Claude account named Dazzer; or, in the desktop app, one
-Claude Code has described with an id the app vouches for, offering `recall` and a tool only Dazzer
-has ([which connection counts](#before-each-message-in-claude-code)). A connection it cannot tell
+Dazzer's address; the connector on your Claude account named Dazzer; or, where Claude Code reports
+no address, as in the desktop app, a connector on your Claude account known by its tools, when
+nothing else in the chat is or may be Dazzer
+([which connection counts](#before-each-message-in-claude-code)). A connection it cannot tell
 yet, such as the desktop app's connectors before Claude Code describes them, is asked nothing: one
 line asks your AI to call Dazzer itself. The one exception: in a chat Claude Code has not described
 yet, as one an agent or a script starts, a connection with the name and exactly the tools of the
@@ -94,7 +95,8 @@ version, so it reaches you by itself only when the plugin updates itself. Added 
 account, it does. Installed by
 typed lines, it does once you turn automatic updates on: type `/plugin`, go to **Marketplaces**,
 choose **dazzer**, and select **Enable auto-update**. An admin can turn them on for everyone with
-`"autoUpdate": true` on the `dazzer` entry of `extraKnownMarketplaces` in managed settings.
+`"autoUpdate": true` on the `dazzer` entry of `extraKnownMarketplaces` in managed settings, and you
+can for yourself with the same entry in your own settings file.
 [The install guide](install.md) has the steps.
 
 ### Before each message, in Claude Code
@@ -105,18 +107,57 @@ only a connection Claude Code lists in the chat that is one of these:
 - a connection Claude Code reports at Dazzer's address, `https://graph.dazzer.io`;
 - where Claude Code states no address, the connector on your Claude account named Dazzer
   (`claude.ai Dazzer`), which is asked first;
-- in the Claude desktop app, a connector on your Claude account that Claude Code has described
-  with an id the app vouches for and no address, offering `recall` and at least one tool only
-  Dazzer has, such as `list_types` or `remember_many`.
+- where Claude Code describes a connector on your Claude account and reports no address for it, as
+  in the Claude desktop app, one known by its tools: it offers `recall` and at least three tools only
+  Dazzer has, such as `list_types`, `remember_many` and `report_gap`, and nothing else in the chat is
+  or may be Dazzer.
 
-Once Claude Code describes a connection, the description decides: its address, by itself; with no
-address, the connector named Dazzer still counts by its name when Claude Code describes it as your
-Claude account's connector (`claudeai-proxy`); or the desktop app's vouching with the tools above.
-Never any other name, or its tools alone. A connection is never taken for Dazzer because its name
-holds "dazzer", because it offers tool names Dazzer uses, or because it is named by a connector's
-id (any 8-4-4-4-12 hex name, as the desktop app names each connector before Claude Code describes
-it, which in the desktop app may never happen): it is asked nothing, and sent nothing but in the
-one exception ([A chat an agent starts](#a-chat-an-agent-starts)). Such a connection may be
+An address, once Claude Code reports it, decides by itself. With no address, the connector
+named Dazzer still counts by its name when Claude Code describes it as your Claude account's
+connector (`claudeai-proxy`).
+
+The third kind is told in the desktop app by how it is described there: run by the app itself
+(`sdk`), named by a connector's id (any 8-4-4-4-12 hex name), and nothing more. While any of these
+is in the chat, no connection is known by its tools, and nothing goes to one:
+
+- a connection at Dazzer's address, listed now or earlier in the chat;
+- another that offers a tool only Dazzer has, or all six of Dazzer's main tools, so of two Dazzer
+  accounts neither is asked, since the plugin does not guess which one you mean;
+- one seen earlier in the chat with a tool only Dazzer has, though its sign-in has run out or it has
+  left the chat since: the plugin asks again without it in a new chat, or once this one is closed and
+  opened again;
+- the Dazzer this computer last confirmed, when it is another one;
+- one Claude Code has not described yet that offers `recall`, or that is named for Dazzer and is
+  connected or still connecting;
+- one named for Dazzer that is set up for this folder alone, whether connected or not, until Claude
+  Code describes it as another: it is the choice made for this folder. One nobody signs in to keeps the
+  lookups off in that folder: sign in to it there, or remove it;
+- one that is connected and lists none of its tools, until four seconds after the chat first noted it
+  so, as it opens or with a message: its tools may still be on their way. One that lists none after
+  that has none, as one with every tool switched off;
+- a connector named by its id that is still connecting.
+
+Any other connection named for Dazzer does not count among them while it waits for a sign-in, failed or
+is switched off, unless it is the Dazzer this computer last confirmed or this chat has seen it as
+Dazzer. This plugin's copy from Claude's store brings one, and the `claude mcp add` line in
+[Install](install.md) leaves one for all your folders: people signed in on their Claude account never
+sign in to it. Someone who did sign in to it once, signs out for good and goes on with the connector
+alone gets no lookup by the plugin and no workspace name, and the plugin does not tell them why: signing
+in there again brings both back. Their AI is still asked to call `recall` itself with each message.
+
+**What this cannot tell apart.** A connector you or your organization added to your Claude account
+that copies Dazzer's tools, with no other Dazzer in the chat, would be taken for Dazzer and sent what
+Dazzer is sent. Nor can the plugin know of a second Dazzer that the desktop app leaves out of the chat, that
+has not connected and has no name saying so, that lists none of its
+tools for longer than those four seconds, or that has every tool only Dazzer has switched off and one of the
+main six as well: the other one is then asked. And where your company's Dazzer is set up for all your
+folders and is signed out, failed or switched off, and is not the one the plugin last confirmed on this
+computer, the connector on your Claude account is asked, though it may be your own Dazzer. The button
+names the workspace your messages are looked up in.
+
+A connection is never taken for Dazzer because its name holds "dazzer", because it offers fewer of
+Dazzer's tools than that, or because it is named by a connector's id: it is asked nothing, and sent
+nothing but in the one exception ([A chat an agent starts](#a-chat-an-agent-starts)). Such a connection may be
 Dazzer, so while one is listed the module adds the fixed line asking your AI to call Dazzer recall
 itself, through its own connection, and never the line saying Dazzer is not connected.
 
@@ -265,7 +306,7 @@ that answer comes only after the first message, the next message that finds Dazz
 lines, once; compaction never brings them back. A chat already open never gets a change, so a change
 is named in your next chat. No line asks your AI to read a rule or a skill from Dazzer: Dazzer's rules ride in the plugin.
 
-When Dazzer's answer says your memory uses Dazzer's core and hands over your own saved corrections,
+When Dazzer's answer hands over your own saved corrections, whether or not your memory uses Dazzer's core,
 the first message also carries them under the heading `Your corrections:`, one to a line, each after
 a fixed `- ` and with its name and summary as Dazzer handed it over and in its order: Dazzer chooses
 and sizes the list, at most your twenty newest, and the plugin trims nothing, adds no other words of Dazzer's to them and tells
@@ -290,10 +331,10 @@ them, while one that says nothing of the core, or says it is on with no list, ke
 Claude Code describes a chat's connections only after its first message is handled, and a chat an
 agent or a script starts (`claude -p`) may end with that one message, so its Dazzer, added in a
 terminal, would never be confirmed and the chat would never report its start. So once a message has
-gone on and the chat's reports go to a connection Claude Code described as your Dazzer, by its
-address or the desktop app's vouching, the plugin keeps on your computer that connection's name and
+gone on and the chat's reports go to a connection Claude Code described and the plugin knows as your
+Dazzer, by its address or by its tools, the plugin keeps on your computer that connection's name and
 a fingerprint of its tools: each tool's name and description. While the reports go to the connector
-on your Claude account, which counts by its name, nothing is kept or changed.
+on your Claude account named Dazzer, which counts by its name, nothing is kept or changed.
 
 The one exception: in a chat Claude Code has not described yet, as one an agent or a script starts,
 a connection with the name and exactly the tools of the Dazzer this computer last confirmed gets the
@@ -304,7 +345,8 @@ In full: a listed connection with the kept name, offering `computer_report`, who
 same fingerprint, gets every report the chat queues (what it loaded, skills opened, the check's
 verdicts, launcher runs) from the timer after each message, for as long as Claude Code has not
 described that name, and no Dazzer connection that takes reports or offers `recall` is described or
-listed. So no message
+listed. One that its tools told gets them only while nothing else in the chat is or may be Dazzer, as
+above. So no message
 waits longer than it would without it. What Dazzer answers through it, about your rules, the
 programs it served and your own skills, is kept aside, only its latest answer to the chat's load,
 and becomes the chat's once Claude Code describes that connection as Dazzer: the check on your AI's
@@ -446,8 +488,9 @@ recognise. So each tool reads its own file, with the same words:
 ## What leaves your machine
 
 - **Before each message, in Claude Code, the plugin sends your message to Dazzer**, inside one
-  question asking what applies to it, through your Dazzer connection, and only when one is listed in
-  the chat that it knows is Dazzer: see [which connection counts](#before-each-message-in-claude-code).
+  question asking what applies to it, only through a connection listed in the chat that counts as your
+  Dazzer: see [which connection counts](#before-each-message-in-claude-code), and what the plugin
+  cannot tell apart there.
   A message too long for one question is sent as its start and its end.
   A connection it cannot tell yet is sent nothing. The one exception: in a chat Claude Code has not
   described yet, as one an agent or a script starts, a connection with the name and exactly the

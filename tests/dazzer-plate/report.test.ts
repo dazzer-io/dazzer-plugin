@@ -692,6 +692,20 @@ describe("the person's old folder", () => {
     await send($, 'Hello')
     expect(reported(w)[0], WRONG).toMatchObject({ kind: 'chat_loaded', old_folder: { present: false } })
   })
+
+  test('a version that cannot be read leaves the folder present with none said', { options: NO_PLATE }, async ($, on) => {
+    // There to look at, and refused to a read.
+    const w = world(on, { files: new Map([['/work/.dazzer/version.json', undefined as unknown as string]]) })
+    await send($, 'Hello')
+    expect((reported(w)[0] as { old_folder?: object }).old_folder, WRONG).toEqual({ present: true })
+  })
+
+  test('a look that fails says nothing of the folder', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on)
+    await send($, 'Hello')
+    expect(reported(w)[0], WRONG).toMatchObject({ kind: 'chat_loaded' })
+    expect(reported(w)[0], WRONG).not.toHaveProperty('old_folder')
+  })
 })
 
 describe("a skill folder's digest", () => {

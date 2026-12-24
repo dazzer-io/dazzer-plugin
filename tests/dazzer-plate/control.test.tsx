@@ -90,9 +90,9 @@ const fileOf = (chat: string) => `/data/capture/${chat}.control`
 const tool = (name: string, mcp = true): ToolInfo => ({ name, description: name, mcp })
 const NAMES = ['recall', 'remember', 'checkpoint', 'resume', 'list_types', 'computer_report']
 const DAZZER = [tool('Read', false), tool('Bash', false), tool('mcp__gmail__send_email'), ...NAMES.map(name => tool(`mcp__claude_ai_Dazzer__${name}`))]
-/** The desktop app's Dazzer: an account connector named by its id, with no address. */
+/** The desktop app's Dazzer: an account connector named by its id, with no address, known by recall and three tools only Dazzer has. */
 const CONNECTOR = '5f0c1a2b-1111-4222-8333-444455556666'
-const DESKTOP = [tool('Read', false), tool('mcp__gmail__send_email'), ...NAMES.map(name => tool(`mcp__${CONNECTOR}__${name}`))]
+const DESKTOP = [tool('Read', false), tool('mcp__gmail__send_email'), ...[...NAMES, 'remember_many', 'report_gap'].map(name => tool(`mcp__${CONNECTOR}__${name}`))]
 const NO_DAZZER = [tool('Read', false), tool('mcp__gmail__send_email')]
 /** Dazzer added by its address among a dozen other servers of many tools each, as a person's own setup has it. */
 const OTHERS = ['alpha-mail', 'bravo-docs', 'charlie-sheets', 'delta-chat', 'echo-design', 'foxtrot-errors', 'golf-deploy', 'hotel-calendar', 'india-drive', 'juliet-notes', 'kilo-search', 'lima-domains', 'mike-models']
@@ -128,6 +128,8 @@ type Setting = {
   failingTools?: string[]
   /** What a second connection to Dazzer lists. */
   second?: unknown
+  /** The chat's servers as the engine lists them, where they are not the ones the tools come from alone. */
+  servers?: { name: string; scope: string; state: string }[]
   /** Each lookup says this person is on quiet. */
   quiet?: boolean
   /** The control cannot be read. */
@@ -205,7 +207,7 @@ function world(on: On, setting: Setting = {}): World {
     return { value: { isSet: true, version } } as never
   })
   on('tool.list', ($, e, next) => ({ value: (w.setting.tools ?? DAZZER).filter(one => next.origin.plugin !== 'dazzer' || w.pool === undefined || w.pool.includes(one.name)) }))
-  on('state.get', { plugin: 'engine', key: 'servers' }, () => ({ value: { value: (w.setting.tools ?? DAZZER) === NO_DAZZER ? [] : [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }].map(one => (w.setting.tools === DESKTOP ? { ...one, name: CONNECTOR } : one)), version: 1 } }))
+  on('state.get', { plugin: 'engine', key: 'servers' }, () => ({ value: { value: w.setting.servers ?? ((w.setting.tools ?? DAZZER) === NO_DAZZER ? [] : [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }].map(one => (w.setting.tools === DESKTOP ? { ...one, name: CONNECTOR } : one))), version: 1 } }))
   on('tool.describe', ($, e) => ({ description: e.description }))
   on('session.usage', ($, e) => {
     w.counted.push((e as { breakdown?: unknown }).breakdown)
@@ -334,8 +336,8 @@ const callTool = ($: Engine, name: string, input: Record<string, unknown> = {}) 
 const SUMMARY = { role: 'user', text: 'Summary of the chat so far.', toolUses: [] }
 const compact = ($: Engine) => $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
 
-/** Claude Code describing the desktop connector's tools, as it does once a chat's first request goes. */
-const describeConnector = ($: Engine) => $.tool.describe({ tool: `mcp__${CONNECTOR}__recall`, description: 'recall', provider: { plugin: 'mcp', tier: 'core' }, mcpServer: { name: CONNECTOR, type: 'sdk', connectorId: 'made-up-id' } } as never)
+/** Claude Code describing the desktop connector's tools, as it does once a chat's first request goes: its transport and nothing more. */
+const describeConnector = ($: Engine) => $.tool.describe({ tool: `mcp__${CONNECTOR}__recall`, description: 'recall', provider: { plugin: 'mcp', tier: 'core' }, mcpServer: { type: 'sdk' } } as never)
 
 /** Claude Code describing every tool of every server at once, each with its server's address. */
 const describeMany = ($: Engine, address = 'https://graph.dazzer.io') =>
@@ -706,6 +708,91 @@ describe('the list is there before the first message', () => {
     expect((await callTool($, 'mcp__gmail__send_email')).deny, LOAD).toContain('Home sends no mail.')
     expect(loads(w), LOAD).toHaveLength(2)
   })
+
+  test('a first use of the desktop connector, as the app describes it: the name, the menu, the lookup and one report', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { tools: DESKTOP })
+    await describeConnector($)
+    const ui = await open($, w)
+    await settle(w)
+    expect(JSON.stringify(await ui.foot.drawn()), LOAD).toContain('Dazzer on · Northwind')
+    expect(JSON.stringify(await ui.line.drawn()), LOAD).toContain('"Select"')
+    expect(loads(w), LOAD).toHaveLength(1)
+    await send($, 'Hello')
+    expect(asked(w).map(call => `${call.server} ${call.tool}`), LOAD).toEqual([`${CONNECTOR} recall`])
+  })
+
+  const BESIDE_LISTLESS = [{ name: CONNECTOR, scope: 'sdk', state: 'connected' }, { name: 'c1d2e3f4-0a1b-4c2d-8e3f-5a6b7c8d9e0f', scope: 'sdk', state: 'connected' }]
+
+  test('the desktop connector beside another that never lists a tool, the chat open for four seconds: its first message is looked up, and the name and the menu come with it', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { tools: DESKTOP, servers: BESIDE_LISTLESS })
+    await describeConnector($)
+    const ui = await open($, w)
+    expect(w.calls, 'sent something while another connector could still list its tools').toEqual([])
+    for (let n = 0; n < 16; n++) await w.clock.advance(250)
+    await send($, 'Hello')
+    await ui.foot.drawn()
+    await settle(w)
+    expect(asked(w).map(call => `${call.server} ${call.tool}`), LOAD).toEqual([`${CONNECTOR} recall`])
+    expect(loads(w), LOAD).toHaveLength(1)
+    expect(JSON.stringify(await ui.foot.drawn()), LOAD).toContain('Dazzer on · Northwind')
+    expect(JSON.stringify(await ui.line.drawn()), LOAD).toContain('"Select"')
+  })
+
+  test('the same, the first message sent as the chat opens: it goes without the lookup, and the next is looked up', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { tools: DESKTOP, servers: BESIDE_LISTLESS })
+    await describeConnector($)
+    await open($, w)
+    await send($, 'Hello')
+    expect(asked(w), LOAD).toEqual([])
+    for (let n = 0; n < 16; n++) await w.clock.advance(250)
+    await send($, 'Again')
+    expect(asked(w).map(call => `${call.server} ${call.tool}`), LOAD).toEqual([`${CONNECTOR} recall`])
+  })
+
+  /** The desktop connector beside Dazzer by its address, as a person has who added both, and the engine's list of the two. */
+  const BOTH = [...DESKTOP, ...NAMES.map(name => tool(`mcp__dazzer__${name}`))]
+  const servers = (state: string, name = 'dazzer') => [{ name: CONNECTOR, scope: 'sdk', state: 'connected' }, { name, scope: 'user', state }]
+  const describeAddress = ($: Engine) => $.tool.describe({ tool: 'mcp__dazzer__recall', description: 'recall', provider: { plugin: 'mcp:dazzer', tier: 'user' }, mcpServer: { type: 'http', origin: 'https://graph.dazzer.io' } } as never)
+  const WRONG = 'the desktop connector was sent something beside a Dazzer known by its address'
+
+  test('the desktop connector beside Dazzer by its address: every report and lookup goes to the address, none to the connector', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { tools: BOTH, servers: servers('connected') })
+    await describeConnector($)
+    const ui = await open($, w)
+    await settle(w)
+    expect(w.calls, WRONG).toEqual([])
+    await describeAddress($)
+    await ui.foot.drawn()
+    await settle(w)
+    await send($, 'Hello')
+    await settle(w)
+    expect([...new Set(w.calls.map(call => call.server))], WRONG).toEqual(['dazzer'])
+    expect(JSON.stringify(await ui.foot.drawn()), LOAD).toContain('Dazzer on · Northwind')
+  })
+
+  test('the desktop connector this computer kept as the last Dazzer, beside one whose address is not stated yet: sent nothing', { options: NO_HOLD }, async ($, on) => {
+    const store = new Map<string, unknown>([['speaking', 'full'], ['known_dazzer', { server: CONNECTOR, tools: await toolsPrintOf(CONNECTOR, BOTH) }]])
+    const w = world(on, { tools: BOTH, servers: servers('connected'), store })
+    await send($, 'Hello')
+    await settle(w)
+    expect(w.calls, WRONG).toEqual([])
+  })
+
+  for (const [what, name, state] of [
+    ['under a name of its own, out of reach', 'our-memory', 'failed'],
+    ["on the plugin's own connection, its sign-in run out", 'plugin:dazzer:dazzer', 'needs-auth'],
+    ['set up for every folder, its sign-in run out', 'dazzer', 'needs-auth'],
+  ] as const) {
+    test(`the last Dazzer kept here ${what}: the desktop connector is sent nothing`, { options: NO_HOLD }, async ($, on) => {
+      const store = new Map<string, unknown>([['speaking', 'full'], ['known_dazzer', { server: name.replaceAll(':', '_'), tools: 'made up' }]])
+      const w = world(on, { tools: DESKTOP, servers: servers(state, name), store })
+      await describeConnector($)
+      await open($, w)
+      await send($, 'Hello')
+      await settle(w)
+      expect(w.calls, WRONG).toEqual([])
+    })
+  }
 
   test('a first use, Dazzer added by its address among many servers: the list comes before any message, and the first message is looked up', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { tools: MANY })
@@ -1305,6 +1392,42 @@ describe('a picked workspace', () => {
     expect(reported(w).flatMap(one => (one.kind === 'verdict' ? [[one.guardrail, one.sentTo]] : [])), PLACE).toEqual([['core.no_send', undefined], ['team.no_mail', BRAIN], ['core.no_send', undefined], ['core.no_send', undefined]])
   })
 
+  test('its corrections come whatever it says of the core, and none of its own leaves none of the home one\'s', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, {
+      loads: {
+        home: core([], [correction('Home says dates are 6 Dec 2026.')]),
+        [BRAIN]: { core: { on: 'off' }, rules: [], corrections: [correction('The team writes in English.')] },
+        [PERSONAL]: { core: { on: 'off' }, rules: [], corrections: [] },
+      },
+    })
+    const ui = await open($, w)
+    await ui.line.select({ key: 'workspace', value: String(BRAIN) })
+    await settle(w)
+    await send($, 'Hello')
+    expect(w.contexts[0]!.filter(one => one.startsWith(W.startCorrections!)), PLACE).toEqual([`${W.startCorrections}\n- The team writes in English.`])
+    await ui.line.select({ key: 'workspace', value: String(PERSONAL) })
+    await settle(w)
+    await send($, 'And then?')
+    expect(w.contexts[1]!.filter(one => one.startsWith(W.startCorrections!)), PLACE).toEqual([])
+  })
+
+  test('its rules and corrections stay once a verdict on one of its rules was reported to it', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { loads: { [BRAIN]: core([stops('team.no_mail', 'The team sends no mail.')], [correction('The team writes in English.')]) } })
+    const ui = await open($, w)
+    await ui.line.select({ key: 'workspace', value: String(BRAIN) })
+    await settle(w)
+    await send($, 'Hello')
+    const mail = async () => (await callTool($, 'mcp__gmail__send_email', { to: 'a@example.com' })).deny
+    expect(await mail(), PLACE).toContain('The team sends no mail.')
+    await send($, 'And then?')
+    await settle(w)
+    expect(reported(w).some(one => one.kind === 'verdict' && one.sentTo === BRAIN), `${PLACE}: no verdict went to it`).toBe(true)
+    expect(await mail(), `${PLACE}: its rule stopped holding once a verdict on it was reported`).toContain('The team sends no mail.')
+    await compact($)
+    await send($, 'Where were we?')
+    expect(w.contexts.at(-1)!.filter(one => one.startsWith(W.startCorrections!)), `${PLACE}: its corrections were lost with it`).toEqual([`${W.startCorrections}\n- The team writes in English.`])
+  })
+
   test('a message typed before the picked one\'s load is answered waits for it, and carries its corrections', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { loads: { [BRAIN]: core([], [correction('The team writes in English.')]) } })
     const ui = await open($, w)
@@ -1574,7 +1697,8 @@ describe('what is kept, and what is counted', () => {
 describe('no drift: what the button says is what happens', () => {
   /** What each rule below says when a call, a press or a state goes its own way. */
   const DRIFT = 'no drift: the button said one thing and a call did another'
-  const save = ($: Engine, input: Record<string, unknown> = {}) => callTool($, 'mcp__claude_ai_Dazzer__remember', { text: 'x', ...input })
+  const SAVE = 'mcp__claude_ai_Dazzer__remember'
+  const save = ($: Engine, input: Record<string, unknown> = {}) => callTool($, SAVE, { text: 'x', ...input })
   const run = ($: Engine, name: string, input: Record<string, unknown> = {}) => $.tool.run({ tool: name, tool_use_id: 'made-up', ...input } as never) as unknown as Promise<{ deny?: string }>
   const check = ($: Engine, name: string, more: Record<string, unknown> = {}) => $.tool.check({ tool: name, input: {}, tool_use_id: 'made-up', ...more } as never) as unknown as Promise<{ decision: string; reason?: string }>
   const label = async (ui: { foot: Drawing }) => /"label":"([^"]*)"/.exec(JSON.stringify(await ui.foot.drawn()))?.[1]
@@ -1854,7 +1978,6 @@ describe('no drift: what the button says is what happens', () => {
   test('rule 8: on again after off, each save asks the person first, a helper\'s too; reads and other tools do not', { options: NO_HOLD }, async ($, on) => {
     const w = world(on)
     const ui = await open($, w)
-    const SAVE = 'mcp__claude_ai_Dazzer__remember'
     expect(await check($, SAVE), DRIFT).toEqual({ decision: 'allow' })
     await ui.line.press({ key: 'power' })
     await ui.line.press({ key: 'power' })
@@ -1868,6 +1991,86 @@ describe('no drift: what the button says is what happens', () => {
   test('rule 8: a fork and a reopened chat keep it, and the engine\'s own no stands', { options: NO_HOLD }, async ($, on) => {
     world(on, { chat: 'chat-forked', kept: backOn() })
     expect((await check($, 'mcp__claude_ai_Dazzer__remember')).decision, DRIFT).toBe('ask')
+  })
+
+  test('rule 8: a save Claude Code refuses goes back whole, its rule named; anything else, a query that fails included, is asked about', { options: NO_HOLD }, async () => {
+    const { hooks, engine, from } = byHand(backOn())
+    const queried: unknown[] = []
+    /** What the hook answers when Claude Code, asked first, gives `query`, and its verdict on the call itself is `verdict`. */
+    const said = (query: () => unknown, verdict: Record<string, unknown> = { decision: 'allow' }) => {
+      Object.assign(engine.tool, { check: async (one: unknown) => (queried.push(one), query()) })
+      return hooks.get('tool.check')!(engine, { tool: SAVE, input: { text: 'x' }, tool_use_id: 'made-up' }, from('engine', () => verdict))
+    }
+    const refusal = { decision: 'deny', reason: 'a made-up rule', rule: 'mcp__claude_ai_Dazzer__*' }
+    expect(await said(() => refusal, refusal), DRIFT).toEqual(refusal)
+    expect(queried, DRIFT).toEqual([{ tool: SAVE, input: { text: 'x' } }])
+    const asks = { decision: 'ask', reason: W.controlAsk! }
+    for (const other of [{ decision: 'allow' }, { decision: 'ask', reason: 'a made-up question' }, { decision: 'a word it does not know' }, {}, undefined]) {
+      expect(await said(() => other), `${DRIFT}: ${JSON.stringify(other)}`).toEqual(asks)
+    }
+    expect(await said(() => Promise.reject(new Error('no query on this version'))), DRIFT).toEqual(asks)
+    // A person's own PreToolUse hook is not in the query's answer, so its refusal becomes the question.
+    expect(await said(() => ({ decision: 'allow' }), { decision: 'deny', reason: 'a made-up hook', hook: 'PreToolUse' }), DRIFT).toEqual(asks)
+  })
+
+  test('rule 8: a save it was told is refused never runs without a word', { options: NO_HOLD }, async () => {
+    const { hooks, engine, from } = byHand(backOn())
+    Object.assign(engine.tool, { check: async () => ({ decision: 'deny', reason: 'a made-up mode' }) })
+    const allowed = { decision: 'allow' }
+    expect(await hooks.get('tool.check')!(engine, { tool: SAVE, input: {}, tool_use_id: 'one' }, from('engine', () => allowed)), DRIFT).toEqual(allowed)
+    const run = (id: string) => hooks.get('tool.run')!(engine, { tool: SAVE, tool_use_id: id }, from('engine', () => ({ result: {} })))
+    expect(await run('one'), DRIFT).toEqual({ deny: W.controlAsk! })
+    expect(await run('another'), DRIFT).toEqual({ result: {} })
+  })
+
+  test('rule 8: where Claude Code is set to skip its questions, a save goes on whole, so the person\'s own hook still refuses it', { options: NO_HOLD }, async () => {
+    const { hooks, engine, from } = byHand(backOn())
+    Object.assign(engine.tool, { check: async () => ({ decision: 'allow' }) })
+    const get = engine.state.get
+    /** What the hook answers in a chat whose mode reads `mode`, with a hook of the person's own refusing the save. */
+    const refusal = { decision: 'deny', reason: 'a made-up hook', hook: 'PreToolUse' }
+    const said = (mode: () => unknown) => {
+      engine.state.get = async (one: { key: string }) => (one.key === 'mode' ? { value: await mode(), version: 1 } : get(one)) as never
+      return hooks.get('tool.check')!(engine, { tool: SAVE, input: {}, tool_use_id: 'one' }, from('engine', () => refusal))
+    }
+    expect(await said(() => 'bypassPermissions'), DRIFT).toEqual(refusal)
+    // Nothing is held back as it runs either: a save nobody refuses there runs, as that person set it to.
+    expect(await hooks.get('tool.run')!(engine, { tool: SAVE, tool_use_id: 'one' }, from('engine', () => ({ result: {} }))), DRIFT).toEqual({ result: {} })
+    const asks = { decision: 'ask', reason: W.controlAsk! }
+    for (const other of ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'a word it does not know', undefined]) {
+      expect(await said(() => other), `${DRIFT}: ${other}`).toEqual(asks)
+    }
+    expect(await said(() => Promise.reject(new Error('no mode on this version'))), DRIFT).toEqual(asks)
+  })
+
+  test('rule 8: a look that fails leaves the engine\'s answer, and nothing is asked where Dazzer was never off', async () => {
+    const { hooks, engine, from } = byHand(backOn())
+    engine.state.get = async () => Promise.reject(new Error('the state is unavailable'))
+    engine.tool.list = async () => Promise.reject(new Error('no list'))
+    const beneath = { decision: 'allow', rule: 'made-up' }
+    expect(await hooks.get('tool.check')!(engine, { tool: SAVE, input: {} }, from('engine', () => beneath)), `${DRIFT}: a look that failed`).toEqual(beneath)
+    const never = byHand(null)
+    let queries = 0
+    Object.assign(never.engine.tool, { check: async () => (queries++, { decision: 'deny' }) })
+    expect(await never.hooks.get('tool.check')!(never.engine, { tool: SAVE, input: {} }, from('engine', () => beneath)), DRIFT).toEqual(beneath)
+    expect(queries, DRIFT).toBe(0)
+  })
+
+  test('rule 8: a call this module itself is making is never asked about', async () => {
+    const { hooks, engine, from } = byHand(backOn())
+    const beneath = { decision: 'allow', rule: 'made-up' }
+    const check = () => hooks.get('tool.check')!(engine, { tool: 'mcp__claude_ai_Dazzer__computer_report', input: {} }, from('dazzer', () => beneath))
+    const during: unknown[] = []
+    const call = engine.mcp.call
+    engine.mcp.call = async (server: string, name: string, args: Record<string, unknown>) => {
+      during.push(await check())
+      return call(server, name, args)
+    }
+    await hooks.get('prompt.submit')!(engine, { text: 'What did we settle?', origin: { kind: 'composer' } }, async () => ({ text: '' }))
+    expect(during.length > 0, `${DRIFT}: the module made no call`).toBe(true)
+    for (const verdict of during) expect(verdict, DRIFT).toEqual(beneath)
+    // By the same name with none on its way, it is another copy's call: a save, so the person is asked.
+    expect((await check()).decision, DRIFT).toBe('ask')
   })
 
   test('rule 8: the AI is told once, with the first message whatever it is, a command or a notice included', { options: NO_HOLD }, async ($, on) => {

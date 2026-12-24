@@ -126,7 +126,10 @@ const CRONTABS = ['/var/spool/cron', '/private/var/spool/cron', '/var/at/tabs', 
 
 const fold = (path: string, place: Place) => (place.caseFolds ? path.toLowerCase() : path)
 const isUnder = (path: string, root: string) => path === root || path.startsWith(root.endsWith('/') ? root : `${root}/`)
-const joined = (folder: string, name: string) => `${folder.replace(/\/+$/, '')}/${name}`
+const joined = (folder: string, name: string) => {
+  const bare = folder.replace(/\/+$/, '')
+  return `${bare}/${name}`
+}
 
 /** The concrete places that run on their own; a folder holding one is judged as one. */
 function protectedRoots(place: Place): string[] {
@@ -720,9 +723,9 @@ const slashed = (path: string) => path.replaceAll('\\', '/').replace(/\/+$/, '')
  * The program's path may be written with backslashes, as on Windows, or with both separators.
  */
 export function isWayFilesRun(command: string, place: Place): boolean {
-  const read = readCommand(command, place.home)
-  if (read === undefined || read.inner.length > 0 || read.parts.length !== 1) return false
-  const [part] = read.parts
+  const split = readCommand(command, place.home)
+  if (split === undefined || split.inner.length > 0 || split.parts.length !== 1) return false
+  const [part] = split.parts
   const words = part!.words
   return (
     part!.redirects.length === 0 &&
@@ -776,9 +779,9 @@ async function partIsLocal(part: Part, place: Place): Promise<boolean> {
  */
 export async function shellKind(command: string, place: Place): Promise<'local' | 'could_matter'> {
   if (isWayFilesRun(command, place)) return 'local'
-  const read = readCommand(command, place.home)
-  if (read === undefined) return 'could_matter'
-  for (const inner of read.inner) if ((await shellKind(inner, place)) !== 'local') return 'could_matter'
-  for (const part of read.parts) if (!(await partIsLocal(part, place))) return 'could_matter'
+  const split = readCommand(command, place.home)
+  if (split === undefined) return 'could_matter'
+  for (const inner of split.inner) if ((await shellKind(inner, place)) !== 'local') return 'could_matter'
+  for (const part of split.parts) if (!(await partIsLocal(part, place))) return 'could_matter'
   return 'local'
 }

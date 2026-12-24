@@ -431,7 +431,7 @@ describe('the rules are data', () => {
     expect(ruleApplies({ all_of: [{ acts: ['send'] }, { nope: 1 }] }, act, chat), WRONG).toBe('unknown')
     expect(ruleApplies({ any_of: [{ acts: ['send'] }, { nope: 1 }] }, act, chat), WRONG).toBe('applies')
     expect(ruleApplies({ acts: ['read_other_tool'], first_per_server: true }, { ...act, kind: 'read_other_tool' }, { yesServers: ['gmail'] }), WRONG).toBe('does_not')
-    expect(judgeAct({ kind: 'local', text: '' }, 'k', { read: { on: 'on', rules: [{ key: 'r', matcher: { acts: ['local'] }, strength: 'could_not_check' }] }, yes: { acts: [], servers: [] } }).strength, WRONG).toBe('ask')
+    expect(judgeAct({ kind: 'local', text: '' }, 'k', { said: { on: 'on', rules: [{ key: 'r', matcher: { acts: ['local'] }, strength: 'could_not_check' }] }, yes: { acts: [], servers: [] } }).strength, WRONG).toBe('ask')
   })
 
 })

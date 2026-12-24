@@ -263,7 +263,8 @@ export type Keep = (element: RenderElement) => RenderElement
 export function drawButton({ Box, Button, Text }: Desktop, beneath: RenderElement, view: View, keep: Keep, onPress: () => void): RenderElement {
   const isOn = view.isConnected && view.isOn
   // A workspace named "Dazzer ..." does not say it twice.
-  const where = isOn && view.name !== undefined ? ` · ${view.name.replace(/^Dazzer\s+(?=\S)/, '')}` : ''
+  const name = view.name?.replace(/^Dazzer\s+(?=\S)/, '')
+  const where = isOn && name !== undefined ? ` · ${name}` : ''
   const words = `${view.isConnected ? (view.isOn ? BUTTON_ON : BUTTON_OFF) : NOT_CONNECTED}${where}`
   return (
     <Box>

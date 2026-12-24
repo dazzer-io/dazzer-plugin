@@ -19,6 +19,8 @@ export type ServerFacts = {
    * the id a host such as the desktop app states on its own `sdk` server. Never one a file wrote.
    */
   connectorId?: string
+  /** A tool only Dazzer has was described on it in this session. */
+  own?: true
 }
 
 /** What a chat keeps of the control. */
@@ -201,6 +203,8 @@ export type Why = 'unclassified' | 'dazzer_unreachable' | 'classifier_failed' | 
 export type Rule = { key: string; matcher: unknown; strength: string; words?: string }
 /** What Dazzer's last answer said: whether the memory is on the core, its live computer rules, and how far a program's yes reaches. */
 export type GuardRead = { on: 'on' | 'off' | 'could_not_check'; rules: Rule[]; programYesScope?: string }
+/** The same from the workspace the person picked, and which one it is. */
+export type PickSaid = { workspace: number; said: GuardRead }
 
 /**
  * What a connection known only by KNOWN_DAZZER answered and took off the queue: Dazzer's latest
@@ -219,10 +223,15 @@ declare module 'claude-code' {
     'dazzer': {
       /**
        * What each MCP server's tool descriptions said of it in this session, by the server's name
-       * as a tool name spells it (`claude_ai_Dazzer`): how Dazzer is told by its address, or, for an
-       * account connector the host vouches for with no address, by its connectorId and its tools.
+       * as a tool name spells it (`claude_ai_Dazzer`): how Dazzer is told by its address, or, for a
+       * connector of the account with no address stated, by its tools.
        */
       described: Record<string, ServerFacts>
+      /**
+       * Since when each server has been connected with none of its tools listed, in milliseconds, by
+       * the same names: one that lists none for long has none, and keeps nothing from Dazzer.
+       */
+      toolless: Record<string, number>
       /**
        * Whether this session has had a message from the person: only its first waits for Dazzer, and
        * until it has, the reminders never say Dazzer is not connected.
@@ -295,7 +304,7 @@ declare module 'claude-code' {
       /** Dazzer's last answer about the core and the live rules; null until one is read. */
       guardRead: GuardRead | null
       /** The same from the workspace the person picked, and which one it is; null until one is read. */
-      pickRead: { workspace: number; read: GuardRead } | null
+      pickSaid: PickSaid | null
       /** The load an act waited for to have the picked workspace's rules, which no act waits for again; null for none. */
       pickWaited: string | null
       /** The act asked about, waiting for the person's own next message; null for none. */
