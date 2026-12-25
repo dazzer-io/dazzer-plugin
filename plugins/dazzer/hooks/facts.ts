@@ -40,12 +40,12 @@ export function recallFacts(words: string): string {
 export function placeFacts(words: string): string {
   const [header = '', ...saved] = words.split('\n')
   if (!/^Restored your session( \(session ".*"\))?( \(last saved [^()]*\))?\.( Pick up from here:)?$/.test(header)) return ''
-  // Dazzer's own note of the workspace it answered from, on the last line, is no part of the place.
-  if (saved.at(-1)?.startsWith('{"landed_in":')) saved.pop()
   return [header.replace(/ Pick up from here:$/, ''), ...saved].join('\n')
 }
 
-/** What the chat saved, of a place as the AI is given it: all but the line saying what it is. */
+/** What the chat saved, of a place as the AI is given it: all but the line saying what it is and Dazzer's last one, on the workspace it came from. */
 export function savedWords(place: string): string {
-  return place.split('\n').slice(1).join('\n').trim()
+  const saved = place.split('\n').slice(1)
+  if (saved.at(-1)?.startsWith('{"landed_in":')) saved.pop()
+  return saved.join('\n').trim()
 }

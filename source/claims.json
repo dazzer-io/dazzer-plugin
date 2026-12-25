@@ -547,7 +547,7 @@
     ]
   },
   {
-    "claim": "it also asks Dazzer, once, for the place this chat saved, and hands your AI the saved place in the answer, or nothing when there is none",
+    "claim": "it also asks Dazzer, once, for the place this chat saved, and hands your AI the saved place in the answer, with Dazzer's line on the workspace it came from, or nothing when there is none",
     "proof": [
       {
         "test": "tests/dazzer-plate/plate.test.ts",
@@ -556,11 +556,15 @@
       {
         "test": "tests/dazzer-plate/facts.test.ts",
         "name": "no saved place, a list to choose from, or any other words add nothing"
+      },
+      {
+        "test": "tests/dazzer-plate/facts.test.ts",
+        "name": "keeps Dazzer's line on the workspace the place came from"
       }
     ]
   },
   {
-    "claim": "It calls Dazzer's `resume` with `thread` set to the name your AI last saved this chat's place under, `@main` where it gave none, or, where the plugin saw no save in this chat, this chat's session id",
+    "claim": "It calls Dazzer's `resume` with `thread` set to the name your AI last saved this chat's place under, `@main` where it gave none, or, where the plugin saw no save since this chat was last opened, this chat's session id",
     "proof": [
       {
         "test": "tests/dazzer-plate/plate.test.ts",
@@ -576,7 +580,7 @@
     ]
   },
   {
-    "claim": "is handed over only when it still holds the very words this chat saved, so another chat's work never comes in its place",
+    "claim": "it hands a place over only when that still holds the very words this chat saved, so not what another chat has saved over it",
     "proof": [
       {
         "test": "tests/dazzer-plate/quiet.test.ts",
@@ -585,6 +589,10 @@
       {
         "test": "tests/dazzer-plate/quiet.test.ts",
         "name": "a place another chat saved over since is not handed over"
+      },
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "nor one a branch of this chat saved over, under this chat's own id"
       }
     ]
   },
@@ -602,6 +610,19 @@
   },
   {
     "claim": "it notes in this chat alone the name and the workspace the place was saved under and a SHA-256 hash of its words, never the words",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "a save that failed, one a helper made, or one to another tool is not taken for this chat's place"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "mark: await sha256Hex(e.state.trim())"
+      }
+    ]
+  },
+  {
+    "claim": "It holds there too where your AI last saved this chat's place, the name and the workspace, and a SHA-256 hash of the words saved, never the words",
     "proof": [
       {
         "test": "tests/dazzer-plate/quiet.test.ts",
@@ -1076,7 +1097,7 @@
     ]
   },
   {
-    "claim": "A yes is a message that holds a yes in one language and nothing more but another yes or a please in that language (ok, yes and please go with any), the marks of everyday writing, such as a full stop, a comma, an exclamation mark, a dash or quotes, the unseen marks that set the direction of the text, and emoji that agree, such as a thumbs-up; a question mark of any script makes it no yes.",
+    "claim": "A yes is a message that holds a yes in one language and nothing more but another yes or a please in that language (ok, yes and please go with any), the marks of everyday writing, such as a full stop, a comma, an exclamation mark, a dash or quotes, the unseen marks that set the direction of the text, and emoji that agree, such as a thumbs-up; a question mark of any script makes it no yes, and so does asking for one, as in \"please confirm\".",
     "proof": [
       {
         "test": "tests/dazzer-plate/answer.test.ts",
@@ -1290,7 +1311,7 @@
     ]
   },
   {
-    "claim": "It works out what the call does from the tool's own name, description and input, not from its server's name",
+    "claim": "It works out what the call does from the tool's own name, description and input, not from its server's name, except that where either name holds two underscores in a row, so that the two cannot be told apart, a word for sending in either counts",
     "proof": [
       {
         "test": "tests/dazzer-plate/guard.test.ts",
@@ -1299,6 +1320,10 @@
       {
         "test": "tests/dazzer-plate/act-kind.test.ts",
         "name": "a mail send is a send under any server name"
+      },
+      {
+        "test": "tests/dazzer-plate/act-kind.test.ts",
+        "name": "where the server's name holds two underscores, a word for sending in it counts too"
       }
     ]
   },

@@ -94,7 +94,8 @@ function hasRecipient(value: unknown, depth = 0): boolean {
 }
 
 /**
- * What a call does: one of six kinds. The server's name is never read. The place is asked for
+ * What a call does: one of six kinds. The server's name is not read, but where a tool's full name does not
+ * show where the server's ends, a verb of sending in either counts. The place is asked for
  * only when a shell command or a file tool's write must be read against it.
  */
 export async function actKind(tool: ToolFacts, input: Record<string, unknown>, placeOf: () => Promise<Place>): Promise<ActKind> {

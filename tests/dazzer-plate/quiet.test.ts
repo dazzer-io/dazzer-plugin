@@ -319,6 +319,15 @@ describe('what else quiet leaves out', () => {
     expect(w.contexts[1], ANOTHERS).toEqual([])
   })
 
+  test("nor one a branch of this chat saved over, under this chat's own id", { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { recall: quietly, resume: () => steering(restored('Goal: the Cedar invoice.', CHAT)) })
+    await send($, 'One')
+    await save($, { state: STATE, thread: CHAT })
+    await compact($)
+    await send($, 'Two')
+    expect(w.contexts[1], ANOTHERS).toEqual([])
+  })
+
   test('a save that failed, one a helper made, or one to another tool is not taken for this chat\'s place', { options: NO_HOLD }, async ($, on) => {
     const failed = { text: 'Not saved.', isError: true }
     const setting: { recall: () => Recalled; saved?: { text: string; isError?: boolean }; tools: ToolInfo[] } = { recall: quietly, tools: [...DAZZER, tool('mcp__notes__checkpoint')] }
@@ -336,7 +345,8 @@ describe('what else quiet leaves out', () => {
 
   test('a place saved in a workspace the AI named is asked for there, and the chat stays where it was', { options: NO_HOLD }, async ($, on) => {
     const load = { workspaces: { home: 412, list: [{ workspace_id: 412, name: 'Northwind' }, { workspace_id: 555, name: 'Cedar' }], named_by: { workspace: ['recall'], workspace_id: ['resume', 'checkpoint'] } } }
-    const w = world(on, { recall: quietly, load, resume: args => (args.workspace_id === 555 ? `${steering(restored(STATE))}\n${JSON.stringify({ landed_in: { workspace_id: 555, name: 'Cedar' }, decided_by: 'you named it' })}` : NO_PLACE) })
+    const from = JSON.stringify({ landed_in: { workspace_id: 555, name: 'Cedar' }, decided_by: 'you named it' })
+    const w = world(on, { recall: quietly, load, resume: args => (args.workspace_id === 555 ? `${steering(restored(STATE))}\n${from}` : NO_PLACE) })
     await send($, 'One')
     await settle(w)
     await save($, { state: STATE, workspace_id: 555 })
@@ -344,7 +354,7 @@ describe('what else quiet leaves out', () => {
     await send($, 'Two')
     await send($, 'Three')
     expect(asked(w), LOST).toEqual([{ thread: '@main', reply_as: 'text', workspace_id: 555 }])
-    expect(w.contexts[1], LOST).toEqual([restored(STATE)])
+    expect(w.contexts[1], LOST).toEqual([`${restored(STATE)}\n${from}`])
     expect(w.calls.filter(call => call.tool === 'recall').at(-1)!.args.workspace, `${WRONG}: the chat was moved to the workspace of its saved place`).toBe(undefined)
   })
 

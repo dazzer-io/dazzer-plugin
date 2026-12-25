@@ -949,8 +949,9 @@ async function askDazzer($: EngineInterface, server: string, tool: string, args:
 
 /**
  * Dazzer's answer to resume for this chat: the place its AI last saved, under the name it saved it, or,
- * where it saved none this module saw, the one under the chat's own id. A place under any other name may
- * be another chat's by now, so it is handed over only when it holds the very words this chat saved.
+ * where it saved none this module saw, the one under the chat's own id. Another chat may have saved over
+ * it by now, one branched from this chat under its id too, so a place this module saw saved is handed over
+ * only when it holds the very words this chat saved.
  */
 async function askPlace($: EngineInterface, server: string, placed: Record<string, number>, limit: number): Promise<Asked> {
   const chat = await $.session.id()
@@ -962,7 +963,7 @@ async function askPlace($: EngineInterface, server: string, placed: Record<strin
   // A workspace the AI named itself moves nothing: only an unnamed call shows where this chat acts.
   const { landed, ...place } = got
   const kept = its.workspace === undefined && landed !== undefined ? { ...place, landed } : place
-  if (its.thread === chat || (await sha256Hex(savedWords(got.words))) === its.mark) return kept
+  if ((await sha256Hex(savedWords(got.words))) === its.mark) return kept
   return { ...kept, words: '' }
 }
 

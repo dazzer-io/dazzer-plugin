@@ -409,9 +409,10 @@ Code, Claude Code passes a user's hooks on a compaction over, so there it does n
 naming the chat's thread, on full, and the prompt to save use a label for the chat made from the same
 id, so your AI saves under it and restores from it, never another chat's work. On quiet no line names
 one, so your AI may save under a name of its own or under none, where the next chat to do so saves over
-it. The module therefore hands over a place saved under any other name than the chat's id only when it
-holds the very words this chat saved, which it knows by their SHA-256 hash. The saved place comes only
-when the chat has one.
+it. A chat branched from this one can save under this one's name too. The module therefore hands over a
+place it saw this chat save only when it still holds the very words this chat saved, which it knows by
+their SHA-256 hash. It forgets where the place was saved when the chat is closed, and asks by the chat's
+id again once it is reopened. The saved place comes only when the chat has one.
 In Devin the note carries no label, so if several chats have saved progress your AI may be shown a
 list to choose from.
 
@@ -514,8 +515,9 @@ recognise. So each tool reads its own file, with the same words:
   tools of the Dazzer this computer last confirmed gets the chat's reports once its first message
   has gone on; it is never asked about your message, and nothing your AI reads changes
   ([A chat an agent starts](#a-chat-an-agent-starts)).
-- **After compaction, in Claude Code, it sends the chat's id to Dazzer** to ask for that chat's
-  saved progress, through a connection taken for Dazzer by the same rules.
+- **After compaction, in Claude Code, it sends Dazzer the name this chat's place was last saved
+  under**, `@main` where it had none or the chat's id where the module saw no save, with the workspace
+  your AI named for it, to ask for that chat's saved progress, through a connection taken for Dazzer by the same rules.
 - **In Claude Code, it reports to Dazzer what each chat loaded and each of its skills opened**,
   through the same connection, only when Dazzer lists its `computer_report`, or, in a chat Claude
   Code has not described yet, to a connection matching the Dazzer this computer kept
@@ -658,7 +660,8 @@ Elsewhere:
   confirmed, with a fingerprint of its tools ([A chat an agent starts](#a-chat-an-agent-starts));
   and the last mode Dazzer said, quiet or full
   ([How much it says](#how-much-it-says-in-claude-code)). The reports waiting in a chat are kept in that chat's
-  own state, never on disk.
+  own state, never on disk; so are the name and the workspace your AI last saved the chat's place
+  under, with a hash of the words saved.
 - **In Copilot**, the instruction file you copy in, at
   `~/.copilot/instructions/dazzer.instructions.md`. It stays after you remove the plugins, until you
   delete it.

@@ -68,8 +68,8 @@ describe("a resume's answer", () => {
     )
   })
 
-  test("leaves out Dazzer's own note of the workspace it answered from", () => {
-    expect(placeFacts('Restored your session. Pick up from here:\n\n# Goal\n\nThe launch note.\n{"landed_in":{"workspace_id":412,"name":"Northwind"},"decided_by":"your home"}'), STEERS).toBe('Restored your session.\n\n# Goal\n\nThe launch note.')
+  test("keeps Dazzer's line on the workspace the place came from", () => {
+    expect(placeFacts('Restored your session. Pick up from here:\n\n# Goal\n\nThe launch note.\n{"landed_in":{"workspace_id":412,"name":"Northwind"},"decided_by":"your home"}'), LOST).toBe('Restored your session.\n\n# Goal\n\nThe launch note.\n{"landed_in":{"workspace_id":412,"name":"Northwind"},"decided_by":"your home"}')
   })
 
   test('no saved place, a list to choose from, or any other words add nothing', () => {
