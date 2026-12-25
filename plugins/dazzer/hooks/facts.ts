@@ -9,8 +9,10 @@
 const ASKS = 'Dazzer asks: a tool we use or a company we work with? One remember in its own space, relating to it as "used_as_tool" or "worked_with", says; forget undoes it'
 /** What Dazzer says when it held records back, the fact before its advice. */
 const MORE = 'More records matched than this reply carries.'
-/** What Dazzer adds to the line on where it read, when it had to choose the memory itself. */
-const ANOTHER = '; pass workspace_id for another).'
+/** What Dazzer adds to the line on where it read, or where a saved place came from, when it had to choose the memory itself. */
+const ANOTHER = '; pass workspace_id for another'
+/** Dazzer's last line under a saved place: the workspace it came from. */
+const CAME_FROM = /^\{"(?:landed_in|acted_across|where_it_acted)":/
 
 /** The shapes a line of a recall's answer that is a fact comes in: the header, a heading over records, a record, none found, and where it was read. */
 const FACTS = [
@@ -31,7 +33,7 @@ function withoutAsk(line: string): string {
 export function recallFacts(words: string): string {
   return words
     .split('\n')
-    .map(line => (line.startsWith(MORE) ? MORE : line.startsWith('Read from: ') ? line.replace(ANOTHER, ').') : withoutAsk(line.trimEnd())))
+    .map(line => (line.startsWith(MORE) ? MORE : line.startsWith('Read from: ') ? line.replace(`${ANOTHER}).`, ').') : withoutAsk(line.trimEnd())))
     .filter(line => line === MORE || FACTS.some(shape => shape.test(line)))
     .join('\n')
 }
@@ -40,12 +42,14 @@ export function recallFacts(words: string): string {
 export function placeFacts(words: string): string {
   const [header = '', ...saved] = words.split('\n')
   if (!/^Restored your session( \(session ".*"\))?( \(last saved [^()]*\))?\.( Pick up from here:)?$/.test(header)) return ''
+  const last = saved.at(-1)
+  if (last !== undefined && CAME_FROM.test(last)) saved[saved.length - 1] = last.replace(`${ANOTHER}"}`, '"}')
   return [header.replace(/ Pick up from here:$/, ''), ...saved].join('\n')
 }
 
 /** What the chat saved, of a place as the AI is given it: all but the line saying what it is and Dazzer's last one, on the workspace it came from. */
 export function savedWords(place: string): string {
   const saved = place.split('\n').slice(1)
-  if (saved.at(-1)?.startsWith('{"landed_in":')) saved.pop()
+  if (CAME_FROM.test(saved.at(-1) ?? '')) saved.pop()
   return saved.join('\n').trim()
 }

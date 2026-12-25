@@ -1013,6 +1013,15 @@ describe('off, one path at a time', () => {
     expect(w.ran, OFF).toEqual([])
   })
 
+  test('the tools can no longer be read: the connection last seen as Dazzer is still refused while it is off', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { tools: DESKTOP, kept: off() })
+    expect((await callTool($, `mcp__${CONNECTOR}__remember`, { text: SECRET })).deny, OFF).toBe(W.controlOff!)
+    w.setting.tools = []
+    for (const name of ['save_skill', 'forget']) expect((await callTool($, `mcp__${CONNECTOR}__${name}`, { text: SECRET })).deny, `${OFF}: ${name}`).toBe(W.controlOff!)
+    expect((await callTool($, 'mcp__gmail__send_email', { to: 'dana@example.com' })).deny, `${OFF}: a failure held another tool`).toBe(undefined)
+    expect((await callTool($, 'ReadMcpResourceTool', { server: CONNECTOR, uri: 'dazzer://x' })).deny, OFF).toBe(W.controlOff!)
+  })
+
   test('turned off while a lookup is on its way: its answer is dropped, and nothing more is asked', { options: NO_HOLD }, async ($, on) => {
     const w = world(on)
     const ui = await open($, w)
@@ -2004,6 +2013,15 @@ describe('no drift: what the button says is what happens', () => {
     expect(await check($, SAVE), DRIFT).toMatchObject(asks)
     expect(await check($, SAVE, { agentId: 'helper-1' }), DRIFT).toMatchObject(asks)
     expect(await check($, 'mcp__claude_ai_Dazzer__recall', { isReadOnly: true }), DRIFT).toEqual({ decision: 'allow' })
+    expect(await check($, 'mcp__gmail__send_email'), DRIFT).toEqual({ decision: 'allow' })
+  })
+
+  test('rule 8: a save through the connection last seen as Dazzer is asked about while the tools cannot be read', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { tools: DESKTOP, kept: backOn() })
+    const asks = { decision: 'ask', reason: W.controlAsk! }
+    expect(await check($, `mcp__${CONNECTOR}__remember`), DRIFT).toMatchObject(asks)
+    w.setting.tools = []
+    expect(await check($, `mcp__${CONNECTOR}__save_skill`), DRIFT).toMatchObject(asks)
     expect(await check($, 'mcp__gmail__send_email'), DRIFT).toEqual({ decision: 'allow' })
   })
 

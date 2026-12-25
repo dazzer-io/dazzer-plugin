@@ -69,9 +69,10 @@ function folded(word: string): string {
   return word.normalize('NFKD').replace(/\p{M}/gu, '').replace(/['’]/g, '').toLowerCase()
 }
 
-/** What goes with every language's yes, and what asks for one: "please confirm" and "confirm please" are questions. */
+/** What goes with every language's yes. */
 const SHARED = { yes: ['ok', 'okay', 'yes'], please: ['please'] }
-const ASKS = /(?:^| )(?:(?:please|pls) confirm|confirm (?:please|pls))(?: |$)/
+/** Whether the message asks for a yes: a please beside "confirm" or "approve", in any order, is a request and no answer. */
+const asksForOne = (words: readonly string[]) => words.some(word => word === 'please' || word === 'pls') && words.some(word => word === 'confirm' || word === 'approve')
 
 /** A list's phrases as words, the longest first, so "go ahead" is read before "go". */
 const phrases = (list: readonly string[]): string[][] => list.map(one => folded(one).split(/[^\p{L}\p{N}]+/u)).sort((a, b) => b.length - a.length)
@@ -108,7 +109,7 @@ export function answerOf(text: string): Answer {
   const words = plain.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
   for (const list of FOLDED) if (words.some(word => list.no.has(word))) return { answer: 'no', language: list.language }
   const marks = plain.replace(/[\p{L}\p{N}]+/gu, '').replace(EVERYDAY, '')
-  if (marks !== '' || STRUCK.test(text) || ASKS.test(words.join(' '))) return { answer: 'unclear' }
+  if (marks !== '' || STRUCK.test(text) || asksForOne(words)) return { answer: 'unclear' }
   const yes = FOLDED.find(list => readsAsYes(words, list))
   return yes === undefined ? { answer: 'unclear' } : { answer: 'yes', language: yes.language }
 }

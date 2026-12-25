@@ -1097,7 +1097,7 @@
     ]
   },
   {
-    "claim": "A yes is a message that holds a yes in one language and nothing more but another yes or a please in that language (ok, yes and please go with any), the marks of everyday writing, such as a full stop, a comma, an exclamation mark, a dash or quotes, the unseen marks that set the direction of the text, and emoji that agree, such as a thumbs-up; a question mark of any script makes it no yes, and so does asking for one, as in \"please confirm\".",
+    "claim": "A yes is a message that holds a yes in one language and nothing more but another yes or a please in that language (ok, yes and please go with any), the marks of everyday writing, such as a full stop, a comma, an exclamation mark, a dash or quotes, the unseen marks that set the direction of the text, and emoji that agree, such as a thumbs-up; a question mark of any script makes it no yes, and so does asking for one, as in \"please confirm\" or \"please approve\".",
     "proof": [
       {
         "test": "tests/dazzer-plate/answer.test.ts",

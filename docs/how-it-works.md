@@ -407,7 +407,7 @@ until the plugin asks Dazzer again; a compaction that lands while that message i
 is kept for the next. Where an organization manages Claude
 Code, Claude Code passes a user's hooks on a compaction over, so there it does not arrive. The line
 naming the chat's thread, on full, and the prompt to save use a label for the chat made from the same
-id, so your AI saves under it and restores from it, never another chat's work. On quiet no line names
+id, so your AI saves under it and restores from it. On quiet no line names
 one, so your AI may save under a name of its own or under none, where the next chat to do so saves over
 it. A chat branched from this one can save under this one's name too. The module therefore hands over a
 place it saw this chat save only when it still holds the very words this chat saved, which it knows by
@@ -517,7 +517,7 @@ recognise. So each tool reads its own file, with the same words:
   ([A chat an agent starts](#a-chat-an-agent-starts)).
 - **After compaction, in Claude Code, it sends Dazzer the name this chat's place was last saved
   under**, `@main` where it had none or the chat's id where the module saw no save, with the workspace
-  your AI named for it, to ask for that chat's saved progress, through a connection taken for Dazzer by the same rules.
+  you picked or else the one your AI named for it, to ask for that chat's saved progress, through a connection taken for Dazzer by the same rules.
 - **In Claude Code, it reports to Dazzer what each chat loaded and each of its skills opened**,
   through the same connection, only when Dazzer lists its `computer_report`, or, in a chat Claude
   Code has not described yet, to a connection matching the Dazzer this computer kept

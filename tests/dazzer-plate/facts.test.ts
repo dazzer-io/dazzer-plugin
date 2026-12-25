@@ -4,7 +4,7 @@
 
 import { describe, expect, test } from 'claude-code/testing'
 
-import { placeFacts, recallFacts } from '../hooks/facts'
+import { placeFacts, recallFacts, savedWords } from '../hooks/facts'
 import { linesFromDazzer } from '../hooks/start'
 
 const STEERS = "an answer from Dazzer steers the AI through a hook's text"
@@ -70,6 +70,14 @@ describe("a resume's answer", () => {
 
   test("keeps Dazzer's line on the workspace the place came from", () => {
     expect(placeFacts('Restored your session. Pick up from here:\n\n# Goal\n\nThe launch note.\n{"landed_in":{"workspace_id":412,"name":"Northwind"},"decided_by":"your home"}'), LOST).toBe('Restored your session.\n\n# Goal\n\nThe launch note.\n{"landed_in":{"workspace_id":412,"name":"Northwind"},"decided_by":"your home"}')
+  })
+
+  test("drops what that line tells the AI to do where Dazzer chose the workspace itself, and the line is no part of the saved words", () => {
+    const from = (chosen: string) => `Restored your session. Pick up from here:\n\nThe launch note.\n{"landed_in":{"workspace_id":412,"name":"Northwind"},"decided_by":"${chosen}"}`
+    const place = placeFacts(from('the one you joined first, as none was named; pass workspace_id for another'))
+    expect(place, STEERS).toBe('Restored your session.\n\nThe launch note.\n{"landed_in":{"workspace_id":412,"name":"Northwind"},"decided_by":"the one you joined first, as none was named"}')
+    expect(savedWords(place), LOST).toBe('The launch note.')
+    expect(savedWords(placeFacts('Restored your session.\n\nThe launch note.\n{"where_it_acted":"not recorded"}')), LOST).toBe('The launch note.')
   })
 
   test('no saved place, a list to choose from, or any other words add nothing', () => {

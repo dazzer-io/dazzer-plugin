@@ -409,9 +409,12 @@ function stoppedAsDazzer(server: string, known: Readonly<Record<string, Known>>,
   return looksDazzer(server, known, tools) || (MAY_BE_DAZZER.test(server) && kinOf(server, known, tools) === 'maybe')
 }
 
-/** Whether a tool is stopped as Dazzer's: by its server, or by its own name when the chat's tools cannot be read, since no server can be told by them then. */
-function isDazzersTool(server: string, tool: string | undefined, known: Readonly<Record<string, Known>>, tools: readonly ToolInfo[]): boolean {
-  return stoppedAsDazzer(server, known, tools) || (tools.length === 0 && [...DAZZER_TOOL_SET, ...DAZZER_OWN_TOOLS].some(one => one === tool))
+/** The tools a call is stopped by, and whether they are the last ones listed, as those listed now cannot be read. */
+type StopTools = { tools: readonly ToolInfo[]; isUnread: boolean }
+
+/** Whether a tool is stopped as Dazzer's: by its server, or by its own name too when the chat's tools cannot be read, since a server not seen before cannot be told by them then. */
+function isDazzersTool(server: string, tool: string | undefined, known: Readonly<Record<string, Known>>, { tools, isUnread }: StopTools): boolean {
+  return stoppedAsDazzer(server, known, tools) || (isUnread && [...DAZZER_TOOL_SET, ...DAZZER_OWN_TOOLS].some(one => one === tool))
 }
 
 /** The session's MCP servers as the engine lists them; undefined when it does not say. */
@@ -741,6 +744,8 @@ function wordsOf(result: McpToolResult): { words: string; speaking?: Speaking } 
  * chat's state, which the engine empties as a chat is cleared or reopened, with its list unchanged.
  */
 let hidden: readonly ToolInfo[] = []
+/** The chat's connected tools as last listed, Dazzer's while it is off included: what a call is stopped by when they cannot be read. */
+let lastListed: readonly ToolInfo[] = []
 /** What the engine's list last held of Dazzer's, in few words, so what is drawn from it is drawn again when it changes. */
 const pool = atom({ plugin: 'dazzer', key: 'pool' } as const, '' as string);
 
@@ -753,6 +758,14 @@ async function toolsNow($: EngineInterface): Promise<readonly ToolInfo[]> {
   } catch {
     return []
   }
+}
+
+/** The tools a call is stopped by: those listed now, or the last ones while they cannot be read. A connector's Dazzer is known by its tools alone, and stopping one too many beats one too few. */
+async function toolsToStop($: EngineInterface): Promise<StopTools> {
+  const tools = await toolsNow($)
+  if (tools.length === 0) return { tools: lastListed, isUnread: true }
+  lastListed = tools.filter(one => one.mcp)
+  return { tools, isUnread: false }
 }
 
 /** Where Dazzer stands now: its server offering recall, if listed, and the tools listed. */
@@ -2619,13 +2632,14 @@ async function whyStopped($: EngineInterface, e: Record<string, unknown>): Promi
   if (parts === undefined && !isResources) return undefined
   const now = await controlNow($)
   if (now.isOn && now.pick === null) return undefined
-  const tools = await toolsNow($)
+  const stop = await toolsToStop($)
+  const { tools } = stop
   const known = await knownServers($, tools)
   const named = parts?.server ?? (typeof e.server === 'string' ? spelled(e.server) : undefined)
   // A list with no server named goes to each connected one, with a tool listed or none.
   const connected = named === undefined ? ((await engineServers($)) ?? []).flatMap(one => (one.state === 'connected' ? [spelled(one.name)] : [])) : []
   const asked = named === undefined ? [...tools.flatMap(one => (one.mcp ? [serverOf(one.name)?.server ?? ''] : [])), ...connected] : [named]
-  const server = asked.find(one => isDazzersTool(one, parts?.tool, known, tools))
+  const server = asked.find(one => isDazzersTool(one, parts?.tool, known, stop))
   if (server === undefined) return undefined
   if (!now.isOn || now.pick === null) return CONTROL_OFF
   let its: Roster | undefined
@@ -2660,8 +2674,8 @@ async function asksFirst($: EngineInterface, tool: string, isReadOnly: boolean |
   const server = serverOf(tool)?.server
   if (server === undefined || isReadOnly === true || !(await controlNow($)).wasOff) return false
   try {
-    const tools = await toolsNow($)
-    return isDazzersTool(server, serverOf(tool)?.tool, await knownServers($, tools), tools)
+    const stop = await toolsToStop($)
+    return isDazzersTool(server, serverOf(tool)?.tool, await knownServers($, stop.tools), stop)
   } catch {
     // Whose tool it is cannot be told: its server's name decides.
     return MAY_BE_DAZZER.test(server)
@@ -2707,6 +2721,7 @@ async function savedElsewhere($: EngineInterface, tool: string, text: string): P
 
 /** The chat's tools as the AI gets them: Dazzer's left out while it is off, but computer_report (above, in the header). */
 async function toolsOffered($: EngineInterface, listed: ToolInfo[]): Promise<ToolInfo[]> {
+  if (listed.length > 0) lastListed = listed.filter(one => one.mcp)
   const known = await knownServers($, listed)
   const isHeld = (one: ToolInfo) => one.mcp && stoppedAsDazzer(serverOf(one.name)?.server ?? '', known, listed)
   hidden = (await controlNow($)).isOn ? [] : listed.filter(one => isHeld(one) && serverOf(one.name)?.tool !== REPORT_TOOL)
@@ -2731,7 +2746,7 @@ async function isDazzersSkill($: EngineInterface, skill: string, pluginName: str
 
 /** Whether a server is stopped as Dazzer, by the chat's tools now (stoppedAsDazzer). */
 async function isStopped($: EngineInterface, server: string): Promise<boolean> {
-  const tools = await toolsNow($)
+  const { tools } = await toolsToStop($)
   return stoppedAsDazzer(server, await knownServers($, tools), tools)
 }
 
