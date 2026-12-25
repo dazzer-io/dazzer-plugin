@@ -27,9 +27,7 @@
  * store/claude/ is Anthropic's layout: .claude-plugin/plugin.json naming its icon, the icon file, and
  * .mcp.json. Anthropic ties a listing to its folder for good, so this copy has its own folder, and it
  * is the whole plugin (docs/decisions/0008): the hooks module plugins/dazzer carries, each code file byte
- * for byte but for the sentences that say how to connect and sign in (source/words.json's
- * storeConnectLine and storeSignInLine in place of connectLine and signInLine), its types, a hooks
- * file that lists the module and nothing else, and the save reminder's words. Any other file that
+ * for byte, its types, and a hooks file that lists the module and nothing else. Any other file that
  * runs something, a script, a command or code plugins/dazzer lacks, is refused here, and so is the
  * copy without its module. store/dazzer never gains any of it. Nor does any file of store/claude tell
  * a person to add a custom connector, or give the open address: beside the connection this copy
@@ -72,8 +70,6 @@ const SHEBANG = /^#!/;
 /** The one plugin, whose module Anthropic's copy carries, and the module as a hooks file lists it. */
 const PLUGIN = join(REPO_ROOT, "plugins", "dazzer");
 const MODULE = "./recall.tsx";
-/** The sentences the copy's module says in words of its own, by their names in source/words.json. */
-const STORE_WORDS = [["connectLine", "storeConnectLine"], ["signInLine", "storeSignInLine"]];
 /** What would give a person who added this copy a second Dazzer: a connector added by hand, or the open address. */
 const SECOND_DAZZER = /custom connector|https:\/\/graph\.dazzer\.io\/mcp(?!\/directory\b)[^\s'"`)]*/i;
 /** What Anthropic's copy carries of the plugin's module, against plugins/dazzer: the findings, and the files that may run. */
@@ -84,14 +80,12 @@ const wholePlugin = (copy, words, findings) => {
     findings.push({ file: rel(copy.dir), message: "the store copy carries no reminders: it holds no hooks module, so whoever adds Dazzer from Claude's store gets no reminder, no lookup before a message and no button" });
   }
   for (const path of own) {
-    const said = STORE_WORDS.reduce((text, [here, store]) => text.replace(`'${words[here]}'`, () => `'${words[store]}'`), read(join(PLUGIN, path)));
     if (!exists(copy.at(path))) findings.push({ file: rel(copy.at(path)), message: "is missing, and plugins/dazzer's module needs it" });
-    else if (read(copy.at(path)) !== said) findings.push({ file: rel(copy.at(path)), message: `differs from plugins/dazzer/${path} by more than the sentences on connecting and signing in (${STORE_WORDS.map(([, store]) => store).join(" and ")} in source/words.json)` });
+    else if (read(copy.at(path)) !== read(join(PLUGIN, path))) findings.push({ file: rel(copy.at(path)), message: `differs from plugins/dazzer/${path}: the copy carries the module byte for byte` });
   }
   if (exists(copy.at(hooks)) && JSON.stringify(readJson(copy.at(hooks), findings)) !== JSON.stringify({ modules: [MODULE] })) {
     findings.push({ file: rel(copy.at(hooks)), message: `holds more than its one module, ${MODULE}: the store copy runs no command, which Anthropic blocks or holds for a reviewer on every update` });
   }
-  if (!exists(copy.at("prompts/capture-tap.txt"))) findings.push({ file: rel(copy.at("prompts/capture-tap.txt")), message: "is missing, and the module gives the save reminder from it" });
   for (const file of walk(copy.dir)) {
     const found = /\.(?:png|jpe?g)$/i.test(file) ? null : read(file).match(SECOND_DAZZER);
     if (found) findings.push({ file: rel(file), message: `says ${JSON.stringify(found[0])}, which would have a person add a second Dazzer beside the connection this copy carries` });

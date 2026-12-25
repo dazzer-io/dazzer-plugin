@@ -33,17 +33,17 @@ export const CONTROL_OFF = 'Dazzer is off in this chat; the person turned it off
 /** The answer to a Dazzer tool while the picked workspace cannot be reached: source/words.json's controlWaits. */
 export const CONTROL_WAITS = 'The workspace picked for this chat cannot be reached here, so this was not done; the person can choose another above the message box.'
 /** The answer to a call that does not name the picked workspace as its tool takes it: source/words.json's controlName. */
-const CONTROL_NAME = 'This chat uses the Dazzer workspace "${name}" (number ${id}): send this call again with ${field} set to ${id}; only the person chooses another, in the Dazzer line above the message box.'
+const CONTROL_NAME = 'This chat uses the Dazzer workspace "${name}" (number ${id}), and this call did not give ${id} as its ${field}, so it was not done; only the person chooses another, in the Dazzer line above the message box.'
 /** The answer to a tool that takes no workspace, so works only where unnamed calls act: source/words.json's controlElsewhere. */
 const CONTROL_ELSEWHERE = 'This Dazzer tool works only in "${acts}", and this chat uses "${name}", so this was not done; only the person chooses another workspace, in the Dazzer line above the message box.'
 /** With the first message after Dazzer is turned on again: source/words.json's controlBack. */
-export const CONTROL_BACK = '[Dazzer] Dazzer was off for part of this chat and is on again; please leave whatever was said while it was off out of lookups and saves.'
+export const CONTROL_BACK = '[Dazzer] Dazzer was off for part of this chat and is on again. What was said while it was off was not meant for Dazzer.'
 /** With the first message after the person picks a workspace: source/words.json's controlPicked. */
-const CONTROL_PICKED = '[Dazzer] The person chose the Dazzer workspace "${name}" (number ${id}) for this chat, so name it in every Dazzer call. Earlier Dazzer answers in this chat may come from another workspace.'
+const CONTROL_PICKED = '[Dazzer] The person chose the Dazzer workspace "${name}" (number ${id}) for this chat. Earlier Dazzer answers in this chat may come from another workspace.'
 /** What the person is asked before a save, once Dazzer was off in the chat: source/words.json's controlAsk. */
-export const CONTROL_ASK = 'Dazzer was off earlier in this chat; allow this save only if it holds what was said since.'
+export const CONTROL_ASK = 'Dazzer was off earlier in this chat, and this save may hold something said while it was off.'
 /** Beside a save that went elsewhere than the button says: source/words.json's controlLanded. */
-export const CONTROL_LANDED = '[Dazzer] This went to "${landed}", and this chat shows "${name}"; please tell the person where it went.'
+export const CONTROL_LANDED = '[Dazzer] This went to "${landed}", and this chat shows "${name}".'
 
 // The words drawn: source/words.json's control.
 const BUTTON_ON = 'Dazzer on'

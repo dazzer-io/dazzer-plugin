@@ -47,6 +47,7 @@ const NOT_FOUND = "plugins folder: the record of installed plugins was not read 
 
 const NO_PLATE: PluginOptions = { startup_hold_seconds: 0, plate: 'off' }
 const SKILL = 'using-dazzer'
+const RESTORED = 'Restored your session.\n\nDrafting the Lumen launch note.'
 /** Where Claude Code keeps its own files, invented. */
 const CONFIG_ROOT = '/home/ana/.claude'
 const STARTED = { cwd: '/work', surface: 'terminal', isInteractive: true } as const
@@ -163,7 +164,7 @@ function world(on: On, setting: Setting = {}): World {
       const results = events.map(one => ({ event_key: one.event_key, outcome: setting.outcome?.(one.event_key, one.kind) ?? 'kept' }))
       return { value: { content: [{ type: 'text', text: JSON.stringify({ results }, null, 2) }], isError: false } }
     }
-    return { value: { content: [{ type: 'text', text: 'Recorded: nothing new.' }], isError: false } }
+    return { value: { content: [{ type: 'text', text: e.tool === 'resume' ? RESTORED : '- Recorded: nothing new.' }], isError: false } }
   })
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   on('session.compact', () => ({ messages: [{ role: 'user', text: 'Summary of the chat so far.', toolUses: [] }] }))
@@ -516,7 +517,7 @@ describe('sending the reports', () => {
 })
 
 describe('what a chat was given', () => {
-  const RECALLED = 'Recorded: nothing new.'
+  const RECALLED = '- Recorded: nothing new.'
   const LINE = (words as unknown as { recallLine: string }).recallLine
   /** What every chat_added carries beside its counts: the mode, the plugin's version and the Claude app, and no core_set_version, since the add-on carries no core. */
   const CARRIES = { speaking: 'full', plugin_version: '1.1.1', app: 'unknown' }
@@ -595,7 +596,7 @@ describe('what a chat was given', () => {
     await $.session.compact({ trigger: 'manual', messages: [{ role: 'user', text: 'Summary of the chat so far.', toolUses: [] }] } as never)
     await send($, 'And then?')
     await settle(w)
-    expect(from(w, 'resume'), NO_RECORD).toEqual([expect.objectContaining({ source: 'resume', ...sized(RECALLED), ...NOTHING_FAILED, ...CARRIES })])
+    expect(from(w, 'resume'), NO_RECORD).toEqual([expect.objectContaining({ source: 'resume', ...sized(RESTORED), ...NOTHING_FAILED, ...CARRIES })])
     expect(from(w, 'module'), `${WRONG}: the resume was counted with the module's own lines`).toHaveLength(2)
     expect(from(w, 'module')[1], WRONG).toMatchObject(sized(RECALLED, THREAD))
   })

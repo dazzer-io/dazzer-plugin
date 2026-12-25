@@ -133,6 +133,10 @@ const GATES = [
   // What the directory's own test would hold and files alone can show: on 23 Dec 2026 it refused 1.5.0,
   // which passed the check above. Its test itself holds the branch directory, in release.yml.
   { id: "store-test", name: "the copy for Claude's store is within the store's written limits", ...CHECK("check-store-test") },
+  // The directory reads for its policy only what is handed in, and refused 1.5.1 there on 25 Dec 2026 for
+  // a hook that gave orders and a README that promised more than the code does.
+  { id: "hook-adds", name: "a hook adds facts and the person's own records, and nothing outside the closed list", ...CHECK("check-hook-adds") },
+  { id: "claims", name: "every promise in the READMEs has a row saying what shows it", ...CHECK("check-claims") },
   // What Dazzer serves Anthropic's directory, held to Anthropic's rules as Dazzer exported them.
   { id: "directory-rules", name: "Anthropic's store copy matches what Dazzer serves its directory, by its rules", ...CHECK("check-directory-rules") },
   // The words Dazzer's rules setting refuses, held to every rule copy: Anthropic refused "needs no fresh yes".
@@ -270,7 +274,7 @@ function testGates() {
 
 /** Anthropic's store copy, which carries the module too, and the suites that hold what differs there. */
 const STORE_COPY = "store/claude";
-const STORE_TESTS = { "dazzer-plate": ["plate.test.ts", "remind.test.ts"] };
+const STORE_TESTS = { "dazzer-plate": ["plate.test.ts", "remind.test.ts", "facts.test.ts", "closed.ts"] };
 
 /**
  * Runs a mod's tests on a copy of its plugin folder, with the tests in the copy's tests/ folder, or, for
@@ -283,12 +287,11 @@ export function runMod(suite, isStore = false) {
     // The test runner loads only code and gives a test no file system, so the words the README is
     // written from reach the tests as a module: the module's suite holds its sends to them. What a
     // test cannot look for, whether this copy carries a script, the plugin's version, and the account
-    // connector's name, come the same way. The store copy says its own connect and sign-in lines.
+    // connector's name, come the same way.
     const words = JSON.parse(readFileSync(join(ROOT, "source", "words.json"), "utf8"));
-    if (isStore) Object.assign(words, { connectLine: words.storeConnectLine, signInLine: words.storeSignInLine });
     const { version, connection: { connectorName } } = JSON.parse(readFileSync(join(ROOT, "source", "manifest.json"), "utf8"));
     const module = readFileSync(join(tests, "..", "hooks", "recall.tsx"), "utf8") + readFileSync(join(tests, "..", "hooks", "remind.ts"), "utf8");
-    writeFileSync(join(tests, "words.ts"), `export default ${JSON.stringify(words)}\nexport const COPY = ${JSON.stringify({ isStore, version, connectorName, module })}\n`);
+    writeFileSync(join(tests, "words.ts"), `export default ${JSON.stringify(words)}\nexport const COPY = ${JSON.stringify({ isStore, version, connectorName, module })}\nexport const ADDS = ${readFileSync(join(ROOT, "source", "hook-adds.json"), "utf8")}`);
   });
 }
 

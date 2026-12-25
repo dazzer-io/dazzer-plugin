@@ -48,7 +48,7 @@
       "source": "https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy (read 22 Dec 2026), 3.C"
     },
     {
-      "finding": "The save reminder is given by that module, beside the person's next message, once about thirty messages and tool calls have gone by since the last one. In the plugin's public repository a shell script gives it, by counting the lines of Claude Code's record of the chat; this copy leaves that script out so that nothing here opens a chat's record and no shell runs. The module counts what it sees go by and stores the number alone.",
+      "finding": "The save reminder is given by that module, beside the person's next message, once about thirty messages and tool calls have gone by since the last save or the last reminder. In the plugin's public repository a shell script gives it, by counting the lines of Claude Code's record of the chat; this copy leaves that script out so that nothing here opens a chat's record and no shell runs. The module counts what it sees go by and stores the number alone.",
       "says": "Software must not query or extract data from Claude’s memory, chat history, conversation summaries, or user-generated or uploaded files",
       "source": "https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy (read 22 Dec 2026), 1.G"
     },

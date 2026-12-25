@@ -38,13 +38,13 @@
       "id": "recallLine",
       "seenOn": "in Claude Code, beside a message Dazzer was asked about and did not answer",
       "provesInstalled": true,
-      "text": "[Dazzer] If no answer from Dazzer recall for this message is already in front of you, call Dazzer recall with this message before you answer, to see what this person and their team have recorded that applies to it."
+      "text": "[Dazzer] The lookup in Dazzer for this message brought no answer, so nothing this person and their team have recorded was checked for it."
     },
     {
       "id": "connectLine",
       "seenOn": "in Claude Code, beside each message, while no Dazzer connection is listed in the chat",
       "provesInstalled": true,
-      "text": "[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat how to connect it: on their Claude account, open https://claude.ai/customize/connectors (Plugins in the sidebar, or Customize > Connectors where it still says Customize), click Add, then Add custom connector, give the address https://graph.dazzer.io/mcp and the exact name Dazzer, click Add, then Connect if it is shown, sign in, and start a new chat; on a Team or Enterprise plan an Owner adds it first, under Organization settings > Connectors, and they then click Connect. With no Claude account, they run claude mcp add --transport http dazzer --scope user https://graph.dazzer.io/mcp in a terminal, then sign in from /mcp."
+      "text": "[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message."
     },
     {
       "id": "resume",

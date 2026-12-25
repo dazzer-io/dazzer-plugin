@@ -15,8 +15,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { RULES, copyDigest, judge, limitFindings, repositoryFindings } from "../../scripts/checks/check-store-test.mjs";
-import { compareRules, readPage, ruleLines } from "../../scripts/store-test.mjs";
+import { RULES, copyDigest, judge, textDigest, limitFindings, repositoryFindings } from "../../scripts/checks/check-store-test.mjs";
+import { compareRules, policyLine, readPage, ruleLines } from "../../scripts/store-test.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const LETS_IN = "a copy Claude's store has not passed can reach the branch it reads";
@@ -31,11 +31,13 @@ const page = ({ finished = "passed", summary = "Validation passed: 1 warning", s
     ...findings.flatMap(([kind, title]) => [`${kind}:`, title, "hooks/recall.tsx · line 1240", "", "", "What to do about it.", ""])].join("\n");
 
 const POLICY = "https://support.claude.com/policy";
-const settings = { copy: "store/claude", maxAgeDays: 7, rules: { withinDays: 1, pages: [POLICY] }, warnings: [{ title: KNOWN, why: "the README says which file" }] };
+const settings = { copy: "store/claude", maxAgeDays: 7, rules: { withinDays: 1, pages: [POLICY] }, warnings: [{ title: KNOWN, why: "the README says which file" }], policy: { refused: "refused-copy" } };
 const NOW = Date.parse("2026-12-25T00:00:00Z");
 const pass = (over = {}) => ({ v: 1, copy: "store/claude", digest: "now", commit: "e984240", read: "2026-12-24T18:29:00Z", verdict: "passed", held: [], warnings: [KNOWN], rulesRead: "2026-12-24T09:00:00Z", ...over });
 const asLines = (...lines) => lines.map((line) => JSON.stringify(line)).join("\n") + "\n";
-const said = (over) => judge({ head: "now", runs: asLines(pass()), settings, now: NOW, ...over }).map((one) => one.message).join(" | ");
+const PROMPT = "the store's words";
+const reading = (over = {}) => ({ v: 1, copy: "store/claude", digest: "now", read: "2026-12-24T17:00:00Z", model: "outside-1", prompt: textDigest(PROMPT), readers: 2, blocked: [], control: { digest: "refused-copy", ruleA: "block", ruleB: "block" }, ...over });
+const said = (over) => judge({ head: "now", runs: asLines(pass()), policy: asLines(reading()), prompt: PROMPT, settings, now: NOW, ...over }).map((one) => one.message).join(" | ");
 
 test("a page with nothing but warnings and notes reads as passed, with the commit it tested", () => {
   const read = readPage(page({ findings: [["Warning", KNOWN], ["Note", "Mod writes files"]] }));
@@ -98,6 +100,30 @@ for (const [what, over, why] of [
 ]) {
   test(`a copy ${what} is refused`, () => assert.match(said(over), why, LETS_IN));
 }
+
+// On 25 Dec 2026 the store's own test passed 1.5.1 and its policy reading, which nobody can press for
+// ahead of time, refused it. So an outside model reads the copy by the store's words first.
+for (const [what, over, why] of [
+  ["no outside model has read by the store's policy", { policy: "" }, /has not been read by the store's policy/],
+  ["changed since that reading", { policy: asLines(reading({ digest: "before" })) }, /has not been read by the store's policy/],
+  ["an outside reading blocks", { policy: asLines(reading({ blocked: ["ruleA: call recall"] })) }, /would be refused by the store's policy: ruleA: call recall/],
+  ["read once clean and blocked since", { policy: asLines(reading(), reading({ read: "2026-12-24T18:00:00Z", blocked: ["ruleB: never"] })) }, /would be refused/],
+  ["read by a reader that lets the refused version through", { policy: asLines(reading({ control: { digest: "refused-copy", ruleA: "block", ruleB: "pass" } })) }, /did not refuse the version the store refused/],
+  ["read by a reader never tried on the refused version", { policy: asLines(reading({ control: { digest: "another", ruleA: "block", ruleB: "block" } })) }, /did not refuse the version the store refused/],
+  ["read by other words than the store's", { policy: asLines(reading({ prompt: "x" })) }, /other words/],
+  ["read longer ago than the setting allows", { policy: asLines(reading({ read: "2026-12-10T17:00:00Z" })) }, /older than 7 days/],
+  ["with a policy record that does not read", { policy: "{" }, /is not a line/],
+]) {
+  test(`a copy ${what} is refused`, () => assert.match(said(over), why, LETS_IN));
+}
+
+test("a policy reading is written from the readers' own answers: every block is kept, and a reader that answers nothing is refused", () => {
+  const answer = (a, b) => JSON.stringify({ ruleA: { verdict: a, texts: [{ text: "call recall", judged: a }] }, ruleB: { verdict: b, claims: [{ claim: "never", judged: b }], claimsRead: 9 } });
+  const line = policyLine({ copy: "store/claude", digest: "now", refused: "refused-copy", prompt: PROMPT, model: "outside-1", read: "2026-12-24T17:00:00Z", control: answer("block", "block"), answers: [answer("pass", "pass"), `Here it is: ${answer("pass", "block")}`] });
+  assert.deepEqual([line.blocked, line.readers, line.control], [["ruleB: never"], 2, { digest: "refused-copy", ruleA: "block", ruleB: "block" }]);
+  assert.throws(() => policyLine({ ...line, prompt: PROMPT, control: answer("block", "block"), answers: ["I could not"] }), /holds no verdict/);
+  assert.throws(() => policyLine({ ...line, prompt: PROMPT, control: answer("block", "block"), answers: [] }), /no reading/);
+});
 
 test("what a page of Anthropic's rules says is told from its layout, and a changed rule is shown", () => {
   const html = (rule) => `<html><script>var a = ${Math.random()}</script><nav>menu</nav><article class="x"><style>p { color: red }</style><svg><title>arrow</title></svg><h2>3.</h2><p>Developers <b>must</b>  document.</p><p>${rule}</p></article></html>`;
@@ -232,6 +258,16 @@ test("the command: a changed copy merges, waits for its pass, its saved page is 
   assert.equal(runs(), before, "a page that is no reading left a line");
   const recorded = record({}, ...now());
   assert.equal(recorded.status, 0, recorded.stderr);
+  assert.match(release("v0.0.1").stdout, /has not been read by the store's policy/, `${LETS_IN}: 1.5.1 passed the store's test and was refused by its policy`);
+  assert.equal(release("v0.0.1").status, 2, "a version waiting for its policy reading looks like a broken one");
+  const answer = (name, verdict) => {
+    writeFileSync(join(scratch, name), JSON.stringify({ ruleA: { verdict, texts: [{ text: "call recall", judged: verdict }] }, ruleB: { verdict, claims: [{ claim: "never", judged: verdict }] } }));
+    return join(scratch, name);
+  };
+  const readPolicy = (verdict) => node("scripts/store-test.mjs", "policy", answer("refused.json", "block"), answer("this.json", verdict), "--model", "outside-1", ...now());
+  assert.equal(readPolicy("block").status, 1, "a reading that blocks is recorded as if it were fine");
+  assert.equal(release("v0.0.1").status, 1, LETS_IN);
+  assert.equal(readPolicy("pass").status, 0, readPolicy("pass").stderr);
   assert.equal(release("v0.0.1").status, 0, release("v0.0.1").stdout);
   readRules("2026-12-01T00:00:00Z");
   assert.equal(release("v0.0.1").status, 0, "a later reading of the rules undoes a pass");

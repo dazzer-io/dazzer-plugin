@@ -11,11 +11,12 @@
 // of a copy of plugins/dazzer, so the plugin's own hooks are one folder up, and source/words.json
 // sits beside it as ./words. Every name, record and id here is made up.
 
-import { describe, expect, mock, test } from 'claude-code/testing'
+import { describe, expect, mock } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 import type { ReportEvent } from '../hooks/report'
+import { added as unlisted, offList, test } from './closed'
 import words from './words'
 
 declare function setTimeout(run: () => void, ms: number): unknown
@@ -44,7 +45,7 @@ const NOTHING = 'Dazzer recall, answer view.\nNo record came back for this.'
 const FOUND = 'Dazzer recall, answer view.\n- The Juniper launch moved to Thursday.'
 /** Dazzer's resume with no saved place, and with one. */
 const NO_PLACE = "No saved session found — you're starting fresh. Checkpoint your progress as you go so you can resume later."
-const PLACE = 'Restored your session (session "chat-7f3a"). Pick up from here:\n\nDrafting the Juniper brief.'
+const PLACE = 'Restored your session (session "chat-7f3a").\n\nDrafting the Juniper brief.'
 /** Corrections as Dazzer hands them over, and as the AI reads them. */
 const HANDED = [{ key: 'pref.dates', name: 'Dates', summary: 'Write dates as 6 Dec 2026.' }]
 const PRINTED = `${W.startCorrections}\n- Dates: Write dates as 6 Dec 2026.`
@@ -99,6 +100,7 @@ function world(
   on('session.compact', () => ({ messages: [SUMMARY] }))
   on('prompt.submit', ($, e) => {
     w.contexts.push(e.context ?? [])
+    unlisted.push(...offList(e.context))
     return { text: e.text, context: e.context }
   })
   return w

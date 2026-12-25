@@ -8,32 +8,33 @@
 // holds is answered here, so both hold both ways. The world beneath the module is stood up by hand; every
 // name and id is made up.
 
-import { describe, expect, mock, test } from 'claude-code/testing'
+import { describe, expect, mock } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions } from 'claude-code'
 
-import { REMIND_AFTER, RUN_LOG_MOST, reminderOf, runOf } from '../hooks/remind'
+import { REMIND_AFTER, RUN_LOG_MOST, runOf } from '../hooks/remind'
 import type { ReportEvent } from '../hooks/report'
+import { added, offList, test } from './closed'
 import words, { COPY } from './words'
 
 declare function setTimeout(run: () => void, ms: number): unknown
 
 const NO_REMINDERS = 'the store copy carries no reminders'
 const TWICE = 'the save reminder comes twice, from the script and from the module'
+const UNTRUE = 'the plugin says nothing was saved when something was'
 const WRONG = 'the save reminder differs from what the script gives'
 const NO_HOLD: PluginOptions = { startup_hold_seconds: 0 }
 
 const DATA = '/home/ana/.claude/plugins/data/dazzer-synced'
 const LOG = `${DATA}/capture/receipts.jsonl`
 const NOTE = `${DATA}/capture/chat-7f3a.control`
-const CLOSING = 'If nothing settled, just carry on. If the work moved on, you can also save your place with checkpoint under thread "chat-7f3a". Then answer what was asked.'
-const REMINDER = `${words.checkpoint} ${CLOSING}`
-const RECALLED = 'Recorded: nothing new.'
+const REMINDER = words.unsavedLine.replace('${thread}', () => 'chat-7f3a')
+const RECALLED = '- Recorded: nothing new.'
 
-type World = { files: Map<string, string>; read: string[]; contexts: (readonly string[])[]; events: ReportEvent[]; clock: MockClock; isScripted: boolean; isBlind: boolean; tap: string | undefined }
+type World = { files: Map<string, string>; read: string[]; contexts: (readonly string[])[]; events: ReportEvent[]; clock: MockClock; isScripted: boolean; isBlind: boolean }
 
 function world(on: On, given: Partial<World> = {}): World {
-  const w: World = { files: new Map(), read: [], contexts: [], events: [], clock: mock.clock(on, { now: Date.parse('2026-12-05T09:00:00Z') }), isScripted: false, isBlind: false, tap: words.checkpoint, ...given }
+  const w: World = { files: new Map(), read: [], contexts: [], events: [], clock: mock.clock(on, { now: Date.parse('2026-12-05T09:00:00Z') }), isScripted: false, isBlind: false, ...given }
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: DATA } }))
   on('env.get', ($, e) => ({ value: e.name === 'HOME' ? '/home/ana' : undefined }))
   on('tool.list', () => ({ value: ['recall', 'computer_report'].map(name => ({ name: `mcp__claude_ai_Dazzer__${name}`, description: name, mcp: true })) }))
@@ -50,7 +51,6 @@ function world(on: On, given: Partial<World> = {}): World {
   on('fs.read', ($, e) => {
     w.read.push(e.path)
     if (e.path.endsWith('/.claude-plugin/plugin.json')) return { value: JSON.stringify({ name: 'dazzer', version: COPY.version }) }
-    if (e.path.endsWith('/prompts/capture-tap.txt') && w.tap !== undefined) return { value: w.tap }
     const file = w.files.get(e.path)
     return file === undefined ? { deny: `no file ${e.path}` } : { value: file }
   })
@@ -80,9 +80,14 @@ function world(on: On, given: Partial<World> = {}): World {
   on('session.compact', () => ({ messages: [{ role: 'user', text: 'Summary of the chat so far.', toolUses: [] }] }))
   on('prompt.submit', ($, e) => {
     w.contexts.push(e.context ?? [])
+    added.push(...offList(e.context))
     return { text: e.text, context: e.context }
   })
-  on('tool.call', () => ({ result: { success: true }, text: 'done' }))
+  on('tool.call', ($, e) => {
+    const input = e as unknown as { tool: string; text?: string }
+    if (input.text === 'fails') return { result: {}, text: 'Dazzer refused this save.', isError: true }
+    return { result: { success: true }, text: 'done', ...(input.tool.endsWith('__recall') ? { isReadOnly: true } : {}) } as never
+  })
   return w
 }
 
@@ -93,7 +98,7 @@ async function work($: Engine, times: number, agentId?: string): Promise<void> {
   for (let n = 0; n < times; n++) await $.tool.call({ tool: 'Read', tool_use_id: `t${(calls += 1)}`, file_path: '/work/notes.md', ...(agentId === undefined ? {} : { agentId }) } as never)
 }
 /** The reminders the AI was given, by message. */
-const given = (w: World) => w.contexts.map(context => context.filter(line => line.startsWith('Dazzer checkpoint')))
+const given = (w: World) => w.contexts.map(context => context.filter(line => line.startsWith(REMINDER.slice(0, 30))))
 const runs = (w: World) => (w.files.get(LOG) ?? '').split('\n').filter(Boolean).map(line => JSON.parse(line) as Record<string, string>)
 const reasons = (w: World) => runs(w).map(one => one.reason)
 /** What the button leaves in the chat's own file, as a press writes it. */
@@ -163,22 +168,31 @@ describe('the save reminder, given by the module', () => {
     expect(given(w).flat(), WRONG).toEqual([])
   })
 
-  test('its words gone, or empty: nothing is said, and one failure is reported', { options: NO_HOLD }, async ($, on) => {
-    const w = world(on, { tap: undefined })
+  test('after any save to Dazzer the count starts again, and a failed save, a read or another tool leaves it', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on)
+    const save = (more: Record<string, unknown> = {}) => $.tool.call({ tool: 'mcp__claude_ai_Dazzer__remember', tool_use_id: `s${(calls += 1)}`, text: 'Shipping is free above 80.', ...more } as never)
     await send($, 'Hello')
     await work($, REMIND_AFTER)
+    await save()
     await send($, 'Now')
-    await settle(w)
-    await send($, 'And then?')
-    await settle(w)
-    expect(given(w).flat(), WRONG).toEqual([])
-    expect(w.contexts.map(context => context[0]), `${WRONG}: the message lost Dazzer's answer`).toEqual([RECALLED, RECALLED, RECALLED])
-    expect(w.events.filter(one => one.kind === 'chat_added' && one.source === 'capture_sweep').map(one => (one as { hook_errors: number }).hook_errors), WRONG).toEqual([1])
+    expect(given(w).flat(), `${UNTRUE}: it came right after a save`).toEqual([])
+    // A document handed over by Dazzer's own command is a save too.
+    await work($, REMIND_AFTER)
+    await $.tool.call({ tool: 'Bash', tool_use_id: `s${(calls += 1)}`, command: 'cd notes && dazzer add brief.md' } as never)
+    await send($, 'And then')
+    expect(given(w).flat(), `${UNTRUE}: it came right after a document was handed over`).toEqual([])
+    await work($, REMIND_AFTER)
+    await save({ text: 'fails' })
+    await $.tool.call({ tool: 'Bash', tool_use_id: `s${(calls += 1)}`, command: 'echo dazzer add' } as never)
+    await $.tool.call({ tool: 'mcp__claude_ai_Dazzer__recall', tool_use_id: `s${(calls += 1)}`, query: 'shipping' } as never)
+    await $.tool.call({ tool: 'mcp__gmail__send_email', tool_use_id: `s${(calls += 1)}`, to: 'a@example.com' } as never)
+    await send($, 'And now')
+    expect(given(w).at(-1), `${UNTRUE}: something else was taken for a save`).toEqual([REMINDER])
   })
 })
 
 describe('the save reminder and the button', () => {
-  test('off: nothing is said or counted, and the run log says why; on again, the count starts anew and the words say since when', { options: NO_HOLD }, async ($, on) => {
+  test('off: nothing is said or counted, and the run log says why; on again, the count starts anew', { options: NO_HOLD }, async ($, on) => {
     const w = world(on)
     await send($, 'Hello')
     await work($, REMIND_AFTER)
@@ -190,14 +204,13 @@ describe('the save reminder and the button', () => {
     expect(reasons(w), WRONG).toEqual(['below-threshold', 'turned-off', 'counting-again'])
     await work($, REMIND_AFTER)
     await send($, 'Now')
-    expect(given(w).at(-1), WRONG).toEqual([`${words.checkpoint.replace('since the last save', words.checkpointSince)} ${CLOSING}`])
+    expect(given(w).at(-1), WRONG).toEqual([REMINDER])
   })
 
   test('another workspace starts the count again', { options: NO_HOLD }, async ($, on) => {
     expect(runOf({ steps: REMIND_AFTER * 3, changes: 0 }, { isOn: true, changes: 1 }), WRONG).toEqual({ run: { status: 'quiet', reason: 'counting-again' }, work: { steps: 1, changes: 1 } })
     expect(runOf({ steps: REMIND_AFTER, changes: 1 }, { isOn: true, changes: 1 }).run.status, WRONG).toBe('fired')
     expect(runOf({ steps: REMIND_AFTER, changes: 0 }, { isOn: false, changes: 0 }), WRONG).toEqual({ run: { status: 'quiet', reason: 'turned-off' }, work: { steps: REMIND_AFTER, changes: 0 } })
-    expect(reminderOf('Save it.', true, 'chat-7f3a'), `${WRONG}: words that cannot say since when were given`).toBeUndefined()
   })
 })
 

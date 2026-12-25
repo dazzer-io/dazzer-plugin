@@ -1,6 +1,6 @@
 // Whether the person's own message says yes to an act that waits, read by word lists per language
-// held here. Nothing here takes $ or on, and the words read never leave the computer: only the
-// answer and the code of the list that judged it are reported.
+// held here. Nothing here takes $ or on, and nothing here sends the words: the guard reports only the
+// answer and the code of the list that judged it. The message itself goes on to recall, as any does.
 //
 // A NO WINS. Any word of refusal or negation in the message makes it a no, so "yes, but do not
 // send it" and "אל תשלח" are no. A message holding no word of any list is unclear, which the guard

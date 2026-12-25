@@ -43,7 +43,7 @@ export const START_UNCONFIRMED =
 /** The skills changed since the last chat: source/words.json's startChanged, the names in place of ${names}. */
 const START_CHANGED = '[Dazzer] Changed since your last chat: ${names}.'
 /** The person's own versions standing in for Dazzer's: source/words.json's startShadowing. */
-const START_SHADOWING = "[Dazzer] Your own version stands in for Dazzer's here; use yours: ${names}."
+const START_SHADOWING = "[Dazzer] Your own version stands in for Dazzer's here: ${names}."
 /** The person's own skills not served: source/words.json's startNotServed. */
 const START_NOT_SERVED = '[Dazzer] Your own skills are not served in this chat.'
 /** A line Dazzer's answer holds about the person's skills, as it wrote it, in place of ${line}: source/words.json's startFromDazzer. */
@@ -90,11 +90,18 @@ export function startLines(blocks: readonly string[]): string[] {
   return lines
 }
 
-/** The lines Dazzer's answer to a chat's load holds about the person's skills (its chat_lines), whatever the mode: each on one line, each once. */
+/** The two lines Dazzer has on the person's skills: that they come with the next chat, and that a company took one away. */
+const CHAT_LINES = [/^Your Dazzer skills arrive in your next chat\.$/, /^[^.]{1,120} took [^.\s]{1,120} away from your skills\.$/]
+
+/**
+ * The lines Dazzer's answer to a chat's load holds about the person's skills (its chat_lines), whatever
+ * the mode: each on one line, each once. Only the two it has go on: any other words, which its setting
+ * could come to hold, are Dazzer's and not a fact about the person's skills.
+ */
 export function linesFromDazzer(blocks: readonly string[]): string[] {
   const handed = docOf(blocks)?.chat_lines
   if (!Array.isArray(handed)) return []
-  const lines = handed.flatMap(one => (typeof one === 'string' && oneLine(one) !== '' ? [oneLine(one)] : []))
+  const lines = handed.flatMap(one => (typeof one === 'string' && CHAT_LINES.some(shape => shape.test(oneLine(one))) ? [oneLine(one)] : []))
   return [...new Set(lines)].map(line => START_FROM_DAZZER.replace('${line}', () => line))
 }
 

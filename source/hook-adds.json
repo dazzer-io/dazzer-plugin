@@ -1,0 +1,141 @@
+{
+  "why": "The closed list of every text a hook of the Dazzer module may give Claude or the person. Anthropic's plugin directory refused 1.5.1 on 25 Dec 2026 for a hook that \"changes meaning or adds steering text\", so a text not named here, or one that gives an order, is refused by scripts/checks/check-hook-adds.mjs, and the module's suites hold every line a hook really adds to it. What to do with a line belongs in source/own-skills. Each name is a sentence's key in source/words.json.",
+  "beside": {
+    "what": "Lines a hook adds beside the person's message or a tool's answer, for Claude. Each states a fact.",
+    "words": [
+      "recallLine",
+      "connectLine",
+      "signInLine",
+      "silentLine",
+      "threadLine",
+      "unsavedLine",
+      "startUnreached",
+      "startUnconfirmed",
+      "startChanged",
+      "startShadowing",
+      "startNotServed",
+      "startFromDazzer",
+      "startCouldNotCheck",
+      "startCorrections",
+      "lookupNotRun",
+      "controlBack",
+      "controlPicked",
+      "controlLanded"
+    ]
+  },
+  "refusals": {
+    "what": "Why a call was not done, or waits for the person's yes. The person's own rule, in the words Dazzer holds, may stand before it.",
+    "words": [
+      "guardCouldMatter",
+      "guardWaits",
+      "guardUnreached",
+      "guardRulesUnread",
+      "guardAsk",
+      "guardStopped",
+      "reportRefusal",
+      "launchOwnVersion",
+      "controlOff",
+      "controlWaits",
+      "controlName",
+      "controlElsewhere",
+      "controlAsk"
+    ]
+  },
+  "records": {
+    "what": "The person's own records from Dazzer's answer, read by shape in plugins/dazzer/hooks/facts.ts and start.tsx. Any other words in the answer are left out.",
+    "kinds": [
+      "what recall found, one record a line",
+      "the place this chat saved, after a compaction",
+      "the person's own corrections, one a line under \"Your corrections:\""
+    ]
+  },
+  "notGiven": [
+    {
+      "words": "recallHook",
+      "why": "the question sent to Dazzer, never given to Claude"
+    },
+    {
+      "text": "No record came back for this.",
+      "why": "read in Dazzer's answer, to tell an answer that found nothing"
+    },
+    {
+      "text": "More records matched than this reply carries.",
+      "why": "a fact read in Dazzer's answer, without the advice after it"
+    },
+    {
+      "text": "Dazzer asks: a tool we use or a company we work with? One remember in its own space, relating to it as \"used_as_tool\" or \"worked_with\", says; forget undoes it",
+      "why": "read in Dazzer's answer, to leave it out"
+    },
+    {
+      "text": "Turn Dazzer on in this chat",
+      "why": "drawn on the person's button"
+    },
+    {
+      "text": "Turn Dazzer off in this chat",
+      "why": "drawn on the person's button"
+    },
+    {
+      "text": "Dazzer not connected",
+      "why": "drawn in the person's line above the message box"
+    },
+    {
+      "text": "Dazzer is on",
+      "why": "drawn in the person's line above the message box"
+    },
+    {
+      "text": "Dazzer is off",
+      "why": "drawn in the person's line above the message box"
+    },
+    {
+      "text": "Dazzer is not connected",
+      "why": "drawn in the person's line above the message box"
+    },
+    {
+      "text": " in this chat",
+      "why": "drawn in the person's line above the message box"
+    },
+    {
+      "text": "Your workspace's rules still apply",
+      "why": "drawn in the person's line above the message box"
+    },
+    {
+      "text": "their home workspace",
+      "why": "fills a workspace's name in a line above, when the person has not picked one"
+    },
+    {
+      "text": "; pass workspace_id for another).",
+      "why": "read in Dazzer's answer, to leave it out"
+    }
+  ],
+  "optionLists": {
+    "file": "act-kind.ts",
+    "why": "names of shell options, read to tell what a command does: lowercase words and dashes alone"
+  },
+  "notSaves": {
+    "why": "Dazzer's tools that can change something and keep nothing a chat settled, so the count of what went by without a save goes on after them. Every other tool that is not a read is in SAVES, in plugins/dazzer/hooks/remind.ts.",
+    "tools": [
+      "report_gap",
+      "read_skill",
+      "read_way",
+      "read_skill_file",
+      "read_way_file",
+      "install_skill",
+      "take_way",
+      "uninstall_skill",
+      "drop_way",
+      "remove_document",
+      "how_a_run_went",
+      "set_part",
+      "revert_skill",
+      "step_back_way",
+      "archive_skill",
+      "retire_way",
+      "record_skill_tests",
+      "record_way_tests",
+      "set_home_brain",
+      "set_recall_default",
+      "set_learning_consent",
+      "propose_registry_entry"
+    ]
+  }
+}

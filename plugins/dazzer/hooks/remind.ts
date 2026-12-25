@@ -7,11 +7,15 @@
 // nothing. The copy in Claude's own store carries no script (docs/decisions/0008), so there this module
 // gives the same words, by the same rules, and writes the same run log.
 //
+// A FACT, NEVER AN ORDER. The line says nothing since the last save is in Dazzer, and the plugin's skill
+// reading-dazzer-lines says what to do then: Anthropic's plugin directory refused 1.5.1 for a hook
+// that adds steering text (25 Dec 2026). It has to be true, so any save starts the count again.
+//
 // WHAT IT COUNTS. The script counts the lines of the tool's own record of the chat. This never opens
 // that record: it counts what the module sees go by, one step for each message looked up and one for
 // each tool call the chat's own AI makes; a subagent's work is in no line the script counts either.
 //
-// The sentences are the script's own; scripts/generate.mjs refuses this file when one differs.
+// The sentence is the script's own; scripts/generate.mjs refuses this file when it differs.
 
 import type { Control, Work } from '../types'
 
@@ -23,17 +27,17 @@ import type { Control, Work } from '../types'
  */
 export const REMIND_AFTER = 29
 
+/** Dazzer's tools that save something of a chat, as scripts/capture-sweep.sh names them too: after one, the count starts again. */
+export const SAVES = ['remember', 'remember_many', 'track', 'checkpoint', 'hand_over', 'confirm', 'forget', 'save_skill', 'save_way', 'repair', 'fix_contact', 'fix_call', 'create_figure']
+
 /** What one run of the reminder came to, in the words the script's run log uses. */
 export type Run = { status: 'fired' | 'quiet'; reason: 'threshold-reached' | 'below-threshold' | 'turned-off' | 'counting-again' | 'cannot-record' }
 
 /** The run log's most bytes before it is moved aside, as the script's. */
 export const RUN_LOG_MOST = 262_144
 
-/** What the reminder asks about, and what it asks about once Dazzer was turned off and on or given another workspace: source/words.json's checkpointSince. */
-const SINCE_SAVE = 'since the last save'
-const SINCE_CHANGE = 'since Dazzer was last turned on or given another workspace in this chat'
-/** What follows the reminder with the person's next message, the thread this chat keeps its place under in place of ${thread}. */
-const CLOSING = 'If nothing settled, just carry on. If the work moved on, you can also save your place with checkpoint under thread "${thread}". Then answer what was asked.'
+/** The reminder: a fact, with the thread this chat keeps its place under in place of ${thread}: source/words.json's unsavedLine. */
+const UNSAVED_LINE = '[Dazzer] Not saved yet: nothing said in this chat since the last save is in Dazzer, where this person keeps what they decide and learn. This chat keeps its place there under thread "${thread}".'
 
 /**
  * Whether the reminder is due with this message, and what the chat keeps after it, this message's own
@@ -47,13 +51,8 @@ export function runOf(work: Work, control: Pick<Control, 'isOn' | 'changes'>): {
   return { run: { status: 'fired', reason: 'threshold-reached' }, work: { ...work, steps: 1 } }
 }
 
-/** The reminder beside the person's message; undefined when its words are gone, or cannot be made to say what they ask about. */
-export function reminderOf(tap: string, hasChanged: boolean, thread: string): string | undefined {
-  const words = tap.replaceAll('\n', '')
-  if (words === '' || (hasChanged && !words.includes(SINCE_SAVE))) return undefined
-  const asked = hasChanged ? words.replace(SINCE_SAVE, () => SINCE_CHANGE) : words
-  return `${asked} ${CLOSING.replace('${thread}', () => thread)}`
-}
+/** The reminder beside the person's message. */
+export const unsavedLine = (thread: string): string => UNSAVED_LINE.replace('${thread}', () => thread)
 
 /** One line of the run log, as the script writes it: when, the version, what was decided and why, never a word of the chat. */
 export function runLine(at: string, version: string | undefined, run: Run): string {

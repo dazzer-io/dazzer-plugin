@@ -5,6 +5,10 @@
   "page": "https://claude.ai/directory/manage/new/plugin?step=source",
   "branch": "store-test",
   "maxAgeDays": 7,
+  "policy": {
+    "refused": "c432630c68879012bef083748dc004dfc8ed97705287cfbb3c7f5161477478a0",
+    "why": "store/claude of 1.5.1, which the directory's policy reading refused on 25 Dec 2026 after its own test had passed it. A reader that does not refuse it on both rules says nothing about a later copy."
+  },
   "rules": {
     "withinDays": 1,
     "pages": [

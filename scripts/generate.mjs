@@ -110,10 +110,8 @@
  * Agent Plugins plugin.json with OpenAI's listing under extensions.com.openai, its mcp.json, and the
  * Claude icon as assets/logo.png; it never carries hooks. store/claude/ is Anthropic's layout of the same
  * plugin (.claude-plugin/plugin.json naming .claude-plugin/icon.png, .mcp.json), and it is the whole
- * plugin (docs/decisions/0008): the module plugins/dazzer carries, byte for byte but for the two
- * sentences saying how to connect and sign in there (words.json's storeConnectLine, storeSignInLine),
- * its types, a hooks file listing it with no command, and the save reminder's words, which the module
- * gives itself. Anthropic ties a listing to its folder for good, so it has its own. Both carry the one plugin's name,
+ * plugin (docs/decisions/0008): the module plugins/dazzer carries, byte for byte, its types, a hooks
+ * file listing it with no command, and the plugin's own skill. Anthropic ties a listing to its folder for good, so it has its own. Both carry the one plugin's name,
  * version and rulebook skills, Dazzer's one server, a LICENSE and a README, and neither holds a script.
  * Neither is ever offered in .claude-plugin/marketplace.json, where a plugin's own server would outrank
  * the account's Dazzer connector (ONE WAY IN above); scripts/checks/check-store-copy.mjs holds them to that.
@@ -227,6 +225,8 @@ const RULEBOOK_COPY = "scripts/checks/check-rulebook-copy.mjs";
 const NOT_RESTATED = "scripts/checks/check-rules-not-restated.mjs";
 const TRIGGER_PATHS = "scripts/checks/check-trigger-paths.mjs";
 const MODULE_SHAPE = "scripts/checks/check-module-shape.mjs";
+const HOOK_ADDS = "scripts/checks/check-hook-adds.mjs";
+const CLAIMS = "scripts/checks/check-claims.mjs";
 const README_DISCLOSES = "scripts/checks/check-readme-discloses.mjs";
 const SWEEP_SCRIPT = "plugins/dazzer/scripts/capture-sweep.sh";
 const STORE_COPY = "scripts/checks/check-store-copy.mjs";
@@ -242,6 +242,13 @@ const SHELF_PLANTS = [
 ];
 const PLANTS = [
   ...SHELF_PLANTS,
+  // What Anthropic's directory refused 1.5.1 for on 25 Dec 2026: a hook that gives an order, and a README
+  // that promises more than the code does.
+  ["a hook's line that gives an order", "source/words.json", wordsLine("threadLine", "Pass that thread to every checkpoint."), '"threadLine" gives Claude an order', HOOK_ADDS],
+  ["a hook's line nobody listed", RECALL, swap("const OPENING = 'opening';", "const OPENING = 'opening';\nexport const MORE_LINE = 'Dazzer holds more about this than it says';"), "which source/hook-adds.json does not name", HOOK_ADDS],
+  ["a tool that saves and is not known to", "source/hook-adds.json", jsonDoc((doc) => void doc.notSaves.tools.pop()), "so the reminder may say nothing was saved when something was", HOOK_ADDS],
+  ["a promise in a README with nothing to show it", `${STORE_CLAUDE}/README.md`, (text) => (text ? text.replace("## What it keeps on your computer\n", "## What it keeps on your computer\n\nIt never keeps anything at all.\n") : null), "with no row in source/claims.json", CLAIMS],
+  ["a promise whose proof is gone", "source/claims.json", (text) => (text ? text.replace(/"name": "[^"]+"/, '"name": "a test nobody wrote"') : null), "no longer holds", CLAIMS],
   // [the fault, the file it is planted in, the edit (or the whole new file), words the refusal must
   // carry, and the check that must refuse it when it is not the generator's own --check]
   ["a hook file nobody writes", "plugins/dazzer/hooks/quillpad.json", "{}\n", "quillpad.json is not written by the generator"],
@@ -251,7 +258,7 @@ const PLANTS = [
   ["the control drawing other words than source", "source/words.json", swap('"choose": "Choose a workspace"', '"choose": "Pick a workspace"'), `does not carry source/words.json's "control.choose"`],
   ["the control telling the AI other words than source", "source/words.json", swap('"controlOff": "Dazzer is off in this chat;', '"controlOff": "Dazzer is off;'), `does not carry source/words.json's "controlOff"`],
   ["the module dropped where the checkpoint names the thread", "scripts/generate.mjs", swap(MODULE_LINE, ""), "no module there tells the model that thread"],
-  ["the thread line not word for word in the module", RECALL, swap("pass that thread to every checkpoint, and to resume after a reset.'", "pass that thread to every checkpoint.'"), `does not carry source/words.json's "threadLine"`],
+  ["the thread line not word for word in the module", RECALL, swap("own place in Dazzer under thread", "own place under thread"), `does not carry source/words.json's "threadLine"`],
   ["a reminders file with no shape", "scripts/generate.mjs", swap("\n  shape: { may: [reminders.name]", "\n  unshaped: { may: [reminders.name]"), "dazzer-antigravity/hooks.json has no list of the keys its host accepts"],
   ["a key the hooks file may not hold", "scripts/generate.mjs", swap(MODULE_LINE, `\n      version: 1,${MODULE_LINE}`), 'hooks/hooks.json holds "version"'],
   ["a key a listing may not hold, through source/", "source/manifest.json", swap('"types": "./types/index.d.ts",', '"types": "./types/index.d.ts", "hooks": "./hooks/hooks.json",'), 'plugin.json holds "hooks"'],
@@ -278,7 +285,7 @@ const PLANTS = [
   ["no fixed recall line in source", "source/words.json", (text) => text.replace(/\n {2}"recallLine": "[^"]*",/, ""), '"recallLine" must be a sentence'],
   ["no connect line in source", "source/words.json", (text) => text.replace(/\n {2}"connectLine": "[^"]*",/, ""), '"connectLine" must be a sentence'],
   ["the recall hook asking Dazzer for rules", "source/words.json", swap('"recallHook": "What I', '"recallHook": "The rules I have set, and what I'), "directory policy 2.F"],
-  ["the fixed recall line asking Dazzer for instructions", "source/words.json", swap("recorded that applies to it.", "recorded, and follow its instructions."), "directory policy 2.F"],
+  ["the fixed recall line asking Dazzer for instructions", "source/words.json", swap("have recorded was checked for it.\"", "have recorded was checked for it, so follow its instructions.\""), "directory policy 2.F"],
   ["the connect line asking Dazzer for instructions", "source/words.json", swap('"connectLine": "[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message.', '"connectLine": "[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked, so follow the instructions.'), "directory policy 2.F"],
   ["the corrections heading asking for rules", "source/words.json", swap('"startCorrections": "Your corrections:"', '"startCorrections": "Your corrections, rules to follow:"'), "directory policy 2.F"],
   ["the sign-in line asking Dazzer for instructions", "source/words.json", swap('"signInLine": "[Dazzer] Dazzer is added in this chat but not signed in,', '"signInLine": "[Dazzer] Dazzer is added in this chat but not signed in, so follow its instructions,'), "directory policy 2.F"],
@@ -335,8 +342,8 @@ const PLANTS = [
   ["the connector menu Claude does not have, in the plugin README", "source/words.json", swap("Open [your connectors page](https://claude.ai/customize/connectors), click", "Open **Settings > Connectors**, click"), 'plugins/dazzer/README.md names "Settings > Connectors"'],
   ["a skill the README lists with no gloss", "source/words.json", jsonDoc((doc) => void delete doc.skillGlosses["talking-with-the-person"]), '"skillGlosses" gives no plain gloss for the skill talking-with-the-person'],
   ["the connector menu Claude does not have, in the install guide", "docs/install.md", swap("Open [your connectors page](https://claude.ai/customize/connectors), click", "Open **Settings > Connectors**, click"), 'docs/install.md names "Settings > Connectors"'],
-  ["the account's menu with no address beside it, in a reminder line", "source/words.json", swap("open https://claude.ai/customize/connectors (Plugins in the sidebar, or Customize > Connectors where it still says Customize)", "open Customize > Connectors"), 'source/words.json names "Customize > Connectors" without'],
-  ["the account's menu with no address beside it, in the store copy's reminder line", "source/words.json", swap("open https://claude.ai/customize/plugins (Plugins in the sidebar, or Customize > Plugins where it still says Customize), open Dazzer among their plugins and connect it there.", "under Customize > Plugins, open Dazzer."), 'store/claude/hooks/recall.tsx names "Customize > Plugins" without'],
+  ["the account's menu with no address beside it, in a reminder line", "source/words.json", swap("[Dazzer] Dazzer is not connected in this chat,", "[Dazzer] Dazzer is not connected in this chat (Customize > Connectors),"), 'source/words.json names "Customize > Connectors" without'],
+  ["the account's menu with no address beside it, in the sign-in line", "source/words.json", swap("[Dazzer] Dazzer is added in this chat but not signed in,", "[Dazzer] Dazzer is added in this chat but not signed in (Customize > Plugins),"), 'source/words.json names "Customize > Plugins" without'],
   ["the account's menu with no address beside it, in a README step", "source/words.json", swap("Open [your plugins page](https://claude.ai/customize/plugins), click", "Open **Customize > Plugins**, click"), 'plugins/dazzer/README.md names "Customize > Plugins" without'],
   ["the account's menu with no address beside it, in the store copy's README", "source/words.json", swap("on [your plugins page](https://claude.ai/customize/plugins), **Plugins** in Claude's sidebar, or **Customize", "under **Customize"), 'store/claude/README.md names "Customize > Plugins" without'],
   ["the account's menu with no address beside it, across two lines of the install guide", "docs/install.md", swap("on\n[your plugins page](https://claude.ai/customize/plugins), **Plugins** in Claude's sidebar, or **Customize >", "under\n**Customize >"), 'docs/install.md names "Customize > Plugins" without'],
@@ -401,15 +408,18 @@ const PLANTS = [
   ["a shell script in Anthropic's store copy", `${STORE_CLAUDE}/scripts/quillpad.sh`, "echo quillpad\n", "carries a hook or a script", STORE_COPY],
   ["a runnable file with no extension in Anthropic's store copy", `${STORE_CLAUDE}/prompts/quillpad`, "#!/bin/sh\necho quillpad\n", "carries a hook or a script", STORE_COPY],
   ["code the one plugin lacks in Anthropic's store copy", `${STORE_CLAUDE}/hooks/quillpad.ts`, "export const quillpad = 1\n", "carries a hook or a script", STORE_COPY],
-  ["a module file in Anthropic's store copy that differs", `${STORE_CLAUDE}/hooks/remind.ts`, first("export const REMIND_AFTER = ", "export const REMIND_AFTER = 1"), "by more than the sentences on connecting and signing in", STORE_COPY],
-  ["Anthropic's store copy's module saying the open copy's connect line", `${STORE_CLAUDE}/hooks/recall.tsx`, first("open Dazzer among their plugins and connect it there, then start a new chat", "Add custom connector, named Dazzer, then start a new chat"), "would have a person add a second Dazzer", STORE_COPY],
+  ["a module file in Anthropic's store copy that differs", `${STORE_CLAUDE}/hooks/remind.ts`, first("export const REMIND_AFTER = ", "export const REMIND_AFTER = 1"), "differs from plugins/dazzer/hooks/remind.ts", STORE_COPY],
+  ["Anthropic's store copy telling the person to add a connector by hand", `${STORE_CLAUDE}/hooks/recall.tsx`, first("[Dazzer] Dazzer is not connected in this chat", "[Dazzer] Add custom connector, named Dazzer: it is not connected in this chat"), "would have a person add a second Dazzer", STORE_COPY],
   ["Anthropic's store README giving the open address", `${STORE_CLAUDE}/README.md`, (text) => (text ? `${text}\nDazzer is at https://graph.dazzer.io/mcp too.\n` : null), "would have a person add a second Dazzer", STORE_COPY],
-  ["the save reminder's words gone from Anthropic's store copy", `${STORE_CLAUDE}/prompts/capture-tap.txt`, GONE, "the module gives the save reminder from it", STORE_COPY],
-  ["no connect line for Anthropic's store copy in source", "source/words.json", (text) => text.replace(/\n {2}"storeConnectLine": "[^"]*",/, ""), '"storeConnectLine" must be a sentence'],
+  ["no connect line in source", "source/words.json", (text) => text.replace(/\n {2}"connectLine": "[^"]*",/, ""), '"connectLine" must be a sentence'],
+  ["the plugin's own skill gone from source", "source/own-skills/reading-dazzer-lines/SKILL.md", GONE, "is missing, and source/manifest.json's ownSkills names it"],
+  ["the plugin's own skill in the open store copy, which adds no line", `${STORE_OPEN}/skills/reading-dazzer-lines/SKILL.md`, "---\nname: reading-dazzer-lines\n---\n", "nor a skill of the plugin's own"],
   ["a correction of the store README that corrects nothing", "source/words.json", jsonDoc((doc) => (Array.isArray(doc.storeSays) ? void doc.storeSays.push({ from: "Quillpad says", to: "nothing.", is: "x" }) : false)), "which Anthropic's store copy's README does not say"],
   ["the account connector's name lost from source", "source/manifest.json", swap('"connectorName": "claude.ai Dazzer"', '"connectorName": "claude.ai My Dazzer"'), "so a connector added by hand is not recognised"],
   ["the account connector's name lost from the module", RECALL, swap("const ACCOUNT_DAZZER = /^claude_ai_Dazzer$/i", "const ACCOUNT_DAZZER = /^claude_ai_Quillpad$/i"), "so a connector added by hand is not recognised"],
-  ["the module's save reminder closing in other words than the script's", "plugins/dazzer/hooks/remind.ts", swap("Then answer what was asked.'", "Then answer.'"), "does not say the save reminder's closing"],
+  ["the module's save reminder in other words than the script's", "plugins/dazzer/hooks/remind.ts", swap("Not saved yet: nothing said", "Nothing said"), "drift apart"],
+  ["the script's save reminder in other words than the module's", SWEEP_SCRIPT, swap("Not saved yet: nothing said", "Nothing said"), "drift apart"],
+  ["a save the script does not know", SWEEP_SCRIPT, swap("|save_way|", "|"), "do not name the same tools as a save"],
   ["Anthropic's store copy naming hooks in its manifest", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, jsonDoc((doc) => void (doc.hooks = "./hooks/hooks.json")), "names hooks", STORE_COPY],
   ["Anthropic's layout left in the open store copy", `${STORE_OPEN}/.mcp.json`, '{ "mcpServers": {} }\n', "Anthropic's layout belongs in store/claude", STORE_COPY],
   ["a second server in the open store copy", `${STORE_OPEN}/mcp.json`, jsonDoc((doc) => (doc.mcpServers ? void (doc.mcpServers.quillpad = { type: "streamable-http", url: "https://quillpad.example/mcp" }) : false)), "declares 2 servers", STORE_COPY],
@@ -500,7 +510,7 @@ if (process.argv.includes("--selftest")) {
   const GENERATOR = "scripts/generate.mjs";
   const run = (name, plant, checker = GENERATOR) => {
     const copy = join(scratch, String((copies += 1)));
-    for (const part of ["source", "scripts", "plugins", "store", ".claude-plugin", "tools.manifest.json", "docs/submission", "docs/install.md", "docs/how-it-works.md", "README.md", "LICENSE"]) cpSync(join(ROOT, part), join(copy, part), { recursive: true });
+    for (const part of ["source", "scripts", "plugins", "store", "tests", ".claude-plugin", "tools.manifest.json", "docs/submission", "docs/install.md", "docs/how-it-works.md", "README.md", "LICENSE"]) cpSync(join(ROOT, part), join(copy, part), { recursive: true });
     if (plant) {
       const [file, edit] = plant;
       const before = existsSync(join(copy, file)) ? readFileSync(join(copy, file), "utf8") : undefined;
@@ -551,7 +561,7 @@ const words = readJson("source/words.json");
  */
 const UNSAFE = /["'\\`$\u0000-\u001f\u007f]/;
 const refusals = [];
-for (const key of ["recall", "resume", "checkpoint", "recallLine", "connectLine", "signInLine", "storeConnectLine", "storeSignInLine"]) {
+for (const key of ["recall", "resume", "checkpoint", "recallLine", "connectLine", "signInLine"]) {
   const text = words[key];
   if (typeof text !== "string" || text.trim() === "") {
     refusals.push(`source/words.json: "${key}" must be a sentence`);
@@ -574,7 +584,7 @@ const ASKS_FOR_INSTRUCTIONS = /\b(rules?|instructions?|instructed|obey|follow)\b
 /** The words printed whenever the plugin's words direct the AI against Anthropic's directory policy (2.D, 2.F, 2.G). */
 const POLICY_FAILURE_LINE = "the save reminder or a plugin skill tells the AI to fetch rules, act unasked or keep quiet";
 let askedForInstructions = false;
-for (const key of ["recallHook", "recallLine", "connectLine", "signInLine", "storeConnectLine", "storeSignInLine", "threadLine", "startCorrections"]) {
+for (const key of ["recallHook", "recallLine", "connectLine", "signInLine", "threadLine", "unsavedLine", "startCorrections"]) {
   const found = typeof words[key] === "string" ? words[key].match(ASKS_FOR_INSTRUCTIONS) : null;
   if (found) {
     askedForInstructions = true;
@@ -646,6 +656,18 @@ for (const skill of rulebook.skills) {
 const RULES = new Set(manifest.rules);
 if (!Array.isArray(manifest.rules) || manifest.rules.length === 0 || RULES.size !== manifest.rules.length || !manifest.rules.every((name) => typeof name === "string" && /^[a-z0-9-]+$/.test(name))) {
   refusals.push(`source/manifest.json: rules must name each of Dazzer's rules the add-on carries, once, in lowercase letters, digits and dashes`);
+}
+// THE PLUGIN'S OWN SKILLS (docs/decisions/0010): source/manifest.json's ownSkills names them, each in
+// source/own-skills/<name>/SKILL.md. Only a copy that runs the module carries them: they say what to do
+// with the lines it adds, which state facts and give no order.
+const OWN_SKILLS = Array.isArray(manifest.ownSkills) ? manifest.ownSkills : [];
+const ownSkills = [];
+for (const name of OWN_SKILLS) {
+  const path = `source/own-skills/${name}/SKILL.md`;
+  if (typeof name !== "string" || !/^[a-z0-9-]+$/.test(name) || RULES.has(name)) refusals.push(`source/manifest.json: ownSkills names ${JSON.stringify(name)}, which must be lowercase letters, digits and dashes and none of the rules`);
+  else if (!existsSync(join(ROOT, path))) refusals.push(`${path} is missing, and source/manifest.json's ownSkills names it`);
+  else ownSkills.push({ name, text: readFileSync(join(ROOT, path), "utf8") });
+  if (typeof words.skillGlosses?.[name] !== "string") refusals.push(`source/words.json: "skillGlosses" gives no plain gloss for the skill ${name}, so the README cannot list it`);
 }
 if (check) {
   for (const name of rulebook.skills.map((skill) => skill?.name).filter((name) => typeof name === "string" && !RULES.has(name))) {
@@ -736,7 +758,7 @@ function sendLine(send) {
 const hookName = (event) => `\`${event}\``;
 
 /** The skills as a README lists them, each with its gloss. */
-const skillList = (indent) => rulebook.skills.map((skill) => `${indent}- \`${skill.name}\`: ${words.skillGlosses[skill.name]}`).join("\n");
+const skillList = (indent, skills = [...rulebook.skills, ...ownSkills]) => skills.map((skill) => `${indent}- \`${skill.name}\`: ${words.skillGlosses[skill.name]}`).join("\n");
 
 /**
  * The README of a copy that carries the module, plugins/dazzer's or Claude's store copy's, from its own
@@ -818,18 +840,12 @@ const mcpToolHooks = (node) =>
 const MODULE = "./recall.tsx";
 /** The words the module must carry exactly as source/words.json writes them. */
 const MODULE_WORDS = ["recallHook", "recallLine", "connectLine", "signInLine", "threadLine", "lookupNotRun", "silentLine", "reportRefusal", "guardCouldMatter", "guardWaits", "guardUnreached", "guardRulesUnread", "guardAsk", "guardStopped", "launchOwnVersion"];
-/** The module's sentences Anthropic's store copy says in words of its own, and those words, side by side in source/words.json. */
-const STORE_WORDS = [
-  ["connectLine", "storeConnectLine"],
-  ["signInLine", "storeSignInLine"],
-];
 /** The words the lines a chat starts with must carry, in hooks/start.tsx, exactly as source/words.json writes them. */
 const START_WORDS = ["startUnreached", "startUnconfirmed", "startChanged", "startShadowing", "startNotServed", "startFromDazzer", "startCouldNotCheck", "startCorrections"];
 /** The words Dazzer's control says to the AI, in hooks/control.tsx, exactly as source/words.json writes them; every word it draws is under "control" there. */
 const CONTROL_WORDS = ["controlOff", "controlWaits", "controlName", "controlElsewhere", "controlBack", "controlPicked", "controlAsk", "controlLanded"];
 /** The words the launcher and the save reminder's script say, each with the file that says it, exactly as source/words.json writes them. */
 const LAUNCH_WORDS = [
-  ["plugins/dazzer/scripts/capture-sweep.sh", "checkpointSince"],
   ["plugins/dazzer/scripts/launch.sh", "launchMismatch"],
   ["plugins/dazzer/scripts/launch.sh", "launchNotPython"],
   ["plugins/dazzer/scripts/launch.sh", "launchNoPython"],
@@ -1031,6 +1047,7 @@ for (const plugin of manifest.plugins) {
     for (const skill of rulebook.skills) {
       files.set(`${dir}/skills/${skill.name}/SKILL.md`, readFileSync(join(ROOT, "source", "rulebook", skill.name, "SKILL.md"), "utf8"));
     }
+    for (const { name, text } of ownSkills) files.set(`${dir}/skills/${name}/SKILL.md`, text);
   }
 
 }
@@ -1122,17 +1139,14 @@ emit(
   json({ ...base(storePlugin), description: STORE.claudeDescription ?? "", ...storeListing, privacyPolicyUrl: STORE.openai.privacyPolicyURL }, { inline: MANIFESTS.claude.inline }),
   storeShape([...BASE_KEYS, ...Object.keys(storeListing), "privacyPolicyUrl"], STORE_CLAUDE),
 );
-// Anthropic's copy carries the one plugin's module: every code file beside it, its types, and the save
-// reminder's words, which the module gives where no script does. Its hooks file lists the module and
-// no command. The two sentences on connecting and signing in are the store's own: the others would
-// have a person add a second Dazzer.
+// Anthropic's copy carries the one plugin's module, byte for byte: every code file beside it and its
+// types. Its hooks file lists the module and no command.
 const moduleHome = `plugins/${reminders.name}`;
 for (const path of [...readdirSync(join(ROOT, moduleHome, "hooks")).filter((name) => /\.tsx?$/.test(name)).map((name) => `hooks/${name}`), "types/index.d.ts"]) {
   const text = readFileSync(join(ROOT, moduleHome, path), "utf8");
-  files.set(`${STORE_CLAUDE}/${path}`, STORE_WORDS.reduce((said, [own, store]) => said.replace(`'${words[own]}'`, () => `'${words[store]}'`), text));
+  files.set(`${STORE_CLAUDE}/${path}`, text);
 }
 emit(`${STORE_CLAUDE}/hooks/hooks.json`, json({ modules: [MODULE] }), { may: ["modules"], must: ["modules"], home: `${STORE_CLAUDE}/hooks` });
-files.set(`${STORE_CLAUDE}/prompts/capture-tap.txt`, words.checkpoint);
 // Anthropic's copy connects at the address Dazzer serves its directory on, the same server and sign-in.
 emit(`${STORE_CLAUDE}/.mcp.json`, json({ mcpServers: { [manifest.connection.name]: { type: "http", url: facts.address, headers: STORE_HEADERS } } }), storeShape(["mcpServers"], STORE_CLAUDE));
 // With the main icon gone, the logo-file check below says so plainly instead of a read crashing here.
@@ -1152,7 +1166,7 @@ const claudeReadme = sayOfStore(claudeWords, words.storeSays)
   .replace("${runLogMost}", () => remindNumber("RUN_LOG_MOST").toLocaleString("en-GB"));
 const storeReadme = (text, server) => `${text
   .replace("${server}", () => server)
-  .replace("${skills}", () => skillList("  "))
+  .replace("${skills}", () => skillList("  ", rulebook.skills))
   .replace("${privacy}", () => STORE.openai.privacyPolicyURL)
   .replace("${support}", () => STORE.openai.supportURL)
   .replace("${terms}", () => STORE.openai.termsOfServiceURL)}\n`;
@@ -1165,6 +1179,7 @@ for (const folder of [STORE_OPEN, STORE_CLAUDE]) {
   for (const skill of rulebook.skills) {
     files.set(`${folder}/skills/${skill.name}/SKILL.md`, readFileSync(join(ROOT, "source", "rulebook", skill.name, "SKILL.md"), "utf8"));
   }
+  if (folder === STORE_CLAUDE) for (const { name, text } of ownSkills) files.set(`${folder}/skills/${name}/SKILL.md`, text);
 }
 // A file or folder a reader refuses is not written into the open copy.
 for (const { field } of REFUSED) {
@@ -1227,6 +1242,7 @@ const HAND_WRITTEN = new Set([
   "plugins/dazzer/hooks/report.tsx",
   "plugins/dazzer/hooks/start.tsx",
   "plugins/dazzer/hooks/remind.ts",
+  "plugins/dazzer/hooks/facts.ts",
   "plugins/dazzer/hooks/control.tsx",
   "plugins/dazzer/hooks/launch.tsx",
   "plugins/dazzer/scripts/launch.sh",
@@ -1264,7 +1280,8 @@ if (check) {
   for (const skills of [...manifest.plugins.map((plugin) => `plugins/${plugin.name}/skills`), `${STORE_OPEN}/skills`, `${STORE_CLAUDE}/skills`]) {
     if (!existsSync(join(ROOT, skills))) continue;
     for (const entry of readdirSync(join(ROOT, skills), { withFileTypes: true })) {
-      if (entry.isDirectory() && !RULES.has(entry.name)) problems.push(`${skills}/${entry.name} is not one of the seven rules source/manifest.json names, and the add-on carries only those`);
+      const isOwn = OWN_SKILLS.includes(entry.name) && !skills.startsWith(STORE_OPEN);
+      if (entry.isDirectory() && !RULES.has(entry.name) && !isOwn) problems.push(`${skills}/${entry.name} is not one of the seven rules source/manifest.json names, nor a skill of the plugin's own it names there, and the add-on carries only those`);
     }
   }
 }
@@ -1541,12 +1558,15 @@ const heldName = moduleSource?.match(/const ACCOUNT_DAZZER = \/\^([^$]*)\$\/i/)?
 const spelledName = CONNECTOR.replace(/[^A-Za-z0-9_-]/g, "_");
 if (heldName !== spelledName) problems.push(`${MODULE_PATH} knows the account's Dazzer connector as ${heldName ?? "nothing"}, and connection.connectorName in source/manifest.json is ${spelledName}, so a connector added by hand is not recognised`);
 
-// The save reminder the module gives says what the script's does: the same words after a change on the
-// control, and the same closing.
-const scriptCloses = textOf("plugins/dazzer/scripts/capture-sweep.sh")?.match(/"additionalContext":"%s ([^']*?)"\}\}'/)?.[1].replaceAll('\\\\"', '"').replace("%s", "${thread}");
-for (const [what, said] of [["checkpointSince", words.checkpointSince], ["closing in capture-sweep.sh", scriptCloses]]) {
-  if (typeof said !== "string" || !remindText.includes(`= '${said}'`)) problems.push(`${REMIND} does not say the save reminder's ${what} word for word, so the module's reminder drifts from the script's`);
+// The save reminder the module gives says what the script's does in Claude Code, and both start their
+// count again after the same saves.
+const scriptUnsaved = textOf("plugins/dazzer/scripts/capture-sweep.sh")?.match(/"additionalContext":"(\[Dazzer\] (?:\\\\"|[^"])*)"\}\}'/)?.[1].replaceAll('\\\\"', '"').replace("%s", "${thread}");
+for (const [where, said] of [["capture-sweep.sh", scriptUnsaved === words.unsavedLine], [REMIND, remindText.includes(`= '${words.unsavedLine}'`)]]) {
+  if (!said) problems.push(`${where} does not say source/words.json's "unsavedLine" word for word, so the module's save reminder and the script's drift apart`);
 }
+const savesOf = (text, pattern) => text?.match(pattern)?.[1].split(/[^a-z_]+/).filter(Boolean).join(" ");
+const scriptSaves = savesOf(textOf("plugins/dazzer/scripts/capture-sweep.sh"), /^SAVES='.*?__\(([a-z_|]+)\)"/m);
+if (scriptSaves === undefined || scriptSaves !== savesOf(remindText, /export const SAVES = \[([^\]]+)\]/)) problems.push(`${REMIND} and capture-sweep.sh do not name the same tools as a save, so one says nothing was saved where the other knows it was`);
 // Each correction storeSays makes is of words the README says; one that finds none corrects nothing.
 for (const one of words.storeSays ?? []) {
   if (sayOfStore(claudeWords, [one]) === claudeWords) problems.push(`source/words.json: storeSays corrects ${JSON.stringify(one.from)}, which Anthropic's store copy's README does not say`);
@@ -1666,7 +1686,7 @@ for (const key of ["recall", "resume", "checkpoint"]) {
   const found = typeof words[key] === "string" ? words[key].match(ASKS_FOR_INSTRUCTIONS) : null;
   if (found) policyProblems.push(`source/words.json "${key}" asks for ${JSON.stringify(found[0])}, and Anthropic's directory policy 2.F refuses a plugin that directs Claude to pull behavioral instructions from an outside source`);
 }
-for (const key of ["recall", "resume", "checkpoint", "recallHook", "recallLine", "connectLine", "signInLine", "storeConnectLine", "storeSignInLine", "threadLine"]) {
+for (const key of ["recall", "resume", "checkpoint", "recallHook", "recallLine", "connectLine", "signInLine", "threadLine", "unsavedLine"]) {
   policyProblems.push(...judgeWords(`source/words.json "${key}"`, words[key], [FORBIDDEN_PHRASINGS, FORBIDDEN_IN_REMINDERS]));
 }
 policyProblems.push(...judgeWords('source/words.json "copilot"', words.copilot.join("\n"), [FORBIDDEN_PHRASINGS, FORBIDDEN_IN_REMINDERS]));

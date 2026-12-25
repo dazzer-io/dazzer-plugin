@@ -106,7 +106,7 @@ function world(on: On, given: Setting = {}): World {
   })
   on('fs.list', () => ({ value: [] }))
   on('mcp.call', ($, e) => {
-    if (e.tool !== 'computer_report') return { value: { content: [{ type: 'text', text: 'Recorded: nothing new.' }], isError: false } }
+    if (e.tool !== 'computer_report') return { value: { content: [{ type: 'text', text: '- Recorded: nothing new.' }], isError: false } }
     if (w.setting.unreachable) return { deny: 'Dazzer cannot be reached' }
     const events = e.args.events as ReportEvent[]
     w.reports.push(events)
@@ -214,6 +214,14 @@ describe('sad flow 2: off, and could not check', () => {
     expect(await send($, w), WRONG).toBeUndefined()
     w.setting.tools = TOOLS.filter(one => !one.name.endsWith('__computer_report'))
     expect(await send($, w, OTHER_MAIL), WRONG).toBeUndefined()
+  })
+
+  test('rules this chat was given keep holding once Dazzer lists no computer_report', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on)
+    await opened($, w)
+    expect(await send($, w), WRONG).toBeDefined()
+    w.setting.tools = TOOLS.filter(one => !one.name.endsWith('__computer_report'))
+    expect(await send($, w, OTHER_MAIL), `${WRONG}: the page says they keep holding`).toBeDefined()
   })
 
   test('rules Dazzer could not read ask nothing, and no check is reported', { options: NO_PLATE }, async ($, on) => {

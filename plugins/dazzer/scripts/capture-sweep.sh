@@ -156,7 +156,6 @@ record() { # file, value
 # its workspace changed. No file, or none of those yet, and the chat is as it was. A count not seen
 # before: what was said until now is not asked about, so the work is counted from here. "off", or a
 # line that is neither, asks nothing.
-CHANGED=""
 if [ -e "$CONTROL" ]; then
   LINE="$(head -n 1 "$CONTROL" 2>/dev/null | head -c 32)"
   case "$LINE" in
@@ -168,7 +167,6 @@ if [ -e "$CONTROL" ]; then
     exit 0
   fi
   if [ "$CHANGES" != "0" ]; then
-    CHANGED=1
     if [ "$(cat "$SEEN" 2>/dev/null)" != "$CHANGES" ]; then
       if record "$MARK" "$CURRENT" && record "$SEEN" "$CHANGES"; then
         receipt quiet "counting-again"
@@ -197,6 +195,15 @@ fi
 
 # A conversation that got shorter was reset: count from the start again.
 [ "$CURRENT" -lt "$LAST" ] && LAST=0
+
+# In Claude Code the words say nothing since the last save is in Dazzer, so they have to be true: a call that saves
+# to Dazzer, found by its tool's name in the chat's record since the last count, starts the count there.
+# A name in someone's words has its quotes escaped, so it is no call.
+SAVES='"name":"mcp__[A-Za-z0-9_-]*__(remember|remember_many|track|checkpoint|hand_over|confirm|forget|save_skill|save_way|repair|fix_contact|fix_call|create_figure)"|"command":"([^"]*(;|&|[|]) *)?dazzer add '
+if [ "$TOOL" = "claude-code" ] && [ "$((CURRENT - LAST))" -ge "$THRESHOLD" ]; then
+  SAVE="$(tail -n "+$((LAST + 1))" "$TRANSCRIPT" 2>/dev/null | grep -nE "$SAVES" 2>/dev/null | tail -1 | cut -d: -f1)"
+  LAST="$((LAST + $(whole_number "$SAVE" 0)))"
+fi
 
 # --- guard 2: only fire when enough new work has built up --------------------------------------
 
@@ -230,15 +237,14 @@ receipt fired "threshold-reached"
 # whole answer is the word Done. Nothing in it is hidden from the person (directory policy 2.D, 2.G;
 # scripts/generate.mjs refuses the old phrasings).
 MESSAGE="$(tr -d '\n' < "${CLAUDE_PLUGIN_ROOT}/prompts/capture-tap.txt" 2>/dev/null)"
-# After a change on the control, only what settled since it: never what was said before it or while
-# Dazzer was off. Words that cannot be made to say so are not said.
-SINCE_SAVE="since the last save"
-SINCE_CHANGE="since Dazzer was last turned on or given another workspace in this chat"
-if [ -n "$CHANGED" ]; then
-  case "$MESSAGE" in
-    *"$SINCE_SAVE"*) MESSAGE="${MESSAGE%%"$SINCE_SAVE"*}$SINCE_CHANGE${MESSAGE#*"$SINCE_SAVE"}" ;;
-    *) MESSAGE="" ;;
-  esac
+# Claude Code is told a fact and no order, and the plugin's skill reading-dazzer-lines says what to do
+# with it: Anthropic's plugin directory refused 1.5.1 for a hook that adds steering text (25 Dec 2026).
+if [ "$MOMENT" = "with-next-message" ] && [ "$TOOL" = "claude-code" ]; then
+  TAP="$(printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"[Dazzer] Not saved yet: nothing said in this chat since the last save is in Dazzer, where this person keeps what they decide and learn. This chat keeps its place there under thread \\"%s\\"."}}' "$(fence_name "$SESSION")")"
+  printf '%s' "$TAP"
+  ADDED="$(printf '%s' "$TAP" | sed 's/^.*"additionalContext":"//; s/"}}$//; s/\\"/"/g')"
+  spool "${#ADDED}" 1 0
+  exit 0
 fi
 if [ -z "$MESSAGE" ]; then
   spool 0 0 1

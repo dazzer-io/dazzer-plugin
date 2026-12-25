@@ -6,6 +6,8 @@
  *
  *   node scripts/store-test.mjs rules [--taken]
  *   node scripts/store-test.mjs send
+ *   node scripts/store-test.mjs policy <an outside model's answer on the version the store refused>
+ *        <its answers on this copy> --model <model> --read <when, ISO>
  *   node scripts/store-test.mjs record <the page's text, saved> --read <when it was tested, ISO>
  *
  * rules reads every page of Anthropic's rules source/store-test.json names and opens every link in the
@@ -34,7 +36,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { RULES, RUNS, SETTINGS, copyDigest, copySize, isRulesReadNear } from "./checks/check-store-test.mjs";
+import { POLICY, POLICY_PROMPT, RULES, RUNS, SETTINGS, copyDigest, copySize, isRulesReadNear, textDigest } from "./checks/check-store-test.mjs";
 import { REPO_ROOT } from "./checks/lib/gate.mjs";
 
 /** The kinds of finding a version passes with; any other holds it, one nobody has seen included. */
@@ -178,6 +180,30 @@ function send(settings) {
 }
 
 /** Writes one line for a saved page, or throws where the page is no reading of the copy. */
+/** The verdicts in one reader's answer, whatever words stand around them. */
+function verdictsOf(answer) {
+  let said;
+  try {
+    said = JSON.parse(answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1));
+  } catch {
+    said = undefined;
+  }
+  const isVerdict = (one) => one?.verdict === "block" || one?.verdict === "pass";
+  if (!isVerdict(said?.ruleA) || !isVerdict(said?.ruleB)) throw new Error("a reader's answer holds no verdict on both rules");
+  const blocks = [...(said.ruleA.texts ?? []).map((one) => ["ruleA", one.text, one.judged]), ...(said.ruleB.claims ?? []).map((one) => ["ruleB", one.claim, one.judged])];
+  const blocked = blocks.filter(([, , judged]) => judged === "block").map(([rule, text]) => `${rule}: ${text}`);
+  for (const rule of ["ruleA", "ruleB"]) if (said[rule].verdict === "block" && !blocked.some((one) => one.startsWith(`${rule}: `))) blocked.push(`${rule}: blocked, naming nothing`);
+  return { ruleA: said.ruleA.verdict, ruleB: said.ruleB.verdict, blocked };
+}
+
+/** One line of the policy record: what the readers block in this copy, and what they said of the refused one. */
+export function policyLine({ copy, digest, refused, prompt, model, read, control, answers }) {
+  if (answers.length === 0) throw new Error("there is no reading of this copy");
+  const { ruleA, ruleB } = verdictsOf(control);
+  const blocked = answers.flatMap((answer) => verdictsOf(answer).blocked);
+  return { v: 1, copy, digest, read: new Date(read).toISOString(), model, prompt: textDigest(prompt), readers: answers.length, blocked: [...new Set(blocked)], control: { digest: refused, ruleA, ruleB } };
+}
+
 function record(settings, file, read) {
   const { copy } = settings;
   const text = readFileSync(file, "utf8");
@@ -209,8 +235,18 @@ if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[
       const { page, commit } = record(settings, file, read);
       console.log(`${page.verdict}: ${settings.copy} at ${commit.slice(0, 7)}, ${page.warnings.length} warnings${page.held.map((one) => `\n  ${one}`).join("")}`);
       process.exitCode = page.verdict === "passed" ? 0 : 1;
+    } else if (command === "policy" && process.argv.includes("--model") && process.argv.includes("--read")) {
+      const args = process.argv.slice(3);
+      const after = (flag) => args[args.indexOf(flag) + 1];
+      const [control, ...answers] = args.slice(0, Math.min(args.indexOf("--model"), args.indexOf("--read"))).map((path) => readFileSync(path, "utf8"));
+      if (control === undefined) throw new Error("name the reader's answer on the refused version first");
+      const digest = copyDigest({ root: REPO_ROOT, copy: settings.copy });
+      const line = policyLine({ copy: settings.copy, digest, refused: settings.policy.refused, prompt: readFileSync(join(REPO_ROOT, POLICY_PROMPT), "utf8"), model: after("--model"), read: after("--read"), control, answers });
+      appendFileSync(join(REPO_ROOT, POLICY), `${JSON.stringify(line)}\n`);
+      console.log(line.blocked.length === 0 ? `${line.readers} readings block nothing` : line.blocked.join("\n"));
+      process.exitCode = line.blocked.length === 0 ? 0 : 1;
     } else {
-      console.error("usage: node scripts/store-test.mjs rules [--taken]\n       node scripts/store-test.mjs send\n       node scripts/store-test.mjs record <the page's text, saved> --read <when the store tested it, ISO>");
+      console.error("usage: node scripts/store-test.mjs rules [--taken]\n       node scripts/store-test.mjs policy <answer on the refused version> <answers on this one> --model <model> --read <when, ISO>\n       node scripts/store-test.mjs send\n       node scripts/store-test.mjs record <the page's text, saved> --read <when the store tested it, ISO>");
       process.exitCode = 2;
     }
   } catch (error) {

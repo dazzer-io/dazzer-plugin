@@ -17,6 +17,10 @@
  * repository, its file names and .gitattributes. It asks for no pass there: people install from GitHub
  * too, and a repair for them never waits for the store.
  *
+ * tests/store-test/policy.jsonl holds one line a reading of the copy by the store's policy words
+ * (policy-prompt.md), by an outside model that must refuse 1.5.1, which the store refused on 25 Dec 2026
+ * after its own test had passed it: the store reads for its policy only what is handed in.
+ *
  * With --release <tag> it is the lock on the branch directory, the only one the store reads, which the
  * release job moves last. The copy at that tag needs its newest test to be a pass with nothing held, no
  * older than maxAgeDays, taken within a day of reading every page of the rules, and with no warning
@@ -41,6 +45,9 @@ export const SETTINGS = "source/store-test.json";
 export const RUNS = "tests/store-test/runs.jsonl";
 /** When each page of Anthropic's rules was last read, and a hash of each of its lines. */
 export const RULES = "tests/store-test/rules.json";
+/** One line a reading of the copy by the store's policy words, and the words themselves. */
+export const POLICY = "tests/store-test/policy.jsonl";
+export const POLICY_PROMPT = "tests/store-test/policy-prompt.md";
 const DAY_MS = 24 * 3600 * 1000;
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const git = (root, ...args) => execFileSync("git", ["-C", root, ...args], { maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
@@ -88,8 +95,14 @@ export function copyDigest(where) {
 const isLine = (line, now) =>
   line?.v === 1 && typeof line.digest === "string" && ["passed", "refused"].includes(line.verdict) && Array.isArray(line.held) && Array.isArray(line.warnings) && Date.parse(line.read) <= now;
 
-/** The record's lines, and a finding for each that the recorder did not write. */
-function readRuns(runs, now) {
+/** A policy reading's line; `now` refuses one read in the future. */
+const isReading = (line, now) => line?.v === 1 && typeof line.digest === "string" && Array.isArray(line.blocked) && line.readers > 0 && typeof line.control === "object" && line.control !== null && Date.parse(line.read) <= now;
+
+/** The SHA-256 of a text, as a line names the words it was read by. */
+export const textDigest = (text) => sha256(text);
+
+/** A record's lines, and a finding for each that the recorder did not write. */
+function readRuns(runs, now, file = RUNS, isOne = isLine) {
   const findings = [];
   const tests = [];
   runs.split("\n").forEach((text, at) => {
@@ -100,8 +113,8 @@ function readRuns(runs, now) {
     } catch {
       line = undefined;
     }
-    if (isLine(line, now)) tests.push(line);
-    else findings.push({ file: RUNS, line: at + 1, message: "is not a line scripts/store-test.mjs writes" });
+    if (isOne(line, now)) tests.push(line);
+    else findings.push({ file, line: at + 1, message: "is not a line scripts/store-test.mjs writes" });
   });
   return { findings, tests };
 }
@@ -109,9 +122,32 @@ function readRuns(runs, now) {
 /** Whether Anthropic's rules, last read at `read`, were read near enough to the moment `at`. */
 export const isRulesReadNear = (settings, read, at) => Math.abs(at - Date.parse(read)) <= settings.rules.withinDays * DAY_MS;
 
-/** What keeps a copy from the store: nothing when its newest test is a pass that counts. */
-export function judge({ head, runs, settings, now = Date.now() }) {
+/**
+ * What keeps a copy from the store by its policy: nothing when an outside model's newest reading of these
+ * files, by the store's own words, blocks none of them, and the same reader refused the version the store
+ * refused. The store reads for its policy only once a version is handed in, so this is the one word on it
+ * anybody has before that (1.5.1 passed the store's own test and was refused, 25 Dec 2026).
+ */
+function policyFindings({ head, policy = "", prompt = "", settings, now }) {
+  const { findings, tests } = readRuns(policy, now, POLICY, isReading);
+  const fail = (message, over) => findings.push({ file: POLICY, message, ...over });
+  const newest = tests.filter((line) => line.copy === settings.copy && line.digest === head).sort((a, b) => Date.parse(a.read) - Date.parse(b.read)).at(-1);
+  if (newest === undefined) {
+    fail(`${settings.copy} (${String(head).slice(0, 12)}) has not been read by the store's policy: give an outside model ${POLICY_PROMPT} and the copy, and the version the store refused, then run node scripts/store-test.mjs policy <its answer on the refused version> <its answers on this one> --model <model> --read <when>`, { isWaiting: true });
+    return findings;
+  }
+  if (newest.blocked.length > 0) fail(`this copy would be refused by the store's policy: ${newest.blocked.join("; ")}`);
+  const { digest, ruleA, ruleB } = newest.control;
+  if (digest !== settings.policy.refused || ruleA !== "block" || ruleB !== "block") fail("its reader did not refuse the version the store refused, on both rules, so its pass says nothing");
+  if (newest.prompt !== textDigest(prompt)) fail(`it was read by other words than ${POLICY_PROMPT} holds: have it read again`);
+  if (now - Date.parse(newest.read) > settings.maxAgeDays * DAY_MS) fail(`its policy reading of ${newest.read} is older than ${settings.maxAgeDays} days: have it read again`);
+  return findings;
+}
+
+/** What keeps a copy from the store: nothing when its newest test is a pass that counts, and its policy reading too. */
+export function judge({ head, runs, policy, prompt, settings, now = Date.now() }) {
   const { findings, tests } = readRuns(runs, now);
+  findings.push(...policyFindings({ head, policy, prompt, settings, now }));
   const fail = (message, over) => findings.push({ file: RUNS, message, ...over });
   const bound = tests.filter((line) => line.copy === settings.copy && line.digest === head);
   const newest = bound.sort((a, b) => Date.parse(a.read) - Date.parse(b.read)).at(-1);
@@ -222,18 +258,19 @@ if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[
       const root = REPO_ROOT;
       const settings = JSON.parse(readFileSync(join(root, SETTINGS), "utf8"));
       const { copy } = settings;
-      const runs = existsSync(join(root, RUNS)) ? readFileSync(join(root, RUNS), "utf8") : "";
+      const textAt = (path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : "");
+      const runs = textAt(RUNS);
       findings.push(...repositoryFindings({ ...wholeRepository(root), copy, limits: settings.limits }));
-      if (at < 0) return findings.push(...limitFindings({ root, copy, limits: settings.limits }), ...readRuns(runs, Date.now()).findings);
+      if (at < 0) return findings.push(...limitFindings({ root, copy, limits: settings.limits }), ...readRuns(runs, Date.now()).findings, ...readRuns(textAt(POLICY), Date.now(), POLICY, isReading).findings);
 
       const tag = process.argv[at + 1];
       if (!/^v\d+\.\d+\.\d+$/.test(tag ?? "")) return findings.push({ file: RUNS, message: `--release needs a tag of the shape v1.2.3, not ${tag}` });
       const tagged = commitOf(root, `refs/tags/${tag}`);
       if (tagged !== undefined && tagged === commitOf(root, "refs/remotes/origin/directory")) return;
       // Not tagged yet: what is checked out is what would be.
-      findings.push(...judge({ head: copyDigest({ root, copy, commit: tagged ?? "HEAD" }), runs, settings }));
-      if (findings.length === 1 && findings[0].isWaiting) {
-        process.stdout.write(`wait store-test - ${findings[0].message}\n`);
+      findings.push(...judge({ head: copyDigest({ root, copy, commit: tagged ?? "HEAD" }), runs, policy: textAt(POLICY), prompt: textAt(POLICY_PROMPT), settings }));
+      if (findings.length > 0 && findings.every((one) => one.isWaiting)) {
+        for (const one of findings) process.stdout.write(`wait store-test - ${one.message}\n`);
         process.exit(2);
       }
     },

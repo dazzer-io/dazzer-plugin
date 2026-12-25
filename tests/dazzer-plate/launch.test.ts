@@ -107,7 +107,7 @@ function world(on: On, given: Setting = {}): World {
   })
   on('fs.list', () => ({ value: [] }))
   on('mcp.call', ($, e) => {
-    if (e.tool !== 'computer_report') return { value: { content: [{ type: 'text', text: 'Recorded: nothing new.' }], isError: false } }
+    if (e.tool !== 'computer_report') return { value: { content: [{ type: 'text', text: '- Recorded: nothing new.' }], isError: false } }
     const events = e.args.events as ReportEvent[]
     w.reports.push(events)
     const reply = {

@@ -65,7 +65,7 @@
 // or a listed Dazzer that none of the chat's calls has reached yet, it gets one line saying Dazzer is
 // out of reach (outOfReach), in place of the line asking the AI to call recall, once a chat, and that
 // showing is reported once Dazzer answers, shared with the check on each act. On full, a listed
-// Dazzer's line says instead that the start-up lookup did not run and recall is still available
+// Dazzer's line says instead that the start-up lookup did not run
 // (LOOKUP_NOT_RUN), once a chat and not reported: the AI's own connection may still reach it. One that takes a
 // call and answers none within the limit is silent instead: nothing goes to it for five minutes, whatever
 // for, and the AI is told so once (askServer). A Dazzer that refused
@@ -136,12 +136,13 @@ import type { Place, Stat, ToolFacts } from './act-kind'
 import { answerOf as yesOrNo } from './answer'
 import { canDrawLine, CONTROL_ASK, CONTROL_BACK, CONTROL_OFF, controlOf, drawButton, drawLine, holds, isOutOfReach, joinedRules, landedOf, noteOf, notedIn, ownPlace, pickedLine, rosterOf, UNREADABLE, UNTOUCHED, usedBy, viewOf, whereItWent, whyNotHere } from './control'
 import type { Keep, View } from './control'
+import { placeFacts, recallFacts } from './facts'
 import { coreOf, fingerprintOf, inputOf, judgeAct, ruleForClass } from './guard'
 import type { Held } from './guard'
 import { launchCommand, launchKey, launchRunOf, namesItsOwnVersion, programsOf, ranOf, reportedOf, servedOf, VERSION_IN_CHAT } from './launch'
 import type { LaunchRun, Served } from './launch'
 import { answersAQuestion, bareName, originOf, recallSkips, typedOpenOf } from './prompt-origin'
-import { reminderOf, runLine, RUN_LOG_MOST, runOf } from './remind'
+import { runLine, RUN_LOG_MOST, runOf, SAVES, unsavedLine } from './remind'
 import type { Run } from './remind'
 import { answerOf, appOf, BATCH_MOST, copyHashOf, copyOf, fencedName, marketplaceOf, pluginsRootOf, provenanceOf, QUEUE_MOST, REPORT_TOOL, routeOf, sha256Hex, sizeOf, spoolLinesOf, templateVersionOf, updatePathOf, withQueued } from './report'
 import type { Copy, LastChat, Unkeyed } from './report'
@@ -162,29 +163,27 @@ const LEFT_OUT = ' [...] '
 const NEAR = 40
 /** When the call fails, or Dazzer is there and not listed yet: source/words.json's recallLine. */
 const RECALL_LINE =
-  '[Dazzer] If no answer from Dazzer recall for this message is already in front of you, call Dazzer recall with this message before you answer, to see what this person and their team have recorded that applies to it.'
+  '[Dazzer] The lookup in Dazzer for this message brought no answer, so nothing this person and their team have recorded was checked for it.'
 /** When no Dazzer exists in the chat: source/words.json's connectLine. */
 const CONNECT_LINE =
-  '[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat how to connect it: on their Claude account, open https://claude.ai/customize/plugins (Plugins in the sidebar, or Customize > Plugins where it still says Customize), open Dazzer among their plugins and connect it there, then start a new chat; on a Team or Enterprise plan an Owner adds it for the organization first.'
+  '[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message.'
 /** When Dazzer waits for the person to sign in: source/words.json's signInLine. */
 const SIGN_IN_LINE =
-  '[Dazzer] Dazzer is added in this chat but not signed in, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat to sign in to it: on their Claude account, open https://claude.ai/customize/plugins (Plugins in the sidebar, or Customize > Plugins where it still says Customize), open Dazzer among their plugins and connect it there.'
+  '[Dazzer] Dazzer is added in this chat but not signed in, so nothing this person and their team have recorded was checked for this message.'
 /**
  * On full, once a chat, in place of the fixed line when Dazzer is listed and none of the chat's calls
  * has come back: a statement, not an order, since the plugin's lookup and the AI's own connection are
  * separate paths, so the plugin cannot say Dazzer is out of reach: source/words.json's lookupNotRun.
  */
-const LOOKUP_NOT_RUN = "[Dazzer] Dazzer's start-up lookup didn't run; recall is still available."
+const LOOKUP_NOT_RUN = "[Dazzer] Dazzer's start-up lookup didn't run."
 /** Once each time Dazzer stops answering, on quiet too, in place of every other line on a lookup not made: source/words.json's silentLine. */
 const SILENT_LINE =
-  '[Dazzer] Dazzer is not answering this plugin right now, so nothing this person and their team have recorded was checked for this message. Tell them so once, in one short line, and carry on. The plugin asks again in about five minutes; until then, call Dazzer yourself only when the work needs it, since a call may hang.'
+  '[Dazzer] Dazzer is not answering this plugin right now, so nothing this person and their team have recorded was checked for this message. The plugin asks again in about five minutes; a call to Dazzer before then may hang.'
 /** On full, the thread this chat keeps its place under: source/words.json's threadLine, the thread in place of ${thread}. */
-const THREAD_LINE = '[Dazzer] This chat keeps its own place under thread "${thread}": pass that thread to every checkpoint, and to resume after a reset.'
+const THREAD_LINE = '[Dazzer] This chat keeps its own place in Dazzer under thread "${thread}".'
 
 /** Dazzer's own line, alone on its line, when a recall found nothing: on quiet such an answer adds nothing. */
 const NOTHING_FOUND = 'No record came back for this.'
-/** Dazzer's own answer to resume when the thread has no saved place: on quiet it adds nothing. */
-const NO_SAVED_PLACE = "No saved session found — you're starting fresh. Checkpoint your progress as you go so you can resume later."
 
 /** The answer to the AI's own call to Dazzer's computer_report: source/words.json's reportRefusal. */
 const REPORT_REFUSAL = "Only Dazzer's plugin reports this."
@@ -194,15 +193,15 @@ const GUARD_COULD_MATTER = 'This could send or read outside this computer, so it
 /** Why an act waits, when its rule came with no words: source/words.json's guardWaits. */
 const GUARD_WAITS = 'This waits for your yes.'
 /** Why an act waits while Dazzer cannot be reached: source/words.json's guardUnreached. */
-const GUARD_UNREACHED = 'Dazzer cannot be reached, so your rule could not be read; say yes to go ahead once.'
+const GUARD_UNREACHED = 'Dazzer cannot be reached, so your rule could not be read; your yes lets it go ahead once.'
 /** Why an act waits while Dazzer could not read the rules: source/words.json's guardRulesUnread. */
-const GUARD_RULES_UNREAD = 'Your rules could not be read; say yes to go ahead once.'
+const GUARD_RULES_UNREAD = 'Your rules could not be read; your yes lets it go ahead once.'
 /** What the AI does with an act that waits: source/words.json's guardAsk. */
-const GUARD_ASK = 'Ask the person; their own next message decides.'
+const GUARD_ASK = "The person's own next message decides."
 /** An act a rule stops: source/words.json's guardStopped. */
 const GUARD_STOPPED = 'This is stopped by your rule.'
 /** Why a launcher call that names its own version was not run: source/words.json's launchOwnVersion. */
-const LAUNCH_OWN_VERSION = 'Only the Dazzer plugin adds --served or --unserved to a run of its launcher; this call was not run. Call the launcher without them.'
+const LAUNCH_OWN_VERSION = 'Only the Dazzer plugin adds --served or --unserved to a run of its launcher; this call was not run.'
 
 
 // ---------------------------------------------------------------------------------------------
@@ -943,7 +942,11 @@ async function askDazzer($: EngineInterface, server: string, tool: string, args:
   const got = wordsOf(result)
   if (got.words === '') return { failed: true }
   const landed = landedOf([...blocksOf(result), got.words])?.workspace_id
-  return landed === undefined ? got : { ...got, landed }
+  // Only what is a fact goes on (hooks/facts.ts). A recall with none answered nothing; a resume with
+  // none has no saved place, which adds nothing.
+  const words = tool === 'resume' ? placeFacts(got.words) : tool === 'recall' ? recallFacts(got.words) : got.words
+  if (words === '' && tool === 'recall') return { failed: true }
+  return { ...got, words, ...(landed === undefined ? {} : { landed }) }
 }
 
 /** What one boundary added to a chat and what failed there, before the versions and mode are put on it. */
@@ -960,7 +963,7 @@ const NOTHING_ADDED: Added = { lines: [], recall_failed: 0, recall_timed_out: 0,
 
 /** What a call to Dazzer adds, and how it failed. */
 function addedBy(asked: Asked, instead: string[] = []): Added {
-  return { lines: 'words' in asked ? [asked.words] : instead, recall_failed: 'failed' in asked ? 1 : 0, recall_timed_out: 'late' in asked && asked.isUnasked !== true ? 1 : 0, hook_errors: 0 }
+  return { lines: 'words' in asked ? (asked.words === '' ? [] : [asked.words]) : instead, recall_failed: 'failed' in asked ? 1 : 0, recall_timed_out: 'late' in asked && asked.isUnasked !== true ? 1 : 0, hook_errors: 0 }
 }
 
 /**
@@ -1094,8 +1097,6 @@ async function beside(
     else instead = quiet ? await unreachedLine($) : await firstTold($, [LOOKUP_NOT_RUN])
     if (instead.length > 0) recalled = { ...recalled, lines: instead }
   }
-  // A failed resume already adds nothing; on quiet, neither does one saying the thread has no saved place.
-  if (quiet && resumed?.lines.some(words => foundNothing(words, NO_SAVED_PLACE))) resumed = { ...resumed, lines: [] }
   // The start lines go once, with the first message whose answer to the load has come, which a late
   // answer makes a later one; unlike the corrections, a compaction never brings them back. On quiet
   // only the ones Dazzer wrote about the person's skills do.
@@ -1119,9 +1120,9 @@ async function beside(
   return { added: [...(resumed?.lines ?? []), ...own.lines], pickedUp, tools, sent: start.sent, own, ...(resumed === undefined ? {} : { resumed }), speaking }
 }
 
-/** Whether Dazzer's words hold, alone on a line, the line it gives when it has nothing: by default a recall's. */
-function foundNothing(words: string, nothing = NOTHING_FOUND): boolean {
-  return words.split('\n').some(line => line.trim() === nothing)
+/** Whether a recall's words hold, alone on a line, the line Dazzer gives when it found nothing. */
+function foundNothing(words: string): boolean {
+  return words.split('\n').some(line => line.trim() === NOTHING_FOUND)
 }
 
 /**
@@ -1671,6 +1672,14 @@ async function countCall($: EngineInterface): Promise<void> {
   if (await lacks($, SWEEP)) await update($, work, (kept): Work => ({ ...kept, steps: kept.steps + 1 }))
 }
 
+/** A shell command that hands a document over by Dazzer's own command line, a save as any other. */
+const HANDS_OVER = /(?:^|[;&|(\n]\s*)dazzer add\b/;
+
+/** Starts the count again once the chat's AI saved to Dazzer: the reminder says nothing since the last save is in Dazzer, and that has to be true. */
+async function countSave($: EngineInterface, server?: string): Promise<void> {
+  if ((await lacks($, SWEEP)) && (server === undefined || (await isStopped($, server)))) await update($, work, (kept): Work => ({ ...kept, steps: 0 }))
+}
+
 /** Adds one line to the save reminder's run log, in the file the script writes; one past its most bytes is moved aside first. */
 async function logRun($: EngineInterface, run: Run): Promise<void> {
   const folder = await captureFolder($)
@@ -1710,10 +1719,9 @@ async function remind($: EngineInterface, now: Control): Promise<string[]> {
   if (run.status === 'quiet' && run.reason !== 'cannot-record') return []
   let words: string | undefined
   try {
-    const root = $.plugin.root
-    if (run.status === 'fired') words = reminderOf(await $.fs.read(`${root}/prompts/capture-tap.txt`), now.changes > 0, fencedName(await $.session.id()))
+    if (run.status === 'fired') words = unsavedLine(fencedName(await $.session.id()))
   } catch {
-    // Without its words there is no reminder, and that is what is reported.
+    // Without the chat's id there is no reminder, and that is what is reported.
   }
   const lines = words === undefined ? [] : [words]
   await queueAdded($, 'capture_sweep', { lines, recall_failed: 0, recall_timed_out: 0, hook_errors: words === undefined ? 1 : 0 }).catch(() => undefined)
@@ -2253,16 +2261,15 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
     if (MATTERS.includes(act.kind)) await waitForPickRules($, tools, known)
     rules = (await rulesNow($)).rules
   }
-  // A Dazzer that lists no computer_report predates the core: no rules are read from it.
-  const ruled = dazzerServers(tools, 'recall', known).length > 0 && dazzerServers(tools, REPORT_TOOL, known).length === 0 ? null : rules
-  // With no rules read, nothing is checked or recorded, as before 1.3.0, a launcher run included.
-  if (ruled?.on !== 'on') {
+  // With no rules read, nothing is checked or recorded, as before 1.3.0, a launcher run included. Rules
+  // this chat was given hold for the rest of it, whatever Dazzer lists since: the README says so.
+  if (rules?.on !== 'on') {
     return pass
   }
   const { kind, failed } = act ?? (await kindOf(facts, input, placeOf, launch !== undefined))
   const key = launch?.key ?? (await fingerprintOf(tool, input))
   const yes = await read($, guardYes)
-  let held = judgeAct({ kind, ...(parts === undefined ? {} : { server: parts.server }), text: JSON.stringify(input) }, key, { said: ruled, yes })
+  let held = judgeAct({ kind, ...(parts === undefined ? {} : { server: parts.server }), text: JSON.stringify(input) }, key, { said: rules, yes })
   if (failed && held.strength !== 'none') held = { ...held, why: 'classifier_failed', checks: [...held.checks, { guardrail: held.rule, why: 'classifier_failed' }] }
   const waiting: Waiting = { key, ...(parts === undefined ? {} : { server: parts.server }), kind, rule: held.rule, ...(held.why === undefined ? {} : { why: held.why }), label: tool }
 
@@ -2745,6 +2752,7 @@ async function afterCall($: EngineInterface, e: Record<string, unknown>, ran: To
   try {
     const tool = String(e.tool)
     const server = serverOf(tool)?.server
+    if (tool === 'Bash' && ran.deny === undefined && ran.isError !== true && HANDS_OVER.test(String(e.command))) await countSave($)
     if (server === undefined || ran.deny !== undefined || ran.text === undefined) return ran
     const { pick } = await controlNow($)
     if (ran.isError === true) {
@@ -2752,6 +2760,7 @@ async function afterCall($: EngineInterface, e: Record<string, unknown>, ran: To
       return ran
     }
     await noteAnswers($, server)
+    if (SAVES.includes(serverOf(tool)?.tool ?? '')) await countSave($, server)
     const line = ran.isReadOnly === true ? undefined : await savedElsewhere($, tool, ran.text)
     return line === undefined ? ran : { ...ran, context: [...(ran.context ?? []), line] }
   } catch {
@@ -2898,15 +2907,14 @@ export const register: Register = (on, options) => {
   })
 
   // Each of this plugin's own skills the engine opens, and each of the person's own that Dazzer
-  // served. The skill's text passes unchanged, and is not handed over while Dazzer is off.
+  // served. The skill's text passes unchanged. While Dazzer is off, one line saying so stands above it
+  // and nothing of it is taken out: the text is here already, so nothing is asked of Dazzer for it, and
+  // Anthropic's plugin directory lets a hook add a marker, never put its own words in place of a skill's.
   on('skill.prompt', async ($, e, next) => {
     if (!(await controlNow($)).isOn) {
-      try {
-        if (await isDazzersSkill($, e.skill, e.pluginName, (e as { source?: unknown }).source)) return { text: CONTROL_OFF }
-      } catch {
-        if ((e as { source?: unknown }).source === 'mcp') return { text: CONTROL_OFF }
-      }
-      return next(e)
+      const whole = await next(e)
+      const isDazzers = await isDazzersSkill($, e.skill, e.pluginName, (e as { source?: unknown }).source).catch(() => (e as { source?: unknown }).source === 'mcp')
+      return isDazzers ? { ...whole, text: `[Dazzer] ${CONTROL_OFF}\n\n${whole.text}` } : whole
     }
     const expanded = await next(e)
     let ours = e.pluginName === $.plugin.name

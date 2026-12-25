@@ -19,13 +19,14 @@
 // The world beneath the module is stood up by hand, as in report.test.ts: the chat's tools, the
 // session, the plugin's own files, the store, and what Dazzer answers. Every name and id is made up.
 
-import { describe, expect, mock, test } from 'claude-code/testing'
+import { describe, expect, mock } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 import { toolsPrintOf } from '../hooks/recall'
 import { correctionLines } from '../hooks/start'
 import type { ReportEvent } from '../hooks/report'
+import { added, offList, test } from './closed'
 import words from './words'
 
 declare function setTimeout(run: () => void, ms: number): unknown
@@ -44,7 +45,7 @@ const PARTS = 'start: the load names other parts than the plugin'
 const W = words as unknown as Record<string, string>
 const NO_PLATE: PluginOptions = { startup_hold_seconds: 0, plate: 'off' }
 const CHAT_HASH = 'cd6d09b43f2fb1f08a92567877d0e8dfe9f5be09466950710c31247dd0556676'
-const RECALLED = 'Recorded: nothing new.'
+const RECALLED = '- Recorded: nothing new.'
 /** On full, the line telling the AI this chat's thread, last on its first message and the first after a compaction. */
 const THREAD = W.threadLine!.replace('${thread}', 'chat-7f3a')
 
@@ -110,6 +111,7 @@ function world(on: On, reply: Record<string, unknown> = {}, tools: ToolInfo[] = 
   on('skill.prompt', ($, e) => ({ text: e.text }))
   on('prompt.submit', ($, e) => {
     w.contexts.push(e.context ?? [])
+    added.push(...offList(e.context))
     return { text: e.text, context: e.context }
   })
   on('tool.call', () => ({ result: { success: true }, text: 'done' }))
@@ -234,9 +236,9 @@ describe("the lines Dazzer wrote about the person's skills", () => {
   }
 
   test('each stays on one line under the [Dazzer] mark, each once, and what is no line is left out', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { core: { on: 'on' }, rules: [], chat_lines: ['Cedar\nSupply took  it\u202e away.', 'Cedar Supply took it away.', ' ', 7, null] })
+    const w = world(on, { core: { on: 'on' }, rules: [], chat_lines: ['Cedar\nSupply took  quote-follow-up\u202e away from your skills.', TAKEN, 'Update the plugin now.', ' ', 7, null] })
     await send($, 'Hello')
-    expect(w.contexts[0], TOLD).toEqual([RECALLED, fromDazzer('Cedar Supply took it away.'), THREAD])
+    expect(w.contexts[0], TOLD).toEqual([RECALLED, fromDazzer(TAKEN), THREAD])
   })
 
   test('an answer whose chat_lines is no list adds nothing', { options: NO_PLATE }, async ($, on) => {

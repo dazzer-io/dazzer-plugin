@@ -13,7 +13,7 @@
 // NO DRIFT. What the button says is what happens, for every call: the last part holds one rule each,
 // numbered, and each was seen failing with its fault planted.
 
-import { describe, expect, mock, test } from 'claude-code/testing'
+import { describe, expect, mock } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
@@ -21,6 +21,7 @@ import { controlOf, joinedRules, landedOf, notedIn, noteOf, ownPlace, rosterOf, 
 import type { Control } from '../hooks/control'
 import { register, toolsPrintOf } from '../hooks/recall'
 import type { ReportEvent } from '../hooks/report'
+import { added, offList, test } from './closed'
 import words, { COPY } from './words'
 
 declare function setTimeout(run: () => void, ms: number): unknown
@@ -256,8 +257,8 @@ function world(on: On, setting: Setting = {}): World {
     const isLoad = events.some(one => one.kind === 'chat_loaded')
     const workspaces = isLoad && w.setting.workspaces !== 'none' ? { workspaces: e.server === 'second' ? w.setting.second : (w.setting.workspaces ?? WORKSPACES) } : {}
     if (to !== undefined && w.setting.gone?.includes(to)) return { value: { content: [{ type: 'text', text: JSON.stringify({ ok: false, reason_code: 'no_member', what: `workspace_id ${to} is not in your membership roster`, ...workspaces }) }], isError: true } }
-    if (e.tool === 'recall' && w.setting.quiet === true) return { value: { content: [{ type: 'text', text: JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: `recall answered for ${String(to ?? 'home')}` }, speaking: 'quiet' }) }], isError: false } }
-    if (e.tool !== 'computer_report') return { value: { content: [{ type: 'text', text: `${e.tool} answered for ${String(to ?? 'home')}${w.setting.acts === undefined ? '' : `\nRead from: ${where} (workspace ${at}, your home).`}` }], isError: false } }
+    if (e.tool === 'recall' && w.setting.quiet === true) return { value: { content: [{ type: 'text', text: JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: `- recall answered for ${String(to ?? 'home')}` }, speaking: 'quiet' }) }], isError: false } }
+    if (e.tool !== 'computer_report') return { value: { content: [{ type: 'text', text: `${e.tool === 'resume' ? 'Restored your session.\n\n' : '- '}${e.tool} answered for ${String(to ?? 'home')}${w.setting.acts === undefined ? '' : `\nRead from: ${where} (workspace ${at}, your home).`}` }], isError: false } }
     if (w.setting.homeless === true && to === undefined) return { value: { content: [{ type: 'text', text: JSON.stringify({ message: 'Which workspace?', ...workspaces }) }], isError: true } }
     const results = events.map(one => ({ event_key: one.event_key, outcome: setting.offCore === true && one.kind !== 'chat_added' && one.kind !== 'control_act' ? 'not_recorded' : 'kept' }))
     return { value: { content: [{ type: 'text', text: JSON.stringify({ results, ...(to === undefined || to === HOME ? w.setting.always : {}), ...(isLoad ? (w.setting.loads?.[to === undefined || to === HOME ? 'home' : to] ?? {}) : {}), ...workspaces }) }, ...(w.setting.acts === undefined ? [] : [{ type: 'text', text: JSON.stringify({ landed_in: { workspace_id: at, name: where }, decided_by: 'your home' }) }])], isError: false } }
@@ -268,6 +269,7 @@ function world(on: On, setting: Setting = {}): World {
   on('skill.prompt', ($, e) => ({ text: e.text }))
   on('prompt.submit', ($, e) => {
     w.contexts.push(e.context ?? [])
+    added.push(...offList(e.context))
     w.entered.push(w.written.get(fileOf(w.setting.chat ?? CHAT))?.split('\n')[0])
     return { text: e.text, context: e.context }
   })
@@ -889,14 +891,15 @@ describe('off, one path at a time', () => {
     sentNothingElse(w, before)
   })
 
-  test('a skill of Dazzer\'s: one short sentence in place of its words, and no report of it', { options: NO_HOLD }, async ($, on) => {
+  test('a skill of Dazzer\'s: its words whole, under one line saying Dazzer is off, and no report of it', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { kept: off(), loads: { home: { own_ways: [{ name: 'weekly-review', key: 'way-41' }] } } })
     await send($, 'Hello')
     await settle(w)
     const opened = async (skill: string, more: Record<string, unknown>) => ((await $.skill.prompt({ skill, text: 'The skill.', ...more } as never)) as { text: string }).text
-    expect(await opened('using-dazzer', { pluginName: 'dazzer', source: 'plugin' }), OFF).toBe(W.controlOff!)
-    expect(await opened('weekly-review', { source: 'mcp' }), OFF).toBe(W.controlOff!)
-    expect(await opened('claude.ai Dazzer:launch-notes', { source: 'mcp' }), OFF).toBe(W.controlOff!)
+    const marked = `[Dazzer] ${W.controlOff}\n\nThe skill.`
+    expect(await opened('using-dazzer', { pluginName: 'dazzer', source: 'plugin' }), OFF).toBe(marked)
+    expect(await opened('weekly-review', { source: 'mcp' }), OFF).toBe(marked)
+    expect(await opened('claude.ai Dazzer:launch-notes', { source: 'mcp' }), OFF).toBe(marked)
     expect(await opened('someone-elses', { pluginName: 'other', source: 'plugin' }), `${OFF}: another plugin's skill was taken`).toBe('The skill.')
     await settle(w)
     await send($, 'And then?')
@@ -1302,7 +1305,7 @@ describe('on again', () => {
     await send($, SECRET)
     await ui.line.press({ key: 'power' })
     await send($, 'Hello')
-    expect(w.contexts[1], OFF).toEqual(['recall answered for home', `${W.startCorrections}\n- Write dates as 6 Dec 2026.`, W.threadLine!.replace('${thread}', CHAT), W.controlBack!])
+    expect(w.contexts[1], OFF).toEqual(['- recall answered for home', `${W.startCorrections}\n- Write dates as 6 Dec 2026.`, W.threadLine!.replace('${thread}', CHAT), W.controlBack!])
     expect(loads(w), LOAD).toHaveLength(1)
   })
 })
@@ -1553,7 +1556,7 @@ describe('a picked workspace', () => {
     // Of the workspace before, nothing; the message still says which one was picked meanwhile.
     expect(w.contexts[0], CROSSED).toEqual([told('Personal', PERSONAL)])
     await send($, 'And now?')
-    expect(w.contexts[1]!.includes(`recall answered for ${PERSONAL}`), CROSSED).toBe(true)
+    expect(w.contexts[1]!.includes(`- recall answered for ${PERSONAL}`), CROSSED).toBe(true)
   })
 
   test('a load answered after another pick says nothing of the workspace left', { options: NO_HOLD }, async ($, on) => {
@@ -1710,7 +1713,7 @@ describe('no drift: what the button says is what happens', () => {
     expect((await save($, { workspace: 'Personal' })).deny, DRIFT).toBe(undefined)
     await ui.line.select({ key: 'workspace', value: String(PERSONAL) })
     const says = namesIt('Personal', PERSONAL, 'workspace')
-    expect(says, DRIFT).toBe('This chat uses the Dazzer workspace "Personal" (number 88): send this call again with workspace set to 88; only the person chooses another, in the Dazzer line above the message box.')
+    expect(says, DRIFT).toBe('This chat uses the Dazzer workspace "Personal" (number 88), and this call did not give 88 as its workspace, so it was not done; only the person chooses another, in the Dazzer line above the message box.')
     for (const wrong of [{}, { workspace: HOME }, { workspace: 'Northwind' }, { workspace: '' }, { workspace: null }, { workspace_id: PERSONAL }, { workspace: PERSONAL, workspace_id: HOME }, { workspace: BRAIN }]) {
       expect((await save($, wrong)).deny, `${DRIFT}: ${JSON.stringify(wrong)}`).toBe(says)
     }
