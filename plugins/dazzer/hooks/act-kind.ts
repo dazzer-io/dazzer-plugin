@@ -100,10 +100,12 @@ function hasRecipient(value: unknown, depth = 0): boolean {
 export async function actKind(tool: ToolFacts, input: Record<string, unknown>, placeOf: () => Promise<Place>): Promise<ActKind> {
   if (tool.dazzer) return 'dazzer'
   if (tool.mcp) {
-    const own = /^mcp__.+__([A-Za-z0-9_-]+)$/.exec(tool.name)?.[1] ?? tool.name
-    const words = [...wordsIn(own), ...wordsIn(tool.description)]
+    // Where the server's name ends cannot be told when either holds two underscores: a verb of sending is
+    // looked for from the first place it may end, one of reading only from the last.
+    const ends = (shape: RegExp) => [...wordsIn(shape.exec(tool.name)?.[1] ?? tool.name), ...wordsIn(tool.description)]
+    const words = ends(/^mcp__.+__([A-Za-z0-9_-]+)$/)
     const readOnly = tool.annotations?.readOnlyHint === true
-    if (!readOnly && hasVerb(words, SEND_VERBS) && hasRecipient(input)) return 'send'
+    if (!readOnly && hasVerb(ends(/^mcp__.+?__(.+)$/), SEND_VERBS) && hasRecipient(input)) return 'send'
     if (readOnly || hasVerb(words, READ_VERBS)) return 'read_other_tool'
     return 'could_matter'
   }

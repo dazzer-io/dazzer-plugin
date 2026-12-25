@@ -290,6 +290,16 @@ describe('sad flows 5, 6 and 9: the answer', () => {
     expect(await call($, w, 'mcp__drive__search_files', { query: 'b' }), `${WRONG}: a yes for one server let another through`).toBeDefined()
   })
 
+  test('one yes and the same send twice at once: one goes', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on)
+    await opened($, w)
+    await send($, w)
+    await say($, w, 'yes')
+    const before = w.ran.length
+    await Promise.all(['a', 'b'].map(one => $.tool.call({ tool: 'mcp__gmail__send_email', tool_use_id: `both-${one}`, ...MAIL } as never)))
+    expect(w.ran.length - before, `${WRONG}: one yes and two sends at once`).toBe(1)
+  })
+
   test('a new chat asks again for a read', { options: NO_PLATE }, async ($, on) => {
     const w = world(on)
     await opened($, w)

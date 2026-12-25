@@ -1034,7 +1034,7 @@
     ]
   },
   {
-    "claim": "A yes is a message with at least one yes, no other word but a yes, a please or the rest of a yes phrase, such as go ahead, and no mark but those of everyday writing, such as a full stop, a comma, an exclamation mark, a dash, quotes or an emoji; a question mark of any script makes it no yes.",
+    "claim": "A yes is a message that holds a yes in one language and nothing more but another yes or a please in that language (ok, yes and please go with any), the marks of everyday writing, such as a full stop, a comma, an exclamation mark, a dash or quotes, the unseen marks that set the direction of the text, and emoji that agree, such as a thumbs-up; a question mark of any script makes it no yes.",
     "proof": [
       {
         "test": "tests/dazzer-plate/answer.test.ts",

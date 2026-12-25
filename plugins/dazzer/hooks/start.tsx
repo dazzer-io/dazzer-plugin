@@ -90,8 +90,8 @@ export function startLines(blocks: readonly string[]): string[] {
   return lines
 }
 
-/** The two lines Dazzer has on the person's skills: that they come with the next chat, and that a company took one away. */
-const CHAT_LINES = [/^Your Dazzer skills arrive in your next chat\.$/, /^(?:[^.]|\.(?=\S| took )){1,120} took \S{1,120} away from your skills\.$/]
+/** The two lines Dazzer has on the person's skills: that they come with the next chat, and that a company took one away. A name's own full stop goes, as in Ltd. or St. John's; a sentence before the line does not. */
+const CHAT_LINES = [/^Your Dazzer skills arrive in your next chat\.$/, /^(?:[^.!?:]|\.(?=\S| took )|(?<=(?:^|\s)\p{Lu}\p{L}{0,2})\.){1,120} took \S{1,120} away from your skills\.$/u]
 
 /**
  * The lines Dazzer's answer to a chat's load holds about the person's skills (its chat_lines), whatever

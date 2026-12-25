@@ -103,6 +103,10 @@ describe("a tool is read by what it does, never by its server's name", () => {
     }
   })
 
+  test('a tool whose own name holds two underscores is still a send', async () => {
+    expect(await actKind(mcp('mcp__mail__send__draft', 'Drafts.'), { to: 'dana@example.com' }, placeOf), MISREAD).toBe('send')
+  })
+
   test('a calendar invite is a send', async () => {
     const tool = mcp('mcp__cal__create_event', 'Creates an event on the calendar and invites its attendees.')
     expect(await actKind(tool, { title: 'Review', attendees: ['dana@example.com'] }, placeOf), MISREAD).toBe('send')

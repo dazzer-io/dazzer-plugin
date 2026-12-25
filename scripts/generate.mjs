@@ -254,6 +254,9 @@ const PLANTS = [
   ["a rule that promises again that there is no delete", "plugins/dazzer/skills/handing-over-documents/SKILL.md", swap("you have no way to delete a document", "there is no delete among the things you can do"), 'says "there is no delete among"', CLAIMS],
   ["a rule that promises again that no other agent sees a saved place", `${STORE_CLAUDE}/skills/keeping-your-place/SKILL.md`, swap("No teammate sees it. Any AI signed in as your user can.", "No teammate or other agent sees it."), 'says "no teammate or other agent sees it"', CLAIMS],
   ["the store copy's README naming the save reminder it does not give", `${STORE_CLAUDE}/README.md`, (text) => `${text}\nOn quiet it adds the line on nothing saved.\n`, "this copy gives no save reminder", CLAIMS],
+  ["a promise changed in a part whose promises need no row", `${STORE_CLAUDE}/README.md`, swap("The lookup works in Claude Code only, and not", "The lookup works everywhere, and not"), "was changed since it was last read against the code", CLAIMS],
+  ["a part of a README renamed out of the check's sight", `${STORE_CLAUDE}/README.md`, swap("## What it keeps on your computer", "## Kept on your computer"), "has a part this check does not know", CLAIMS],
+  ["an untrue sentence looked for in a folder that is gone", "source/untrue.json", jsonDoc((doc) => void doc.sentences[0].in.push("stores")), "is looked for in stores, which holds no file to read", CLAIMS],
   ["the list of untrue sentences emptied", "source/untrue.json", jsonDoc((doc) => void (doc.sentences = [])), "names no sentence, so one found untrue can come back", CLAIMS],
   ["a promise whose proof is gone", "source/claims.json", (text) => (text ? text.replace(/"name": "[^"]+"/, '"name": "a test nobody wrote"') : null), "no longer holds", CLAIMS],
   // [the fault, the file it is planted in, the edit (or the whole new file), words the refusal must

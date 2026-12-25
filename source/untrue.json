@@ -48,6 +48,14 @@
       ],
       "why": "this copy gives no save reminder (docs/decisions/0010)",
       "instead": "nothing, or that its skill tells the AI to save when something settles"
+    },
+    {
+      "pattern": "as a chat grows, one line can say",
+      "in": [
+        "store/claude"
+      ],
+      "why": "this copy gives no save reminder (docs/decisions/0010)",
+      "instead": "nothing"
     }
   ]
 }

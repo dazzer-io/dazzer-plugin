@@ -55,6 +55,8 @@
     ]
   },
   "notGiven": [
+    { "text": "s'il vous plaît", "why": "read in the person's message, a please beside a yes" },
+    { "text": "s'il te plaît", "why": "read in the person's message, a please beside a yes" },
     {
       "words": "recallHook",
       "why": "the question sent to Dazzer, never given to Claude"

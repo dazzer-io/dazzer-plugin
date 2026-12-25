@@ -1323,7 +1323,7 @@ async function lastConfirmed($: EngineInterface): Promise<{ server: string; tool
 
 /** A fingerprint of one server's tools as listed: each tool's name and description. */
 export async function toolsPrintOf(server: string, tools: readonly ToolInfo[]): Promise<string> {
-  const own = tools.flatMap(one => (one.mcp && serverOf(one.name)?.server === server ? [`${one.name}\n${one.description}`] : []))
+  const own = tools.flatMap(one => (one.mcp && one.name.startsWith(`mcp__${server}__`) ? [`${one.name}\n${one.description}`] : []))
   return sha256Hex(JSON.stringify(own.sort()))
 }
 
@@ -2211,12 +2211,21 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   const { kind, failed } = act ?? (await kindOf(facts, input, placeOf, launch !== undefined))
   const key = launch?.key ?? (await fingerprintOf(tool, input))
   const yes = await read($, guardYes)
-  let held = judgeAct({ kind, ...(parts === undefined ? {} : { server: parts.server }), text: JSON.stringify(input) }, key, { said: rules, yes })
+  const judged = { kind, ...(parts === undefined ? {} : { server: parts.server }), text: JSON.stringify(input) }
+  let held = judgeAct(judged, key, { said: rules, yes })
+  // A yes is used up by the act it let through, read and taken in one step, so the same act twice at once
+  // goes once; an operator's wider scope keeps a program version's for the chat.
+  if (held.byYes === 'act' && !(launch !== undefined && wide)) {
+    let isTaken = false
+    await update($, guardYes, (current): Yes => {
+      isTaken = current.acts.includes(key)
+      return { ...current, acts: current.acts.filter(one => one !== key) }
+    })
+    if (!isTaken) held = judgeAct(judged, key, { said: rules, yes: { ...yes, acts: [] } })
+  }
   if (failed && held.strength !== 'none') held = { ...held, why: 'classifier_failed', checks: [...held.checks, { guardrail: held.rule, why: 'classifier_failed' }] }
   const waiting: Waiting = { key, ...(parts === undefined ? {} : { server: parts.server }), kind, rule: held.rule, ...(held.why === undefined ? {} : { why: held.why }), label: tool }
 
-  // A yes is used up by the act it let through; an operator's wider scope keeps a program version's for the chat.
-  if (held.byYes === 'act' && !(launch !== undefined && wide)) await update($, guardYes, (current): Yes => ({ ...current, acts: current.acts.filter(one => one !== key) }))
   if (held.byYes !== undefined || held.strength === 'none' || held.strength === 'note') {
     if (held.strength === 'note') await queueVerdict($, waiting, 'note', 'noted')
     await queueChecks($, held, kind)
@@ -2365,10 +2374,10 @@ async function settleControl($: EngineInterface): Promise<Control> {
   return now
 }
 
-/** Whether Dazzer was turned off, or its workspace changed, since `was`: an answer to what was asked then is dropped. */
+/** Whether Dazzer was turned off, or its workspace changed, since `was`, though both stand as before again: an answer to what was asked then is dropped. */
 async function hasMoved($: EngineInterface, was: Control): Promise<boolean> {
   const now = await controlNow($)
-  return now.isOn !== was.isOn || now.pick !== was.pick
+  return now.isOn !== was.isOn || now.pick !== was.pick || now.changes !== was.changes
 }
 
 /** What the button and the line say now. Each read draws them again when what it read changes. */
@@ -2580,7 +2589,9 @@ async function whyStopped($: EngineInterface, e: Record<string, unknown>): Promi
   const tools = await toolsNow($)
   const known = await knownServers($, tools)
   const named = parts?.server ?? (typeof e.server === 'string' ? spelled(e.server) : undefined)
-  const asked = named === undefined ? tools.flatMap(one => (one.mcp ? [serverOf(one.name)?.server ?? ''] : [])) : [named]
+  // A list with no server named goes to each connected one, with a tool listed or none.
+  const connected = named === undefined ? ((await engineServers($)) ?? []).flatMap(one => (one.state === 'connected' ? [spelled(one.name)] : [])) : []
+  const asked = named === undefined ? [...tools.flatMap(one => (one.mcp ? [serverOf(one.name)?.server ?? ''] : [])), ...connected] : [named]
   const server = asked.find(one => isDazzersTool(one, parts?.tool, known, tools))
   if (server === undefined) return undefined
   if (!now.isOn || now.pick === null) return CONTROL_OFF

@@ -1027,6 +1027,20 @@ describe('off, one path at a time', () => {
     expect(asked(w), OFF).toHaveLength(1)
   })
 
+  test('turned off and on again while a lookup is on its way: the answer asked for before is dropped', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on)
+    const ui = await open($, w)
+    const letGo = w.hold('recall')
+    const sending = send($, 'What did we settle?')
+    await settle(w)
+    await ui.line.press({ key: 'power' })
+    await ui.line.press({ key: 'power' })
+    letGo()
+    await sending
+    await settle(w)
+    expect(JSON.stringify(w.contexts), `${OFF}: an answer from before it was turned off was added`).not.toContain('recall answered')
+  })
+
   test('turned off during a lookup that finds the home moved: it is not asked again, and nothing is added', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { acts: PERSONAL })
     const ui = await open($, w)
@@ -2339,6 +2353,8 @@ describe('no drift: what the button says is what happens', () => {
     expect((await callTool($, 'ListMcpResourcesTool')).deny, DRIFT).toBe(W.controlOff!)
     w.setting.tools = NO_DAZZER
     expect((await callTool($, 'ListMcpResourcesTool')).deny, `${DRIFT}: another server's were refused`).toBe(undefined)
+    w.setting.servers = [{ name: 'claude.ai Dazzer', state: 'connected' }]
+    expect((await callTool($, 'ListMcpResourcesTool')).deny, `${DRIFT}: Dazzer with no tool listed gave its resources`).toBe(W.controlOff!)
     // Its recall blocked, as an organization may, and one tool of its own left.
     w.setting.tools = [tool('Read', false), tool(`mcp__${CONNECTOR}__list_types`), tool(`mcp__${CONNECTOR}__remember`)]
     expect((await callTool($, `mcp__${CONNECTOR}__remember`, { text: SECRET })).deny, DRIFT).toBe(W.controlOff!)

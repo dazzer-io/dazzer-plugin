@@ -12,7 +12,7 @@
  * promise is a reader's to judge: this holds that somebody did, and that it is still there.
  *
  * A long sentence can hold more than its row says. So source/claims-read.json keeps a hash of each promising
- * sentence as it was last read against the code, and a sentence with one word changed is refused until it
+ * sentence, in every part of each README, as it was last read against the code, and a sentence with one word changed is refused until it
  * has been read again: `node scripts/checks/check-claims.mjs --read` then writes the hashes anew. And
  * source/untrue.json names sentences found untrue, refused in every README, skill and manifest it names,
  * Dazzer's own rules included. What it cannot see: a new untrue sentence in a skill or a guide in docs/.
@@ -31,13 +31,16 @@ const READMES = ["store/claude/README.md", "plugins/dazzer/README.md"].map((path
 const PROMISES = /\b(?:never|only|nothing|none|not|no|always|alone|until|without|cannot|every|each time|asks you)\b/i;
 /** The parts of a README that say what the plugin does with a person's words, calls and computer. */
 const PARTS = /^## (?:What you get|What it runs|What it sends|What it keeps|How to turn it off|Privacy)/;
+/** The other parts, whose promises need no row but are read again when a word changes. A part in neither list is refused, so one renamed never drops out unseen. */
+const OTHERS = /^## (?:Connecting|Three things to try|If something does not work|What Dazzer's tools can change|How to add it|Trademark)/;
+const EVERY_PART = /^/;
 
-/** A README's sentences in those parts, a list item's too. */
-export function promisesIn(text) {
+/** A README's promising sentences in the parts asked for, a list item's too; what stands before the first part is in every part alone. */
+export function promisesIn(text, parts = PARTS) {
   const kept = [];
-  let isIn = false;
+  let isIn = parts === EVERY_PART;
   for (const line of text.split("\n")) {
-    if (line.startsWith("## ")) isIn = PARTS.test(line);
+    if (line.startsWith("## ")) isIn = parts.test(line);
     else if (isIn) kept.push(...line.replace(/^\s*[-*]\s+/, "").split(/(?<=[.!?])\s+(?=[A-Z`*])/));
   }
   return kept.map((one) => one.trim()).filter((one) => PROMISES.test(one));
@@ -47,8 +50,14 @@ export function promisesIn(text) {
 const hashOf = (said) => createHash("sha256").update(said).digest("hex").slice(0, 16);
 
 if (process.argv.includes("--read")) {
-  const hashes = [...new Set(READMES.flatMap((path) => promisesIn(read(path)).map(hashOf)))].sort();
-  writeFileSync(LAST_READ, `${JSON.stringify({ why: "A hash of each promising sentence of the READMEs, as last read against the code (scripts/checks/check-claims.mjs).", hashes }, null, 2)}\n`);
+  const before = existsSync(LAST_READ) ? (JSON.parse(read(LAST_READ)).hashes ?? {}) : {};
+  const hashes = {};
+  for (const path of READMES) {
+    const promises = [...new Set(promisesIn(read(path), EVERY_PART))];
+    for (const said of promises) if (!before[rel(path)]?.includes(hashOf(said))) console.log(`now taken as read, ${rel(path)}: ${said}\n`);
+    hashes[rel(path)] = promises.map(hashOf).sort();
+  }
+  writeFileSync(LAST_READ, `${JSON.stringify({ why: "A hash of each promising sentence of each README, as last read against the code (scripts/checks/check-claims.mjs).", hashes }, null, 2)}\n`);
 }
 
 /** Why a proof does not stand, or undefined. */
@@ -69,12 +78,14 @@ runGate({
     const table = readJson(TABLE, findings);
     if (!Array.isArray(table) || table.length === 0) return void findings.push({ file: rel(TABLE), message: "holds no promise, so nothing here is held to anything" });
     const readmes = READMES.map((path) => ({ path, text: read(path) }));
-    const lastRead = new Set(readJson(LAST_READ, findings)?.hashes ?? []);
+    const lastRead = readJson(LAST_READ, findings)?.hashes ?? {};
     const untrue = readJson(UNTRUE, findings)?.sentences ?? [];
     if (untrue.length === 0) findings.push({ file: rel(UNTRUE), message: "names no sentence, so one found untrue can come back" });
     for (const { pattern, in: folders, why, instead } of untrue) {
-      const files = folders.flatMap((folder) => walk(join(REPO_ROOT, folder))).filter((file) => /\.(?:md|json|mdc)$/.test(file));
-      if (files.length === 0) findings.push({ file: rel(UNTRUE), message: `${JSON.stringify(pattern)} is looked for in no file` });
+      const filesIn = (folder) => (existsSync(join(REPO_ROOT, folder)) ? walk(join(REPO_ROOT, folder)).filter((file) => /\.(?:md|json|mdc)$/.test(file)) : []);
+      if (folders.length === 0) findings.push({ file: rel(UNTRUE), message: `${JSON.stringify(pattern)} is looked for in no folder` });
+      for (const folder of folders) if (filesIn(folder).length === 0) findings.push({ file: rel(UNTRUE), message: `${JSON.stringify(pattern)} is looked for in ${folder}, which holds no file to read` });
+      const files = folders.flatMap(filesIn);
       for (const file of files) if (new RegExp(pattern, "i").test(read(file).replace(/\s+/g, " "))) findings.push({ file: rel(file), message: `says ${JSON.stringify(pattern)}, which is not true: ${why}. Instead: ${instead}` });
     }
     for (const { claim, proof } of table) {
@@ -88,7 +99,8 @@ runGate({
     for (const { path, text } of readmes) {
       const promises = promisesIn(text);
       if (promises.length === 0) findings.push({ file: rel(path), message: "holds no promise this check can find, so it has gone blind" });
-      for (const said of promises) if (!lastRead.has(hashOf(said))) findings.push({ file: rel(path), message: `${JSON.stringify(said.slice(0, 200))} was changed since it was last read against the code: read all of it again, then run node scripts/checks/check-claims.mjs --read` });
+      for (const line of text.split("\n")) if (line.startsWith("## ") && !PARTS.test(line) && !OTHERS.test(line)) findings.push({ file: rel(path), message: `has a part this check does not know, ${JSON.stringify(line)}: say in it whether its promises need a row` });
+      for (const said of promisesIn(text, EVERY_PART)) if (!lastRead[rel(path)]?.includes(hashOf(said))) findings.push({ file: rel(path), message: `${JSON.stringify(said.slice(0, 200))} was changed since it was last read against the code: read all of it again, then run node scripts/checks/check-claims.mjs --read` });
       for (const said of promises) if (!table.some(({ claim }) => said.includes(claim) || claim.includes(said))) findings.push({ file: rel(path), message: `promises ${JSON.stringify(said.slice(0, 200))} with no row in source/claims.json: find what shows it, or say less` });
     }
   },

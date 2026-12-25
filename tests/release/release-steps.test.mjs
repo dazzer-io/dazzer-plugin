@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { RUNS, SETTINGS, copyDigest } from "../../scripts/checks/check-store-test.mjs";
+import { POLICY, POLICY_PROMPT, RUNS, SETTINGS, copyDigest, textDigest } from "../../scripts/checks/check-store-test.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const WORKFLOW = ".github/workflows/release.yml";
@@ -152,11 +152,14 @@ const git = (cwd, ...args) => {
 /** No setting of this machine reaches a run: no signing, no address rewritten to a real remote. */
 const gitEnv = () => ({ ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" });
 
-/** The store's own test of this tree's copy, as scripts/store-test.mjs writes it. */
+/** The store's own test of this tree's copy and an outside model's reading of it by the store's policy, as scripts/store-test.mjs writes them. */
 function storeTest(repo, verdict) {
-  const { copy } = JSON.parse(readFileSync(join(ROOT, SETTINGS), "utf8"));
-  const line = { v: 1, copy, digest: copyDigest({ root: repo, copy }), commit: "the tree under test", read: new Date().toISOString(), verdict, rulesRead: new Date().toISOString(), held: verdict === "passed" ? [] : ["Policy hold: made up"], warnings: [] };
+  const { copy, policy } = JSON.parse(readFileSync(join(ROOT, SETTINGS), "utf8"));
+  const digest = copyDigest({ root: repo, copy });
+  const line = { v: 1, copy, digest, commit: "the tree under test", read: new Date().toISOString(), verdict, rulesRead: new Date().toISOString(), held: verdict === "passed" ? [] : ["Policy hold: made up"], warnings: [] };
+  const reading = { v: 1, copy, digest, read: new Date().toISOString(), model: "made up", prompt: textDigest(readFileSync(join(ROOT, POLICY_PROMPT), "utf8")), readers: 2, blocked: [], control: { digest: policy.refused, ruleA: "block", ruleB: "block" } };
   writeFileSync(join(repo, RUNS), verdict === undefined ? "" : `${JSON.stringify(line)}\n`);
+  writeFileSync(join(repo, POLICY), `${JSON.stringify(reading)}\n`);
 }
 
 /** A fresh repository holding this tree's tracked files as they stand, one commit on main, a bare origin. */

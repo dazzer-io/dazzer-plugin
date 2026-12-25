@@ -418,7 +418,7 @@ Each release also attaches both copies as plugin files: `dazzer-claude-<version>
    chat.` If it quotes one, the reminders reached it. In Claude Code the note before each message
    is Dazzer's own answer, so ask instead what Dazzer told it before your message; a note saying
    Dazzer is not connected means the chat has no Dazzer connection at all, one saying it is not
-   signed in means it waits for your sign-in, and a note asking your AI to call Dazzer recall itself
+   signed in means it waits for your sign-in, and one saying the lookup brought no answer
    means Dazzer did not answer, or was still connecting.
 4. **The run log.** The prompt to save writes one line to a run log each time it runs: when, which
    tool, which version, and what it decided and why, never what was said. The check-before-answering
