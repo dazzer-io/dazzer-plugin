@@ -232,23 +232,31 @@ find "$STATE_DIR" -maxdepth 1 \( -name '*.last' -o -name '*.added' -o -name '*.c
 
 receipt fired "threshold-reached"
 
-# The tap: one message for every tool (prompts/capture-tap.txt), in each moment's envelope with its
+# The tap: Claude Code's own (prompts/capture-tap.txt), or one message for every other tool
+# (prompts/capture-ask.txt), in each moment's envelope with its
 # own closing. With the next message it hands the turn back to the person's question; at the end of a
 # reply the reply already stands, so it never says "carry on" there, and when nothing settled the
 # whole answer is the word Done. Nothing in it is hidden from the person (directory policy 2.D, 2.G;
 # scripts/generate.mjs refuses the old phrasings).
-MESSAGE="$(tr -d '\n' < "${CLAUDE_PLUGIN_ROOT}/prompts/capture-tap.txt" 2>/dev/null)"
 # Claude Code is told a fact and no order, and the plugin's skill reading-dazzer-lines says what to do
 # with it: Anthropic's plugin directory refused 1.5.1 for a hook that adds steering text (25 Dec 2026).
-if [ "$MOMENT" = "with-next-message" ] && [ "$TOOL" = "claude-code" ]; then
-  TAP="$(printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"[Dazzer] Not saved yet: nothing said in this chat since the last save is in Dazzer, where this person keeps what they decide and learn. This chat keeps its place there under thread \\"%s\\"."}}' "$(fence_name "$SESSION")")"
-  printf '%s' "$TAP"
-  ADDED="$(printf '%s' "$TAP" | sed 's/^.*"additionalContext":"//; s/"}}$//; s/\\"/"/g')"
-  spool "${#ADDED}" 1 0
-  exit 0
+# The live quiet run knows Claude Code's reminder by capture-tap.txt, the words it opens with.
+IS_FACT=""
+[ "$MOMENT" = "with-next-message" ] && [ "$TOOL" = "claude-code" ] && IS_FACT=1
+if [ -n "$IS_FACT" ]; then
+  MESSAGE="$(tr -d '\n' < "${CLAUDE_PLUGIN_ROOT}/prompts/capture-tap.txt" 2>/dev/null)"
+else
+  MESSAGE="$(tr -d '\n' < "${CLAUDE_PLUGIN_ROOT}/prompts/capture-ask.txt" 2>/dev/null)"
 fi
 if [ -z "$MESSAGE" ]; then
   spool 0 0 1
+  exit 0
+fi
+if [ -n "$IS_FACT" ]; then
+  TAP="$(printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s This chat keeps its place there under thread \\"%s\\"."}}' "$MESSAGE" "$(fence_name "$SESSION")")"
+  printf '%s' "$TAP"
+  ADDED="$(printf '%s' "$TAP" | sed 's/^.*"additionalContext":"//; s/"}}$//; s/\\"/"/g')"
+  spool "${#ADDED}" 1 0
   exit 0
 fi
 

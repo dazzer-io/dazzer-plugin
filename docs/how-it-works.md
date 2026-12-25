@@ -397,7 +397,8 @@ a plugin nothing about how long the chat has grown, so there the prompt never ru
 ### After compaction
 
 Your AI saves its progress in a chat as it goes. After compaction it is put back on track. In Claude
-Code the module asks Dazzer for the chat's saved progress itself, by the chat's id, when Dazzer lists
+Code the module asks Dazzer for the chat's saved progress itself, by the name your AI last saved it
+under in this chat, or else by the chat's id, when Dazzer lists
 `resume`, once, with the next message you send that finds Dazzer listed, and adds the answer to it,
 with your own corrections Dazzer handed over at the chat's start;
 until one does, it keeps the compaction in mind rather than dropping it. Once Dazzer is found it
@@ -406,8 +407,11 @@ until the plugin asks Dazzer again; a compaction that lands while that message i
 is kept for the next. Where an organization manages Claude
 Code, Claude Code passes a user's hooks on a compaction over, so there it does not arrive. The line
 naming the chat's thread, on full, and the prompt to save use a label for the chat made from the same
-id, so your AI saves under it and restores from it, never another chat's work. On quiet the saved
-place comes only when the chat has one.
+id, so your AI saves under it and restores from it, never another chat's work. On quiet no line names
+one, so your AI may save under a name of its own or under none, where the next chat to do so saves over
+it. The module therefore hands over a place saved under any other name than the chat's id only when it
+holds the very words this chat saved, which it knows by their SHA-256 hash. The saved place comes only
+when the chat has one.
 In Devin the note carries no label, so if several chats have saved progress your AI may be shown a
 list to choose from.
 

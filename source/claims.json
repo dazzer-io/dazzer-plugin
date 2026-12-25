@@ -560,7 +560,7 @@
     ]
   },
   {
-    "claim": "It calls Dazzer's `resume` with `thread` set to this chat's session id, `reply_as` set to `text`",
+    "claim": "It calls Dazzer's `resume` with `thread` set to the name your AI last saved this chat's place under, `@main` where it gave none, or, where the plugin saw no save in this chat, this chat's session id",
     "proof": [
       {
         "test": "tests/dazzer-plate/plate.test.ts",
@@ -568,6 +568,48 @@
       },
       {
         "check": "scripts/checks/check-readme-discloses.mjs"
+      },
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "a place this chat saved ${how} comes back after a compaction, and quiet adds nothing before"
+      }
+    ]
+  },
+  {
+    "claim": "is handed over only when it still holds the very words this chat saved, so another chat's work never comes in its place",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "a place this chat saved ${how} comes back after a compaction, and quiet adds nothing before"
+      },
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "a place another chat saved over since is not handed over"
+      }
+    ]
+  },
+  {
+    "claim": "or, where you picked none, of the one your AI named as it saved the place",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "a place saved in a workspace the AI named is asked for there, and the chat stays where it was"
+      },
+      {
+        "check": "scripts/checks/check-readme-discloses.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "it notes in this chat alone the name and the workspace the place was saved under and a SHA-256 hash of its words, never the words",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "a save that failed, one a helper made, or one to another tool is not taken for this chat's place"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "mark: await sha256Hex(e.state.trim())"
       }
     ]
   },

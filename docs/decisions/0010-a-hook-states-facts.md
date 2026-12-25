@@ -50,6 +50,11 @@ each called it borderline.
   steering. The skill tells the AI to save when something settles. The copy from the public repository
   keeps the reminder, a fact its script gives: nothing since the last save is in Dazzer, so any save
   starts its count again. The module's own way of giving it is in the commit before this one.
+- **Quiet still adds no line on the chat's thread.** The reminder named it, so without one an AI on
+  quiet saves its place under a name of its own or under none, and the module, which asked only by the
+  chat's id, never found it. It now notes where the chat last saved its place, and a hash of the words,
+  and hands the place over only while it holds those very words. A line naming the thread on quiet too
+  would have broken what quiet promises: nothing in a chat that has nothing to do with Dazzer.
 - **While Dazzer is off a skill's text stays whole**, under one line saying it is off. A hook that puts
   its own words in a skill's place takes its safety lines out too, which the directory does not allow.
 - **The skill is `reading-dazzer-lines`**, in `source/own-skills/`. It ships only where the module

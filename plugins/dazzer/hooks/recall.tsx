@@ -134,7 +134,7 @@ import type { Place, Stat, ToolFacts } from './act-kind'
 import { answerOf as yesOrNo } from './answer'
 import { canDrawLine, CONTROL_ASK, CONTROL_BACK, CONTROL_OFF, controlOf, drawButton, drawLine, holds, isOutOfReach, joinedRules, landedOf, noteOf, notedIn, ownPlace, pickedLine, rosterOf, UNREADABLE, UNTOUCHED, usedBy, viewOf, whereItWent, whyNotHere } from './control'
 import type { Keep, View } from './control'
-import { placeFacts, recallFacts } from './facts'
+import { placeFacts, recallFacts, savedWords } from './facts'
 import { coreOf, fingerprintOf, inputOf, judgeAct, ruleForClass } from './guard'
 import type { Held } from './guard'
 import { launchCommand, launchKey, launchRunOf, namesItsOwnVersion, programsOf, ranOf, reportedOf, servedOf, VERSION_IN_CHAT } from './launch'
@@ -143,7 +143,7 @@ import { answersAQuestion, bareName, originOf, recallSkips, typedOpenOf } from '
 import { answerOf, appOf, BATCH_MOST, copyHashOf, copyOf, fencedName, marketplaceOf, pluginsRootOf, provenanceOf, QUEUE_MOST, REPORT_TOOL, routeOf, sha256Hex, sizeOf, spoolLinesOf, templateVersionOf, updatePathOf, withQueued } from './report'
 import type { Copy, LastChat, Unkeyed } from './report'
 import { carriedOf, coreParts, correctionLines, correctionsOf, linesFromDazzer, ownWayOf, ownWaysOf, speakingOf, START_UNCONFIRMED, START_UNREACHED, startLines } from './start'
-import type { ActKind, ChatAdded, ChatLoaded, Control, ControlAct, Correction, DazzerPromptOrigin as Origin, GuardRead, OldFolder, OwnWay, PickSaid, Program, Provenance, Queue, ReportEvent, Roster, ServerFacts, Speaking, Unconfirmed, UpdatePath, Waiting, Yes } from '../types'
+import type { ActKind, ChatAdded, ChatLoaded, Control, ControlAct, Correction, DazzerPromptOrigin as Origin, GuardRead, OldFolder, OwnWay, PickSaid, Program, Provenance, Queue, ReportEvent, Roster, SavedPlace, ServerFacts, Speaking, Unconfirmed, UpdatePath, Waiting, Yes } from '../types'
 
 /** What Dazzer is asked with each message: source/words.json's recallHook, the message in place of ${prompt}. */
 const RECALL_HOOK = 'What I and my team have recorded that applies to this message: ${prompt}'
@@ -218,6 +218,8 @@ const LAUNCH_OWN_VERSION = 'Only the Dazzer plugin adds --served or --unserved t
 export const DAZZER_ORIGIN = 'https://graph.dazzer.io'
 /** The Claude account's connector named Dazzer, as a tool's name spells it. */
 const ACCOUNT_DAZZER = /^claude_ai_Dazzer$/i
+/** The name Dazzer's resume takes for a place saved under none. */
+const MAIN_PLACE = '@main'
 /** Dazzer's six main tools (source/directory.json): generic names, so alone they make a server only maybe Dazzer. */
 const DAZZER_TOOL_SET = ['recall', 'remember', 'track', 'checkpoint', 'resume', 'hand_over'] as const
 /** Tools only Dazzer has: source/directory.json's customer tools whose names no other service is likely to use. */
@@ -945,6 +947,34 @@ async function askDazzer($: EngineInterface, server: string, tool: string, args:
   return { ...got, words, ...(landed === undefined ? {} : { landed }) }
 }
 
+/**
+ * Dazzer's answer to resume for this chat: the place its AI last saved, under the name it saved it, or,
+ * where it saved none this module saw, the one under the chat's own id. A place under any other name may
+ * be another chat's by now, so it is handed over only when it holds the very words this chat saved.
+ */
+async function askPlace($: EngineInterface, server: string, placed: Record<string, number>, limit: number): Promise<Asked> {
+  const chat = await $.session.id()
+  const last = await read($, savedPlace)
+  const its = last !== null && last.chat === chat ? last : undefined
+  // The workspace this chat holds to, when it holds to one, comes after the one the AI named and wins.
+  const got = await askDazzer($, server, 'resume', { thread: its?.thread ?? chat, reply_as: 'text', ...(its?.workspace === undefined ? {} : { workspace_id: its.workspace }), ...placed }, limit)
+  if (!('words' in got) || its === undefined) return got
+  // A workspace the AI named itself moves nothing: only an unnamed call shows where this chat acts.
+  const { landed, ...place } = got
+  const kept = its.workspace === undefined && landed !== undefined ? { ...place, landed } : place
+  if (its.thread === chat || (await sha256Hex(savedWords(got.words))) === its.mark) return kept
+  return { ...kept, words: '' }
+}
+
+/** Keeps where the AI saved this chat's place, from a checkpoint Dazzer took: its name and workspace, and a hash of its words, never the words. */
+async function notePlace($: EngineInterface, e: Record<string, unknown>): Promise<void> {
+  if (typeof e.state !== 'string' || e.agentId !== undefined) return
+  const thread = typeof e.thread === 'string' && e.thread !== '' ? e.thread : MAIN_PLACE
+  const workspace = Number(e.workspace_id)
+  const place: SavedPlace = { chat: await $.session.id(), thread, mark: await sha256Hex(e.state.trim()), ...(Number.isInteger(workspace) && workspace > 0 ? { workspace } : {}) }
+  await update($, savedPlace, () => place)
+}
+
 /** What one boundary added to a chat and what failed there, before the versions and mode are put on it. */
 type Added = { lines: string[]; recall_failed: number; recall_timed_out: number; hook_errors: number }
 
@@ -1058,7 +1088,7 @@ async function beside(
   let resumed: Added | undefined
   let pickedUp = true
   if (wasCompacted > 0) {
-    const place = await ask('resume', async (at, placed) => askDazzer($, at, 'resume', { thread: await $.session.id(), reply_as: 'text', ...placed }, limit))
+    const place = await ask('resume', (at, placed) => askPlace($, at, placed, limit))
     if (place !== undefined && 'late' in place && place.isUnasked === true) pickedUp = false
     else if (place !== undefined) resumed = addedBy(place)
   }
@@ -1220,7 +1250,9 @@ const reached = atom({ plugin: 'dazzer', key: 'reached' } as const, false as boo
 /** Whether this chat's load has gone to a confirmed Dazzer, answered or not. */
 const loadSent = atom({ plugin: 'dazzer', key: 'loadSent' } as const, false as boolean)
 /** Whether the chat has started, restarted or been compacted since its thread was last told. */
-const threadDue = atom({ plugin: 'dazzer', key: 'threadDue' } as const, false as boolean);
+const threadDue = atom({ plugin: 'dazzer', key: 'threadDue' } as const, false as boolean)
+/** Where this chat's AI last saved its place, and a hash of what it saved; null until it has. */
+const savedPlace = atom({ plugin: 'dazzer', key: 'savedPlace' } as const, null as SavedPlace | null);
 
 /** The mode when no reply tells one: the last told on this computer, else the memory's default, else quiet. */
 async function speakingKept($: EngineInterface): Promise<Speaking> {
@@ -2714,6 +2746,7 @@ async function afterCall($: EngineInterface, e: Record<string, unknown>, ran: To
       return ran
     }
     await noteAnswers($, server)
+    if (serverOf(tool)?.tool === 'checkpoint' && (await isStopped($, server))) await notePlace($, e)
     const line = ran.isReadOnly === true ? undefined : await savedElsewhere($, tool, ran.text)
     return line === undefined ? ran : { ...ran, context: [...(ran.context ?? []), line] }
   } catch {

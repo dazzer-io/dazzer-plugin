@@ -3,10 +3,9 @@
  * @purpose Holds the text the plugin's generator writes for a message that has nothing to do with
  * the person's records under the cap. On quiet the module adds nothing there but the person's own
  * corrections, which Dazzer sizes (tests/dazzer-plate/quiet.test.ts holds the module to that), so
- * what is left is the save reminder with the next message in Claude Code, which capture-sweep.sh
- * holds whole (source/words.json's unsavedLine, scripts/generate.mjs holding the two alike). Until
- * docs/decisions/0010 its words stood in prompts/capture-tap.txt and the script put them in an
- * envelope, so a base before that is read from both files. The cap is that reminder as it stands
+ * what is left is the save reminder with the next message in Claude Code: prompts/capture-tap.txt,
+ * its opening words, in an envelope of capture-sweep.sh's (source/words.json's unsavedLine,
+ * scripts/generate.mjs holding them alike). The cap is that reminder as it stands
  * where this change starts (its merge base with origin/main), read, never typed, and it can only fall.
  *
  * Counted as the quiet test counts what a hook added: every character the AI reads but line breaks,

@@ -253,6 +253,10 @@ const PLANTS = [
   ["a rule that promises again that nothing here deletes", "store/dazzer/skills/handing-over-documents/SKILL.md", swap("## Nothing here deletes a document", "## Nothing here deletes"), "which is not true", CLAIMS],
   ["a rule that promises again that there is no delete", "plugins/dazzer/skills/handing-over-documents/SKILL.md", swap("you have no way to delete a document", "there is no delete among the things you can do"), 'says "there is no delete among"', CLAIMS],
   ["a rule that promises again that no other agent sees a saved place", `${STORE_CLAUDE}/skills/keeping-your-place/SKILL.md`, swap("No teammate sees it. Any AI signed in as your user can.", "No teammate or other agent sees it."), 'says "no teammate or other agent sees it"', CLAIMS],
+  ["a rule that promises again that anything saved can be removed", "source/rulebook/using-dazzer/SKILL.md", swap("correct or hide a saved record", "correct or remove anything saved"), 'says "remove anything saved"', CLAIMS],
+  ["a rule that promises again that what comes back is safe to rely on", "plugins/dazzer/skills/checking-before-answering/SKILL.md", swap("What it hands you is what was saved.", "What it hands you is safe to rely on."), 'says "what it hands you is safe to rely on"', CLAIMS],
+  ["a rule that promises again that the thread is named as a chat starts", `${STORE_CLAUDE}/skills/keeping-your-place/SKILL.md`, swap("Where the plugin names this chat's thread, use that one.", "The plugin names this chat's thread when the chat starts."), 'says "the plugin names this chat', CLAIMS],
+  ["a rule that promises again that the thread is passed", "store/dazzer/skills/keeping-your-place/SKILL.md", swap("Pass it to every `checkpoint`", "That thread is passed to every `checkpoint`"), 'says "that thread is passed to every"', CLAIMS],
   ["the store copy's README naming the save reminder it does not give", `${STORE_CLAUDE}/README.md`, (text) => `${text}\nOn quiet it adds the line on nothing saved.\n`, "this copy gives no save reminder", CLAIMS],
   ["a promise changed in a part whose promises need no row", `${STORE_CLAUDE}/README.md`, swap("The lookup works in Claude Code only, and not", "The lookup works everywhere, and not"), "was changed since it was last read against the code", CLAIMS],
   ["a part of a README renamed out of the check's sight", `${STORE_CLAUDE}/README.md`, swap("## What it keeps on your computer", "## Kept on your computer"), "has a part this check does not know", CLAIMS],
@@ -428,7 +432,7 @@ const PLANTS = [
   ["the account connector's name lost from source", "source/manifest.json", swap('"connectorName": "claude.ai Dazzer"', '"connectorName": "claude.ai My Dazzer"'), "so a connector added by hand is not recognised"],
   ["the account connector's name lost from the module", RECALL, swap("const ACCOUNT_DAZZER = /^claude_ai_Dazzer$/i", "const ACCOUNT_DAZZER = /^claude_ai_Quillpad$/i"), "so a connector added by hand is not recognised"],
   ["the module giving the save reminder the store copy leaves out", "plugins/dazzer/hooks/facts.ts", (text) => `${text}\nconst PLANTED = '${JSON.parse(readFileSync(join(ROOT, "source/words.json"), "utf8")).unsavedLine}'\n`, "which source/hook-adds.json does not name", HOOK_ADDS],
-  ["the script's save reminder in other words than source", SWEEP_SCRIPT, swap("Not saved yet: nothing said", "Nothing said"), "capture-sweep.sh does not say"],
+  ["the script's save reminder in other words than source", SWEEP_SCRIPT, swap("This chat keeps its place there", "This chat has its place there"), "capture-sweep.sh does not say"],
   ["a save the script does not know", SWEEP_SCRIPT, swap("|save_way|", "|"), "neither in SAVES in capture-sweep.sh nor", HOOK_ADDS],
   ["Anthropic's store copy naming hooks in its manifest", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, jsonDoc((doc) => void (doc.hooks = "./hooks/hooks.json")), "names hooks", STORE_COPY],
   ["Anthropic's layout left in the open store copy", `${STORE_OPEN}/.mcp.json`, '{ "mcpServers": {} }\n', "Anthropic's layout belongs in store/claude", STORE_COPY],
@@ -562,6 +566,8 @@ if (process.argv.includes("--selftest")) {
 const manifest = readJson("source/manifest.json");
 const check = process.argv.includes("--check");
 const words = readJson("source/words.json");
+/** What the save reminder says before it names the chat's thread. */
+const REMINDER_OPENS = words.unsavedLine.replace(/ This chat keeps its place there under thread .*$/, "");
 
 /**
  * The sentences are printed by shell commands and inserted into JSON by the save-prompt script, so
@@ -1045,7 +1051,11 @@ for (const plugin of manifest.plugins) {
   if (plugin === reminders) {
     files.set(`${dir}/instructions/copilot.md`, `${words.copilot.join("\n")}\n\n${words.recall}\n`);
     toolFile.set("copilot", `${dir}/instructions/copilot.md`);
-    files.set(`${dir}/prompts/capture-tap.txt`, words.checkpoint);
+    // The save reminder as Claude Code's chats get it, up to the thread the script puts after it: the live
+    // quiet run tells the reminder from everything else the plugin adds by these opening words. And the
+    // one every other tool gets.
+    files.set(`${dir}/prompts/capture-tap.txt`, REMINDER_OPENS);
+    files.set(`${dir}/prompts/capture-ask.txt`, words.checkpoint);
     // The README the plugin directory reads at Validate: what the plugin is, what it runs, what it
     // sends and where, and how to add it. Its words are source/words.json's readme, its skill list the
     // rulebook's, and the startup hold's seconds its option's default. Each skill name carries its gloss
@@ -1562,8 +1572,8 @@ const heldName = moduleSource?.match(/const ACCOUNT_DAZZER = \/\^([^$]*)\$\/i/)?
 const spelledName = CONNECTOR.replace(/[^A-Za-z0-9_-]/g, "_");
 if (heldName !== spelledName) problems.push(`${MODULE_PATH} knows the account's Dazzer connector as ${heldName ?? "nothing"}, and connection.connectorName in source/manifest.json is ${spelledName}, so a connector added by hand is not recognised`);
 
-// The save reminder is the script's alone, in source/words.json's words.
-const scriptUnsaved = textOf("plugins/dazzer/scripts/capture-sweep.sh")?.match(/"additionalContext":"(\[Dazzer\] (?:\\\\"|[^"])*)"\}\}'/)?.[1].replaceAll('\\\\"', '"').replace("%s", "${thread}");
+// The save reminder is the script's alone, in source/words.json's words: its opening from prompts/capture-tap.txt, the rest here.
+const scriptUnsaved = textOf("plugins/dazzer/scripts/capture-sweep.sh")?.match(/"additionalContext":"((?:\\\\"|[^"])*)"\}\}'/)?.[1].replaceAll('\\\\"', '"').replace("%s", () => REMINDER_OPENS).replace("%s", () => "${thread}");
 if (scriptUnsaved !== words.unsavedLine) problems.push(`capture-sweep.sh does not say source/words.json's "unsavedLine" word for word, so what the AI reads drifts from the words kept in source`);
 // Each correction storeSays makes is of words the README says; one that finds none corrects nothing.
 for (const one of words.storeSays ?? []) {

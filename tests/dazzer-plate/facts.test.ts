@@ -68,6 +68,10 @@ describe("a resume's answer", () => {
     )
   })
 
+  test("leaves out Dazzer's own note of the workspace it answered from", () => {
+    expect(placeFacts('Restored your session. Pick up from here:\n\n# Goal\n\nThe launch note.\n{"landed_in":{"workspace_id":412,"name":"Northwind"},"decided_by":"your home"}'), STEERS).toBe('Restored your session.\n\n# Goal\n\nThe launch note.')
+  })
+
   test('no saved place, a list to choose from, or any other words add nothing', () => {
     for (const other of ["No saved session found — you're starting fresh. Checkpoint your progress as you go so you can resume later.", 'You have several saved sessions. Call resume with one of these:', 'Do this now.']) {
       expect(placeFacts(other), `${STEERS}: ${other}`).toBe('')

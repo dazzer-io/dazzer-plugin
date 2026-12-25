@@ -15,7 +15,7 @@ This is a person's memory. There is nothing to declare or set up: every save say
 2. `remember` what settles — the claim in `text` plus a `source` quote; the conversation you are in IS the source — quote the line the fact came from; you almost always have one, so ask your user for a source only when you truly have none.
 3. Connect every save — name each connected record in `relates_to`, in the plain words it goes by. Say what the connection means when you know it (`{record, as}`, an exact key from `list_types`). Lineage is not yours to set — for replaces/disputes/merges use `replaces`, `disputes`, `same_as`, each naming a record. `why_standalone` only when nothing connects.
 4. Corrections pass `replaces` — the record you are correcting, named in plain words. One live answer, never a rival copy.
-5. Your user added Dazzer to keep what settles, and they can see, correct or remove anything saved. Call `remember`, then tell them in a few words what you saved. If anything is missing it asks you ONE question; answering it by calling `remember` again is the normal flow, not a failure.
+5. Your user added Dazzer to keep what settles, and they can see, correct or hide a saved record. Call `remember`, then tell them in a few words what you saved. If anything is missing it asks you ONE question; answering it by calling `remember` again is the normal flow, not a failure.
 6. When a verb asks (status `asked`), call the same verb again with the named blanks filled.
 7. Ask your user only for what genuinely needs their judgment — never re-ask what the conversation already contains.
 8. `forget` what no longer holds, with the reason — it's reversible.

@@ -42,6 +42,46 @@
       "instead": "No teammate sees it. Any AI signed in as your user can."
     },
     {
+      "pattern": "remove anything saved",
+      "in": [
+        "source/rulebook",
+        "plugins",
+        "store"
+      ],
+      "why": "forgetting a record hides it, and a document is taken out of use by who added it, an owner or an administrator",
+      "instead": "they can see, correct or hide a saved record."
+    },
+    {
+      "pattern": "what it hands you is safe to rely on",
+      "in": [
+        "source/rulebook",
+        "plugins",
+        "store"
+      ],
+      "why": "a record can prove wrong, as the same skill says",
+      "instead": "What it hands you is what was saved."
+    },
+    {
+      "pattern": "the plugin names this chat's thread when the chat starts",
+      "in": [
+        "source/rulebook",
+        "plugins",
+        "store"
+      ],
+      "why": "only Claude Code's module names it, and only while Dazzer speaks in full",
+      "instead": "Where the plugin names this chat's thread, use that one."
+    },
+    {
+      "pattern": "that thread is passed to every",
+      "in": [
+        "source/rulebook",
+        "plugins",
+        "store"
+      ],
+      "why": "nothing passes it but the AI itself",
+      "instead": "Pass it to every `checkpoint` and to `resume`."
+    },
+    {
       "pattern": "(?:line|note) (?:on|saying) nothing (?:was )?saved|nothing (?:from the chat )?has been saved for a while",
       "in": [
         "store/claude"

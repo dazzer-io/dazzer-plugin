@@ -105,6 +105,9 @@ export type OldFolder = { present: boolean; template_version?: string | number }
 /** How much Dazzer says in a chat, as Dazzer tells it. */
 export type Speaking = 'quiet' | 'full'
 
+/** Where a chat's AI last saved its place: the chat, the thread, the workspace when the AI named one, and a SHA-256 hash of the words saved, never the words. */
+export type SavedPlace = { chat: string; thread: string; mark: string; workspace?: number }
+
 /**
  * What the plugin added to one message, or at one boundary, and what failed there: counts, fixed
  * words and versions, never a word of the chat.
@@ -260,6 +263,8 @@ declare module 'claude-code' {
       loadSent: boolean
       /** Whether the chat has started, restarted or been compacted since its thread was last told. */
       threadDue: boolean
+      /** Where this chat's AI last saved its place, and a hash of what it saved; null until it has. */
+      savedPlace: SavedPlace | null
       /** The reports queued in this chat for Dazzer's computer_report, with how many were made and dropped. */
       reports: Queue
       /** Whether this chat's load has been made, so it is reported once. */

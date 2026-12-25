@@ -1755,7 +1755,7 @@ describe('what it sends, as the README says', () => {
 
   test('a typed message, a compaction, the next message and a tool described send what the list says, and nothing more', { options: { startup_hold_seconds: 0 } }, async ($, on) => {
     const out = world(on)
-    const given = { message: 'What did we decide about Lumen?', session: 'chat-5e21' }
+    const given = { message: 'What did we decide about Lumen?', session: 'chat-5e21', saved_under: 'chat-5e21' }
     const typed = () => $.prompt.submit({ text: given.message, origin: { kind: 'composer' }, wait: false } as never)
 
     await holds(out, 'prompt.submit', given, typed)
