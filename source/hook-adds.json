@@ -117,7 +117,7 @@
     "why": "names of shell options, read to tell what a command does: lowercase words and dashes alone"
   },
   "notSaves": {
-    "why": "Dazzer's tools that can change something and keep nothing a chat settled, so the count of what went by without a save goes on after them. Every other tool that is not a read is in SAVES, in plugins/dazzer/hooks/remind.ts.",
+    "why": "Dazzer's tools that can change something and keep nothing a chat settled, so the count of what went by without a save goes on after them. Every other tool that is not a read is in SAVES, in plugins/dazzer/scripts/capture-sweep.sh.",
     "tools": [
       "report_gap",
       "read_skill",

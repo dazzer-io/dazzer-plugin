@@ -45,6 +45,10 @@ describe('the answer lists', () => {
       ['sí, por favor 👍', 'es'],
       ["d'accord", 'fr'],
       ['כן בבקשה', 'he'],
+      ['"Yes" - go ahead...', 'en'],
+      ['**yes** 👍🏽', 'en'],
+      ['\u200Fכן, בבקשה.', 'he'],
+      ['نعم، من فضلك', 'ar'],
     ] as const) {
       expect(answerOf(text), `${WRONG}: ${text}`).toEqual({ answer: 'yes', language })
     }
@@ -72,6 +76,12 @@ describe('the answer lists', () => {
       'yes\u2048',
       'yes \u2753',
       'yes\u037E',
+      'yes\uA60F',
+      'yes\uA6F7',
+      'yes\u1945',
+      'yes\u2E54',
+      'yes\u{1E95F}',
+      'yes %',
       'si hace falta enviar algo, avísame primero',
       'yes if it only reads',
       'ok. If it sends, tell me',

@@ -1,7 +1,8 @@
 // What a hook takes from Dazzer's own answers: the person's records and the facts about them. Dazzer
 // writes guidance for the AI beside them ("Recall the same words without..."), and Anthropic's plugin
 // directory refuses a hook that adds steering text (1.5.1, 25 Dec 2026), so only a line in a shape
-// Dazzer gives a record or a fact goes on, and any other words, today's or a later server's, do not.
+// Dazzer gives a record or a fact goes on, and a line in any other shape does not. Dazzer writes each
+// record as one line. What a record itself says is the person's own and is not read for its meaning.
 // What to do with these lines is in the plugin's skill reading-dazzer-lines.
 
 /** The question Dazzer puts beside a company it could not place, inside the record's line, as Dazzer writes it. */

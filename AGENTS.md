@@ -151,7 +151,8 @@ message. Everything under `plugins/` ships to every user, and this repository is
    store's own. What a hook may add is the closed list `source/hook-adds.json`, facts and the person's own
    records alone, and what to do with it is in `source/own-skills/`
    ([decision 0010](docs/decisions/0010-a-hook-states-facts.md)); what the READMEs promise is
-   `source/claims.json`, each promise with what shows it. Recorded after the release, the pass moves the branch
+   `source/claims.json`, each promise with what shows it; a promising sentence changed since it was last read against the
+   code, or one `source/untrue.json` names as untrue in a README, a skill or a manifest, is refused. Recorded after the release, the pass moves the branch
    when it reaches main; until then the job ends green and warns that the store waits. The word "passed" on that page is no pass by itself: it stood over 1.5.0's three
    policy holds. A refusal becomes a rule in `scripts/checks/check-module-shape.mjs` or the check it
    belongs to, seen refusing the refused files, before the repair. A new warning is read, then put right

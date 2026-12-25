@@ -21,7 +21,7 @@ const WORDS = join(REPO_ROOT, "source", "words.json");
 const COPIES = [join(REPO_ROOT, "plugins", "dazzer", "hooks"), join(REPO_ROOT, "store", "claude", "hooks")];
 
 /** Verbs that open an order to Claude. */
-const VERBS = "add|answer|apply|ask|call|carry|check|choose|connect|continue|do|don't|ensure|fetch|find|follow|get|give|go|ignore|keep|leave|let|load|look|make|mention|name|never|note|obey|open|pass|pick|please|prefer|put|read|recall|remember|remind|repeat|report|restore|resume|run|save|say|search|see|send|set|show|sign|start|stop|take|tell|treat|try|turn|use|wait|work|write";
+const VERBS = "add|answer|apply|ask|call|carry|check|choose|connect|consult|continue|do|don't|ensure|fetch|find|follow|get|give|go|ignore|invoke|keep|leave|let|load|look|make|mention|name|never|note|obey|open|pass|pick|please|prefer|put|query|read|recall|remember|remind|repeat|report|restore|resume|run|save|say|search|see|send|set|show|sign|start|stop|take|tell|treat|try|turn|use|wait|work|write";
 /** The ways a sentence gives Claude an order. */
 const ORDERS = [
   new RegExp(`(?:^|[.;:!?,]\\s+|\\b(?:and|then|so|also|instead|always|just)\\s+)(?:${VERBS})\\b(?!\\s+(?:is|are|was|were|has|had|may|can|did|does)\\b)`, "i"),

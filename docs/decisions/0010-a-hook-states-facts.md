@@ -57,7 +57,8 @@ each called it borderline.
   seven rules and this one skill, which `source/manifest.json`'s `ownSkills` names.
 - **Both Claude copies say the same words**, but for that reminder. This replaces the two sentences of its own the store copy
   had under [decision 0008](0008-the-store-copy-carries-the-reminders.md).
-- **Other tools keep their words.** They load no module and no such skill.
+- **Other tools keep their words.** They load no module and no such skill. One that reads Claude Code's
+  own hooks file, as Codex may, gets the line Claude Code gets, and the skill comes in the same folder.
 
 ### Consequences
 

@@ -91,7 +91,7 @@ export function startLines(blocks: readonly string[]): string[] {
 }
 
 /** The two lines Dazzer has on the person's skills: that they come with the next chat, and that a company took one away. */
-const CHAT_LINES = [/^Your Dazzer skills arrive in your next chat\.$/, /^[^.]{1,120} took [^.\s]{1,120} away from your skills\.$/]
+const CHAT_LINES = [/^Your Dazzer skills arrive in your next chat\.$/, /^(?:[^.]|\.(?=\S| took )){1,120} took \S{1,120} away from your skills\.$/]
 
 /**
  * The lines Dazzer's answer to a chat's load holds about the person's skills (its chat_lines), whatever

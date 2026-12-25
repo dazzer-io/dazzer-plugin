@@ -114,6 +114,7 @@ describe("a tool is read by what it does, never by its server's name", () => {
 
   test('a write that sends to no one could matter', async () => {
     expect(await actKind(mcp('mcp__notes__create_page', 'Creates a page.'), { title: 'Plan' }, placeOf), MISREAD).toBe('could_matter')
+    expect(await actKind(mcp('mcp__team__read__archive', 'Archives a page.'), { title: 'Plan' }, placeOf), `${MISREAD}: a word of the server's name`).toBe('could_matter')
   })
 
   test('deliver with a recipient inside its message could matter', async () => {

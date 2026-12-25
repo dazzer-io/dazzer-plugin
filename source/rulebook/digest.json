@@ -4,7 +4,7 @@
     {
       "name": "capturing-what-settles",
       "key": "brain.capture.protocol",
-      "sha256": "995d1bc768fcbc3d22d879f923f4f0a8efbee6d9de041c305f7370ba1b03a8d6"
+      "sha256": "d818e629af2d88fabb59d71691bb86b00b7aeb2be5d68459cd6a9b7d8f32d1fb"
     },
     {
       "name": "checking-before-answering",
@@ -14,12 +14,12 @@
     {
       "name": "handing-over-documents",
       "key": "brain.documents.protocol",
-      "sha256": "3630b5b9ad4734dc6574bb7ec30c3e28130142218f1b27b8cb4e9dc7ffc28b24"
+      "sha256": "1da82e84e6f973edd1f1d14ba1fb662f3710938f487737a660969df98e64e7b4"
     },
     {
       "name": "keeping-your-place",
       "key": "brain.working.memory.contract",
-      "sha256": "667bd1ad76e5260e12fe78514dc284028a586a8f01b7e0c936b553617e9f155e"
+      "sha256": "8f9304d199af974daa9119b6e28895cba316b143cd36a9b4367dca669a84980b"
     },
     {
       "name": "saving-and-correcting",
@@ -34,8 +34,8 @@
     {
       "name": "using-dazzer",
       "key": "brain.door.entrance",
-      "sha256": "9528e73e2fcb4121461704ca8e8ac53d3bfe53e895ec18ff56da0a9c483961bd"
+      "sha256": "98d7b1481f0255c8f708dd247b3eb28e60d8b77efc6382a725f40b78c2df2145"
     }
   ],
-  "sha256": "c31c8245ab98fa3150be8bf28196a39dde597b2d7e58ab37af858c5d623038be"
+  "sha256": "f5080aee5c97538480cbf83be453e402c7ddccb9309cf3c9e639406126246a63"
 }

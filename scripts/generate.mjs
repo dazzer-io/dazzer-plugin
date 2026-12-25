@@ -248,6 +248,13 @@ const PLANTS = [
   ["a hook's line nobody listed", RECALL, swap("const OPENING = 'opening';", "const OPENING = 'opening';\nexport const MORE_LINE = 'Dazzer holds more about this than it says';"), "which source/hook-adds.json does not name", HOOK_ADDS],
   ["a tool that saves and is not known to", "source/hook-adds.json", jsonDoc((doc) => void doc.notSaves.tools.pop()), "so the reminder may say nothing was saved when something was", HOOK_ADDS],
   ["a promise in a README with nothing to show it", `${STORE_CLAUDE}/README.md`, (text) => (text ? text.replace("## What it keeps on your computer\n", "## What it keeps on your computer\n\nIt never keeps anything at all.\n") : null), "with no row in source/claims.json", CLAIMS],
+  ["a promise changed inside a sentence a row already covers", `${STORE_CLAUDE}/README.md`, swap("only when the chat has no Dazzer connection at all", "only when the chat has a Dazzer connection"), "was changed since it was last read against the code", CLAIMS],
+  ["a rule that promises again that nothing is irreversible", "source/rulebook/using-dazzer/SKILL.md", swap("a saved record can be corrected, hidden and restored.", "Nothing is\nirreversible."), 'says "nothing is irreversible", which is not true', CLAIMS],
+  ["a rule that promises again that nothing here deletes", "store/dazzer/skills/handing-over-documents/SKILL.md", swap("## Nothing here deletes a document", "## Nothing here deletes"), "which is not true", CLAIMS],
+  ["a rule that promises again that there is no delete", "plugins/dazzer/skills/handing-over-documents/SKILL.md", swap("you have no way to delete a document", "there is no delete among the things you can do"), 'says "there is no delete among"', CLAIMS],
+  ["a rule that promises again that no other agent sees a saved place", `${STORE_CLAUDE}/skills/keeping-your-place/SKILL.md`, swap("No teammate sees it. Any AI signed in as your user can.", "No teammate or other agent sees it."), 'says "no teammate or other agent sees it"', CLAIMS],
+  ["the store copy's README naming the save reminder it does not give", `${STORE_CLAUDE}/README.md`, (text) => `${text}\nOn quiet it adds the line on nothing saved.\n`, "this copy gives no save reminder", CLAIMS],
+  ["the list of untrue sentences emptied", "source/untrue.json", jsonDoc((doc) => void (doc.sentences = [])), "names no sentence, so one found untrue can come back", CLAIMS],
   ["a promise whose proof is gone", "source/claims.json", (text) => (text ? text.replace(/"name": "[^"]+"/, '"name": "a test nobody wrote"') : null), "no longer holds", CLAIMS],
   // [the fault, the file it is planted in, the edit (or the whole new file), words the refusal must
   // carry, and the check that must refuse it when it is not the generator's own --check]

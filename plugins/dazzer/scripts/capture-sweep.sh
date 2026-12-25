@@ -1,11 +1,12 @@
 #!/bin/sh
-# capture-sweep.sh - the save reminder. Once enough new work has built up in a chat, it asks the
-# model to save what settled to Dazzer, through the connection the model already has. It never calls
-# Dazzer and never judges what is worth saving. How and why: docs/how-it-works.md. What it adds to a
-# chat, and what fails, it counts in a spool on this computer, which Claude Code's module reports.
-# That module notes each press on Dazzer's control in a chat beside the spool: this script asks nothing
-# while Dazzer is off there, and once it is on again or uses another workspace it counts from there and
-# asks only for what came after.
+# capture-sweep.sh - the save reminder. Once enough new work has built up in a chat, it says in
+# Claude Code that nothing was saved, and in other tools asks the model to save what settled to Dazzer,
+# through the connection the model already has. It never calls Dazzer and never judges what is worth
+# saving. How and why: docs/how-it-works.md. What it adds to a chat, and what fails, it counts in a
+# spool on this computer, which Claude Code's module reports.
+# That module notes each press on Dazzer's control in a chat beside the spool: this script says nothing
+# while Dazzer is off there, and once it is on again or uses another workspace it counts only what came
+# after.
 #
 # Fail-open: the decision starts at "stay quiet" and only a comparison that succeeded turns it on.
 # Two guards: never fire inside its own continuation, and never twice for the same work.

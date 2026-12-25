@@ -20,7 +20,7 @@ Capture is how the memory learns. Every save runs the same guarded path — evid
 7. Your user added Dazzer to keep what settles, and they can see, correct or remove anything saved. Call `remember`, then tell them in a few words what you saved. If anything is missing it asks you ONE question; answering it by calling `remember` again is the normal flow, not a failure.
 8. When remember asks (status `asked`), call it again with the named blanks filled — bring only genuine judgment to your user.
 9. Capture is best-effort and never blocks the user: say in a few words what you saved, then carry on; a missed capture returns at the next boundary.
-10. Never end a capture task (your user asked you to save, correct, or retire something) without having called the verb — acting is safe here: nothing is irreversible. A call can still be refused — read what comes back.
+10. Never end a capture task (your user asked you to save, correct, or retire something) without having called the verb — a saved record can be corrected, hidden and restored. A call can still be refused — read what comes back.
 11. Saving a decision? Recall the same subject for a live decision that concludes the opposite — match on subject and conclusion, not shared words. Found one? Replace it (or, if the call isn't yours, surface the clash) — never leave two contradictory decisions live.
 12. Saving many at once — a session close, a big synthesis — is when care slips: apply every rule above to each record in the batch, not just the first.
 

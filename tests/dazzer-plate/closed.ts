@@ -13,7 +13,7 @@ export const OPEN = 'a hook gave the AI words that are not on the closed list, s
 const SAYS = words as unknown as Record<string, string>
 const CORRECTIONS = SAYS.startCorrections!
 /** The two lines Dazzer has on the person's skills. */
-const ON_SKILLS = /^\[Dazzer\] (?:Your Dazzer skills arrive in your next chat|[^.]{1,120} took [^.\s]{1,120} away from your skills)\.$/
+const ON_SKILLS = /^\[Dazzer\] (?:Your Dazzer skills arrive in your next chat|(?:[^.]|\.(?=\S| took )){1,120} took \S{1,120} away from your skills)\.$/
 
 /** A sentence as a pattern: each ${source} is any words on one line. */
 const shapeOf = (sentence: string) => new RegExp(`^${sentence.split(/\$\{\w+\}/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^\\n]*')}$`)

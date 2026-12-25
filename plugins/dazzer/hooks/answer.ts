@@ -71,22 +71,18 @@ function folded(word: string): string {
 const FOLDED = LISTS.map(list => ({ language: list.language, yes: new Set(list.yes.map(folded)), no: new Set(list.no.map(folded)), please: new Set(list.please.map(folded)) }))
 
 /**
- * A question mark of any script, or drawn as an emoji. A full-width, small or doubled one is folded to
- * the Latin one first; the Greek one is not in the class, since folding makes it a semicolon.
+ * What may stand beside a yes: spaces, the marks of everyday writing and emoji. Every other mark makes
+ * the message unclear, so a question mark of a script nobody listed is never read as a yes. A Greek
+ * question mark folds to a semicolon, which is not here; an emoji that asks is left out by name.
  */
-const QUESTION = /[?¿؟⸮‽՞፧❓❔]/u
-const GREEK_QUESTION = '\u037E'
+const EVERYDAY = /[\s.,!:"“”„‘‚«»()*_~\-–—‐‑،。、।]|[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]|(?![❓❔])\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}/gu
 /** What the person's message answers, and which language's list judged it; never the words. */
 export function answerOf(text: string): Answer {
-  const words = text
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .replace(/['’]/g, '')
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean)
+  const plain = text.normalize('NFKD').replace(/\p{M}/gu, '').replace(/['’]/g, '').toLowerCase()
+  const words = plain.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  const marks = plain.replace(/[\p{L}\p{N}]+/gu, '').replace(EVERYDAY, '')
   for (const list of FOLDED) if (words.some(word => list.no.has(word))) return { answer: 'no', language: list.language }
-  if (QUESTION.test(text.normalize('NFKD')) || text.includes(GREEK_QUESTION) || !words.every(word => FOLDED.some(list => list.yes.has(word) || list.please.has(word)))) return { answer: 'unclear' }
+  if (marks !== '' || !words.every(word => FOLDED.some(list => list.yes.has(word) || list.please.has(word)))) return { answer: 'unclear' }
   const yes = FOLDED.find(list => words.some(word => list.yes.has(word)))
   return yes === undefined ? { answer: 'unclear' } : { answer: 'yes', language: yes.language }
 }

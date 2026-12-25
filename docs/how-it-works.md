@@ -15,7 +15,7 @@ yet, as one an agent or a script starts, a connection with the name and exactly 
 Dazzer this computer last confirmed gets the chat's reports once its first message has gone on; it
 is never asked about your message, and nothing your AI reads changes
 ([A chat an agent starts](#a-chat-an-agent-starts)). Only when the chat has no connection that is or may be
-Dazzer does it add one line telling your AI how you connect Dazzer, so no message shows you an
+Dazzer does it add one line saying Dazzer is not connected, so no message shows you an
 error. In other tools the hooks
 add short fixed notes. In Claude chat and Cowork the lookup and the button do not work, though Cowork
 can run the prompt to save, as Anthropic describes it. Everything else happens
@@ -207,8 +207,8 @@ connected, then the sign-in. The connection this plugin's copy from Claude's sto
 until you sign in to it. While it waits for that, the line comes from your second message on, and only
 when every other connection that may be Dazzer waits for a sign-in too, no Dazzer has answered in this
 chat, and this computer last confirmed no other. Only on a message after the chat's
-first, when that list holds no connection that is or may be Dazzer, does it add one line telling
-your AI that Dazzer is not connected here and how you connect it. Whatever happens, your message
+first, when that list holds no connection that is or may be Dazzer, does it add one line saying
+that Dazzer is not connected here; the plugin's skill says how you connect it. Whatever happens, your message
 goes on, and no message shows you a hook error.
 
 Until 2 Dec 2026 this was a hook that called the connector by its name. A hook like that cannot look
@@ -459,8 +459,9 @@ What was said before you turned Dazzer off, and what your AI already read from i
 **After off and on again**, for the rest of that chat, you are asked about each save your AI makes to
 Dazzer, and you allow it or not: what was said while Dazzer was off is still in the chat, and a save
 could hold it. In a chat where you set Claude Code to skip permission questions, this one is not asked
-either. A read is not asked about. With your next message your AI is told, once, to leave what
-was said meanwhile out of lookups and saves, and the prompt to save asks only about what came since.
+either. A read is not asked about. With your next message your AI is told, once, that what
+was said meanwhile was not meant for Dazzer; the plugin's skill says to leave it out of lookups and
+saves. The line saying nothing was saved counts only what came since.
 
 **With a workspace chosen**, the plugin's own questions name it. Your next message tells your AI which
 one, once, and again after a compaction or a restart. A call your AI makes to Dazzer that does not name

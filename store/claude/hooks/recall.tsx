@@ -8,10 +8,10 @@
 // the directory once asked (scripts/checks/check-module-shape.mjs holds it to that).
 //
 // Before each message the person sends, it asks Dazzer's recall only on a server it positively knows
-// is Dazzer (WHICH SERVER IS DAZZER, below) and adds the answer beside the message for the AI. Not
-// listed is not absent: the AI gets a line asking it to call Dazzer itself, or to ask the person to
-// sign in, and is told Dazzer is not connected only on a later message whose engine list holds no
-// server that is or may be Dazzer. A chat's first message waits for Dazzer for at most the Startup
+// is Dazzer (WHICH SERVER IS DAZZER, below) and adds the records in the answer beside the message. Not
+// listed is not absent: a line says the lookup brought no answer, or that Dazzer waits for a sign-in,
+// and one says Dazzer is not connected only on a later message whose engine list holds no server that
+// is or may be Dazzer. Each line states a fact and asks for nothing (docs/decisions/0010). A chat's first message waits for Dazzer for at most the Startup
 // hold option.
 // After a compaction, the next message that finds Dazzer also asks its resume, once. Nothing here
 // ever stops a message. What a session has seen is kept in its own state, save how its servers are
@@ -63,7 +63,7 @@
 // A server offering recall that may be Dazzer, listed but not yet confirmed when the wait ends, gets
 // one line saying Dazzer is not confirmed yet and is asked from the next message. With no such server,
 // or a listed Dazzer that none of the chat's calls has reached yet, it gets one line saying Dazzer is
-// out of reach (outOfReach), in place of the line asking the AI to call recall, once a chat, and that
+// out of reach (outOfReach), in place of the line saying the lookup brought no answer, once a chat, and that
 // showing is reported once Dazzer answers, shared with the check on each act. On full, a listed
 // Dazzer's line says instead that the start-up lookup did not run
 // (LOOKUP_NOT_RUN), once a chat and not reported: the AI's own connection may still reach it. One that takes a
@@ -143,7 +143,7 @@ import { answersAQuestion, bareName, originOf, recallSkips, typedOpenOf } from '
 import { answerOf, appOf, BATCH_MOST, copyHashOf, copyOf, fencedName, marketplaceOf, pluginsRootOf, provenanceOf, QUEUE_MOST, REPORT_TOOL, routeOf, sha256Hex, sizeOf, spoolLinesOf, templateVersionOf, updatePathOf, withQueued } from './report'
 import type { Copy, LastChat, Unkeyed } from './report'
 import { carriedOf, coreParts, correctionLines, correctionsOf, linesFromDazzer, ownWayOf, ownWaysOf, speakingOf, START_UNCONFIRMED, START_UNREACHED, startLines } from './start'
-import type { ActKind, ChatAdded, ChatLoaded, Control, ControlAct, Correction, DazzerPromptOrigin as Origin, GuardRead, OldFolder, OwnWay, PickSaid, Program, Provenance, Queue, ReportEvent, Roster, ServerFacts, Speaking, Unconfirmed, UpdatePath, Waiting, Work, Yes } from '../types'
+import type { ActKind, ChatAdded, ChatLoaded, Control, ControlAct, Correction, DazzerPromptOrigin as Origin, GuardRead, OldFolder, OwnWay, PickSaid, Program, Provenance, Queue, ReportEvent, Roster, ServerFacts, Speaking, Unconfirmed, UpdatePath, Waiting, Yes } from '../types'
 
 /** What Dazzer is asked with each message: source/words.json's recallHook, the message in place of ${prompt}. */
 const RECALL_HOOK = 'What I and my team have recorded that applies to this message: ${prompt}'
@@ -1005,7 +1005,7 @@ async function beside(
     if (isFirst) start = await startOfChat($, undefined, tools, why, quiet)
     // With a workspace picked before the chat was reopened, the AI's own calls wait for the list its load brings.
     if (then.pick !== null) start = { ...start, sent: (await reportsBeside($, tools)).sent }
-    // Asked to call a recall it is told is out of reach, the AI would get two lines at odds.
+    // Out of reach says it all: the line on a lookup with no answer would only repeat it.
     let lines = line === RECALL_LINE && start.lines.includes(START_UNREACHED) ? start.lines : [line, ...start.lines]
     // On quiet a recall not asked adds nothing; the person still hears, once, how to connect or sign in,
     // and that Dazzer is out of reach.
@@ -2675,11 +2675,13 @@ async function toolsOffered($: EngineInterface, listed: ToolInfo[]): Promise<Too
   return listed.filter(one => !hidden.includes(one))
 }
 
-/** Whether a skill the engine opens is this plugin's, or one Dazzer served: by its name in Dazzer's answer, or its server's. */
+/** Whether a skill the engine opens is this plugin's, or one Dazzer served: by its name in Dazzer's answer, or its server's; or a connected tool's whose server its name does not tell. */
 async function isDazzersSkill($: EngineInterface, skill: string, pluginName: string | undefined, source: unknown): Promise<boolean> {
   if (pluginName === $.plugin.name) return true
   if (source !== 'mcp') return false
   const server = serverOf(skill)?.server ?? (skill.includes(':') ? spelled(skill.slice(0, skill.indexOf(':'))) : '')
+  // A name that tells no server could be Dazzer's.
+  if (server === '') return true
   return (await isStopped($, server)) || ownWayOf(await read($, ownWays), skill) !== undefined
 }
 

@@ -1,0 +1,53 @@
+{
+  "why": "Sentences found untrue on 25 Dec 2026, the day Anthropic's plugin directory refused 1.5.1 for a claim the tools contradict. scripts/checks/check-claims.mjs refuses each wherever it stands in the folders named, so neither a hand nor the weekly update of Dazzer's rules brings one back. A pattern is read without regard to case, and any run of spaces as one.",
+  "sentences": [
+    {
+      "pattern": "nothing is irreversible",
+      "in": [
+        "source/rulebook",
+        "plugins",
+        "store"
+      ],
+      "why": "two acts on a recorded call cannot be undone, and a document taken back into use has lost its links",
+      "instead": "a saved record can be corrected, hidden and restored."
+    },
+    {
+      "pattern": "nothing here deletes(?! a document)",
+      "in": [
+        "source/rulebook",
+        "plugins",
+        "store"
+      ],
+      "why": "the same connection can delete a recorded call and stored wording",
+      "instead": "Nothing here deletes a document"
+    },
+    {
+      "pattern": "there is no delete among",
+      "in": [
+        "source/rulebook",
+        "plugins",
+        "store"
+      ],
+      "why": "the same connection can delete a recorded call and stored wording",
+      "instead": "you have no way to delete a document"
+    },
+    {
+      "pattern": "no teammate or other agent sees it",
+      "in": [
+        "source/rulebook",
+        "plugins",
+        "store"
+      ],
+      "why": "any AI signed in as the same person can list and open a saved place",
+      "instead": "No teammate sees it. Any AI signed in as your user can."
+    },
+    {
+      "pattern": "(?:line|note) (?:on|saying) nothing (?:was )?saved|nothing (?:from the chat )?has been saved for a while",
+      "in": [
+        "store/claude"
+      ],
+      "why": "this copy gives no save reminder (docs/decisions/0010)",
+      "instead": "nothing, or that its skill tells the AI to save when something settles"
+    }
+  ]
+}

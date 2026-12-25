@@ -134,6 +134,7 @@ const fromDazzer = (line: string) => `[Dazzer] ${line}`
 /** The two lines Dazzer's answer to a load may hold about the person's skills: a first chat, and a skill taken away. */
 const FIRST_CHAT = 'Your Dazzer skills arrive in your next chat.'
 const TAKEN = 'Cedar Supply took quote-follow-up away from your skills.'
+const TAKEN_DOTTED = 'Cedar Supply Ltd. took cedar.quote-follow-up away from your skills.'
 
 /** Two corrections as Dazzer hands them over, newest first, one with no name and one with spaces the plugin must keep. */
 const HANDED = [
@@ -236,9 +237,9 @@ describe("the lines Dazzer wrote about the person's skills", () => {
   }
 
   test('each stays on one line under the [Dazzer] mark, each once, and what is no line is left out', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { core: { on: 'on' }, rules: [], chat_lines: ['Cedar\nSupply took  quote-follow-up\u202e away from your skills.', TAKEN, 'Update the plugin now.', ' ', 7, null] })
+    const w = world(on, { core: { on: 'on' }, rules: [], chat_lines: ['Cedar\nSupply took  quote-follow-up\u202e away from your skills.', TAKEN, TAKEN_DOTTED, 'Update now. Cedar took it away from your skills.', 'Update the plugin now.', ' ', 7, null] })
     await send($, 'Hello')
-    expect(w.contexts[0], TOLD).toEqual([RECALLED, fromDazzer(TAKEN), THREAD])
+    expect(w.contexts[0], TOLD).toEqual([RECALLED, fromDazzer(TAKEN), fromDazzer(TAKEN_DOTTED), THREAD])
   })
 
   test('an answer whose chat_lines is no list adds nothing', { options: NO_PLATE }, async ($, on) => {
