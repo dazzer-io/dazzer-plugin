@@ -61,10 +61,13 @@ runGate({
     const words = readJson(WORDS, findings);
     if (!list || !words) return;
     const given = new Map();
-    for (const part of ["beside", "refusals"]) {
+    // What a shell script adds where a copy carries it: a fact too, and never the module's to say.
+    const scripted = new Set();
+    for (const part of ["beside", "refusals", "script"]) {
       for (const key of list[part]?.words ?? []) {
         if (typeof words[key] !== "string") findings.push({ file: rel(LIST), message: `names ${key}, and source/words.json has no such sentence` });
         else given.set(words[key], key);
+        if (part === "script") scripted.add(words[key]);
       }
     }
     if (given.size === 0) findings.push({ file: rel(LIST), message: "names no text, so nothing here is held to anything" });
@@ -74,13 +77,12 @@ runGate({
     }
     // The reminder says nothing was saved, so every tool that saves has to be known as one.
     const facts = readJson(join(REPO_ROOT, "source", "directory-facts.json"), findings);
-    const remind = read(join(COPIES[0], "remind.ts"));
-    const saves = remind.match(/export const SAVES = \[([^\]]+)\]/)?.[1].match(/[a-z_]+/g) ?? [];
+    const saves = read(join(REPO_ROOT, "plugins", "dazzer", "scripts", "capture-sweep.sh")).match(/^SAVES='.*?__\(([a-z_|]+)\)"/m)?.[1].split("|") ?? [];
     const others = list.notSaves?.tools ?? [];
     const changing = (facts?.tools ?? []).filter((tool) => tool.annotations?.readOnlyHint !== true).map((tool) => tool.name);
     if (changing.length === 0) findings.push({ file: "source/directory-facts.json", message: "names no tool that changes something, so which of them save cannot be told" });
-    for (const name of changing) if (saves.includes(name) === others.includes(name)) findings.push({ file: rel(LIST), message: `${name} is ${saves.includes(name) ? "both a save and not one" : "neither in SAVES in remind.ts nor in notSaves here"}, so the reminder may say nothing was saved when something was` });
-    const known = new Set([...given.keys(), ...(list.notGiven ?? []).map((one) => one.text ?? words[one.words])]);
+    for (const name of changing) if (saves.includes(name) === others.includes(name)) findings.push({ file: rel(LIST), message: `${name} is ${saves.includes(name) ? "both a save and not one" : "neither in SAVES in capture-sweep.sh nor in notSaves here"}, so the reminder may say nothing was saved when something was` });
+    const known = new Set([...[...given.keys()].filter((text) => !scripted.has(text)), ...(list.notGiven ?? []).map((one) => one.text ?? words[one.words])]);
     for (const folder of COPIES) {
       const files = walk(folder).filter((file) => /\.tsx?$/.test(file));
       const found = new Set();

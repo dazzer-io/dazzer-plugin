@@ -274,7 +274,7 @@ function testGates() {
 
 /** Anthropic's store copy, which carries the module too, and the suites that hold what differs there. */
 const STORE_COPY = "store/claude";
-const STORE_TESTS = { "dazzer-plate": ["plate.test.ts", "remind.test.ts", "facts.test.ts", "closed.ts"] };
+const STORE_TESTS = { "dazzer-plate": ["plate.test.ts", "facts.test.ts", "closed.ts"] };
 
 /**
  * Runs a mod's tests on a copy of its plugin folder, with the tests in the copy's tests/ folder, or, for
@@ -290,7 +290,7 @@ export function runMod(suite, isStore = false) {
     // connector's name, come the same way.
     const words = JSON.parse(readFileSync(join(ROOT, "source", "words.json"), "utf8"));
     const { version, connection: { connectorName } } = JSON.parse(readFileSync(join(ROOT, "source", "manifest.json"), "utf8"));
-    const module = readFileSync(join(tests, "..", "hooks", "recall.tsx"), "utf8") + readFileSync(join(tests, "..", "hooks", "remind.ts"), "utf8");
+    const module = readFileSync(join(tests, "..", "hooks", "recall.tsx"), "utf8");
     writeFileSync(join(tests, "words.ts"), `export default ${JSON.stringify(words)}\nexport const COPY = ${JSON.stringify({ isStore, version, connectorName, module })}\nexport const ADDS = ${readFileSync(join(ROOT, "source", "hook-adds.json"), "utf8")}`);
   });
 }

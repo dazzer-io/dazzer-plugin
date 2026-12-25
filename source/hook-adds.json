@@ -8,7 +8,6 @@
       "signInLine",
       "silentLine",
       "threadLine",
-      "unsavedLine",
       "startUnreached",
       "startUnconfirmed",
       "startChanged",
@@ -21,6 +20,12 @@
       "controlBack",
       "controlPicked",
       "controlLanded"
+    ]
+  },
+  "script": {
+    "what": "Lines scripts/capture-sweep.sh adds, in the copies that carry it. Never the module's, so never in Claude's store.",
+    "words": [
+      "unsavedLine"
     ]
   },
   "refusals": {

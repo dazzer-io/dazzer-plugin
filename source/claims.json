@@ -122,37 +122,6 @@
     ]
   },
   {
-    "claim": "once 29 messages and tool calls have gone by since the last save or the last such line, beside your next message, on quiet as well",
-    "proof": [
-      {
-        "code": "plugins/dazzer/hooks/remind.ts",
-        "holds": "export const REMIND_AFTER = 29"
-      },
-      {
-        "test": "tests/dazzer-plate/remind.test.ts",
-        "name": "it comes with the next message once enough went by"
-      }
-    ]
-  },
-  {
-    "claim": "A save your AI makes through Dazzer's connection starts the count again.",
-    "proof": [
-      {
-        "test": "tests/dazzer-plate/remind.test.ts",
-        "name": "after any save to Dazzer the count starts again, and a failed save, a read or another tool leaves it"
-      }
-    ]
-  },
-  {
-    "claim": "It counts what it sees go by and never opens Claude Code's own record of the chat.",
-    "proof": [
-      {
-        "test": "tests/dazzer-plate/remind.test.ts",
-        "name": "it opens no record of the chat, and the module's code reads none"
-      }
-    ]
-  },
-  {
     "claim": "on quiet, how Dazzer speaks until you or your memory choose full, it adds an answer from Dazzer that found something",
     "proof": [
       {
@@ -712,10 +681,6 @@
     "proof": [
       {
         "check": "scripts/checks/check-store-copy.mjs"
-      },
-      {
-        "test": "tests/dazzer-plate/remind.test.ts",
-        "name": "with no launcher there, a command naming one is read as any other, and nothing points the AI at it"
       }
     ]
   },
@@ -966,19 +931,6 @@
     "proof": [
       {
         "check": "scripts/checks/check-readme-discloses.mjs"
-      },
-      {
-        "test": "tests/dazzer-plate/remind.test.ts",
-        "name": "it comes with the next message once enough went by"
-      }
-    ]
-  },
-  {
-    "claim": "writes one line to a run log on your own computer saying when it ran and what it decided, never what was said",
-    "proof": [
-      {
-        "test": "tests/dazzer-plate/remind.test.ts",
-        "name": "each run is one line of the run log, in the script's shape, never a word of the chat"
       }
     ]
   },
@@ -1082,7 +1034,7 @@
     ]
   },
   {
-    "claim": "A yes is a message with at least one yes, no other word but a yes or a please, and no question mark; other marks and emoji are passed over.",
+    "claim": "A yes is a message with at least one yes, no other word but a yes, a please or the rest of a yes phrase, such as go ahead, and no question mark of any script; other marks and emoji are passed over.",
     "proof": [
       {
         "test": "tests/dazzer-plate/answer.test.ts",
@@ -1248,36 +1200,6 @@
     ]
   },
   {
-    "claim": "When enough messages and tool calls have gone by with nothing saved from this chat, on quiet as well, it adds one line beside your message saying so.",
-    "proof": [
-      {
-        "test": "tests/dazzer-plate/remind.test.ts",
-        "name": "it comes with the next message once enough went by"
-      },
-      {
-        "code": "plugins/dazzer/hooks/remind.ts",
-        "holds": "export const REMIND_AFTER = 29"
-      }
-    ]
-  },
-  {
-    "claim": "It counts what it sees go by, never opens Claude Code's own record of the chat, and starts the count again when your AI saves through Dazzer's connection",
-    "proof": [
-      {
-        "test": "tests/dazzer-plate/remind.test.ts",
-        "name": "it opens no record of the chat, and the module's code reads none"
-      },
-      {
-        "test": "tests/dazzer-plate/remind.test.ts",
-        "name": "after any save to Dazzer the count starts again"
-      },
-      {
-        "test": "tests/dazzer-plate/remind.test.ts",
-        "name": "another workspace starts the count again"
-      }
-    ]
-  },
-  {
     "claim": "so your first message after it that finds Dazzer also asks it, once, for your saved place, and carries again the corrections Dazzer handed over at the chat's start",
     "proof": [
       {
@@ -1430,15 +1352,6 @@
     ]
   },
   {
-    "claim": "a subagent's left out, towards the line saying nothing was saved",
-    "proof": [
-      {
-        "test": "tests/dazzer-plate/remind.test.ts",
-        "name": "a subagent's calls, and prompts the person did not send, count for nothing"
-      }
-    ]
-  },
-  {
     "claim": "it refuses each call that your AI or another plugin makes through Dazzer's connection, and each read or list of that connection's resources, with one short sentence saying so",
     "proof": [
       {
@@ -1456,7 +1369,7 @@
     ]
   },
   {
-    "claim": "It does not stop the separate `dazzer add` command, where your computer has it. When you picked a workspace",
+    "claim": "Off does not stop the separate `dazzer add` command, where your computer has it; a computer rule of yours still can. When you picked a workspace",
     "proof": [
       {
         "code": "plugins/dazzer/hooks/recall.tsx",
@@ -1749,33 +1662,16 @@
     ]
   },
   {
-    "claim": "past 262,144 bytes it is set aside, in place of the one set aside before, and a new one starts",
+    "claim": "The plugin does not delete that file.",
     "proof": [
       {
-        "code": "plugins/dazzer/hooks/remind.ts",
-        "holds": "export const RUN_LOG_MOST = 262_144"
-      },
-      {
-        "test": "tests/dazzer-plate/remind.test.ts",
-        "name": "a run log past its most bytes is moved aside, and a new one starts"
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "the module cannot remove a file"
       }
     ]
   },
   {
-    "claim": "The plugin does not delete these files.",
-    "proof": [
-      {
-        "code": "plugins/dazzer/hooks/recall.tsx",
-        "holds": "await $.fs.rename(log, `${log}.1`)"
-      },
-      {
-        "code": "plugins/dazzer/hooks/recall.tsx",
-        "holds": "await $.fs.rename(`${file}.new`, file)"
-      }
-    ]
-  },
-  {
-    "claim": "what you chose with the button and the line, and how many messages and tool calls have gone by towards the line saying nothing was saved",
+    "claim": "what you chose with the button and the line.",
     "proof": [
       {
         "test": "tests/dazzer-plate/control.test.tsx",
@@ -1793,10 +1689,6 @@
       {
         "test": "tests/dazzer-plate/control.test.tsx",
         "name": "two chats: one moves, the other does not, and nothing of it is kept on the computer"
-      },
-      {
-        "test": "tests/dazzer-plate/remind.test.ts",
-        "name": "each run is one line of the run log, in the script's shape, never a word of the chat"
       }
     ]
   },
@@ -2226,7 +2118,7 @@
     ]
   },
   {
-    "claim": "Once you press the button or the line, your home workspace moves while the chat is open, the plugin cannot read what you chose, or a chat with such a file is cleared, branched or goes on from a plan, one small file for that chat too",
+    "claim": "once you press the button or the line, your home workspace moves while the chat is open, the plugin cannot read what you chose, or a chat with such a file is cleared, branched or goes on from a plan, one small file for that chat",
     "proof": [
       {
         "test": "tests/dazzer-plate/control.test.tsx",
@@ -2239,6 +2131,18 @@
       {
         "test": "tests/dazzer-plate/control.test.tsx",
         "name": "rule 6: a chat cleared in its window stays off with its workspace, and one that carries its words, as a plan's, keeps all of it"
+      }
+    ]
+  },
+  {
+    "claim": "The plugin never prompts your AI to save as a chat grows; one of its skills tells your AI to save when something settles.",
+    "proof": [
+      {
+        "check": "scripts/checks/check-hook-adds.mjs"
+      },
+      {
+        "code": "store/claude/skills/reading-dazzer-lines/SKILL.md",
+        "holds": "## Save when something settles"
       }
     ]
   }

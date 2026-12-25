@@ -70,8 +70,12 @@ function folded(word: string): string {
 
 const FOLDED = LISTS.map(list => ({ language: list.language, yes: new Set(list.yes.map(folded)), no: new Set(list.no.map(folded)), please: new Set(list.please.map(folded)) }))
 
-/** Question marks in the scripts the lists cover: Latin, the Spanish opening one, Arabic, full-width. */
-const QUESTION = /[?¿؟？]/u
+/**
+ * A question mark of any script, or drawn as an emoji. A full-width, small or doubled one is folded to
+ * the Latin one first; the Greek one is not in the class, since folding makes it a semicolon.
+ */
+const QUESTION = /[?¿؟⸮‽՞፧❓❔]/u
+const GREEK_QUESTION = '\u037E'
 /** What the person's message answers, and which language's list judged it; never the words. */
 export function answerOf(text: string): Answer {
   const words = text
@@ -82,7 +86,7 @@ export function answerOf(text: string): Answer {
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean)
   for (const list of FOLDED) if (words.some(word => list.no.has(word))) return { answer: 'no', language: list.language }
-  if (QUESTION.test(text) || !words.every(word => FOLDED.some(list => list.yes.has(word) || list.please.has(word)))) return { answer: 'unclear' }
+  if (QUESTION.test(text.normalize('NFKD')) || text.includes(GREEK_QUESTION) || !words.every(word => FOLDED.some(list => list.yes.has(word) || list.please.has(word)))) return { answer: 'unclear' }
   const yes = FOLDED.find(list => words.some(word => list.yes.has(word)))
   return yes === undefined ? { answer: 'unclear' } : { answer: 'yes', language: yes.language }
 }

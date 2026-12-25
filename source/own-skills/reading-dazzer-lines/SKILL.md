@@ -1,13 +1,18 @@
 ---
 name: "reading-dazzer-lines"
-description: "What to do with the short lines marked [Dazzer] that Dazzer's plugin adds beside the person's message. Not saved yet: save each decision, rule, price, date or change the person settled since the last save with Dazzer's remember, then say in a few words what was saved; with nothing settled, carry on. No answer from the lookup: ask Dazzer recall before answering. Not connected or not signed in: tell the person once how to connect. It also covers the thread, workspace and off lines."
+description: "When to save with Dazzer as a chat goes on, and what to do with the short lines marked [Dazzer] beside the person's message. When the person settles a decision, a rule, a price, a date or a change, in passing too: save it with Dazzer's remember in the same turn, with anything settled earlier in the chat and not saved yet, then say in a few words what was saved. No answer from the lookup: ask Dazzer recall before answering. Not connected or not signed in: tell the person once how to connect. It also covers the thread, workspace and off lines."
 ---
 
-# What Dazzer's lines mean
+# Saving as a chat goes on, and what Dazzer's lines mean
 
-Dazzer's plugin adds short lines marked [Dazzer] beside the person's message. Each states a fact and asks for nothing. This skill says what to do with each.
+## Save when something settles
 
-- **Not saved yet.** Look back over the chat since the last save. Save each thing the person settled there with `remember`: a decision, a rule, a price, a date, a change. Then name what you saved, briefly. If the work moved on, save your place too, with `checkpoint` under the thread the line names. With nothing settled, carry on.
+When the person settles a decision, a rule, a price, a date or a change, save it with `remember` in the same turn, also when they say it in passing while asking for something else. Look back too: anything settled earlier in this chat and not saved yet goes with it. Then name what you saved, briefly. When the work moves on, save your place with `checkpoint`. With nothing settled, carry on.
+
+## The lines marked [Dazzer]
+
+Dazzer's plugin adds short lines marked [Dazzer] beside the person's message. Each states a fact and asks for nothing. This is what to do with each.
+
 - **The lookup brought no answer.** Ask `recall` with the person's message before you answer.
 - **Not connected, or not signed in.** Tell the person once in this chat how to connect: in the Claude app's settings, under Plugins or Connectors, open Dazzer, connect it, sign in, and start a new chat. On a Team or Enterprise plan an owner may have to add it first.
 - **Not answering.** Tell the person once, in one short line, and carry on. Until the plugin has asked again, call Dazzer yourself only when the work needs it.

@@ -408,7 +408,7 @@ const PLANTS = [
   ["a shell script in Anthropic's store copy", `${STORE_CLAUDE}/scripts/quillpad.sh`, "echo quillpad\n", "carries a hook or a script", STORE_COPY],
   ["a runnable file with no extension in Anthropic's store copy", `${STORE_CLAUDE}/prompts/quillpad`, "#!/bin/sh\necho quillpad\n", "carries a hook or a script", STORE_COPY],
   ["code the one plugin lacks in Anthropic's store copy", `${STORE_CLAUDE}/hooks/quillpad.ts`, "export const quillpad = 1\n", "carries a hook or a script", STORE_COPY],
-  ["a module file in Anthropic's store copy that differs", `${STORE_CLAUDE}/hooks/remind.ts`, first("export const REMIND_AFTER = ", "export const REMIND_AFTER = 1"), "differs from plugins/dazzer/hooks/remind.ts", STORE_COPY],
+  ["a module file in Anthropic's store copy that differs", `${STORE_CLAUDE}/hooks/facts.ts`, (text) => `// planted\n${text}`, "differs from plugins/dazzer/hooks/facts.ts", STORE_COPY],
   ["Anthropic's store copy telling the person to add a connector by hand", `${STORE_CLAUDE}/hooks/recall.tsx`, first("[Dazzer] Dazzer is not connected in this chat", "[Dazzer] Add custom connector, named Dazzer: it is not connected in this chat"), "would have a person add a second Dazzer", STORE_COPY],
   ["Anthropic's store README giving the open address", `${STORE_CLAUDE}/README.md`, (text) => (text ? `${text}\nDazzer is at https://graph.dazzer.io/mcp too.\n` : null), "would have a person add a second Dazzer", STORE_COPY],
   ["no connect line in source", "source/words.json", (text) => text.replace(/\n {2}"connectLine": "[^"]*",/, ""), '"connectLine" must be a sentence'],
@@ -417,9 +417,9 @@ const PLANTS = [
   ["a correction of the store README that corrects nothing", "source/words.json", jsonDoc((doc) => (Array.isArray(doc.storeSays) ? void doc.storeSays.push({ from: "Quillpad says", to: "nothing.", is: "x" }) : false)), "which Anthropic's store copy's README does not say"],
   ["the account connector's name lost from source", "source/manifest.json", swap('"connectorName": "claude.ai Dazzer"', '"connectorName": "claude.ai My Dazzer"'), "so a connector added by hand is not recognised"],
   ["the account connector's name lost from the module", RECALL, swap("const ACCOUNT_DAZZER = /^claude_ai_Dazzer$/i", "const ACCOUNT_DAZZER = /^claude_ai_Quillpad$/i"), "so a connector added by hand is not recognised"],
-  ["the module's save reminder in other words than the script's", "plugins/dazzer/hooks/remind.ts", swap("Not saved yet: nothing said", "Nothing said"), "drift apart"],
-  ["the script's save reminder in other words than the module's", SWEEP_SCRIPT, swap("Not saved yet: nothing said", "Nothing said"), "drift apart"],
-  ["a save the script does not know", SWEEP_SCRIPT, swap("|save_way|", "|"), "do not name the same tools as a save"],
+  ["the module giving the save reminder the store copy leaves out", "plugins/dazzer/hooks/facts.ts", (text) => `${text}\nconst PLANTED = '${JSON.parse(readFileSync(join(ROOT, "source/words.json"), "utf8")).unsavedLine}'\n`, "which source/hook-adds.json does not name", HOOK_ADDS],
+  ["the script's save reminder in other words than source", SWEEP_SCRIPT, swap("Not saved yet: nothing said", "Nothing said"), "capture-sweep.sh does not say"],
+  ["a save the script does not know", SWEEP_SCRIPT, swap("|save_way|", "|"), "neither in SAVES in capture-sweep.sh nor", HOOK_ADDS],
   ["Anthropic's store copy naming hooks in its manifest", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, jsonDoc((doc) => void (doc.hooks = "./hooks/hooks.json")), "names hooks", STORE_COPY],
   ["Anthropic's layout left in the open store copy", `${STORE_OPEN}/.mcp.json`, '{ "mcpServers": {} }\n', "Anthropic's layout belongs in store/claude", STORE_COPY],
   ["a second server in the open store copy", `${STORE_OPEN}/mcp.json`, jsonDoc((doc) => (doc.mcpServers ? void (doc.mcpServers.quillpad = { type: "streamable-http", url: "https://quillpad.example/mcp" }) : false)), "declares 2 servers", STORE_COPY],
@@ -1157,13 +1157,8 @@ if (existsSync(join(ROOT, CLAUDE_ICON_FILE))) {
 // Each copy's README names the address it connects at. The open copy's says it runs nothing; Anthropic's
 // says what its module does, in the words plugins/dazzer's README says it, put right where this copy
 // differs (words.json's storeSays), and ends as the open copy's does.
-const REMIND = `${moduleHome}/hooks/remind.ts`;
-const remindText = existsSync(join(ROOT, REMIND)) ? readFileSync(join(ROOT, REMIND), "utf8") : "";
-const remindNumber = (name) => Number(remindText.match(new RegExp(`export const ${name} = ([0-9_]+)`))?.[1].replaceAll("_", ""));
 const claudeWords = moduleReadme(words.claudeReadme ?? [], "claude", "  ").replace("${privacyAndSupport}", () => words.storeReadme.slice(words.storeReadme.indexOf("## Privacy and support")).join("\n"));
-const claudeReadme = sayOfStore(claudeWords, words.storeSays)
-  .replace("${remindAfter}", () => String(remindNumber("REMIND_AFTER")))
-  .replace("${runLogMost}", () => remindNumber("RUN_LOG_MOST").toLocaleString("en-GB"));
+const claudeReadme = sayOfStore(claudeWords, words.storeSays);
 const storeReadme = (text, server) => `${text
   .replace("${server}", () => server)
   .replace("${skills}", () => skillList("  ", rulebook.skills))
@@ -1241,7 +1236,6 @@ const HAND_WRITTEN = new Set([
   "plugins/dazzer/hooks/prompt-origin.ts",
   "plugins/dazzer/hooks/report.tsx",
   "plugins/dazzer/hooks/start.tsx",
-  "plugins/dazzer/hooks/remind.ts",
   "plugins/dazzer/hooks/facts.ts",
   "plugins/dazzer/hooks/control.tsx",
   "plugins/dazzer/hooks/launch.tsx",
@@ -1558,15 +1552,9 @@ const heldName = moduleSource?.match(/const ACCOUNT_DAZZER = \/\^([^$]*)\$\/i/)?
 const spelledName = CONNECTOR.replace(/[^A-Za-z0-9_-]/g, "_");
 if (heldName !== spelledName) problems.push(`${MODULE_PATH} knows the account's Dazzer connector as ${heldName ?? "nothing"}, and connection.connectorName in source/manifest.json is ${spelledName}, so a connector added by hand is not recognised`);
 
-// The save reminder the module gives says what the script's does in Claude Code, and both start their
-// count again after the same saves.
+// The save reminder is the script's alone, in source/words.json's words.
 const scriptUnsaved = textOf("plugins/dazzer/scripts/capture-sweep.sh")?.match(/"additionalContext":"(\[Dazzer\] (?:\\\\"|[^"])*)"\}\}'/)?.[1].replaceAll('\\\\"', '"').replace("%s", "${thread}");
-for (const [where, said] of [["capture-sweep.sh", scriptUnsaved === words.unsavedLine], [REMIND, remindText.includes(`= '${words.unsavedLine}'`)]]) {
-  if (!said) problems.push(`${where} does not say source/words.json's "unsavedLine" word for word, so the module's save reminder and the script's drift apart`);
-}
-const savesOf = (text, pattern) => text?.match(pattern)?.[1].split(/[^a-z_]+/).filter(Boolean).join(" ");
-const scriptSaves = savesOf(textOf("plugins/dazzer/scripts/capture-sweep.sh"), /^SAVES='.*?__\(([a-z_|]+)\)"/m);
-if (scriptSaves === undefined || scriptSaves !== savesOf(remindText, /export const SAVES = \[([^\]]+)\]/)) problems.push(`${REMIND} and capture-sweep.sh do not name the same tools as a save, so one says nothing was saved where the other knows it was`);
+if (scriptUnsaved !== words.unsavedLine) problems.push(`capture-sweep.sh does not say source/words.json's "unsavedLine" word for word, so what the AI reads drifts from the words kept in source`);
 // Each correction storeSays makes is of words the README says; one that finds none corrects nothing.
 for (const one of words.storeSays ?? []) {
   if (sayOfStore(claudeWords, [one]) === claudeWords) problems.push(`source/words.json: storeSays corrects ${JSON.stringify(one.from)}, which Anthropic's store copy's README does not say`);

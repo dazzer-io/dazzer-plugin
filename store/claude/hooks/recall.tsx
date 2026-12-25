@@ -72,11 +72,9 @@
 // for a sign-in gets the sign-in line. On quiet the chat's load must have gone unanswered too: one
 // failed or slow recall still adds nothing.
 //
-// THE SAVE REMINDER (hooks/remind.ts) is scripts/capture-sweep.sh's to give. In a copy of the plugin
-// that carries no such script, as the one in Claude's own store, this module gives it: beside a message
-// it looks up, once enough went by, counting what it sees and never opening the chat's own record. Where
-// the script is there, or it cannot be told whether it is, the module says nothing of it, so nobody is
-// reminded twice.
+// THE SAVE REMINDER is scripts/capture-sweep.sh's alone. A copy of the plugin that carries no such
+// script, as the one in Claude's own store, gives none: there the plugin's skill reading-dazzer-lines
+// says to save when something settles (docs/decisions/0010).
 //
 // THE CHECK ON EACH ACT (hooks/guard.tsx, hooks/act-kind.ts). Every tool call, a subagent's
 // included, is read for what it does and held at the strength the person's live computer rules
@@ -142,8 +140,6 @@ import type { Held } from './guard'
 import { launchCommand, launchKey, launchRunOf, namesItsOwnVersion, programsOf, ranOf, reportedOf, servedOf, VERSION_IN_CHAT } from './launch'
 import type { LaunchRun, Served } from './launch'
 import { answersAQuestion, bareName, originOf, recallSkips, typedOpenOf } from './prompt-origin'
-import { runLine, RUN_LOG_MOST, runOf, SAVES, unsavedLine } from './remind'
-import type { Run } from './remind'
 import { answerOf, appOf, BATCH_MOST, copyHashOf, copyOf, fencedName, marketplaceOf, pluginsRootOf, provenanceOf, QUEUE_MOST, REPORT_TOOL, routeOf, sha256Hex, sizeOf, spoolLinesOf, templateVersionOf, updatePathOf, withQueued } from './report'
 import type { Copy, LastChat, Unkeyed } from './report'
 import { carriedOf, coreParts, correctionLines, correctionsOf, linesFromDazzer, ownWayOf, ownWaysOf, speakingOf, START_UNCONFIRMED, START_UNREACHED, startLines } from './start'
@@ -1305,8 +1301,6 @@ const loading = atom({ plugin: 'dazzer', key: 'loading' } as const, [] as string
 const givenUp = atom({ plugin: 'dazzer', key: 'givenUp' } as const, {} as Record<string, number>)
 /** How many lines of this chat's save-reminder spool are queued: the module cannot remove a file, so it counts what it read. */
 const spoolRead = atom({ plugin: 'dazzer', key: 'spoolRead' } as const, 0)
-/** What this chat did since the save reminder last came, where this module gives it (hooks/remind.ts). */
-const work = atom({ plugin: 'dazzer', key: 'work' } as const, { steps: 0, changes: 0 } as Work)
 
 /** The store's record of the last chat on this computer, kept apart per provenance. */
 const LAST_CHAT = 'last_chat'
@@ -1651,11 +1645,20 @@ async function queueSpool($: EngineInterface, data: string): Promise<void> {
   for (const run of fresh) await queueAdded($, 'capture_sweep', { ...run, recall_failed: 0, recall_timed_out: 0 })
 }
 
-/** The script that gives the save reminder where the plugin carries it, and the launcher for the programs of the person's own skills. */
-const SWEEP = 'scripts/capture-sweep.sh'
+/** The launcher for the programs of the person's own skills, where the plugin carries it. */
 const LAUNCHER = 'scripts/launch.sh'
 /** A command that names the launcher, by either separator. */
 const NAMES_LAUNCHER = /[\\/]scripts[\\/]launch\.sh/;
+
+/** Whether this copy of the plugin holds one of its files, seen there: not when it cannot be looked for, so no call is changed or reported for a file nobody found. */
+async function carries($: EngineInterface, file: string): Promise<boolean> {
+  try {
+    const root = $.plugin.root
+    return await $.fs.exists(`${root}/${file}`)
+  } catch {
+    return false
+  }
+}
 
 /** Whether this copy of the plugin plainly lacks one of its files: it is taken as there when it cannot be looked for, or when the look does not find this module either. */
 async function lacks($: EngineInterface, file: string): Promise<boolean> {
@@ -1665,67 +1668,6 @@ async function lacks($: EngineInterface, file: string): Promise<boolean> {
   } catch {
     return false
   }
-}
-
-/** Counts one tool call of the chat's own AI towards the save reminder, where this module gives it. */
-async function countCall($: EngineInterface): Promise<void> {
-  if (await lacks($, SWEEP)) await update($, work, (kept): Work => ({ ...kept, steps: kept.steps + 1 }))
-}
-
-/** A shell command that hands a document over by Dazzer's own command line, a save as any other. */
-const HANDS_OVER = /(?:^|[;&|(\n]\s*)dazzer add\b/;
-
-/** Starts the count again once the chat's AI saved to Dazzer: the reminder says nothing since the last save is in Dazzer, and that has to be true. */
-async function countSave($: EngineInterface, server?: string): Promise<void> {
-  if ((await lacks($, SWEEP)) && (server === undefined || (await isStopped($, server)))) await update($, work, (kept): Work => ({ ...kept, steps: 0 }))
-}
-
-/** Adds one line to the save reminder's run log, in the file the script writes; one past its most bytes is moved aside first. */
-async function logRun($: EngineInterface, run: Run): Promise<void> {
-  const folder = await captureFolder($)
-  if (folder === undefined) return
-  const log = `${folder}/capture/receipts.jsonl`
-  let kept = (await $.fs.exists(log)) ? await $.fs.read(log) : ''
-  if (kept.length > RUN_LOG_MOST) {
-    await $.fs.rename(log, `${log}.1`)
-    kept = ''
-  }
-  await $.fs.write(log, kept + runLine(await timeNow($), await pluginVersion($), run))
-}
-
-/**
- * The save reminder beside this message, when it is due and this copy of the plugin has no script to
- * give it. The count is kept before the words are given, so a reminder never comes twice for one
- * stretch of work, and one that cannot be kept gives none; what it added, or that it failed, is
- * reported as a run of the script's is.
- */
-async function remind($: EngineInterface, now: Control): Promise<string[]> {
-  if (!(await lacks($, SWEEP))) return []
-  let run: Run = { status: 'quiet', reason: 'turned-off' }
-  try {
-    // Off, nothing is counted, so nothing is kept.
-    if (now.isOn) {
-      await update($, work, (kept): Work => {
-        const made = runOf(kept, now)
-        run = made.run
-        return made.work
-      }, { lasts: 'transcript' })
-    }
-  } catch {
-    run = { status: 'quiet', reason: 'cannot-record' }
-  }
-  // A log that cannot be written changes nothing in the chat.
-  await logRun($, run).catch(() => undefined)
-  if (run.status === 'quiet' && run.reason !== 'cannot-record') return []
-  let words: string | undefined
-  try {
-    if (run.status === 'fired') words = unsavedLine(fencedName(await $.session.id()))
-  } catch {
-    // Without the chat's id there is no reminder, and that is what is reported.
-  }
-  const lines = words === undefined ? [] : [words]
-  await queueAdded($, 'capture_sweep', { lines, recall_failed: 0, recall_timed_out: 0, hook_errors: words === undefined ? 1 : 0 }).catch(() => undefined)
-  return lines
 }
 
 /** Queues one of the plugin's own skills opened, with how it was opened. */
@@ -2243,7 +2185,7 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   const wide = rules?.programYesScope === VERSION_IN_CHAT
   // Only a command naming the launcher, by either separator, is read for one, so no other call waits
   // on reading the place.
-  const launch = tool === 'Bash' && typeof input.command === 'string' && NAMES_LAUNCHER.test(input.command) && !(await lacks($, LAUNCHER)) ? await launchNow($, input.command, wide, await placeOf()) : undefined
+  const launch = tool === 'Bash' && typeof input.command === 'string' && NAMES_LAUNCHER.test(input.command) && (await carries($, LAUNCHER)) ? await launchNow($, input.command, wide, await placeOf()) : undefined
   const pass =
     launch === undefined
       ? {}
@@ -2752,7 +2694,6 @@ async function afterCall($: EngineInterface, e: Record<string, unknown>, ran: To
   try {
     const tool = String(e.tool)
     const server = serverOf(tool)?.server
-    if (tool === 'Bash' && ran.deny === undefined && ran.isError !== true && HANDS_OVER.test(String(e.command))) await countSave($)
     if (server === undefined || ran.deny !== undefined || ran.text === undefined) return ran
     const { pick } = await controlNow($)
     if (ran.isError === true) {
@@ -2760,7 +2701,6 @@ async function afterCall($: EngineInterface, e: Record<string, unknown>, ran: To
       return ran
     }
     await noteAnswers($, server)
-    if (SAVES.includes(serverOf(tool)?.tool ?? '')) await countSave($, server)
     const line = ran.isReadOnly === true ? undefined : await savedElsewhere($, tool, ran.text)
     return line === undefined ? ran : { ...ran, context: [...(ran.context ?? []), line] }
   } catch {
@@ -2808,8 +2748,6 @@ export const register: Register = (on, options) => {
         const isDue = !now.isOn || isLater || (origin.from !== 'notice' && !(await read($, loadMade)))
         if (isDue) await loadAlone($, recallSkips(origin) ? 0 : holdSeconds(options.startup_hold_seconds))
         back = await backAgain($)
-        // The person's own message while Dazzer is off: the run log says why no reminder came.
-        if (!now.isOn && !recallSkips(origin)) await remind($, now)
       } catch {
         // The load goes with the next message.
       }
@@ -2835,7 +2773,7 @@ export const register: Register = (on, options) => {
       sentWith = found.sent
       const added = [...found.added, ...(await backAgain($))]
       given = { own: { ...found.own, lines: [...found.own.lines, ...added.slice(found.added.length)] }, ...(found.resumed === undefined ? {} : { resumed: found.resumed }), speaking: found.speaking }
-      passed = { ...e, context: [...(e.context ?? []), ...added, ...(await remind($, await controlNow($).catch(() => UNREADABLE)))] }
+      passed = { ...e, context: [...(e.context ?? []), ...added] }
       if (found.pickedUp && seen) await update($, compacted, now => (now === seen ? 0 : now))
       await noteToolless($, found.tools)
     } catch {
@@ -3067,11 +3005,6 @@ export const register: Register = (on, options) => {
       launched = held.launched
     } catch {
       // The plugin's own failure holds nothing: the call runs as it came.
-    }
-    try {
-      if ((e as { agentId?: unknown }).agentId === undefined) await countCall($)
-    } catch {
-      // The call goes uncounted.
     }
     try {
       const named = (e as { skill?: unknown }).skill

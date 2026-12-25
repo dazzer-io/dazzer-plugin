@@ -387,11 +387,8 @@ In Claude Code the prompt rides with your next message, so nothing appears on sc
 Cursor and Antigravity offer no such point, so there it goes at the end of a reply. In Cursor it
 appears in your chat as a message, as though you had typed it.
 
-Dazzer from Claude's store carries no script, so there the module gives the prompt itself, in the same
-words and with your next message. It never opens Claude Code's record of the chat: it counts each
-message it looks up and each tool call your AI makes in the main chat, and once about thirty have gone by
-since the last prompt, as much work as some 250 lines, the prompt goes out. The count is kept with the
-conversation. Where the script is there, the module says nothing, so you are never prompted twice.
+Dazzer from Claude's store carries no script and gives no such prompt: its skill `reading-dazzer-lines`
+says to save when something settles ([why](decisions/0010-a-hook-states-facts.md)).
 
 To keep a prompt from answering itself in Cursor and Antigravity, the plugin leaves a one-time note on disk that the very next reply reads
 and deletes; the cost is that a genuine second reply straight after a prompt gets none. Devin tells
