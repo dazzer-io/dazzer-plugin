@@ -44,7 +44,7 @@ const REFUSED = [
 /** Every quoted text of three words or more in a module's code, comments left out. */
 function sentencesOf(code) {
   const said = [];
-  const token = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|'((?:\\.|[^'\\\n])*)'|"((?:\\.|[^"\\\n])*)"|`((?:\\.|[^`\\])*)`|(?<=[(,=:[!&|?{};\n]\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n])+\/[a-z]*/g;
+  const token = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|'((?:\\.|[^'\\\n])*)'|"((?:\\.|[^"\\\n])*)"|`((?:\\.|[^`\\])*)`|(?<=[(,=:[!&|?{};\n]\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\/[a-z]*/g;
   for (const [, single, double, back] of code.matchAll(token)) {
     const text = (single ?? double ?? back)?.replace(/\\(['"`\\])/g, "$1");
     if (text !== undefined && (text.match(/[A-Za-z]{2,}(?=\s+["'([]?[A-Za-z$])/g)?.length ?? 0) >= 2) said.push(text);

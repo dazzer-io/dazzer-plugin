@@ -50,7 +50,13 @@ export function promisesIn(text, parts = PARTS) {
 const hashOf = (said) => createHash("sha256").update(said).digest("hex").slice(0, 16);
 
 if (process.argv.includes("--read")) {
-  const before = existsSync(LAST_READ) ? (JSON.parse(read(LAST_READ)).hashes ?? {}) : {};
+  let before = {};
+  try {
+    before = JSON.parse(read(LAST_READ)).hashes ?? {};
+  } catch (error) {
+    // The first reading has no file yet; one that cannot be read or is no JSON stops here, before it is written over.
+    if (error.code !== "ENOENT") throw error;
+  }
   const hashes = {};
   for (const path of READMES) {
     const promises = [...new Set(promisesIn(read(path), EVERY_PART))];
