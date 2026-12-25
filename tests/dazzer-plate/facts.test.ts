@@ -44,6 +44,7 @@ describe("a recall's answer", () => {
     expect(recallFacts(`- 7 [company] Figma (${ASKS})`), STEERS).toBe('- 7 [company] Figma')
     expect(recallFacts(`- 7 [company] Figma: A design tool (day 2 Nov 2026; ${ASKS}) Source note: a mail`), STEERS).toBe('- 7 [company] Figma: A design tool (day 2 Nov 2026) Source note: a mail')
     expect(recallFacts(`- 7 [company] Figma (${ASKS}; cut short)`), STEERS).toBe('- 7 [company] Figma (cut short)')
+    expect(recallFacts(`- 7 [company] Figma, ${ASKS}`), STEERS).not.toContain('One remember')
   })
 
   test('where it was read stays, without the words on how to ask elsewhere', () => {

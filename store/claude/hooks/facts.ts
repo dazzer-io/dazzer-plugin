@@ -26,7 +26,7 @@ const FACTS = [
 /** A record's line without the question Dazzer puts in it. */
 function withoutAsk(line: string): string {
   if (!line.includes(ASKS)) return line
-  return line.replace(`; ${ASKS}`, '').replace(`${ASKS}; `, '').replace(` (${ASKS})`, '')
+  return line.replace(`; ${ASKS}`, '').replace(`${ASKS}; `, '').replace(` (${ASKS})`, '').replace(ASKS, '').trimEnd()
 }
 
 /** A recall's answer as the AI is given it: its facts, one a line; empty when it holds none. */

@@ -460,11 +460,11 @@
     },
     {
       "event": "tool.check",
-      "says": "asks you first, unless you set Claude Code to skip permission questions there, each time your AI is about to save through Dazzer's connection in a chat where you turned Dazzer off and on again, since what was said while it was off is still in the chat; you allow it or not. A save your own permission rules refuse stays refused; one that only a hook you set up yourself refuses becomes this question. In a chat where you set Claude Code to skip permission questions, this one is not asked, and a hook you set up yourself still refuses. A call the connection marks as a read is not asked about, nor is the separate `dazzer add` command, and every other verdict passes unchanged."
+      "says": "asks you first, unless you set Claude Code to skip permission questions there, each time your AI is about to save through Dazzer's connection in a chat where you turned Dazzer off and on again, since what was said while it was off is still in the chat; you allow it or not. A save Claude Code tells the plugin your own permission rules refuse stays refused; one that only a hook you set up yourself refuses, or that Claude Code gives no answer about, becomes this question. In a chat where you set Claude Code to skip permission questions, this one is not asked, and a hook you set up yourself still refuses. A call the connection marks as a read is not asked about, nor is the separate `dazzer add` command, and every other verdict passes unchanged."
     },
     {
       "event": "tool.run",
-      "says": "looks once more as a call to Dazzer, or a read of its resources, is about to run, so turning Dazzer off or changing its workspace while the call waited for your permission counts. It also stops a save that Claude Code said it would refuse and then let through. Every other call passes unchanged."
+      "says": "looks once more as a call to Dazzer, or a read of its resources, is about to run, so turning Dazzer off or changing its workspace while the call waited for your permission counts. It also stops a save that Claude Code said it would refuse and then let through, known by the id Claude Code gives the call. Every other call passes unchanged."
     },
     {
       "event": "session.load",

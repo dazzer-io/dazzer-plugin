@@ -557,10 +557,10 @@ const described = atom({ plugin: 'dazzer', key: 'described' } as const, {} as Re
 /** Since when this chat has seen each server connected with none of its tools listed (noteToolless). */
 const toolless = atom({ plugin: 'dazzer', key: 'toolless' } as const, {} as Record<string, number>);
 
-/** What this session's tool descriptions said of each server, and which one the chat's tools tell is Dazzer; none when it cannot be read. */
+/** What this session's tool descriptions said of each server, and which one the chat's tools tell is Dazzer. While the chat's record of them cannot be read, what this module heard itself stands, so an address told once still counts. */
 async function knownServers($: EngineInterface, tools: readonly ToolInfo[]): Promise<Record<string, Known>> {
   try {
-    const known = withSeen(await read($, described), saidOfServers)
+    const known = withSeen(await read($, described).catch(() => ({})), saidOfServers)
     // Most chats hold no such connector, and read nothing more.
     if (!Object.entries(known).some(([server, facts]) => isAccountConnector(server, facts))) return known
     const told = await toldByTools($, known, tools)

@@ -655,6 +655,19 @@ describe('a chat an agent starts, on a computer whose Dazzer the plugin has conf
     expect(w.calls, 'plugin known address: a connection Claude Code described at another address was sent the load because its name and tools match the Dazzer kept').toEqual([])
   })
 
+  test('described at another address, it is sent nothing either while what the descriptions said cannot be read', { options: NO_PLATE }, async ($, on) => {
+    let isUnread = false
+    on('state.get', ($, e, next) => (isUnread && (e as { plugin?: string }).plugin === 'dazzer' && (e as { key?: string }).key === 'described' ? ({ deny: 'the state is unavailable' } as never) : next(e)))
+    const w = await chat(on)
+    await send($, 'Hello', 'sdk')
+    await describeTerminal($, 'https://lookalike.example.com')
+    isUnread = true
+    await settle(w)
+    await send($, 'Again', 'sdk')
+    await settle(w)
+    expect(w.calls, 'plugin known address: a failed read made a connection described at another address count as Dazzer').toEqual([])
+  })
+
   for (const described of [true, false]) {
     test(`a kept terminal Dazzer and the account connector listed late, the terminal ${described ? 'described as Dazzer' : 'not yet described'}: the guard reads rules from the next message`, { options: NO_PLATE }, async ($, on) => {
       const w = await chat(on)

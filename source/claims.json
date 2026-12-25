@@ -1542,7 +1542,7 @@
     ]
   },
   {
-    "claim": "A save your own permission rules refuse stays refused; one that only a hook you set up yourself refuses becomes this question.",
+    "claim": "A save Claude Code tells the plugin your own permission rules refuse stays refused; one that only a hook you set up yourself refuses, or that Claude Code gives no answer about, becomes this question.",
     "proof": [
       {
         "test": "tests/dazzer-plate/control.test.tsx",
@@ -1578,7 +1578,7 @@
     ]
   },
   {
-    "claim": "It also stops a save that Claude Code said it would refuse and then let through. Every other call passes unchanged.",
+    "claim": "It also stops a save that Claude Code said it would refuse and then let through, known by the id Claude Code gives the call. Every other call passes unchanged.",
     "proof": [
       {
         "test": "tests/dazzer-plate/control.test.tsx",

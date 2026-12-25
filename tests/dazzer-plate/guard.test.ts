@@ -449,6 +449,8 @@ describe('the rules are data', () => {
     expect(ruleApplies({ all_of: [{ acts: ['send'] }, { nope: 1 }] }, act, chat), WRONG).toBe('unknown')
     expect(ruleApplies({ any_of: [{ acts: ['send'] }, { nope: 1 }] }, act, chat), WRONG).toBe('applies')
     expect(ruleApplies({ acts: ['read_other_tool'], first_per_server: true }, { ...act, kind: 'read_other_tool' }, { yesServers: ['gmail'] }), WRONG).toBe('does_not')
+    // A yes to a read frees the reads of that connection, never a send a rule names beside them.
+    expect(ruleApplies({ acts: ['read_other_tool', 'send'], first_per_server: true }, { ...act, kind: 'send' }, { yesServers: ['gmail'] }), WRONG).toBe('applies')
     expect(judgeAct({ kind: 'local', text: '' }, 'k', { said: { on: 'on', rules: [{ key: 'r', matcher: { acts: ['local'] }, strength: 'could_not_check' }] }, yes: { acts: [], servers: [] } }).strength, WRONG).toBe('ask')
   })
 

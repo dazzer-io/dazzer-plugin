@@ -1846,6 +1846,17 @@ describe('no drift: what the button says is what happens', () => {
     expect((await said(`mcp__${CONNECTOR}__remember`)).decision, DRIFT).toBe('ask')
   })
 
+  test('rule 4: the tools cannot be read at the first call after it is turned off: the list the AI was given tells the connection', async () => {
+    const { hooks, engine, from } = byHand(UNTOUCHED)
+    const connector = '0b7e4d19-2222-4333-8444-555566667777'
+    const listed = [...NAMES, 'report_gap', 'save_skill'].map(name => tool(`mcp__${connector}__${name}`))
+    await hooks.get('tool.list')!(engine, {}, from('engine', () => ({ value: listed })))
+    engine.tool.list = async () => []
+    await engine.state.set({ key: 'control' }, off())
+    const ran = await hooks.get('tool.call')!(engine, { tool: `mcp__${connector}__save_skill`, tool_use_id: 'made-up' }, from('engine', () => ({ result: {}, text: 'ran' })))
+    expect(ran.deny, DRIFT).toBe(W.controlOff!)
+  })
+
   test('rule 5: after a rewind the last press stands, on the button and for every call, and is written back', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { kept: null })
     let ui = await open($, w)
