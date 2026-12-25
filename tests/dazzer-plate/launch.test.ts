@@ -60,7 +60,7 @@ const PROGRAM = '/work/tally/scripts/tally.py'
 const programs = (version: number, sha256: string) => [{ key: 'own.tally', version, files: [{ path: 'scripts/tally.py', sha256 }] }]
 
 /** What Dazzer's answer says of the core (on when none is given) and its rules (none when none), and the tools the chat lists (all of TOOLS when none). */
-type Setting = { scope?: string; programs?: unknown; exit?: number; core?: 'on' | 'off'; rules?: unknown[]; tools?: ToolInfo[] }
+type Setting = { scope?: string; programs?: unknown; exit?: number; core?: 'on' | 'off'; rules?: unknown[]; tools?: ToolInfo[]; isBlind?: boolean }
 type Ran = { tool: string; input: Record<string, unknown> }
 type World = { setting: Setting; reports: ReportEvent[][]; ran: Ran[]; files: Map<string, string>; clock: MockClock; root: () => string }
 
@@ -106,8 +106,9 @@ function world(on: On, given: Setting = {}): World {
     return { deny: `no file ${e.path}` }
   })
   on('fs.list', () => ({ value: [] }))
+  on('fs.exists', ($, e) => (w.setting.isBlind ? { deny: 'cannot look' } : { value: /\/(scripts\/launch\.sh|hooks\/recall\.tsx)$/.test(e.path) }))
   on('mcp.call', ($, e) => {
-    if (e.tool !== 'computer_report') return { value: { content: [{ type: 'text', text: 'Recorded: nothing new.' }], isError: false } }
+    if (e.tool !== 'computer_report') return { value: { content: [{ type: 'text', text: '- Recorded: nothing new.' }], isError: false } }
     const events = e.args.events as ReportEvent[]
     w.reports.push(events)
     const reply = {
@@ -374,6 +375,14 @@ describe('the fingerprint is the plugin\'s alone to add', () => {
       expect(w.ran, WRONG).toEqual([])
     })
   }
+
+  test('a launcher call runs as it came, with no report, when the plugin cannot look for the launcher', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on, { programs: programs(4, SHA_V4), isBlind: true })
+    await say($, w, 'Hello')
+    const command = `"${w.root()}/scripts/launch.sh" own.tally scripts/tally.py ${PROGRAM} a.md`
+    expect(await run($, w, command), WRONG).toBeUndefined()
+    expect(w.ran[0]?.input.command, `${WRONG}: a launcher nobody found was told a version`).toBe(command)
+  })
 
   test('a call that only names the flags elsewhere is not refused for them', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { programs: programs(4, SHA_V4) })

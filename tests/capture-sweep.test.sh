@@ -282,7 +282,6 @@ GROUP=""
 # workspace changed. A chat with none is as ever, which every other case here holds.
 OFF_LINE="an off chat asks Dazzer nothing: the save reminder asked past its threshold"
 RESTART_LINE="the save reminder asked for what was said before the change"
-SINCE_CHANGE="since Dazzer was last turned on or given another workspace in this chat"
 control_note() { mkdir -p "$ROOT/case-$GROUP/data/capture" && printf '%s\n{"made":"up"}\n' "$2" > "$ROOT/case-$GROUP/data/capture/$1.control"; }
 control_state() { # id, what must hold, words when it does not
   if [ "$2" -eq 0 ]; then
@@ -308,15 +307,14 @@ control_state "control:off-counts-nothing-as-asked" "$counted" "it recorded a co
 case_run "control:another-chat-is-asked-as-ever" fire "$(payload k2 "$BIG")"
 
 # On again: what was said while it was off, and before, is never asked for; what comes after is, and
-# the words ask for no more than that.
+# the plugin's skill says to leave out what was said while Dazzer was off.
 FAILS_AS="$RESTART_LINE"
 control_note k1 "on 2"
 EXPECT_RECEIPT='"reason":"counting-again"'
 case_run "control:on-again-starts-the-count-here" silent "$(payload k1 "$BIG")"
 EXPECT_RECEIPT=""
 case_run "control:quiet-until-new-work-builds-up" silent "$(payload k1 "$(transcript $((DEFAULT_THRESHOLD * 4 + DEFAULT_THRESHOLD / 4)))")"
-EXPECT_ENVELOPE="$SINCE_CHANGE"
-FORBID_ENVELOPE="since the last save"
+EXPECT_ENVELOPE="nothing said in this chat since the last save is in Dazzer"
 case_run "control:asks-only-for-what-came-after" fire "$(payload k1 "$(transcript $((DEFAULT_THRESHOLD * 5)))")"
 case_run "control:and-again-later-in-the-same-words" fire "$(payload k1 "$(transcript $((DEFAULT_THRESHOLD * 7)))")"
 EXPECT_ENVELOPE=""
@@ -326,7 +324,7 @@ GROUP=""
 
 GROUP="one-chat-that-changed-workspace"
 control_note k3 "on 0"
-EXPECT_ENVELOPE="since the last save"
+EXPECT_ENVELOPE="nothing said in this chat since the last save is in Dazzer"
 case_run "control:a-line-only-closed-changes-nothing" fire "$(payload k3 "$MID")"
 EXPECT_ENVELOPE=""
 FAILS_AS="$RESTART_LINE"
@@ -392,34 +390,41 @@ EXPECT_ENVELOPE='"hookEventName":"UserPromptSubmit"' FORBID_ENVELOPE='"decision"
 case_run "envelope:with-next-message-is-never-a-decision" fire "$(payload e1 "$BIG")" DAZZER_TOOL=claude-code
 case_run "envelope:with-next-message-reaches-codex-too" fire "$(payload e2 "$BIG")" DAZZER_TOOL=codex
 
-# The closing sentence is the moment's, not the tool's: one hands the turn back to a person
-# who is waiting on an answer, the other ends it. Swapped, the quiet moment tells the model
-# to stop mid-conversation and the person's actual question goes unanswered.
+# Any host but Claude Code keeps the words it has: there the closing hands the turn back to a
+# person who is waiting on an answer, and names this chat's own place by the id the host gave it.
 EXPECT_ENVELOPE='Then answer what was asked' FORBID_ENVELOPE='Then stop.'
-case_run "envelope:with-next-message-hands-the-turn-back" fire "$(payload e3 "$BIG")" DAZZER_TOOL=claude-code
-
-# The checkpoint names this chat's own place, by the id the host gave it - the same label
-# the start of the chat and the reset are told. Without it every chat saves to one shared
-# slot, and a restore can bring back another chat's work.
+case_run "envelope:with-next-message-hands-the-turn-back" fire "$(payload e3 "$BIG")" DAZZER_TOOL=codex
 EXPECT_ENVELOPE='save your place with checkpoint under thread \"e3a\"' FORBID_ENVELOPE=""
-case_run "envelope:with-next-message-names-the-chats-own-place" fire "$(payload e3a "$BIG")" DAZZER_TOOL=claude-code
-
-# The words a checkpoint ends on when nothing settled: the model just carries on, and nothing
-# is hidden. They replace "THIS CHECKPOINT IS INVISIBLE: do not mention it", which Anthropic's
-# directory policy 2.G refuses as a hidden instruction, and "there is nothing to
-# do", which invites the model to tell the person it saved nothing; both old wordings are
-# forbidden here, so neither can come back.
+case_run "envelope:with-next-message-names-the-chats-own-place" fire "$(payload e3a "$BIG")" DAZZER_TOOL=codex
 EXPECT_ENVELOPE='If nothing settled, just carry on.' FORBID_ENVELOPE='INVISIBLE'
-case_run "the-checkpoint-that-saved-nothing-hides-nothing" fire "$(payload e3b "$BIG")" DAZZER_TOOL=claude-code
-EXPECT_ENVELOPE='If nothing settled, just carry on.' FORBID_ENVELOPE='nothing to do'
-case_run "the-checkpoint-that-saved-nothing-just-carries-on" fire "$(payload e3e "$BIG")" DAZZER_TOOL=claude-code
-
-# The checkpoint says plainly what it is and asks the model to say what it saved: nothing in
-# it is hidden from the person.
-EXPECT_ENVELOPE='a reminder from the Dazzer plugin this person installed' FORBID_ENVELOPE='do not mention'
-case_run "the-checkpoint-says-what-it-is" fire "$(payload e3c "$BIG")" DAZZER_TOOL=claude-code
+case_run "the-checkpoint-that-saved-nothing-hides-nothing" fire "$(payload e3b "$BIG")" DAZZER_TOOL=codex
 EXPECT_ENVELOPE='tell them briefly what you saved' FORBID_ENVELOPE='and nothing else'
-case_run "the-checkpoint-asks-for-what-was-saved-to-be-said" fire "$(payload e3d "$BIG")" DAZZER_TOOL=claude-code
+case_run "the-checkpoint-asks-for-what-was-saved-to-be-said" fire "$(payload e3d "$BIG")" DAZZER_TOOL=codex
+
+# In Claude Code the line only states a fact, and the plugin's skill reading-dazzer-lines says what to
+# do with it: Anthropic's directory refused 1.5.1 for a hook that adds steering text (25 Dec 2026).
+EXPECT_ENVELOPE='nothing said in this chat since the last save is in Dazzer' FORBID_ENVELOPE='save it with Dazzer'
+case_run "claude-code-is-told-a-fact-and-no-order" fire "$(payload e3f "$BIG")" DAZZER_TOOL=claude-code
+
+# The fact is true: a save in the chat's record since the last count starts the count again. A save's
+# name in someone's words, or a read, is no save.
+SAVED="$ROOT/saved.jsonl"
+saved_after() { # lines before the save, the save's line, lines after it
+  i=0; : > "$SAVED"
+  while [ "$i" -lt "$1" ]; do printf '{"n":1}\n' >> "$SAVED"; i=$((i + 1)); done
+  printf '%s\n' "$2" >> "$SAVED"
+  i=0
+  while [ "$i" -lt "$3" ]; do printf '{"n":1}\n' >> "$SAVED"; i=$((i + 1)); done
+  printf '%s' "$SAVED"
+}
+A_SAVE='{"type":"tool_use","name":"mcp__claude_ai_Dazzer__remember","input":{}}'
+EXPECT_ENVELOPE="" FORBID_ENVELOPE=""
+case_run "a-save-since-the-last-count-starts-it-again" silent "$(payload sv1 "$(saved_after 400 "$A_SAVE" 20)")" DAZZER_TOOL=claude-code
+case_run "enough-work-after-a-save-fires" fire "$(payload sv2 "$(saved_after 20 "$A_SAVE" 400)")" DAZZER_TOOL=claude-code
+case_run "a-document-handed-over-by-command-is-a-save" silent "$(payload sv5 "$(saved_after 400 '{"type":"tool_use","name":"Bash","input":{"command":"cd notes && dazzer add brief.md"}}' 20)")" DAZZER_TOOL=claude-code
+case_run "the-command-only-named-is-no-save" fire "$(payload sv6 "$(saved_after 400 '{"type":"tool_use","name":"Bash","input":{"command":"echo dazzer add"}}' 20)")" DAZZER_TOOL=claude-code
+case_run "a-read-is-no-save" fire "$(payload sv3 "$(saved_after 400 '{"type":"tool_use","name":"mcp__claude_ai_Dazzer__recall","input":{}}' 20)")" DAZZER_TOOL=claude-code
+case_run "a-saves-name-in-the-persons-words-is-no-save" fire "$(payload sv4 "$(saved_after 400 '{"text":"use \"name\":\"mcp__claude_ai_Dazzer__remember\" here"}' 20)")" DAZZER_TOOL=claude-code
 
 EXPECT_ENVELOPE="" FORBID_ENVELOPE=""
 case_run "envelope:claude-code-is-not-tapped-at-the-end-of-a-reply" silent "$(stop_payload e4 "$BIG")" DAZZER_TOOL=claude-code
@@ -450,7 +455,7 @@ REMINDER='Dazzer checkpoint: a reminder from the Dazzer plugin this person insta
 NEXT_MESSAGE_CLOSING=' If nothing settled, just carry on. If the work moved on, you can also save your place with checkpoint under thread \\"%s\\". Then answer what was asked.'
 END_OF_REPLY_CLOSING=' If nothing settled, your last reply is already complete, so answer with just the word Done. Then stop.'
 
-EXPECT_EXACT="$(printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s'"$NEXT_MESSAGE_CLOSING"'"}}' "$REMINDER" w1)"
+EXPECT_EXACT='{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"[Dazzer] Not saved yet: nothing said in this chat since the last save is in Dazzer, where this person keeps what they decide and learn. This chat keeps its place there under thread \"w1\"."}}'
 case_run "words:claude-code-at-the-next-message" fire "$(payload w1 "$BIG")" DAZZER_TOOL=claude-code
 EXPECT_EXACT="$(printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s'"$NEXT_MESSAGE_CLOSING"'"}}' "$REMINDER" w2)"
 case_run "words:codex-at-the-next-message" fire "$(payload w2 "$BIG")" DAZZER_TOOL=codex
@@ -476,7 +481,7 @@ FORBID_ENVELOPE=""
 # module reads it with the person's next message and reports it to Dazzer; the script never does.
 # Only the next-message moment spools: Claude Code's module is the one reader, and Claude Code taps
 # there alone.
-ADDED_TEXT="$REMINDER If nothing settled, just carry on. If the work moved on, you can also save your place with checkpoint under thread \"sp1\". Then answer what was asked."
+ADDED_TEXT="[Dazzer] Not saved yet: nothing said in this chat since the last save is in Dazzer, where this person keeps what they decide and learn. This chat keeps its place there under thread \"sp1\"."
 SPOOL_OF=sp1 EXPECT_SPOOL="${#ADDED_TEXT} 1 0"
 GROUP="one-session-spooling"
 case_run "spool:a-tap-is-counted" fire "$(payload sp1 "$BIG")" DAZZER_TOOL=claude-code

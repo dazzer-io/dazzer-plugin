@@ -13,7 +13,7 @@
 // NO DRIFT. What the button says is what happens, for every call: the last part holds one rule each,
 // numbered, and each was seen failing with its fault planted.
 
-import { describe, expect, mock, test } from 'claude-code/testing'
+import { describe, expect, mock } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
@@ -21,6 +21,7 @@ import { controlOf, joinedRules, landedOf, notedIn, noteOf, ownPlace, rosterOf, 
 import type { Control } from '../hooks/control'
 import { register, toolsPrintOf } from '../hooks/recall'
 import type { ReportEvent } from '../hooks/report'
+import { added, offList, test } from './closed'
 import words, { COPY } from './words'
 
 declare function setTimeout(run: () => void, ms: number): unknown
@@ -256,8 +257,8 @@ function world(on: On, setting: Setting = {}): World {
     const isLoad = events.some(one => one.kind === 'chat_loaded')
     const workspaces = isLoad && w.setting.workspaces !== 'none' ? { workspaces: e.server === 'second' ? w.setting.second : (w.setting.workspaces ?? WORKSPACES) } : {}
     if (to !== undefined && w.setting.gone?.includes(to)) return { value: { content: [{ type: 'text', text: JSON.stringify({ ok: false, reason_code: 'no_member', what: `workspace_id ${to} is not in your membership roster`, ...workspaces }) }], isError: true } }
-    if (e.tool === 'recall' && w.setting.quiet === true) return { value: { content: [{ type: 'text', text: JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: `recall answered for ${String(to ?? 'home')}` }, speaking: 'quiet' }) }], isError: false } }
-    if (e.tool !== 'computer_report') return { value: { content: [{ type: 'text', text: `${e.tool} answered for ${String(to ?? 'home')}${w.setting.acts === undefined ? '' : `\nRead from: ${where} (workspace ${at}, your home).`}` }], isError: false } }
+    if (e.tool === 'recall' && w.setting.quiet === true) return { value: { content: [{ type: 'text', text: JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: `- recall answered for ${String(to ?? 'home')}` }, speaking: 'quiet' }) }], isError: false } }
+    if (e.tool !== 'computer_report') return { value: { content: [{ type: 'text', text: `${e.tool === 'resume' ? 'Restored your session.\n\n' : '- '}${e.tool} answered for ${String(to ?? 'home')}${w.setting.acts === undefined ? '' : `\nRead from: ${where} (workspace ${at}, your home).`}` }], isError: false } }
     if (w.setting.homeless === true && to === undefined) return { value: { content: [{ type: 'text', text: JSON.stringify({ message: 'Which workspace?', ...workspaces }) }], isError: true } }
     const results = events.map(one => ({ event_key: one.event_key, outcome: setting.offCore === true && one.kind !== 'chat_added' && one.kind !== 'control_act' ? 'not_recorded' : 'kept' }))
     return { value: { content: [{ type: 'text', text: JSON.stringify({ results, ...(to === undefined || to === HOME ? w.setting.always : {}), ...(isLoad ? (w.setting.loads?.[to === undefined || to === HOME ? 'home' : to] ?? {}) : {}), ...workspaces }) }, ...(w.setting.acts === undefined ? [] : [{ type: 'text', text: JSON.stringify({ landed_in: { workspace_id: at, name: where }, decided_by: 'your home' }) }])], isError: false } }
@@ -268,6 +269,7 @@ function world(on: On, setting: Setting = {}): World {
   on('skill.prompt', ($, e) => ({ text: e.text }))
   on('prompt.submit', ($, e) => {
     w.contexts.push(e.context ?? [])
+    added.push(...offList(e.context))
     w.entered.push(w.written.get(fileOf(w.setting.chat ?? CHAT))?.split('\n')[0])
     return { text: e.text, context: e.context }
   })
@@ -889,15 +891,18 @@ describe('off, one path at a time', () => {
     sentNothingElse(w, before)
   })
 
-  test('a skill of Dazzer\'s: one short sentence in place of its words, and no report of it', { options: NO_HOLD }, async ($, on) => {
+  test('a skill of Dazzer\'s: its words whole, under one line saying Dazzer is off, and no report of it', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { kept: off(), loads: { home: { own_ways: [{ name: 'weekly-review', key: 'way-41' }] } } })
     await send($, 'Hello')
     await settle(w)
     const opened = async (skill: string, more: Record<string, unknown>) => ((await $.skill.prompt({ skill, text: 'The skill.', ...more } as never)) as { text: string }).text
-    expect(await opened('using-dazzer', { pluginName: 'dazzer', source: 'plugin' }), OFF).toBe(W.controlOff!)
-    expect(await opened('weekly-review', { source: 'mcp' }), OFF).toBe(W.controlOff!)
-    expect(await opened('claude.ai Dazzer:launch-notes', { source: 'mcp' }), OFF).toBe(W.controlOff!)
+    const marked = `[Dazzer] ${W.controlOff}\n\nThe skill.`
+    expect(await opened('using-dazzer', { pluginName: 'dazzer', source: 'plugin' }), OFF).toBe(marked)
+    expect(await opened('weekly-review', { source: 'mcp' }), OFF).toBe(marked)
+    expect(await opened('claude.ai Dazzer:launch-notes', { source: 'mcp' }), OFF).toBe(marked)
+    expect(await opened('nobody-knows-whose', { source: 'mcp' }), `${OFF}: a skill whose tool cannot be told went unmarked`).toBe(marked)
     expect(await opened('someone-elses', { pluginName: 'other', source: 'plugin' }), `${OFF}: another plugin's skill was taken`).toBe('The skill.')
+    expect(await opened('Notes:weekly', { source: 'mcp' }), `${OFF}: another connected tool's skill was taken`).toBe('The skill.')
     await settle(w)
     await send($, 'And then?')
     await settle(w)
@@ -1008,6 +1013,15 @@ describe('off, one path at a time', () => {
     expect(w.ran, OFF).toEqual([])
   })
 
+  test('the tools can no longer be read: the connection last seen as Dazzer is still refused while it is off', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { tools: DESKTOP, kept: off() })
+    expect((await callTool($, `mcp__${CONNECTOR}__remember`, { text: SECRET })).deny, OFF).toBe(W.controlOff!)
+    w.setting.tools = []
+    for (const name of ['save_skill', 'forget']) expect((await callTool($, `mcp__${CONNECTOR}__${name}`, { text: SECRET })).deny, `${OFF}: ${name}`).toBe(W.controlOff!)
+    expect((await callTool($, 'mcp__gmail__send_email', { to: 'dana@example.com' })).deny, `${OFF}: a failure held another tool`).toBe(undefined)
+    expect((await callTool($, 'ReadMcpResourceTool', { server: CONNECTOR, uri: 'dazzer://x' })).deny, OFF).toBe(W.controlOff!)
+  })
+
   test('turned off while a lookup is on its way: its answer is dropped, and nothing more is asked', { options: NO_HOLD }, async ($, on) => {
     const w = world(on)
     const ui = await open($, w)
@@ -1020,6 +1034,20 @@ describe('off, one path at a time', () => {
     await settle(w)
     expect(w.contexts, OFF).toEqual([[]])
     expect(asked(w), OFF).toHaveLength(1)
+  })
+
+  test('turned off and on again while a lookup is on its way: the answer asked for before is dropped', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on)
+    const ui = await open($, w)
+    const letGo = w.hold('recall')
+    const sending = send($, 'What did we settle?')
+    await settle(w)
+    await ui.line.press({ key: 'power' })
+    await ui.line.press({ key: 'power' })
+    letGo()
+    await sending
+    await settle(w)
+    expect(JSON.stringify(w.contexts), `${OFF}: an answer from before it was turned off was added`).not.toContain('recall answered')
   })
 
   test('turned off during a lookup that finds the home moved: it is not asked again, and nothing is added', { options: NO_HOLD }, async ($, on) => {
@@ -1302,7 +1330,7 @@ describe('on again', () => {
     await send($, SECRET)
     await ui.line.press({ key: 'power' })
     await send($, 'Hello')
-    expect(w.contexts[1], OFF).toEqual(['recall answered for home', `${W.startCorrections}\n- Write dates as 6 Dec 2026.`, W.threadLine!.replace('${thread}', CHAT), W.controlBack!])
+    expect(w.contexts[1], OFF).toEqual(['- recall answered for home', `${W.startCorrections}\n- Write dates as 6 Dec 2026.`, W.threadLine!.replace('${thread}', CHAT), W.controlBack!])
     expect(loads(w), LOAD).toHaveLength(1)
   })
 })
@@ -1553,7 +1581,7 @@ describe('a picked workspace', () => {
     // Of the workspace before, nothing; the message still says which one was picked meanwhile.
     expect(w.contexts[0], CROSSED).toEqual([told('Personal', PERSONAL)])
     await send($, 'And now?')
-    expect(w.contexts[1]!.includes(`recall answered for ${PERSONAL}`), CROSSED).toBe(true)
+    expect(w.contexts[1]!.includes(`- recall answered for ${PERSONAL}`), CROSSED).toBe(true)
   })
 
   test('a load answered after another pick says nothing of the workspace left', { options: NO_HOLD }, async ($, on) => {
@@ -1710,7 +1738,7 @@ describe('no drift: what the button says is what happens', () => {
     expect((await save($, { workspace: 'Personal' })).deny, DRIFT).toBe(undefined)
     await ui.line.select({ key: 'workspace', value: String(PERSONAL) })
     const says = namesIt('Personal', PERSONAL, 'workspace')
-    expect(says, DRIFT).toBe('This chat uses the Dazzer workspace "Personal" (number 88): send this call again with workspace set to 88; only the person chooses another, in the Dazzer line above the message box.')
+    expect(says, DRIFT).toBe('This chat uses the Dazzer workspace "Personal" (number 88), and this call did not give 88 as its workspace, so it was not done; only the person chooses another, in the Dazzer line above the message box.')
     for (const wrong of [{}, { workspace: HOME }, { workspace: 'Northwind' }, { workspace: '' }, { workspace: null }, { workspace_id: PERSONAL }, { workspace: PERSONAL, workspace_id: HOME }, { workspace: BRAIN }]) {
       expect((await save($, wrong)).deny, `${DRIFT}: ${JSON.stringify(wrong)}`).toBe(says)
     }
@@ -1818,6 +1846,17 @@ describe('no drift: what the button says is what happens', () => {
     expect((await said(`mcp__${CONNECTOR}__remember`)).decision, DRIFT).toBe('ask')
   })
 
+  test('rule 4: the tools cannot be read at the first call after it is turned off: the list the AI was given tells the connection', async () => {
+    const { hooks, engine, from } = byHand(UNTOUCHED)
+    const connector = '0b7e4d19-2222-4333-8444-555566667777'
+    const listed = [...NAMES, 'report_gap', 'save_skill'].map(name => tool(`mcp__${connector}__${name}`))
+    await hooks.get('tool.list')!(engine, {}, from('engine', () => ({ value: listed })))
+    engine.tool.list = async () => []
+    await engine.state.set({ key: 'control' }, off())
+    const ran = await hooks.get('tool.call')!(engine, { tool: `mcp__${connector}__save_skill`, tool_use_id: 'made-up' }, from('engine', () => ({ result: {}, text: 'ran' })))
+    expect(ran.deny, DRIFT).toBe(W.controlOff!)
+  })
+
   test('rule 5: after a rewind the last press stands, on the button and for every call, and is written back', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { kept: null })
     let ui = await open($, w)
@@ -1864,9 +1903,9 @@ describe('no drift: what the button says is what happens', () => {
    * raise: a session.load, and the tool.call the engine raises for a plugin's own call to a server,
    * this one's included.
    */
-  function byHand(kept: Control | null) {
+  function byHand(kept: Control | null, hold = 0) {
     const hooks = new Map<string, (...given: unknown[]) => Promise<Record<string, unknown>>>()
-    register(((event: string, matcher: unknown, hook?: unknown) => hooks.set(event === 'ui.render' ? `${event} ${(matcher as { component: string }).component}` : event, (hook ?? matcher) as never)) as never, { startup_hold_seconds: 0 } as never)
+    register(((event: string, matcher: unknown, hook?: unknown) => hooks.set(event === 'ui.render' ? `${event} ${(matcher as { component: string }).component}` : event, (hook ?? matcher) as never)) as never, { startup_hold_seconds: hold } as never)
     const files = new Map<string, string>()
     const state = new Map<string, unknown>([['control', kept]])
     const went: string[] = []
@@ -1899,7 +1938,7 @@ describe('no drift: what the button says is what happens', () => {
         rename: async (one: string, to: string) => void (files.set(to, files.get(one)!), files.delete(one)),
       },
     }
-    return { hooks, files, went, from, engine }
+    return { hooks, files, state, went, from, engine }
   }
   /** What a conversation begun in this chat's window finds: its own file, and any other left. */
   async function loadedInItsWindow(kept: Control | null, e: Record<string, unknown>): Promise<Map<string, string>> {
@@ -1988,6 +2027,15 @@ describe('no drift: what the button says is what happens', () => {
     expect(await check($, 'mcp__gmail__send_email'), DRIFT).toEqual({ decision: 'allow' })
   })
 
+  test('rule 8: a save through the connection last seen as Dazzer is asked about while the tools cannot be read', { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { tools: DESKTOP, kept: backOn() })
+    const asks = { decision: 'ask', reason: W.controlAsk! }
+    expect(await check($, `mcp__${CONNECTOR}__remember`), DRIFT).toMatchObject(asks)
+    w.setting.tools = []
+    expect(await check($, `mcp__${CONNECTOR}__save_skill`), DRIFT).toMatchObject(asks)
+    expect(await check($, 'mcp__gmail__send_email'), DRIFT).toEqual({ decision: 'allow' })
+  })
+
   test('rule 8: a fork and a reopened chat keep it, and the engine\'s own no stands', { options: NO_HOLD }, async ($, on) => {
     world(on, { chat: 'chat-forked', kept: backOn() })
     expect((await check($, 'mcp__claude_ai_Dazzer__remember')).decision, DRIFT).toBe('ask')
@@ -2056,6 +2104,243 @@ describe('no drift: what the button says is what happens', () => {
     expect(queries, DRIFT).toBe(0)
   })
 
+  /** A chat in the desktop app whose Dazzer connector is described, and whose first message waits up to `hold` seconds: the clock moves as the module sleeps. */
+  async function waiting(hold: number, slept: (at: number) => Promise<void> = async () => {}) {
+    const made = byHand(null, hold)
+    const { hooks, engine, from } = made
+    const clock = { at: 0 }
+    engine.tool.list = async () => DESKTOP
+    Object.assign(engine.clock, {
+      now: async () => clock.at,
+      sleep: async (ms: number) => {
+        clock.at += ms
+        await slept(clock.at)
+      },
+    })
+    const describe = (server: string, name: string, mcpServer: Record<string, unknown> = { type: 'sdk' }) => hooks.get('tool.describe')!(engine, { tool: `mcp__${server}__${name}`, description: name, mcpServer }, from('engine', () => ({ description: name })))
+    for (const name of [...NAMES, 'remember_many', 'report_gap']) await describe(CONNECTOR, name)
+    const send = () => hooks.get('prompt.submit')!(engine, { text: 'What did we settle?', origin: { kind: 'composer' } }, async () => ({ text: '' }))
+    /** The button drawn again, as the engine does at each change of its list of connections. */
+    const draw = (servers: unknown, version: number) => {
+      const now = { ...engine, state: { ...engine.state, get: async (ref: { key: string }) => (ref.key === 'servers' ? { value: servers, version } : engine.state.get(ref)) } }
+      return hooks.get('ui.render SessionMode')!(now, { component: 'SessionMode', surface: 'desktop', props: { modes: [] } }, async () => ({}))
+    }
+    /**
+     * The chat cleared: a new session, which begins with none of the module's kept values, and in which
+     * Claude Code describes its tools again only once a message of it goes to the AI.
+     */
+    const clear = async (servers: unknown, before?: unknown) => {
+      made.state.clear()
+      made.state.set('servers', servers)
+      // Given, `before` is what the engine answers within that event: its list as the event began, at a version of its own.
+      const within = { ...engine, state: { ...engine.state, get: async (ref: { key: string }) => (before !== undefined && ref.key === 'servers' ? { value: before, version: 12 } : engine.state.get(ref)) } }
+      await hooks.get('session.load')!(within, { messages: [] }, async () => ({ id: 'chat-new' }))
+    }
+    return { ...made, clock, send, draw, describe, clear }
+  }
+  /** The engine's list of that chat's connections, with the one the store's copy brings standing as `state`. */
+  const beside = (state: string) => [
+    { name: 'gmail', scope: 'user', state: 'connected' },
+    { name: CONNECTOR, scope: 'sdk', state: 'connected' },
+    { name: 'plugin:dazzer:dazzer', scope: 'plugin', state },
+  ]
+
+  test("the plugin's own connection found signed out while a first message waits no longer stands for a second Dazzer", async () => {
+    // Claude Code answers each read of its list within one event as it stood when the event began, so
+    // `state` keeps what the message saw as it arrived; each change draws the button again, which reads it anew.
+    const one = await waiting(4, async at => {
+      if (at === 500) await one.draw(beside('needs-auth'), 2)
+    })
+    one.state.set('servers', beside('pending'))
+    await one.send()
+    expect(one.went, `${SLOW}: it never saw the connection settle`).toContain('recall')
+    expect(one.clock.at, `${SLOW}: it sat out the hold with Dazzer there`).toBe(500)
+  })
+
+  test('the first message after a chat is cleared goes by what was told of the servers before, and does not wait', async () => {
+    const one = await waiting(4)
+    await one.clear(beside('needs-auth'))
+    await one.send()
+    expect(one.went, `${SLOW}: Dazzer was forgotten as the chat was cleared`).toContain('recall')
+    expect(one.clock.at, SLOW).toBe(0)
+  })
+
+  for (const [what, left] of [['signed out', 'needs-auth'], ['gone', undefined]] as const) {
+    test(`a second Dazzer ${what} since is forgotten as the chat is cleared, and the one left is asked`, async () => {
+      const SECOND = '9d2e4c6a-5555-4666-8777-888899990000'
+      const one = await waiting(4)
+      await one.describe(SECOND, 'report_gap')
+      const servers = [...beside('needs-auth'), ...(left === undefined ? [] : [{ name: SECOND, scope: 'sdk', state: left }])]
+      one.state.set('servers', servers)
+      await one.send()
+      expect(one.went, 'of two Dazzers one was picked').not.toContain('recall')
+      await one.clear(servers)
+      await one.send()
+      expect(one.went, `${DRIFT}: a Dazzer no longer there still stood in the way in a new chat`).toContain('recall')
+    })
+  }
+
+  test('a second Dazzer known by its address, signed out since, is forgotten as the chat is cleared', async () => {
+    const one = await waiting(4)
+    await one.describe('work', 'recall', { type: 'http', origin: 'https://graph.dazzer.io' })
+    const servers = [...beside('needs-auth'), { name: 'work', scope: 'user', state: 'needs-auth' }]
+    one.state.set('servers', servers)
+    await one.send()
+    expect(one.went, 'of two Dazzers one was picked').not.toContain('recall')
+    await one.clear(servers)
+    await one.send()
+    expect(one.went, `${DRIFT}: an address nobody is signed in to still stood in the way in a new chat`).toContain('recall')
+  })
+
+  test('what a second Dazzer was seen to offer is forgotten as the chat is cleared, though it is connected until then', async () => {
+    const SECOND = '9d2e4c6a-5555-4666-8777-888899990000'
+    const one = await waiting(4)
+    await one.describe(SECOND, 'report_gap')
+    const servers = (state: string) => [...beside('needs-auth'), { name: SECOND, scope: 'sdk', state }]
+    await one.clear(servers('connected'))
+    one.state.set('servers', servers('needs-auth'))
+    await one.send()
+    expect(one.went, `${DRIFT}: a Dazzer signed out before the new chat saw it still stood in its way`).toContain('recall')
+  })
+
+  test('a server described at an address again is taken at that address, though what came between was not kept', async () => {
+    const one = await waiting(0)
+    one.engine.tool.list = async () => NAMES.map(name => tool(`mcp__memory__${name}`))
+    const [dazzers, another] = ['https://graph.dazzer.io', 'https://memory.example.com'].map(origin => ({ type: 'http', origin }))
+    await one.describe('memory', 'recall', another)
+    const set = one.engine.state.set
+    one.engine.state.set = async () => Promise.reject(new Error('not written'))
+    await one.describe('memory', 'recall', dazzers)
+    one.engine.state.set = set
+    await one.describe('memory', 'recall', another)
+    await one.send()
+    expect(one.went, `${DRIFT}: a message went to an address that is not Dazzer's`).toEqual([])
+  })
+
+  test('a chat that is cleared reads the list of connections anew, whatever version it stands at', async () => {
+    const one = await waiting(4)
+    await one.draw(beside('pending'), 12)
+    await one.clear(beside('needs-auth'))
+    await one.send()
+    expect(one.went, `${SLOW}: it went by the list of the chat before`).toContain('recall')
+  })
+
+  test('the list read as a chat is cleared, of the moment before it was, is not gone by after', async () => {
+    const one = await waiting(4)
+    // Within that event the engine still answers with the list of the chat before, at the version it stood at there.
+    await one.clear(beside('needs-auth'), beside('pending'))
+    await one.send()
+    expect(one.went, `${SLOW}: it went by the list of the chat before`).toContain('recall')
+    expect(one.clock.at, SLOW).toBe(0)
+  })
+
+  test('a second Dazzer the old chat saw connected, signed out by the time the chat is cleared, is forgotten though the new list counts from one again', async () => {
+    const one = await waiting(4)
+    await one.describe('work', 'recall', { type: 'http', origin: 'https://graph.dazzer.io' })
+    const work = (state: string) => [...beside('needs-auth'), { name: 'work', scope: 'user', state }]
+    await one.draw(work('connected'), 12)
+    await one.clear(work('needs-auth'))
+    await one.send()
+    expect(one.went, `${DRIFT}: a Dazzer no longer there still stood in the way in a new chat`).toContain('recall')
+  })
+
+  for (const [what, left] of [['connecting again as', 'pending'], ['in a list that cannot be read as', undefined]] as const) {
+    test(`a Dazzer known by its address, ${what} the chat is cleared, stays known`, async () => {
+      const one = await waiting(4)
+      const work = (state: string) => [{ name: 'work', scope: 'user', state }]
+      one.engine.tool.list = async () => NAMES.map(name => tool(`mcp__work__${name}`))
+      await one.describe('work', 'recall', { type: 'http', origin: 'https://graph.dazzer.io' })
+      await one.clear(work('connected'), left === undefined ? 'no list' : work(left))
+      await one.send()
+      expect(one.went, `${SLOW}: Dazzer was forgotten as the chat was cleared`).toContain('recall')
+      expect(one.clock.at, SLOW).toBe(0)
+    })
+  }
+
+  const OTHER_CONNECTOR = 'c1d2e3f4-0a1b-4c2d-8e3f-5a6b7c8d9e0f'
+  for (const [what, name, scope] of [['connector', OTHER_CONNECTOR, 'sdk'], ['server added in a terminal', 'notes', 'user']] as const) {
+    test(`another ${what} that connects while a first message waits, its tools listed a second later: Dazzer is asked then, and no later`, async () => {
+      // As this repository's copy leaves it, which brings no connection of its own.
+      const servers = (state: string) => [...beside('needs-auth').slice(0, 2), { name, scope, state }]
+      const one = await waiting(4, async at => {
+        if (at === 500) await one.draw(servers('connected'), 2)
+        if (at === 1500) one.engine.tool.list = async () => [...DESKTOP, tool(`mcp__${name}__search`)]
+      })
+      // Named by no id, one still connecting stands in nobody's way, so it starts connected.
+      one.state.set('servers', servers(name === OTHER_CONNECTOR ? 'pending' : 'connected'))
+      await one.send()
+      expect(one.went, `${SLOW}: it went without the lookup with time left`).toContain('recall')
+      expect(one.clock.at, SLOW).toBe(1500)
+    })
+  }
+
+  test('no wait for the tools of another connector while Dazzer itself is not described: they would not tell it', async () => {
+    const one = await waiting(4)
+    await one.clear([{ name: CONNECTOR, scope: 'sdk', state: 'connected' }, { name: OTHER_CONNECTOR, scope: 'sdk', state: 'connected' }], [])
+    await one.send()
+    expect(one.went, 'a Dazzer not told apart was asked').not.toContain('recall')
+    expect(one.clock.at, `${SLOW}: it waited for what could not help`).toBe(0)
+  })
+
+  for (const [what, fails] of [['from the start', 0], ['halfway', 750]] as const) {
+    test(`a clock that stops answering ${what} takes no lookup from a first message that waits, and holds it no longer`, async () => {
+      const run = async (settles: number) => {
+        let steps = 0
+        const one = await waiting(4, async at => {
+          // The wait is ended here should it go on for good, so this fails rather than hangs.
+          if ((steps += 1) > 100) throw new Error('still waiting')
+          if (at === settles) await one.draw(beside('needs-auth'), 2)
+        })
+        one.engine.clock.now = async () => (one.clock.at >= fails ? Promise.reject(new Error('no clock')) : one.clock.at)
+        one.state.set('servers', beside('pending'))
+        await one.send()
+        return { went: one.went, steps }
+      }
+      const came = await run(1000)
+      expect(came.went, `${SLOW}: a clock that failed cost the lookup`).toContain('recall')
+      expect(came.steps, SLOW).toBe(4)
+      const never = await run(-1)
+      expect(never.went, 'a Dazzer not told apart was asked').not.toContain('recall')
+      expect(never.steps, `${SLOW}: a clock that failed held it for longer`).toBe(16)
+    })
+  }
+
+  test('a list of connections drawn before the one a message reads is not taken over it', async () => {
+    const one = await waiting(4)
+    await one.draw(beside('pending'), 1)
+    const get = one.engine.state.get
+    one.engine.state.get = async (ref: { key: string }) => (ref.key === 'servers' ? { value: beside('needs-auth'), version: 2 } : get(ref))
+    await one.send()
+    expect(one.went, `${SLOW}: it went by an older list`).toContain('recall')
+    expect(one.clock.at, SLOW).toBe(0)
+  })
+
+  test('the Startup hold is time on the clock: looks that are slow to answer do not make it longer, nor does a clock set back', async () => {
+    const one = await waiting(4)
+    one.state.set('servers', beside('pending'))
+    // On a busy computer each reading of the tools takes time of its own.
+    let looks = 0
+    one.engine.tool.list = async () => {
+      looks += 1
+      one.clock.at += 750
+      return DESKTOP
+    }
+    await one.send()
+    expect(one.went, 'a Dazzer not told apart was asked').not.toContain('recall')
+    // One look as it arrives, and one after each step of a quarter second, until four seconds have passed; the rest of the message reads the tools twice more.
+    expect(looks, `${SLOW}: a hold of four seconds counted only its own sleeps`).toBeLessThanOrEqual(8)
+
+    let steps = 0
+    const back = await waiting(4, async at => {
+      // The wait is ended here should it go on for good, so this fails rather than hangs.
+      if ((steps += 1) > 100) throw new Error('still waiting')
+      if (at >= 1000) back.clock.at -= 1000
+    })
+    back.state.set('servers', beside('pending'))
+    await back.send()
+    expect(steps, `${SLOW}: a clock set back held it for good`).toBe(16)
+  })
+
   test('rule 8: a call this module itself is making is never asked about', async () => {
     const { hooks, engine, from } = byHand(backOn())
     const beneath = { decision: 'allow', rule: 'made-up' }
@@ -2097,6 +2382,8 @@ describe('no drift: what the button says is what happens', () => {
     expect((await callTool($, 'ListMcpResourcesTool')).deny, DRIFT).toBe(W.controlOff!)
     w.setting.tools = NO_DAZZER
     expect((await callTool($, 'ListMcpResourcesTool')).deny, `${DRIFT}: another server's were refused`).toBe(undefined)
+    w.setting.servers = [{ name: 'claude.ai Dazzer', state: 'connected' }]
+    expect((await callTool($, 'ListMcpResourcesTool')).deny, `${DRIFT}: Dazzer with no tool listed gave its resources`).toBe(W.controlOff!)
     // Its recall blocked, as an organization may, and one tool of its own left.
     w.setting.tools = [tool('Read', false), tool(`mcp__${CONNECTOR}__list_types`), tool(`mcp__${CONNECTOR}__remember`)]
     expect((await callTool($, `mcp__${CONNECTOR}__remember`, { text: SECRET })).deny, DRIFT).toBe(W.controlOff!)

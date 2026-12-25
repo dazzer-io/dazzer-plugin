@@ -63,5 +63,5 @@ words. It holds no script.
 `scripts/checks/check-store-copy.mjs` refuses a store copy without the module, a module file that
 differs by more than the two sentences, any command, script or other code in it, and any words that
 would have a person add a second Dazzer. `scripts/checks/check-readme-discloses.mjs` holds the copy's
-README to its own code. `tests/dazzer-plate/remind.test.ts` holds the reminder, and
-`tests/strict-validate/` holds the copy to Claude Code's strict directory check.
+README to its own code. Since 25 Dec 2026 the copy gives no save
+reminder ([decision 0010](0010-a-hook-states-facts.md)). `tests/strict-validate/` holds the copy to Claude Code's strict directory check.

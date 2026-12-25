@@ -1,6 +1,6 @@
 {
  "https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy": {
-  "read": "2026-12-24T23:27:34.768Z",
+  "read": "2026-12-25T06:07:41.046Z",
   "lines": [
    "185edc17bd8d",
    "9181392bb3e1",
@@ -52,7 +52,7 @@
   ]
  },
  "https://claude.com/docs/plugins/pre-submission-checklist.md": {
-  "read": "2026-12-24T23:27:35.069Z",
+  "read": "2026-12-25T06:07:41.305Z",
   "lines": [
    "cb3f91d54eee",
    "96ce7f02cc0f",
@@ -151,7 +151,7 @@
    "780f74f4f647",
    "052120c03757",
    "f2d2f6f18fe6",
-   "420f61323aca",
+   "57975c2990e9",
    "ce880e927a85",
    "0be8c0934589",
    "8acd14062621",
@@ -162,12 +162,12 @@
    "70e1769f42c2",
    "703bdcd1abe6",
    "f662e50c093c",
-   "bb44ba81c159",
+   "3ff1786b475b",
    "87eade19d152",
    "289eb20ec7f6",
    "4c14821341da",
    "8053cc7fe187",
-   "173cca1af0dd",
+   "a2e43d4e7200",
    "9f59c0a7d2c7",
    "6659f5eba490",
    "cea53a3f572f",
@@ -204,19 +204,19 @@
    "1ea6a64475a4",
    "da716145bfca",
    "6f19cb2a0684",
-   "49a4149e9174",
+   "23e3f3727d24",
    "6acef555f8e4",
-   "cac6329aee16",
+   "a50b09adcf4a",
    "82f92ea26a0f",
    "4aec2188f3f2",
-   "4192f256f563",
+   "424ffae3e3ea",
    "2c1438d7a20c",
    "94baae7631d5",
    "7a3bec1c1044",
    "1e4a5d1c2444",
    "0e763a32c539",
    "1a61d36022eb",
-   "ea0bc110a167",
+   "197fe0277b94",
    "8bc85dbd1185",
    "7e63a66f65d1",
    "31da063fd9a8",
@@ -244,7 +244,7 @@
   ]
  },
  "https://claude.com/docs/plugins/submit.md": {
-  "read": "2026-12-24T23:27:35.196Z",
+  "read": "2026-12-25T06:07:41.435Z",
   "lines": [
    "cb3f91d54eee",
    "96ce7f02cc0f",
@@ -270,7 +270,7 @@
    "ce58272e21f2",
    "4a45e9672fdc",
    "e4e8874acd31",
-   "a5675d807ace",
+   "1288a8816032",
    "6a0d19260bff",
    "c36da10823b0",
    "8c7d9b18cdfc",
@@ -376,7 +376,7 @@
   ]
  },
  "https://claude.com/docs/directory/publish.md": {
-  "read": "2026-12-24T23:27:35.437Z",
+  "read": "2026-12-25T06:07:41.556Z",
   "lines": [
    "cb3f91d54eee",
    "96ce7f02cc0f",
@@ -467,7 +467,7 @@
   ]
  },
  "https://claude.com/docs/connectors/building/review-criteria.md": {
-  "read": "2026-12-24T23:27:35.562Z",
+  "read": "2026-12-25T06:07:41.700Z",
   "lines": [
    "cb3f91d54eee",
    "96ce7f02cc0f",

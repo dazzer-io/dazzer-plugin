@@ -1,8 +1,8 @@
 {
   "name": "dazzer",
   "displayName": "Dazzer",
-  "version": "1.5.1",
-  "description": "Dazzer's rules and reminders for your AI. It adds no connection of its own: it works through the one Dazzer connection you add, the connector on your Claude account or Dazzer by its address in your tool. In Claude Code, before each message it asks Dazzer what applies, sending your message to Dazzer; it reminds the AI to save what settles and restores its place after a reset. Adds Dazzer's seven rules for using it as skills, kept in Dazzer and updated with the plugin.",
+  "version": "1.5.2",
+  "description": "Dazzer's rules and reminders for your AI. It adds no connection of its own: it works through the one Dazzer connection you add, the connector on your Claude account or Dazzer by its address in your tool. In Claude Code, before each message it asks Dazzer what applies, sending your message to Dazzer; it says when nothing from the chat has been saved for a while and brings back the chat's saved place after a reset. Adds Dazzer's seven rules for using it as skills, kept in Dazzer and updated with the plugin.",
   "author": {
     "name": "Dazzer",
     "url": "https://dazzer.io"

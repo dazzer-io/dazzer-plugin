@@ -1,0 +1,2216 @@
+[
+  {
+    "claim": "change who can see a record or a setting, and read recorded calls that hold what other people said",
+    "proof": [
+      {
+        "facts": "source/directory-facts.json"
+      },
+      {
+        "check": "scripts/checks/check-directory-rules.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "the plugin holds no script and no command",
+    "proof": [
+      {
+        "check": "scripts/checks/check-store-copy.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "**A connection to Dazzer**, at `https://graph.dazzer.io/mcp/directory`",
+    "proof": [
+      {
+        "check": "scripts/checks/check-directory-rules.mjs"
+      },
+      {
+        "code": "store/claude/.mcp.json",
+        "holds": "https://graph.dazzer.io/mcp/directory"
+      }
+    ]
+  },
+  {
+    "claim": "Before a message you send or schedule reaches your AI, slash commands aside, it asks Dazzer what you and your team have recorded that applies to it",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "with Dazzer listed, a message carries what Dazzer answers about it, and nothing else is asked"
+      },
+      {
+        "test": "tests/dazzer-plate/prompt-origin.test.ts",
+        "name": "a command and isMeta are read as stamped"
+      },
+      {
+        "test": "tests/dazzer-plate/prompt-origin.test.ts",
+        "name": "recall is still asked for every other origin"
+      }
+    ]
+  },
+  {
+    "claim": "It asks only a connection that counts as your Dazzer, once it is listed in the chat",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "Dazzer is the account connector named Dazzer, asked first; a name merely holding dazzer is never asked"
+      }
+    ]
+  },
+  {
+    "claim": "only when nothing else in the chat or on this computer may be the Dazzer you use",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "the store copy's own connection waiting for a sign-in, beside ${what}: nobody is told to sign in"
+      },
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "the store copy's own connection waiting for a sign-in, on a computer that last confirmed"
+      }
+    ]
+  },
+  {
+    "claim": "only when the chat has no Dazzer connection at all, and never on its first message, does it add one line saying Dazzer is not connected",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "with no Dazzer at all, the first message waits at most the Startup hold and is not given the connect line; a later one is, and does not wait"
+      }
+    ]
+  },
+  {
+    "claim": "your first message waits for Dazzer for at most 4 seconds, and goes on the moment Dazzer is listed",
+    "proof": [
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "const HOLD_DEFAULT_SECONDS = 4"
+      },
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a chat's first message waits for Dazzer to be listed, and goes on the moment it is"
+      },
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "with the Startup hold option not set, the first message waits the manifest default for Dazzer"
+      }
+    ]
+  },
+  {
+    "claim": "Change the most, or set 0 for no wait, under **Startup hold** in `/config`",
+    "proof": [
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "const HOLD_MOST_SECONDS = 10"
+      },
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "with no hold and no Dazzer listed, the first message gets the out-of-reach line alone, never the connect line"
+      }
+    ]
+  },
+  {
+    "claim": "After a long chat is compacted, it asks Dazzer for your saved place once, with your first message that finds Dazzer, whatever Dazzer answers",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a resume that answers an error is asked once only, and later messages ask only recall"
+      },
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a compaction while Dazzer is not listed still brings the pick-up on a later message, once Dazzer is listed"
+      }
+    ]
+  },
+  {
+    "claim": "on quiet, how Dazzer speaks until you or your memory choose full, it adds an answer from Dazzer that found something",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "on quiet, a recall that found nothing adds nothing, and one that found something adds it"
+      },
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "nothing told and nothing named: a failed recall is quiet"
+      }
+    ]
+  },
+  {
+    "claim": "the plugin keeps the last one it said on your computer, except in a chat where you picked a workspace",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "is obeyed by the message it came with, in both directions, and kept on the computer"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 16: how much Dazzer speaks is not kept for the computer from a picked workspace"
+      }
+    ]
+  },
+  {
+    "claim": "Each line the plugin adds states what is so",
+    "proof": [
+      {
+        "check": "scripts/checks/check-hook-adds.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "the line above the box turns Dazzer off or on and changes the workspace, for that chat only, and both are kept with the conversation",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "two chats: one moves, the other does not, and nothing of it is kept on the computer"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "every write lasts with the conversation, and a chat nobody touched writes none"
+      }
+    ]
+  },
+  {
+    "claim": "While Dazzer is off, the plugin sends it no word of the chat, refuses your AI's calls through Dazzer's connection there, and adds nothing to your messages.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a message: nothing asked, nothing added, nothing queued but the control's own count"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a tool the AI still holds, and a read of its server: refused with one short sentence"
+      }
+    ]
+  },
+  {
+    "claim": "Any computer rules Dazzer has given this chat keep holding, and where there is room the line says: Your workspace's rules still apply.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a chat never opened on the desktop, kept off: its load goes with its first message, for the rules, and nothing else"
+      },
+      {
+        "code": "plugins/dazzer/hooks/control.tsx",
+        "holds": "const LINE_RULES = \"Your workspace's rules still apply\""
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "every state, as approved: on, another workspace, off, on again, closed and open again"
+      }
+    ]
+  },
+  {
+    "claim": "What the chat loaded still goes to Dazzer then, as the chat starts and each time you pick another workspace, since Dazzer's answer brings those rules",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a chat never opened on the desktop, kept off: its load goes with its first message, for the rules, and nothing else"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "the desktop connector, once the engine took its tools off: the button still says off, and its load and counts still go"
+      }
+    ]
+  },
+  {
+    "claim": "so do your presses on the button and the line, and reports that were already waiting. None of these holds a word of the chat.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a message: nothing asked, nothing added, nothing queued but the control's own count"
+      }
+    ]
+  },
+  {
+    "claim": "After you turn it on again, Claude Code asks you before each save your AI makes through Dazzer's connection in that chat, unless you set Claude Code to skip permission questions there.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 8: on again after off, each save asks the person first, a helper's too; reads and other tools do not"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 8: where Claude Code is set to skip its questions, a save goes on whole"
+      }
+    ]
+  },
+  {
+    "claim": "On a Claude Code older than 2.1.339 there may be no button and no line: Dazzer is then simply on",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 17: where Claude Code refuses the line there is no button, connected or not, and Dazzer stays on"
+      },
+      {
+        "limit": "Which Claude Code versions draw the line is Anthropic's; read in docs/how-it-works.md, not run here"
+      }
+    ]
+  },
+  {
+    "claim": "Before 2.1.333 the reminders are missing too, and the connection still works; that follows from Claude Code's own rules, and no version before 2.1.333 was run.",
+    "proof": [
+      {
+        "limit": "How Claude Code before 2.1.333 loads a hooks module is Anthropic's; docs/decisions/0007 and docs/how-it-works.md say so, and the sentence itself says it was not run"
+      }
+    ]
+  },
+  {
+    "claim": "**Guidance for your AI**, as skills, in every Claude surface that loads skills",
+    "proof": [
+      {
+        "check": "scripts/checks/check-rulebook-copy.mjs"
+      },
+      {
+        "check": "scripts/checks/check-store-copy.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "**The `dazzer add` command** is not in this plugin.",
+    "proof": [
+      {
+        "check": "scripts/checks/check-store-copy.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "In Claude chat and Cowork this copy gives no reminders and no button, since both work in Claude Code only",
+    "proof": [
+      {
+        "limit": "Which Claude apps run a plugin's hooks module is Anthropic's; read on its plugin pages, and nothing here runs Claude chat or Cowork"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "if (e.surface !== 'desktop') return beneath"
+      }
+    ]
+  },
+  {
+    "claim": "it asks nothing when none is listed",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "with no Dazzer server at all, a later message carries one line on how to connect, asks nothing and goes on"
+      }
+    ]
+  },
+  {
+    "claim": "a connection Claude Code reports at Dazzer's address, `https://graph.dazzer.io`",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a server added in a terminal is asked once Claude Code describes it at Dazzer's address"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "export const DAZZER_ORIGIN = 'https://graph.dazzer.io'"
+      }
+    ]
+  },
+  {
+    "claim": "An address, once Claude Code reports it, decides by itself: beside a connection at Dazzer's address, nothing goes to one known by its tools.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "only the one with the address is asked"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "the desktop connector beside Dazzer by its address: every report and lookup goes to the address, none to the connector"
+      }
+    ]
+  },
+  {
+    "claim": "Of two that only their tools tell, such as two Dazzer accounts, neither is asked",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "neither is guessed at, and both are asked nothing"
+      }
+    ]
+  },
+  {
+    "claim": "one seen in a chat counts there until that chat is closed",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "in the desktop app, a second Dazzer this chat has seen, ${how}: the one left is asked nothing"
+      }
+    ]
+  },
+  {
+    "claim": "a connector you or your organization added to your Claude account that copies Dazzer's tools, with no other Dazzer in the chat, would be taken for Dazzer",
+    "proof": [
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "if (!offer?.recall || offer.own < OWN_TOOLS_TOLD) return false"
+      }
+    ]
+  },
+  {
+    "claim": "that has most of its tools switched off or still lists none after four seconds",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "that stays connected and never lists a tool: the lookup is off for four seconds, never for the whole chat"
+      }
+    ]
+  },
+  {
+    "claim": "the connector named Dazzer on your Claude account counts by its name, both before Claude Code describes it and once it is described as your account's connector (`claudeai-proxy`)",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "is known with no address stated"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "if (ACCOUNT_DAZZER.test(server) && (facts === undefined || facts.type === 'claudeai-proxy')) return 'dazzer'"
+      }
+    ]
+  },
+  {
+    "claim": "such a connection is asked nothing and sent nothing",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a server named dazzer-notes is never sent a message: not before its address is known, nor once it is another"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a server only named dazzer, at another address, is sent nothing as the chat opens, nor with a message"
+      },
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a vouched lookalike offering only the six generic names is never sent a message"
+      }
+    ]
+  },
+  {
+    "claim": "a connection with the name and exactly the tools of the Dazzer this computer last confirmed is sent the chat's reports",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/start.test.ts",
+        "name": "an agent chat, its connection matching the Dazzer kept, reports its start once its first message has gone on"
+      },
+      {
+        "test": "tests/dazzer-plate/start.test.ts",
+        "name": "a connection whose tools differ from the Dazzer kept (${change}) is sent nothing"
+      }
+    ]
+  },
+  {
+    "claim": "It is not asked about your message.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/start.test.ts",
+        "name": "an agent chat, its connection matching the Dazzer kept, reports its start once its first message has gone on, and the AI is told nothing new"
+      }
+    ]
+  },
+  {
+    "claim": "One named by a connector's id, as the desktop app names your connectors, is sent them only while nothing else in the chat is or may be Dazzer.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "the desktop connector this computer kept as the last Dazzer, beside one whose address is not stated yet: sent nothing"
+      }
+    ]
+  },
+  {
+    "claim": "Any description of that name in a chat decides instead, so one described at another address is sent nothing.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/start.test.ts",
+        "name": "a connection Claude Code describes at another address, with the kept name and the same tools, is sent nothing"
+      }
+    ]
+  },
+  {
+    "claim": "is used only once Claude Code describes it and it counts as Dazzer, so the check holds nothing sooner than it would",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/start.test.ts",
+        "name": "the guard on an agent chat's first message holds what it held before a Dazzer was kept"
+      },
+      {
+        "test": "tests/dazzer-plate/start.test.ts",
+        "name": "what a kept Dazzer answers of the person's own skills waits, as its rules do, until Claude Code describes it"
+      }
+    ]
+  },
+  {
+    "claim": "if another Dazzer is confirmed first, what it was sent goes again to that one",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/start.test.ts",
+        "name": "what a kept Dazzer that keeps nothing cleared goes again to the account connector once it is listed"
+      }
+    ]
+  },
+  {
+    "claim": "the plugin holds no sign-in key, and the connection it adds is one Claude Code opens and signs in to",
+    "proof": [
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "$.mcp.call("
+      },
+      {
+        "check": "scripts/checks/check-store-copy.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "Each call on that connection also carries two fixed labels: that it came from the directory's copy, and a version number.",
+    "proof": [
+      {
+        "code": "store/claude/.mcp.json",
+        "holds": "\"X-Dazzer-Distribution\": \"directory\""
+      },
+      {
+        "code": "store/claude/.mcp.json",
+        "holds": "\"X-Dazzer-Plugin-Version\""
+      }
+    ]
+  },
+  {
+    "claim": "What it hands your AI goes beside your message, or with the answer to a call your AI made; it never sends a message in your name.",
+    "proof": [
+      {
+        "check": "scripts/checks/check-readme-discloses.mjs"
+      },
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a typed message, a compaction, the next message and a tool described send what the list says, and nothing more"
+      }
+    ]
+  },
+  {
+    "claim": "Its module calls three of Dazzer's tools, `recall`, `resume` and `computer_report`, and no other tool, and it runs no command.",
+    "proof": [
+      {
+        "check": "scripts/checks/check-readme-discloses.mjs"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "const OWN_TOOLS = ['recall', 'resume', REPORT_TOOL]"
+      },
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a typed message, a compaction, the next message and a tool described send what the list says, and nothing more"
+      }
+    ]
+  },
+  {
+    "claim": "one too long for one question is sent as its start and its end",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a message that just fits one question is sent word for word, and one character more goes as its start and its end"
+      }
+    ]
+  },
+  {
+    "claim": "and the lines saying what was asked, which workspace was read, that more records matched or that none came back",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/facts.test.ts",
+        "name": "keeps the header, the records, their headings and where they were read, and drops what tells the AI what to do"
+      },
+      {
+        "test": "tests/dazzer-plate/facts.test.ts",
+        "name": "an answer that found nothing keeps the line saying so"
+      }
+    ]
+  },
+  {
+    "claim": "Where your workspace is set to keep the wording of searches, Dazzer keeps this question's words too, unless you turned that off for yourself.",
+    "proof": [
+      {
+        "limit": "Dazzer's server does this, and its code is not in this repository; the plugin only sends the question"
+      }
+    ]
+  },
+  {
+    "claim": "It calls Dazzer's `recall` with `query` set to \"What I and my team have recorded that applies to this message: [your message]\"",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a typed message, a compaction, the next message and a tool described send what the list says, and nothing more"
+      },
+      {
+        "check": "scripts/checks/check-readme-discloses.mjs"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "const RECALL_HOOK = 'What I and my team have recorded that applies to this message: ${prompt}'"
+      }
+    ]
+  },
+  {
+    "claim": "it also asks Dazzer, once, for the place this chat saved, and hands your AI the saved place in the answer, with Dazzer's line on the workspace it came from, or nothing when there is none",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "after a compaction, the next message also carries Dazzer's answer to resume for this chat"
+      },
+      {
+        "test": "tests/dazzer-plate/facts.test.ts",
+        "name": "no saved place, a list to choose from, or any other words add nothing"
+      },
+      {
+        "test": "tests/dazzer-plate/facts.test.ts",
+        "name": "keeps Dazzer's line on the workspace the place came from"
+      }
+    ]
+  },
+  {
+    "claim": "It calls Dazzer's `resume` with `thread` set to the name your AI last saved this chat's place under, `@main` where it gave none, or, where the plugin saw no save since this chat was last opened, this chat's session id",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a typed message, a compaction, the next message and a tool described send what the list says, and nothing more"
+      },
+      {
+        "check": "scripts/checks/check-readme-discloses.mjs"
+      },
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "a place this chat saved ${how} comes back after a compaction, and quiet adds nothing before"
+      }
+    ]
+  },
+  {
+    "claim": "it hands a place over only when that still holds the very words this chat saved, so not what another chat has saved over it",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "a place this chat saved ${how} comes back after a compaction, and quiet adds nothing before"
+      },
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "a place another chat saved over since is not handed over"
+      },
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "nor one a branch of this chat saved over, under this chat's own id"
+      }
+    ]
+  },
+  {
+    "claim": "or, where you picked none, of the one your AI named as it saved the place",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "a place saved in a workspace the AI named is asked for there, and the chat stays where it was"
+      },
+      {
+        "check": "scripts/checks/check-readme-discloses.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "it notes in this chat alone the name and the workspace the place was saved under and a SHA-256 hash of its words, never the words",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "a save that failed, one a helper made, or one to another tool is not taken for this chat's place"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "mark: await sha256Hex(e.state.trim())"
+      }
+    ]
+  },
+  {
+    "claim": "It holds there too where your AI last saved this chat's place, the name and the workspace, and a SHA-256 hash of the words saved, never the words",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "a save that failed, one a helper made, or one to another tool is not taken for this chat's place"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "mark: await sha256Hex(e.state.trim())"
+      }
+    ]
+  },
+  {
+    "claim": "its tool's name without its connection's",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "a held tool goes by its own name, never with its connection's, in any field; a built-in's name is unchanged"
+      }
+    ]
+  },
+  {
+    "claim": "whether the check let it through and, for an answer, yes, no or unclear and, for a yes or a no, its language, never the call's input or your words",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "the person's message and the act's input are never sent with a verdict"
+      }
+    ]
+  },
+  {
+    "claim": "It reports apart that a check could not run, once a chat for each rule and reason: the rule, when one was read, and a fixed word for why.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "a matcher of a kind the plugin does not know asks, and the check is reported"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "const fresh = held.checks.filter(check => !said.includes("
+      }
+    ]
+  },
+  {
+    "claim": "how many characters and lines it added, whether the question to recall failed or ran out of time, how many of its own steps failed",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "each message the module adds to queues one chat_added with what it added, the mode and the versions"
+      },
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "a recall that fails and one that does not answer in time are told apart"
+      }
+    ]
+  },
+  {
+    "claim": "how many waiting reports were let go past 200",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "past 200 waiting, the next chat_added says how many went"
+      },
+      {
+        "code": "plugins/dazzer/hooks/report.tsx",
+        "holds": "export const QUEUE_MOST = 200"
+      }
+    ]
+  },
+  {
+    "claim": "the Claude app the chat runs in, as Claude Code names it, never a word of the chat; Dazzer keeps these whatever your memory uses",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "every chat_added and the load name the Claude app the chat runs in, as it came"
+      },
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "a memory off the core keeps what a chat was given, so it is not let go with the rest"
+      }
+    ]
+  },
+  {
+    "claim": "a hash naming its installed copy, so a copy for you and one for a project count as two",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "the project copy beside it is another install, named with its project folder"
+      }
+    ]
+  },
+  {
+    "claim": "the template version version.json names, never any other word of those files; when it cannot look, it says nothing",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "its marker files found, with its template version, ride in the load; none found reads absent"
+      },
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "a look that fails says nothing of the folder"
+      }
+    ]
+  },
+  {
+    "claim": "The marketplace and the copy it reads in Claude's own list of installed plugins, installed_plugins.json; it sends nothing else from that list.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "the first message reports the load before it goes on, and the opens waiting once it has, each with its chat"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "installed_plugins.json"
+      }
+    ]
+  },
+  {
+    "claim": "This copy carries no launcher for the programs of your own skills, so it runs none and reports none.",
+    "proof": [
+      {
+        "check": "scripts/checks/check-store-copy.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "in the Claude Code desktop app as the chat opens, before any message and with none of its words",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "the load goes once, as the chat opens and with no word of it, and the first message brings what it answered"
+      }
+    ]
+  },
+  {
+    "claim": "elsewhere with your first message, beside the question to recall and waiting no longer than it",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/start.test.ts",
+        "name": "the load is reported before the message goes on, and Dazzer's lines join it; the rest waits until it has"
+      },
+      {
+        "test": "tests/dazzer-plate/start.test.ts",
+        "name": "a Dazzer that has not answered the load when the wait ends: the message goes on, and the load goes with the next"
+      }
+    ]
+  },
+  {
+    "claim": "to a connection matching the Dazzer your computer kept, once that message has gone on, adding no line",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/start.test.ts",
+        "name": "an agent chat, its connection matching the Dazzer kept, reports its start once its first message has gone on, and the AI is told nothing new"
+      }
+    ]
+  },
+  {
+    "claim": "everything else goes at most 50 at a time, beside your next message or once a message has gone on, and right away when you press the button or the line",
+    "proof": [
+      {
+        "code": "plugins/dazzer/hooks/report.tsx",
+        "holds": "export const BATCH_MOST = 50"
+      },
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "the first message reports the load before it goes on, and the opens waiting once it has, each with its chat"
+      }
+    ]
+  },
+  {
+    "claim": "Claude Code takes your next message only once a call the plugin made has ended, so when Dazzer does not answer one, you can wait up to about a minute",
+    "proof": [
+      {
+        "limit": "Claude Code's own behaviour, noted as seen on 2.1.355 in a comment of plugins/dazzer/hooks/recall.tsx, and not shown by a test here"
+      }
+    ]
+  },
+  {
+    "claim": "after 30 seconds without an answer the plugin sends that Dazzer nothing more, whether Dazzer is on or off in the chat, for five minutes",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "one message waits, and none is asked about, reported or slowed for five minutes"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "off: nothing more goes for five minutes, and the AI is told nothing"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "an answer the AI itself gets ends the pause, and another server's does not"
+      }
+    ]
+  },
+  {
+    "claim": "Dazzer keeps each report once, with your account, and one it could not keep goes again with your next message",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "an event Dazzer could not keep goes again with the next message, under the same key"
+      },
+      {
+        "limit": "Dazzer's server does this, and its code is not in this repository: that a key is kept once, with the account, is the server's; the test shows only that the same key goes again"
+      }
+    ]
+  },
+  {
+    "claim": "a Dazzer without computer_report gets nothing, and what waited is let go",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "a Dazzer without computer_report gets nothing, and what waited is let go"
+      }
+    ]
+  },
+  {
+    "claim": "where your memory does not use Dazzer's core, it keeps the counts of what the plugin added, each use of the button and the line",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a memory that keeps nothing else keeps the counts, and what is bound to one place is not let go by another's answer"
+      },
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "a memory not on the core keeps nothing, and the queue is let go"
+      }
+    ]
+  },
+  {
+    "claim": "which computer rules are live, which the check reads, which of your own skills this chat was given, and your own saved corrections, at most the twenty newest",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/start.test.ts",
+        "name": "the first message carries them under the heading, exactly and in order; a later message does not"
+      },
+      {
+        "limit": "Dazzer's server does this, and its code is not in this repository: the twenty is the server's, said in docs/how-it-works.md, and the plugin trims nothing"
+      }
+    ]
+  },
+  {
+    "claim": "each named with a hash of this chat's id and the load with a hash of a random id the plugin made on your computer, never a word of the chat",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "the first message reports the load before it goes on, and the opens waiting once it has, each with its chat"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "install_hash: await sha256Hex(String(key))"
+      }
+    ]
+  },
+  {
+    "claim": "that they were shown, once a day for each chat, with how many workspaces the menu could offer",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "each act that took effect once, shown once a day, in the shape Dazzer keeps"
+      }
+    ]
+  },
+  {
+    "claim": "with when, the plugin's version and a hash of this chat's id, never a workspace's name or a word of the chat",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "in the shape Dazzer keeps, and never a workspace's name"
+      }
+    ]
+  },
+  {
+    "claim": "These go to your home workspace, not to one picked for the chat, and nowhere when you have none",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "reports: the control's counts go home, bound when queued, and the pick rides on none but its own load"
+      }
+    ]
+  },
+  {
+    "claim": "Each time you pick another workspace, with Dazzer on or off, what this chat loaded is reported again, to that workspace",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "its corrections go with the next message, and its rules hold beside the home one's"
+      }
+    ]
+  },
+  {
+    "claim": "and to your home once more when the picked one can no longer be reached",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 13: a picked workspace Dazzer refuses asks for the list again, and every call waits until another is chosen"
+      }
+    ]
+  },
+  {
+    "claim": "Each other Dazzer connection in the chat is sent it once, for its own list of workspaces.",
+    "proof": [
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "async function askOthers("
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 14: two Dazzer connections: a pick is used only where it is held, and no name is shown where they act apart"
+      }
+    ]
+  },
+  {
+    "claim": "Each verdict on a rule only a picked workspace has goes to that workspace.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "its rules and corrections stay once a verdict on one of its rules was reported to it"
+      }
+    ]
+  },
+  {
+    "claim": "`workspace_id` set to the number of the one workspace these reports are for",
+    "proof": [
+      {
+        "check": "scripts/checks/check-readme-discloses.mjs"
+      },
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "the call is the first the README lists: computer_report with the events and no workspace named, on a message"
+      }
+    ]
+  },
+  {
+    "claim": "on quiet, only a line saying Dazzer is out of reach is added, once a chat",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "with no Dazzer at all, the out-of-reach line comes with the first message and the connect line with the next, each once a chat"
+      },
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "a computer last told quiet: the first message gets no line when its recall fails, and the failure is recorded"
+      }
+    ]
+  },
+  {
+    "claim": "When Dazzer does not answer in time, one line says so instead, on quiet too, once until it answers again",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "a recall past its limit adds, on quiet, only that Dazzer is not answering, and is recorded as timed out"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "two Dazzer connections, both silent: the line is said once"
+      }
+    ]
+  },
+  {
+    "claim": "The wait on a new chat's first message sends nothing: it only waits.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a chat's first message waits for Dazzer to be listed, and goes on the moment it is"
+      }
+    ]
+  },
+  {
+    "claim": "The line saying nothing was saved is made on your computer and asks Dazzer nothing",
+    "proof": [
+      {
+        "check": "scripts/checks/check-readme-discloses.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "sees each message sent in the chat, and adds beside it, for your AI to read, the records Dazzer answers with, or a fixed line saying why there are none",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "with Dazzer listed, a message carries what Dazzer answers about it, and nothing else is asked"
+      },
+      {
+        "check": "scripts/checks/check-hook-adds.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "that message obeys it; it keeps the last one said in the plugin's store on your computer, except in a chat where you picked a workspace",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "is obeyed by the message it came with, in both directions, and kept on the computer"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 16: how much Dazzer speaks is not kept for the computer from a picked workspace"
+      }
+    ]
+  },
+  {
+    "claim": "when a lookup runs out of time, that Dazzer is not answering, once each time that starts, and no fixed line when it fails in another way",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "a recall past its limit adds, on quiet, only that Dazzer is not answering"
+      },
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "a computer last told quiet: the first message gets no line when its recall fails, and the failure is recorded"
+      }
+    ]
+  },
+  {
+    "claim": "with a chat's first message, and the first after it starts again or is compacted, it adds one line naming the thread this chat keeps its place under",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "on full, the first message and the first after a compaction or a restart are told it, once each"
+      }
+    ]
+  },
+  {
+    "claim": "It does not change your words.",
+    "proof": [
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "passed = { ...e, context:"
+      },
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "with Dazzer listed, a message carries what Dazzer answers about it, and nothing else is asked"
+      }
+    ]
+  },
+  {
+    "claim": "It looks nothing up for slash commands, hidden prompts, messages a plugin or another Claude chat sends and Claude Code's own notices",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/prompt-origin.test.ts",
+        "name": "recall leaves Claude Code's own notices and another chat's messages alone, hidden or not"
+      },
+      {
+        "test": "tests/dazzer-plate/prompt-origin.test.ts",
+        "name": "recall's skip is its rule for every origin, command and hidden prompt, the plate's own prompts included"
+      },
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a plugin's own prompt passes untouched, and Dazzer is not asked about it"
+      }
+    ]
+  },
+  {
+    "claim": "it reads a message that Claude Code marks as typed by you for yes or no, in seven languages",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/prompt-origin.test.ts",
+        "name": "only the person's own unhidden words answer a question"
+      },
+      {
+        "test": "tests/dazzer-plate/answer.test.ts",
+        "name": "a no wins, in every language"
+      }
+    ]
+  },
+  {
+    "claim": "Where Claude Code gives no such mark, as its desktop app may not, no message counts and the call stays refused.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "each leaves the act waiting and judges nothing; the same yes typed by the person lets it through once"
+      }
+    ]
+  },
+  {
+    "claim": "A yes is a message that holds a yes in one language and nothing more but another yes or a please in that language (ok, yes and please go with any), the marks of everyday writing, such as a full stop, a comma, an exclamation mark, a dash or quotes, the unseen marks that set the direction of the text, and emoji that agree, such as a thumbs-up; a question mark of any script makes it no yes, and so does asking for one, as in \"please confirm\" or \"please approve\".",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/answer.test.ts",
+        "name": "a plain yes is a yes"
+      },
+      {
+        "test": "tests/dazzer-plate/answer.test.ts",
+        "name": "a yes with anything more is no yes"
+      },
+      {
+        "test": "tests/dazzer-plate/answer.test.ts",
+        "name": "a question or a condition is never a yes"
+      }
+    ]
+  },
+  {
+    "claim": "This check tells Dazzer yes, no or unclear and, for a yes or a no, the language, not your words",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "the person's message and the act's input are never sent with a verdict"
+      }
+    ]
+  },
+  {
+    "claim": "at most three lines: what changed since your last chat, or that your rules could not be read; your own versions standing in for Dazzer's; and that your own skills are not served",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/start.test.ts",
+        "name": "changes, own versions standing in and own skills not served: each a line, names shared in one"
+      },
+      {
+        "test": "tests/dazzer-plate/start.test.ts",
+        "name": "rules that could not be read take the place of the changes, never beside them"
+      }
+    ]
+  },
+  {
+    "claim": "direction controls and marks, zero-width spaces and joiners, the soft hyphen, hidden tag characters and supplementary variation selectors are taken out",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/start.test.ts",
+        "name": "zero-width characters, the soft hyphen and direction marks are taken out, and a backtick becomes an apostrophe"
+      }
+    ]
+  },
+  {
+    "claim": "none found by the time the first message goes on or one that none of the chat's calls has reached yet, it adds one line saying so instead, once a chat",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "out of reach, on ${mode}, none found: the first message says so, and no later one does"
+      },
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "listed and refusing every call: the first message says so, a second does not"
+      }
+    ]
+  },
+  {
+    "claim": "reading .dazzer/version.json for the template version it names and using nothing else in it",
+    "proof": [
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "templateVersionOf(await $.fs.read(versionFile))"
+      },
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "its marker files found, with its template version, ride in the load; none found reads absent"
+      }
+    ]
+  },
+  {
+    "claim": "When you picked a workspace for this chat, it asks that one, and asks nothing while that one cannot be reached",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "kept and no longer to be reached: lookups and saves wait, never going home, until another is picked"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rides on this module's own lookups, under the field each takes"
+      }
+    ]
+  },
+  {
+    "claim": "an answer that comes once you have picked another, or turned Dazzer off, is dropped",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a pick during a lookup: the late answer is dropped, and the next message asks the new one"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "turned off while a lookup is on its way: its answer is dropped, and nothing more is asked"
+      }
+    ]
+  },
+  {
+    "claim": "it adds one line giving that workspace's name and number and saying that earlier answers may come from another, on quiet as well",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "the AI is told of it with the next message, whatever it is, once for each pick"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "the AI is told of one made before the first message, and again after a compaction or a restart"
+      }
+    ]
+  },
+  {
+    "claim": "While Dazzer is off in this chat it asks Dazzer nothing about your message and adds nothing.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a message: nothing asked, nothing added, nothing queued but the control's own count"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a compaction: no saved place asked for"
+      }
+    ]
+  },
+  {
+    "claim": "It still sends what the chat loaded, where that has not gone yet, so your computer rules are read; what was already waiting when you turned it off, as counts, skills opened and verdicts",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a chat never opened on the desktop, kept off: its load goes with its first message, for the rules, and nothing else"
+      }
+    ]
+  },
+  {
+    "claim": "that the button and line were shown, once a day; and each press you make there. None of it holds a word of the chat.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "each act that took effect once, shown once a day, in the shape Dazzer keeps"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a message: nothing asked, nothing added, nothing queued but the control's own count"
+      }
+    ]
+  },
+  {
+    "claim": "it adds one line saying that Dazzer was off for part of this chat and that what was said then was not meant for Dazzer",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 8: the AI is told once, with the first message whatever it is, a command or a notice included"
+      }
+    ]
+  },
+  {
+    "claim": "From then on a prompt you scheduled in that chat is not looked up, since it may have been written while Dazzer was off.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 9: a prompt set to come later, in a chat that was off, is never looked up"
+      }
+    ]
+  },
+  {
+    "claim": "so your first message after it that finds Dazzer also asks it, once, for your saved place, and carries again the corrections Dazzer handed over at the chat's start",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/start.test.ts",
+        "name": "after a compaction, the first message that finds Dazzer carries them again, once"
+      },
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a resume that answers an error is asked once only, and later messages ask only recall"
+      }
+    ]
+  },
+  {
+    "claim": "The compaction passes unchanged.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a store update that fails after a compaction passes it on once, unchanged, with no hook error"
+      },
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a typed message, a compaction, the next message and a tool described send what the list says, and nothing more"
+      }
+    ]
+  },
+  {
+    "claim": "the address and connector id of the server the tool comes from, to tell which one is Dazzer. Every description passes unchanged.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a store update that fails while a tool is described passes the description on once, unchanged, with no hook error"
+      }
+    ]
+  },
+  {
+    "claim": "once Dazzer has answered with your live computer rules, checks each call but Dazzer's own before it runs",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "a chat with no Dazzer listed runs every call unasked"
+      },
+      {
+        "code": "plugins/dazzer/hooks/guard.tsx",
+        "holds": "if (act.kind === 'dazzer') return none"
+      }
+    ]
+  },
+  {
+    "claim": "It works out what the call does from the tool's own name, description and input, not from its server's name, except that where either name holds two underscores in a row, so that the two cannot be told apart, a word for sending in either counts",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "a mail connector the person renamed is asked the same"
+      },
+      {
+        "test": "tests/dazzer-plate/act-kind.test.ts",
+        "name": "a mail send is a send under any server name"
+      },
+      {
+        "test": "tests/dazzer-plate/act-kind.test.ts",
+        "name": "where the server's name holds two underscores, a word for sending in it counts too"
+      }
+    ]
+  },
+  {
+    "claim": "from where any file it writes really lands, links followed; a tool that describes itself wrongly can be misread",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/act-kind.test.ts",
+        "name": "a Write, a cp or a > to a link that leads to ~/.zshrc could matter"
+      }
+    ]
+  },
+  {
+    "claim": "and a web search or the reading of a web page is at most noted",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "the public web is at most noted, and runs"
+      },
+      {
+        "code": "plugins/dazzer/hooks/act-kind.ts",
+        "holds": "const PUBLIC_WEB = new Set(['WebSearch', 'WebFetch'])"
+      }
+    ]
+  },
+  {
+    "claim": "is refused, with the rule's words or one fixed sentence, until you say yes in your own next typed message",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "each leaves the act waiting and judges nothing; the same yes typed by the person lets it through once"
+      }
+    ]
+  },
+  {
+    "claim": "Your yes lets that one call through once; for a read, it lets through every call to the same connection that the plugin takes for a read, for the rest of this chat.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "a yes is for that send only; a read yes is for that server, in this chat"
+      }
+    ]
+  },
+  {
+    "claim": "It counts in this chat alone, and, while Dazzer is on, Dazzer is told yes, no or unclear and, for a yes or a no, the language.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "a new chat asks again for a read"
+      },
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "the person's message and the act's input are never sent with a verdict"
+      }
+    ]
+  },
+  {
+    "claim": "your rules could not be read, your memory does not use Dazzer's core, or your Dazzer predates it, it checks nothing",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "rules Dazzer could not read ask nothing, and no check is reported"
+      },
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "a memory off the core checks nothing and records nothing but what each message was given"
+      },
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "a Dazzer that says nothing of a core, or lists no computer_report, checks nothing"
+      }
+    ]
+  },
+  {
+    "claim": "This copy carries no launcher for the programs of your own skills. When the check itself breaks",
+    "proof": [
+      {
+        "check": "scripts/checks/check-store-copy.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "When the check itself breaks, the call runs as it came; when it cannot tell what a call does, it treats it as one that could send or read.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "a check that throws lets the call through as it came"
+      },
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "a send hidden from the classifier could matter and is asked"
+      }
+    ]
+  },
+  {
+    "claim": "it refuses each call that your AI or another plugin makes through Dazzer's connection, and each read or list of that connection's resources, with one short sentence saying so",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a tool the AI still holds, and a read of its server: refused with one short sentence"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 10: while off, a call another plugin makes to Dazzer is refused"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 9: while off, listing every server's resources is refused when one is Dazzer's"
+      }
+    ]
+  },
+  {
+    "claim": "Off does not stop the separate `dazzer add` command, where your computer has it; a computer rule of yours still can. When you picked a workspace",
+    "proof": [
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "if (parts === undefined && !isResources) return undefined"
+      }
+    ]
+  },
+  {
+    "claim": "or when the tool takes no workspace and already works in that one",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 2: a tool that takes no workspace works only where unnamed calls act"
+      }
+    ]
+  },
+  {
+    "claim": "It never changes the call.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 1: with a workspace picked, an AI's call runs only when it names exactly that one as its tool takes it, and is never rewritten"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 2: a tool that takes no workspace works only where unnamed calls act"
+      }
+    ]
+  },
+  {
+    "claim": "waits for them once, up to 30 seconds, and goes on by the rules it has read when they do not come",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 12: the rules never come, so they hold nothing: ${what} waits for them once, then goes"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "const RECALL_LIMIT_MS = 30_000"
+      }
+    ]
+  },
+  {
+    "claim": "and no yes given before the change counts after it",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "no yes crosses it: not one given before, and not one to a question asked before"
+      }
+    ]
+  },
+  {
+    "claim": "Beside a save that went to another workspace than the button shows, it adds one line saying where it went.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 15: a save that landed elsewhere than the button says is told to the person; one that did not is not"
+      }
+    ]
+  },
+  {
+    "claim": "saying only the plugin reports this, and that call goes no further",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "the AI's own call to Dazzer's computer_report is answered on the computer and sent nowhere"
+      }
+    ]
+  },
+  {
+    "claim": "Every other call and its answer pass unchanged.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "a chat with no Dazzer listed runs every call unasked"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 1: with a workspace picked, an AI's call runs only when it names exactly that one as its tool takes it, and is never rewritten"
+      }
+    ]
+  },
+  {
+    "claim": "`tool.list` leaves Dazzer's tools off the list your AI is given while Dazzer is off in this chat, all but computer_report, which the plugin itself reports through and refuses your AI then too.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "its tools: off the AI's list at once, back when it is on, with the one the load goes through left there"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a tool the AI still holds, and a read of its server: refused with one short sentence"
+      }
+    ]
+  },
+  {
+    "claim": "each time your AI is about to save through Dazzer's connection in a chat where you turned Dazzer off and on again",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 8: on again after off, each save asks the person first, a helper's too; reads and other tools do not"
+      }
+    ]
+  },
+  {
+    "claim": "A save Claude Code tells the plugin your own permission rules refuse stays refused; one that only a hook you set up yourself refuses, or that Claude Code gives no answer about, becomes this question.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 8: a save Claude Code refuses goes back whole, its rule named; anything else, a query that fails included, is asked about"
+      }
+    ]
+  },
+  {
+    "claim": "In a chat where you set Claude Code to skip permission questions, this one is not asked, and a hook you set up yourself still refuses.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 8: where Claude Code is set to skip its questions, a save goes on whole, so the person's own hook still refuses it"
+      }
+    ]
+  },
+  {
+    "claim": "A call the connection marks as a read is not asked about, nor is the separate `dazzer add` command, and every other verdict passes unchanged.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 8: on again after off, each save asks the person first, a helper's too; reads and other tools do not"
+      }
+    ]
+  },
+  {
+    "claim": "so turning Dazzer off or changing its workspace while the call waited for your permission counts",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 4: a press made while a call waited for permission wins as it runs"
+      }
+    ]
+  },
+  {
+    "claim": "It also stops a save that Claude Code said it would refuse and then let through, known by the id Claude Code gives the call. Every other call passes unchanged.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 8: a save it was told is refused never runs without a word"
+      }
+    ]
+  },
+  {
+    "claim": "carries what you chose into the conversation that begins when you clear a chat, branch it or accept a plan that starts a new one in the same window",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 6: a chat cleared in its window stays off with its workspace, and one that carries its words, as a plan's, keeps all of it"
+      }
+    ]
+  },
+  {
+    "claim": "draws, in the Claude Code desktop app alone, one button under the message box and one line above it",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "nothing drawn, nothing asked before a message, and the message goes as ever"
+      },
+      {
+        "check": "scripts/checks/check-look.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "The button only opens the line; a press on the line turns Dazzer off or on, changes the workspace or closes the line, for that chat only.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "each act that took effect once, shown once a day, in the shape Dazzer keeps"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "two chats: one moves, the other does not, and nothing of it is kept on the computer"
+      }
+    ]
+  },
+  {
+    "claim": "Each press is kept with the conversation and, as it is made, in a small file of the chat's own in the plugin's data folder on your computer.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "every write lasts with the conversation, and a chat nobody touched writes none"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 5: an app killed before its next turn comes back as it was, from the chat's own file"
+      }
+    ]
+  },
+  {
+    "claim": "its name and how it was opened: typed by you, through the Skill tool, before the chat's first message, or not known",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "a typed /name is opened typed, and so is /dazzer:name"
+      },
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "a skill opened before the chat's first prompt is a preload; another plugin's skill is not reported"
+      },
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "the same command from a plugin, or hidden, is opened in a way not known"
+      }
+    ]
+  },
+  {
+    "claim": "Dazzer's key for it, never its name, with no version",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/start.test.ts",
+        "name": "an open of one Dazzer's answer names is reported by Dazzer's key, never its name, with its chat and no version; any other is not"
+      }
+    ]
+  },
+  {
+    "claim": "The skill's text passes unchanged; while Dazzer is off in this chat, one line saying so is added above the text of any skill of Dazzer's",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a skill of Dazzer's: its words whole, under one line saying Dazzer is off, and no report of it"
+      }
+    ]
+  },
+  {
+    "claim": "Every command passes unchanged.",
+    "proof": [
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "if (e.command === 'plugin' || e.command === 'reload-plugins') await notePluginCommand($)"
+      }
+    ]
+  },
+  {
+    "claim": "a random id made once on your computer, sent as its hash",
+    "proof": [
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "key = crypto.randomUUID()"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "install_hash: await sha256Hex(String(key))"
+      }
+    ]
+  },
+  {
+    "claim": "the version and the hashed id of the last chat, and whether a plugin command ran since",
+    "proof": [
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "const LAST_CHAT = 'last_chat'"
+      },
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "a newer version after /plugin reads by_command"
+      }
+    ]
+  },
+  {
+    "claim": "the name of the Dazzer last confirmed, with a fingerprint of its tools; and the last setting Dazzer said, quiet or full",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/start.test.ts",
+        "name": "a person's chat confirms its Dazzer by its address, and keeps its name and the fingerprint of its tools"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "const SPEAKING = 'speaking'"
+      }
+    ]
+  },
+  {
+    "claim": "In the data folder Claude Code gives the plugin, usually `~/.claude/plugins/data/dazzer-synced/`, or in `~/.dazzer/` where it gives none",
+    "proof": [
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "CLAUDE_PLUGIN_DATA"
+      },
+      {
+        "limit": "Which folder Claude Code gives is Anthropic's; the usual name is read in docs/install.md"
+      }
+    ]
+  },
+  {
+    "claim": "The plugin does not delete that file.",
+    "proof": [
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "the module cannot remove a file"
+      }
+    ]
+  },
+  {
+    "claim": "what you chose with the button and the line.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "every write lasts with the conversation, and a chat nobody touched writes none"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "lasts: 'transcript'"
+      }
+    ]
+  },
+  {
+    "claim": "None of these holds a word of a chat or a workspace's name.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "two chats: one moves, the other does not, and nothing of it is kept on the computer"
+      }
+    ]
+  },
+  {
+    "claim": "then press the switch on the line. While Dazzer is off, the plugin sends Dazzer no word of the chat, adds nothing to your messages and refuses your AI's calls through Dazzer's connection there.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a message: nothing asked, nothing added, nothing queued but the control's own count"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a tool the AI still holds, and a read of its server: refused with one short sentence"
+      }
+    ]
+  },
+  {
+    "claim": "What the chat loaded still goes, as the chat starts and each time you pick another workspace, because Dazzer's answer brings your computer rules",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a chat never opened on the desktop, kept off: its load goes with its first message, for the rules, and nothing else"
+      }
+    ]
+  },
+  {
+    "claim": "**Everywhere**: turn Dazzer off, or remove it where there is no switch, on [your plugins page](https://claude.ai/customize/plugins)",
+    "proof": [
+      {
+        "limit": "Turning a plugin off or removing it is done by Anthropic's app, and nothing here runs its plugins page"
+      }
+    ]
+  },
+  {
+    "claim": "Removing it does not disconnect its connector.",
+    "proof": [
+      {
+        "limit": "What removing a plugin does to a connector is Anthropic's, and nothing here runs its plugins page"
+      }
+    ]
+  },
+  {
+    "claim": "**The wait** on a chat's first message is **Startup hold** in `/config`; 0 is no wait.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "with no hold and no Dazzer listed, the first message gets the out-of-reach line alone, never the connect line"
+      }
+    ]
+  },
+  {
+    "claim": "each tool below can delete or hide something, change access or settings, read recorded calls that hold what other people said, or file a report that Dazzer's team reads",
+    "proof": [
+      {
+        "facts": "source/directory-facts.json"
+      },
+      {
+        "check": "scripts/checks/check-directory-rules.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "Taking a skill out or retiring it keeps a copy in Dazzer.",
+    "proof": [
+      {
+        "limit": "Dazzer's server does this, and its code is not in this repository; source/directory-facts.json says only that the tool deletes or hides"
+      }
+    ]
+  },
+  {
+    "claim": "Taking a document out of use, or handing over a newer draft, stops the old one answering and keeps its words.",
+    "proof": [
+      {
+        "limit": "Dazzer's server does this, and its code is not in this repository; source/directory-facts.json says only that the tool deletes or hides"
+      }
+    ]
+  },
+  {
+    "claim": "Saving, correcting or forgetting a record can hide or close an older one, which can be brought back.",
+    "proof": [
+      {
+        "limit": "Dazzer's server does this, and its code is not in this repository; source/directory-facts.json says only that the tool deletes or hides"
+      }
+    ]
+  },
+  {
+    "claim": "A deleted call is kept for thirty days and then erased for good; hearing a call again, or naming a voice in it, erases its earlier transcript.",
+    "proof": [
+      {
+        "limit": "Dazzer's server does this, and its code is not in this repository; source/directory-facts.json says only that the tool deletes or hides"
+      }
+    ]
+  },
+  {
+    "claim": "Turning off learning from your searches deletes the wording kept for you.",
+    "proof": [
+      {
+        "limit": "Dazzer's server does this, and its code is not in this repository; source/directory-facts.json says only that the tool deletes or hides"
+      }
+    ]
+  },
+  {
+    "claim": "Tools not listed here, such as `checkpoint`, `confirm`, `track` and `save_skill`, also change what your Dazzer holds.",
+    "proof": [
+      {
+        "facts": "source/directory-facts.json"
+      }
+    ]
+  },
+  {
+    "claim": "Dazzer's meeting bot joins under a name that says it is recording, and is set to post a notice in the meeting chat as it joins, before the recording starts",
+    "proof": [
+      {
+        "limit": "Dazzer's recorders are not in this repository; the check holds only that these words stand here as Dazzer's facts give them"
+      },
+      {
+        "check": "scripts/checks/check-directory-rules.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "Anyone who types just the word stop in that chat removes it and deletes the recording.",
+    "proof": [
+      {
+        "limit": "Dazzer's recorders are not in this repository; the check holds only that these words stand here as Dazzer's facts give them"
+      }
+    ]
+  },
+  {
+    "claim": "posts a notice in the meeting chat before it records, and again for people who join later",
+    "proof": [
+      {
+        "limit": "Dazzer's recorders are not in this repository; the check holds only that these words stand here as Dazzer's facts give them"
+      },
+      {
+        "check": "scripts/checks/check-directory-rules.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "If it cannot post, it still records, and tells you to tell the others yourself.",
+    "proof": [
+      {
+        "limit": "Dazzer's recorders are not in this repository; the check holds only that these words stand here as Dazzer's facts give them"
+      }
+    ]
+  },
+  {
+    "claim": "Dazzer's iPhone recorder tells the other people nothing; you start each recording yourself, so tell them before you do.",
+    "proof": [
+      {
+        "limit": "Dazzer's recorders are not in this repository; the check holds only that these words stand here as Dazzer's facts give them"
+      },
+      {
+        "check": "scripts/checks/check-directory-rules.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "Adding a call from a recording file tells the other people nothing, so tell them yourself.",
+    "proof": [
+      {
+        "limit": "Dazzer's recorders are not in this repository; the check holds only that these words stand here as Dazzer's facts give them"
+      },
+      {
+        "check": "scripts/checks/check-directory-rules.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "Dazzer's WhatsApp tools are not offered in Anthropic's directory version.",
+    "proof": [
+      {
+        "facts": "source/directory-facts.json"
+      }
+    ]
+  },
+  {
+    "claim": "Your AI app sends Dazzer what it asks Dazzer to find or save, the plugin sends Dazzer what is listed above, and both receive Dazzer's answer.",
+    "proof": [
+      {
+        "check": "scripts/checks/check-readme-discloses.mjs"
+      },
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a typed message, a compaction, the next message and a tool described send what the list says, and nothing more"
+      }
+    ]
+  },
+  {
+    "claim": "What the app and its model provider do with your conversation is governed by their own terms, not by Dazzer's privacy policy",
+    "proof": [
+      {
+        "limit": "A statement about the terms of others, which no code here can show"
+      }
+    ]
+  },
+  {
+    "claim": "It carries no connection of its own: it works through the Dazzer connector you add on your Claude account.",
+    "proof": [
+      {
+        "check": "scripts/checks/check-connection-isolation.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "As a chat grows, one line can say that much has gone by with nothing saved from it.",
+    "proof": [
+      {
+        "code": "plugins/dazzer/scripts/capture-sweep.sh",
+        "holds": "[ \"$((CURRENT - LAST))\" -ge \"$THRESHOLD\" ] && FIRE=1"
+      },
+      {
+        "test": "tests/capture-sweep.test.sh",
+        "name": "case_run \"fires-once-on-real-work\" fire"
+      }
+    ]
+  },
+  {
+    "claim": "**Dazzer's rules, as seven skills**, copied word for word from Dazzer's own rulebook",
+    "proof": [
+      {
+        "check": "scripts/checks/check-rulebook-copy.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "Its lookup before each message and its button work in Claude Code only.",
+    "proof": [
+      {
+        "limit": "Which Claude apps run a plugin's hooks module is Anthropic's; read on its plugin pages, and nothing here runs Claude chat or Cowork"
+      }
+    ]
+  },
+  {
+    "claim": "The line saying nothing was saved comes from an ordinary hook, which Cowork can run too, as Anthropic describes it.",
+    "proof": [
+      {
+        "code": "plugins/dazzer/hooks/hooks.json",
+        "holds": "scripts/capture-sweep.sh"
+      },
+      {
+        "limit": "That Cowork runs such a hook is Anthropic's own description, and nothing here runs Cowork"
+      }
+    ]
+  },
+  {
+    "claim": "the plugin holds no sign-in key and opens no connection of its own.",
+    "proof": [
+      {
+        "check": "scripts/checks/check-connection-isolation.mjs"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "$.mcp.call("
+      }
+    ]
+  },
+  {
+    "claim": "the skill's key and version, the program's path in it, whether it ran, was refused or failed, and its exit code.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/launch.test.ts",
+        "name": "the launcher's refusal and a program's failure are each reported with their code"
+      },
+      {
+        "test": "tests/dazzer-plate/launch.test.ts",
+        "name": "a skill key or path that is not of its shape is reported unknown, never as the AI typed it"
+      }
+    ]
+  },
+  {
+    "claim": "with your next message, one line of counts, the characters and lines it added and what failed, which the plugin's module reports as above",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "each run of the save reminder its spool holds goes once, as one chat_added from capture_sweep"
+      }
+    ]
+  },
+  {
+    "claim": "reads the counts the line saying nothing was saved left on your computer since, from the plugin's own data folder, and sends Dazzer what waits to be reported",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "each run of the save reminder its spool holds goes once, as one chat_added from capture_sweep"
+      },
+      {
+        "test": "tests/dazzer-plate/report.test.ts",
+        "name": "with no data folder from Claude Code, the spool is read from .dazzer in the home folder"
+      }
+    ]
+  },
+  {
+    "claim": "A run of the plugin's own launcher, launch.sh, runs a skill's program with no ask of the plugin's own",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/launch.test.ts",
+        "name": "a served program runs at once, told its version, every time, and is reported with it"
+      }
+    ]
+  },
+  {
+    "claim": "as the version Dazzer served in this chat, checked by its SHA-256, or, for a program whose version this chat was not given, as it is, with its version reported as unknown",
+    "proof": [
+      {
+        "code": "plugins/dazzer/scripts/launch.sh",
+        "holds": "got=\"$(sha256sum < \"$file\")\""
+      },
+      {
+        "test": "tests/dazzer-plate/launch.test.ts",
+        "name": "a program whose version this chat was not given runs, told no version, and is reported unknown"
+      },
+      {
+        "check": "scripts/checks/check-readme-discloses.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "refuses a launcher call that already carries either, whatever your rules",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/launch.test.ts",
+        "name": "a launcher call that already carries --served or --unserved is refused and runs nothing"
+      }
+    ]
+  },
+  {
+    "claim": "in a small file of the chat's own in the plugin's folder on your computer, which the count of what has gone by reads too",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 5: an app killed before its next turn comes back as it was, from the chat's own file"
+      },
+      {
+        "test": "tests/capture-sweep.test.sh",
+        "name": "case_run \"control:off-past-the-threshold\" silent"
+      }
+    ]
+  },
+  {
+    "claim": "This list is what Dazzer offers in Anthropic's directory.",
+    "proof": [
+      {
+        "facts": "source/directory-facts.json"
+      },
+      {
+        "check": "scripts/checks/check-directory-rules.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "read the WhatsApp Business chats you chose to follow and send replies from your own number on your yes or a rule you confirmed",
+    "proof": [
+      {
+        "limit": "Dazzer's server does this, and its code is not in this repository, and its open address is not in source/directory-facts.json"
+      }
+    ]
+  },
+  {
+    "claim": "WhatsApp tells the other people in those chats nothing: no notice, and no label on what is sent.",
+    "proof": [
+      {
+        "limit": "How Dazzer's WhatsApp tools send is on Dazzer's server, and nothing here runs them"
+      }
+    ]
+  },
+  {
+    "claim": "If you already have Dazzer connected, it goes on working as it is.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a Dazzer added by hand and connected, beside the plugin's own waiting for a sign-in: it is asked, and nobody is told to sign in"
+      },
+      {
+        "check": "scripts/checks/check-connection-isolation.mjs"
+      }
+    ]
+  },
+  {
+    "claim": "a rule of a kind this version does not know is held as one that asks, whatever its strength",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "a matcher of a kind the plugin does not know asks, and the check is reported"
+      }
+    ]
+  },
+  {
+    "claim": "where a rule stops, it is refused, and no yes in the chat lets it through",
+    "proof": [
+      {
+        "code": "tests/dazzer-plate/guard.test.ts",
+        "holds": "a yes lifted a stop"
+      }
+    ]
+  },
+  {
+    "claim": "While Dazzer is off in a chat, and for the question before a save, a connection named for Dazzer that is not known to be another counts as Dazzer's",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a tool the AI still holds, and a read of its server: refused with one short sentence"
+      }
+    ]
+  },
+  {
+    "claim": "it asks nothing and, on full, adds one line saying the lookup brought no answer, as it does while Dazzer is still connecting",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "Dazzer still connecting when the hold ends gets the fixed line, never the connect line or the out-of-reach line"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "// On quiet a recall not asked adds nothing"
+      }
+    ]
+  },
+  {
+    "claim": "while Dazzer is off in this chat, one line saying so is added above the text",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a skill of Dazzer's: its words whole, under one line saying Dazzer is off, and no report of it"
+      }
+    ]
+  },
+  {
+    "claim": "once you press the button or the line, your home workspace moves while the chat is open, the plugin cannot read what you chose, or a chat with such a file is cleared, branched or goes on from a plan, one small file for that chat",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "every write lasts with the conversation, and a chat nobody touched writes none"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "a control that cannot be read, or that somebody changed: nothing asked, and a call to Dazzer refused"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 6: a chat cleared in its window stays off with its workspace, and one that carries its words, as a plan's, keeps all of it"
+      }
+    ]
+  },
+  {
+    "claim": "The plugin never prompts your AI to save as a chat grows; one of its skills tells your AI to save when something settles.",
+    "proof": [
+      {
+        "check": "scripts/checks/check-hook-adds.mjs"
+      },
+      {
+        "code": "store/claude/skills/reading-dazzer-lines/SKILL.md",
+        "holds": "## Save when something settles"
+      }
+    ]
+  }
+]

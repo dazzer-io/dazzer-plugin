@@ -11,11 +11,12 @@
 // of a copy of plugins/dazzer, so the plugin's own hooks are one folder up, and source/words.json
 // sits beside it as ./words. Every name, record and id here is made up.
 
-import { describe, expect, mock, test } from 'claude-code/testing'
+import { describe, expect, mock } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 import type { ReportEvent } from '../hooks/report'
+import { added as unlisted, offList, test } from './closed'
 import words from './words'
 
 declare function setTimeout(run: () => void, ms: number): unknown
@@ -44,7 +45,7 @@ const NOTHING = 'Dazzer recall, answer view.\nNo record came back for this.'
 const FOUND = 'Dazzer recall, answer view.\n- The Juniper launch moved to Thursday.'
 /** Dazzer's resume with no saved place, and with one. */
 const NO_PLACE = "No saved session found — you're starting fresh. Checkpoint your progress as you go so you can resume later."
-const PLACE = 'Restored your session (session "chat-7f3a"). Pick up from here:\n\nDrafting the Juniper brief.'
+const PLACE = 'Restored your session (session "chat-7f3a").\n\nDrafting the Juniper brief.'
 /** Corrections as Dazzer hands them over, and as the AI reads them. */
 const HANDED = [{ key: 'pref.dates', name: 'Dates', summary: 'Write dates as 6 Dec 2026.' }]
 const PRINTED = `${W.startCorrections}\n- Dates: Write dates as 6 Dec 2026.`
@@ -63,7 +64,7 @@ type World = { calls: Call[]; contexts: (readonly string[])[]; clock: MockClock;
  */
 function world(
   on: On,
-  setting: { recall?: (n: number) => Recalled; load?: Record<string, unknown>; resume?: string; store?: Map<string, unknown>; tools?: ToolInfo[]; servers?: { name: string; scope: string; state: string }[] } = {},
+  setting: { recall?: (n: number) => Recalled; load?: Record<string, unknown>; resume?: string | ((args: Record<string, unknown>) => string); saved?: { text: string; isError?: boolean }; store?: Map<string, unknown>; tools?: ToolInfo[]; servers?: { name: string; scope: string; state: string }[] } = {},
 ): World {
   const w: World = { calls: [], contexts: [], clock: mock.clock(on, { now: Date.parse('2026-12-05T09:00:00Z') }), store: setting.store ?? new Map() }
   let recalls = 0
@@ -88,7 +89,7 @@ function world(
       const load = events.some(one => one.kind === 'chat_loaded') ? (setting.load ?? {}) : {}
       return { value: { content: [{ type: 'text', text: JSON.stringify({ results, ...load }) }], isError: false } }
     }
-    if (e.tool === 'resume') return { value: { content: [{ type: 'text', text: setting.resume ?? NO_PLACE }], isError: false } }
+    if (e.tool === 'resume') return { value: { content: [{ type: 'text', text: (typeof setting.resume === 'function' ? setting.resume(e.args) : setting.resume) ?? NO_PLACE }], isError: false } }
     const recalled = setting.recall?.((recalls += 1)) ?? { words: FOUND }
     if (recalled === 'refused') return { deny: 'MCP server not connected' }
     // A recall that never answers: the module gives up on it at its own limit.
@@ -96,9 +97,11 @@ function world(
     return { value: { content: [{ type: 'text', text: hookReply(recalled as { words: string; speaking?: string }) }], isError: false } }
   })
   on('session.start', ($, e) => ({ cwd: e.cwd }))
+  on('tool.call', () => ({ result: { success: true }, ...(setting.saved ?? { text: 'Saved as record 7, live now.' }) }))
   on('session.compact', () => ({ messages: [SUMMARY] }))
   on('prompt.submit', ($, e) => {
     w.contexts.push(e.context ?? [])
+    unlisted.push(...offList(e.context))
     return { text: e.text, context: e.context }
   })
   return w
@@ -280,6 +283,81 @@ describe('what else quiet leaves out', () => {
     expect(w.contexts[1], `${WRONG}: the saved place was left out`).toEqual([PLACE])
   })
 
+  // Quiet names no thread, so the AI saves its place under a name of its own or under none. The module
+  // asks for the one this chat last saved, and hands it over only when it holds the very words saved.
+  const STATE = 'Goal: the Juniper brief.\n\nStatus: drafting the second page.'
+  const restored = (state: string, thread?: string) => `Restored your session${thread === undefined ? '' : ` (session "${thread}")`} (last saved 2026-12-05T09:00:00.000Z).\n\n${state}`
+  const steering = (words: string) => words.replace('Z).', 'Z). Pick up from here:')
+  const LOST = `${WRONG}: the place this chat saved did not come back`
+  const ANOTHERS = `${WRONG}: words this chat did not save were handed over as its place`
+  let saves = 0
+  const save = ($: Engine, input: Record<string, unknown>, name = 'mcp__claude_ai_Dazzer__checkpoint') => $.tool.call({ tool: name, tool_use_id: `save-${++saves}`, ...input } as never)
+  const compact = ($: Engine) => $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
+  const quietly = () => ({ words: NOTHING, speaking: 'quiet' }) as const
+  const asked = (w: World) => w.calls.filter(call => call.tool === 'resume').map(call => call.args)
+
+  for (const [how, thread] of [['with no thread named', undefined], ['under a thread the AI chose', 'juniper-brief']] as const) {
+    test(`a place this chat saved ${how} comes back after a compaction, and quiet adds nothing before`, { options: NO_HOLD }, async ($, on) => {
+      const at = thread ?? '@main'
+      const w = world(on, { recall: quietly, resume: args => (args.thread === at ? steering(restored(STATE, thread)) : NO_PLACE) })
+      await send($, 'One')
+      await save($, { state: STATE, ...(thread === undefined ? {} : { thread }) })
+      await send($, 'Two')
+      await compact($)
+      await send($, 'Three')
+      expect(w.contexts, LOST).toEqual([[], [], [restored(STATE, thread)]])
+      expect(asked(w), LOST).toEqual([{ thread: at, reply_as: 'text' }])
+    })
+  }
+
+  test("a place another chat saved over since is not handed over", { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { recall: quietly, resume: () => steering(restored('Goal: the Cedar invoice.')) })
+    await send($, 'One')
+    await save($, { state: STATE })
+    await compact($)
+    await send($, 'Two')
+    expect(w.contexts[1], ANOTHERS).toEqual([])
+  })
+
+  test("nor one a branch of this chat saved over, under this chat's own id", { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { recall: quietly, resume: () => steering(restored('Goal: the Cedar invoice.', CHAT)) })
+    await send($, 'One')
+    await save($, { state: STATE, thread: CHAT })
+    await compact($)
+    await send($, 'Two')
+    expect(w.contexts[1], ANOTHERS).toEqual([])
+  })
+
+  test('a save that failed, one a helper made, or one to another tool is not taken for this chat\'s place', { options: NO_HOLD }, async ($, on) => {
+    const failed = { text: 'Not saved.', isError: true }
+    const setting: { recall: () => Recalled; saved?: { text: string; isError?: boolean }; tools: ToolInfo[] } = { recall: quietly, tools: [...DAZZER, tool('mcp__notes__checkpoint')] }
+    const w = world(on, setting)
+    await send($, 'One')
+    setting.saved = failed
+    await save($, { state: STATE, thread: 'failed' })
+    delete setting.saved
+    await save($, { state: STATE, thread: 'helper', agentId: 'a1' })
+    await save($, { state: STATE, thread: 'notes' }, 'mcp__notes__checkpoint')
+    await compact($)
+    await send($, 'Two')
+    expect(asked(w), ANOTHERS).toEqual([{ thread: CHAT, reply_as: 'text' }])
+  })
+
+  test('a place saved in a workspace the AI named is asked for there, and the chat stays where it was', { options: NO_HOLD }, async ($, on) => {
+    const load = { workspaces: { home: 412, list: [{ workspace_id: 412, name: 'Northwind' }, { workspace_id: 555, name: 'Cedar' }], named_by: { workspace: ['recall'], workspace_id: ['resume', 'checkpoint'] } } }
+    const from = JSON.stringify({ landed_in: { workspace_id: 555, name: 'Cedar' }, decided_by: 'you named it' })
+    const w = world(on, { recall: quietly, load, resume: args => (args.workspace_id === 555 ? `${steering(restored(STATE))}\n${from}` : NO_PLACE) })
+    await send($, 'One')
+    await settle(w)
+    await save($, { state: STATE, workspace_id: 555 })
+    await compact($)
+    await send($, 'Two')
+    await send($, 'Three')
+    expect(asked(w), LOST).toEqual([{ thread: '@main', reply_as: 'text', workspace_id: 555 }])
+    expect(w.contexts[1], LOST).toEqual([`${restored(STATE)}\n${from}`])
+    expect(w.calls.filter(call => call.tool === 'recall').at(-1)!.args.workspace, `${WRONG}: the chat was moved to the workspace of its saved place`).toBe(undefined)
+  })
+
   test('with no Dazzer at all, the out-of-reach line comes with the first message and the connect line with the next, each once a chat', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { tools: NO_DAZZER, servers: [{ name: 'notes', scope: 'user', state: 'connected' }], store: toldQuiet() })
     for (const text of ['One', 'Two', 'Three']) await send($, text)
@@ -290,6 +368,12 @@ describe('what else quiet leaves out', () => {
     const w = world(on, { tools: [tool('Read', false)], servers: [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'needs-auth' }], store: toldQuiet() })
     for (const text of ['One', 'Two']) await send($, text)
     expect(w.contexts, WRONG).toEqual([[W.signInLine], []])
+  })
+
+  test("the store copy's own connection waiting for a sign-in: the person hears it once a chat, with the second message", { options: NO_HOLD }, async ($, on) => {
+    const w = world(on, { tools: [tool('Read', false)], servers: [{ name: 'plugin:dazzer:dazzer', scope: 'plugin', state: 'needs-auth' }], store: toldQuiet() })
+    for (const text of ['One', 'Two', 'Three']) await send($, text)
+    expect(w.contexts, WRONG).toEqual([[], [W.signInLine], []])
   })
 })
 

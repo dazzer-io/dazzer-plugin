@@ -106,7 +106,7 @@ function world(on: On, given: Setting = {}): World {
   })
   on('fs.list', () => ({ value: [] }))
   on('mcp.call', ($, e) => {
-    if (e.tool !== 'computer_report') return { value: { content: [{ type: 'text', text: 'Recorded: nothing new.' }], isError: false } }
+    if (e.tool !== 'computer_report') return { value: { content: [{ type: 'text', text: '- Recorded: nothing new.' }], isError: false } }
     if (w.setting.unreachable) return { deny: 'Dazzer cannot be reached' }
     const events = e.args.events as ReportEvent[]
     w.reports.push(events)
@@ -216,6 +216,14 @@ describe('sad flow 2: off, and could not check', () => {
     expect(await send($, w, OTHER_MAIL), WRONG).toBeUndefined()
   })
 
+  test('rules this chat was given keep holding once Dazzer lists no computer_report', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on)
+    await opened($, w)
+    expect(await send($, w), WRONG).toBeDefined()
+    w.setting.tools = TOOLS.filter(one => !one.name.endsWith('__computer_report'))
+    expect(await send($, w, OTHER_MAIL), `${WRONG}: the page says they keep holding`).toBeDefined()
+  })
+
   test('rules Dazzer could not read ask nothing, and no check is reported', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { core: 'could_not_check' })
     await opened($, w)
@@ -280,6 +288,16 @@ describe('sad flows 5, 6 and 9: the answer', () => {
     await say($, w, 'yes')
     expect(await call($, w, 'mcp__gmail__search_threads', { query: 'b' }), `${WRONG}: a read of a server with a yes was held`).toBeUndefined()
     expect(await call($, w, 'mcp__drive__search_files', { query: 'b' }), `${WRONG}: a yes for one server let another through`).toBeDefined()
+  })
+
+  test('one yes and the same send twice at once: one goes', { options: NO_PLATE }, async ($, on) => {
+    const w = world(on)
+    await opened($, w)
+    await send($, w)
+    await say($, w, 'yes')
+    const before = w.ran.length
+    await Promise.all(['a', 'b'].map(one => $.tool.call({ tool: 'mcp__gmail__send_email', tool_use_id: `both-${one}`, ...MAIL } as never)))
+    expect(w.ran.length - before, `${WRONG}: one yes and two sends at once`).toBe(1)
   })
 
   test('a new chat asks again for a read', { options: NO_PLATE }, async ($, on) => {
@@ -431,6 +449,8 @@ describe('the rules are data', () => {
     expect(ruleApplies({ all_of: [{ acts: ['send'] }, { nope: 1 }] }, act, chat), WRONG).toBe('unknown')
     expect(ruleApplies({ any_of: [{ acts: ['send'] }, { nope: 1 }] }, act, chat), WRONG).toBe('applies')
     expect(ruleApplies({ acts: ['read_other_tool'], first_per_server: true }, { ...act, kind: 'read_other_tool' }, { yesServers: ['gmail'] }), WRONG).toBe('does_not')
+    // A yes to a read frees the reads of that connection, never a send a rule names beside them.
+    expect(ruleApplies({ acts: ['read_other_tool', 'send'], first_per_server: true }, { ...act, kind: 'send' }, { yesServers: ['gmail'] }), WRONG).toBe('applies')
     expect(judgeAct({ kind: 'local', text: '' }, 'k', { said: { on: 'on', rules: [{ key: 'r', matcher: { acts: ['local'] }, strength: 'could_not_check' }] }, yes: { acts: [], servers: [] } }).strength, WRONG).toBe('ask')
   })
 

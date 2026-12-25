@@ -1,6 +1,6 @@
 # Dazzer
 
-Dazzer gives your AI a memory you share with your team. What you decide and learn is kept in your Dazzer Brain, and your AI checks it before it answers, saves to it as you work, and picks up where you left off. Your AI can also change, delete or hide records and skills, change who can see a record or a setting, and read recorded calls that hold what other people said. This plugin adds Dazzer to your AI app. It runs nothing on your computer: it holds the connection to Dazzer and the guidance your AI follows when it uses Dazzer.
+Dazzer gives your AI a memory you share with your team. Your AI can keep what you decide and learn in your Dazzer Brain, look it up before it answers, and pick up where you left off. Your AI can also change, delete or hide records and skills, change who can see a record or a setting, and read recorded calls that hold what other people said. This plugin adds Dazzer to your AI app. It runs nothing on your computer: it holds the connection to Dazzer and the guidance your AI follows when it uses Dazzer.
 
 ## What you get
 

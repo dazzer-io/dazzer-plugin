@@ -8,13 +8,14 @@
 // the directory once asked (scripts/checks/check-module-shape.mjs holds it to that).
 //
 // Before each message the person sends, it asks Dazzer's recall only on a server it positively knows
-// is Dazzer (WHICH SERVER IS DAZZER, below) and adds the answer beside the message for the AI. Not
-// listed is not absent: the AI gets a line asking it to call Dazzer itself, or to ask the person to
-// sign in, and is told Dazzer is not connected only on a later message whose engine list holds no
-// server that is or may be Dazzer. A chat's first message waits for Dazzer for at most the Startup
+// is Dazzer (WHICH SERVER IS DAZZER, below) and adds the records in the answer beside the message. Not
+// listed is not absent: a line says the lookup brought no answer, or that Dazzer waits for a sign-in,
+// and one says Dazzer is not connected only on a later message whose engine list holds no server that
+// is or may be Dazzer. Each line states a fact and asks for nothing (docs/decisions/0010). A chat's first message waits for Dazzer for at most the Startup
 // hold option.
 // After a compaction, the next message that finds Dazzer also asks its resume, once. Nothing here
-// ever stops a message. What a session has seen is kept in its own state, never in this module.
+// ever stops a message. What a session has seen is kept in its own state, save how its servers are
+// reached and stand, which this module holds for a message that waits and for the chat after a clear.
 // Recall is asked for the reply a hook adds (reply_as hook), so Dazzer tells it from the AI's own,
 // and the AI reads that reply's context, the very words the plain reply holds.
 //
@@ -62,20 +63,18 @@
 // A server offering recall that may be Dazzer, listed but not yet confirmed when the wait ends, gets
 // one line saying Dazzer is not confirmed yet and is asked from the next message. With no such server,
 // or a listed Dazzer that none of the chat's calls has reached yet, it gets one line saying Dazzer is
-// out of reach (outOfReach), in place of the line asking the AI to call recall, once a chat, and that
+// out of reach (outOfReach), in place of the line saying the lookup brought no answer, once a chat, and that
 // showing is reported once Dazzer answers, shared with the check on each act. On full, a listed
-// Dazzer's line says instead that the start-up lookup did not run and recall is still available
+// Dazzer's line says instead that the start-up lookup did not run
 // (LOOKUP_NOT_RUN), once a chat and not reported: the AI's own connection may still reach it. One that takes a
 // call and answers none within the limit is silent instead: nothing goes to it for five minutes, whatever
 // for, and the AI is told so once (askServer). A Dazzer that refused
 // for a sign-in gets the sign-in line. On quiet the chat's load must have gone unanswered too: one
 // failed or slow recall still adds nothing.
 //
-// THE SAVE REMINDER (hooks/remind.ts) is scripts/capture-sweep.sh's to give. In a copy of the plugin
-// that carries no such script, as the one in Claude's own store, this module gives it: beside a message
-// it looks up, once enough went by, counting what it sees and never opening the chat's own record. Where
-// the script is there, or it cannot be told whether it is, the module says nothing of it, so nobody is
-// reminded twice.
+// THE SAVE REMINDER is scripts/capture-sweep.sh's alone. A copy of the plugin that carries no such
+// script, as the one in Claude's own store, gives none: there the plugin's skill reading-dazzer-lines
+// says to save when something settles (docs/decisions/0010).
 //
 // THE CHECK ON EACH ACT (hooks/guard.tsx, hooks/act-kind.ts). Every tool call, a subagent's
 // included, is read for what it does and held at the strength the person's live computer rules
@@ -135,17 +134,16 @@ import type { Place, Stat, ToolFacts } from './act-kind'
 import { answerOf as yesOrNo } from './answer'
 import { canDrawLine, CONTROL_ASK, CONTROL_BACK, CONTROL_OFF, controlOf, drawButton, drawLine, holds, isOutOfReach, joinedRules, landedOf, noteOf, notedIn, ownPlace, pickedLine, rosterOf, UNREADABLE, UNTOUCHED, usedBy, viewOf, whereItWent, whyNotHere } from './control'
 import type { Keep, View } from './control'
+import { placeFacts, recallFacts, savedWords } from './facts'
 import { coreOf, fingerprintOf, inputOf, judgeAct, ruleForClass } from './guard'
 import type { Held } from './guard'
 import { launchCommand, launchKey, launchRunOf, namesItsOwnVersion, programsOf, ranOf, reportedOf, servedOf, VERSION_IN_CHAT } from './launch'
 import type { LaunchRun, Served } from './launch'
 import { answersAQuestion, bareName, originOf, recallSkips, typedOpenOf } from './prompt-origin'
-import { reminderOf, runLine, RUN_LOG_MOST, runOf } from './remind'
-import type { Run } from './remind'
 import { answerOf, appOf, BATCH_MOST, copyHashOf, copyOf, fencedName, marketplaceOf, pluginsRootOf, provenanceOf, QUEUE_MOST, REPORT_TOOL, routeOf, sha256Hex, sizeOf, spoolLinesOf, templateVersionOf, updatePathOf, withQueued } from './report'
 import type { Copy, LastChat, Unkeyed } from './report'
 import { carriedOf, coreParts, correctionLines, correctionsOf, linesFromDazzer, ownWayOf, ownWaysOf, speakingOf, START_UNCONFIRMED, START_UNREACHED, startLines } from './start'
-import type { ActKind, ChatAdded, ChatLoaded, Control, ControlAct, Correction, DazzerPromptOrigin as Origin, GuardRead, OldFolder, OwnWay, PickSaid, Program, Provenance, Queue, ReportEvent, Roster, ServerFacts, Speaking, Unconfirmed, UpdatePath, Waiting, Work, Yes } from '../types'
+import type { ActKind, ChatAdded, ChatLoaded, Control, ControlAct, Correction, DazzerPromptOrigin as Origin, GuardRead, OldFolder, OwnWay, PickSaid, Program, Provenance, Queue, ReportEvent, Roster, SavedPlace, ServerFacts, Speaking, Unconfirmed, UpdatePath, Waiting, Yes } from '../types'
 
 /** What Dazzer is asked with each message: source/words.json's recallHook, the message in place of ${prompt}. */
 const RECALL_HOOK = 'What I and my team have recorded that applies to this message: ${prompt}'
@@ -161,29 +159,27 @@ const LEFT_OUT = ' [...] '
 const NEAR = 40
 /** When the call fails, or Dazzer is there and not listed yet: source/words.json's recallLine. */
 const RECALL_LINE =
-  '[Dazzer] If no answer from Dazzer recall for this message is already in front of you, call Dazzer recall with this message before you answer, to see what this person and their team have recorded that applies to it.'
+  '[Dazzer] The lookup in Dazzer for this message brought no answer, so nothing this person and their team have recorded was checked for it.'
 /** When no Dazzer exists in the chat: source/words.json's connectLine. */
 const CONNECT_LINE =
-  '[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat how to connect it: on their Claude account, open https://claude.ai/customize/connectors (Plugins in the sidebar, or Customize > Connectors where it still says Customize), click Add, then Add custom connector, give the address https://graph.dazzer.io/mcp and the exact name Dazzer, click Add, then Connect if it is shown, sign in, and start a new chat; on a Team or Enterprise plan an Owner adds it first, under Organization settings > Connectors, and they then click Connect. With no Claude account, they run claude mcp add --transport http dazzer --scope user https://graph.dazzer.io/mcp in a terminal, then sign in from /mcp.'
+  '[Dazzer] Dazzer is not connected in this chat, so nothing this person and their team have recorded was checked for this message.'
 /** When Dazzer waits for the person to sign in: source/words.json's signInLine. */
 const SIGN_IN_LINE =
-  '[Dazzer] Dazzer is added in this chat but not signed in, so nothing this person and their team have recorded was checked for this message. Tell them once in this chat to sign in to it: from /mcp, or on their Claude account at https://claude.ai/customize/connectors (Plugins in the sidebar, or Customize > Connectors where it still says Customize), Dazzer, Connect.'
+  '[Dazzer] Dazzer is added in this chat but not signed in, so nothing this person and their team have recorded was checked for this message.'
 /**
  * On full, once a chat, in place of the fixed line when Dazzer is listed and none of the chat's calls
  * has come back: a statement, not an order, since the plugin's lookup and the AI's own connection are
  * separate paths, so the plugin cannot say Dazzer is out of reach: source/words.json's lookupNotRun.
  */
-const LOOKUP_NOT_RUN = "[Dazzer] Dazzer's start-up lookup didn't run; recall is still available."
+const LOOKUP_NOT_RUN = "[Dazzer] Dazzer's start-up lookup didn't run."
 /** Once each time Dazzer stops answering, on quiet too, in place of every other line on a lookup not made: source/words.json's silentLine. */
 const SILENT_LINE =
-  '[Dazzer] Dazzer is not answering this plugin right now, so nothing this person and their team have recorded was checked for this message. Tell them so once, in one short line, and carry on. The plugin asks again in about five minutes; until then, call Dazzer yourself only when the work needs it, since a call may hang.'
+  '[Dazzer] Dazzer is not answering this plugin right now, so nothing this person and their team have recorded was checked for this message. The plugin asks again in about five minutes; a call to Dazzer before then may hang.'
 /** On full, the thread this chat keeps its place under: source/words.json's threadLine, the thread in place of ${thread}. */
-const THREAD_LINE = '[Dazzer] This chat keeps its own place under thread "${thread}": pass that thread to every checkpoint, and to resume after a reset.'
+const THREAD_LINE = '[Dazzer] This chat keeps its own place in Dazzer under thread "${thread}".'
 
 /** Dazzer's own line, alone on its line, when a recall found nothing: on quiet such an answer adds nothing. */
 const NOTHING_FOUND = 'No record came back for this.'
-/** Dazzer's own answer to resume when the thread has no saved place: on quiet it adds nothing. */
-const NO_SAVED_PLACE = "No saved session found — you're starting fresh. Checkpoint your progress as you go so you can resume later."
 
 /** The answer to the AI's own call to Dazzer's computer_report: source/words.json's reportRefusal. */
 const REPORT_REFUSAL = "Only Dazzer's plugin reports this."
@@ -193,15 +189,15 @@ const GUARD_COULD_MATTER = 'This could send or read outside this computer, so it
 /** Why an act waits, when its rule came with no words: source/words.json's guardWaits. */
 const GUARD_WAITS = 'This waits for your yes.'
 /** Why an act waits while Dazzer cannot be reached: source/words.json's guardUnreached. */
-const GUARD_UNREACHED = 'Dazzer cannot be reached, so your rule could not be read; say yes to go ahead once.'
+const GUARD_UNREACHED = 'Dazzer cannot be reached, so your rule could not be read; your yes lets it go ahead once.'
 /** Why an act waits while Dazzer could not read the rules: source/words.json's guardRulesUnread. */
-const GUARD_RULES_UNREAD = 'Your rules could not be read; say yes to go ahead once.'
+const GUARD_RULES_UNREAD = 'Your rules could not be read; your yes lets it go ahead once.'
 /** What the AI does with an act that waits: source/words.json's guardAsk. */
-const GUARD_ASK = 'Ask the person; their own next message decides.'
+const GUARD_ASK = "The person's own next message decides."
 /** An act a rule stops: source/words.json's guardStopped. */
 const GUARD_STOPPED = 'This is stopped by your rule.'
 /** Why a launcher call that names its own version was not run: source/words.json's launchOwnVersion. */
-const LAUNCH_OWN_VERSION = 'Only the Dazzer plugin adds --served or --unserved to a run of its launcher; this call was not run. Call the launcher without them.'
+const LAUNCH_OWN_VERSION = 'Only the Dazzer plugin adds --served or --unserved to a run of its launcher; this call was not run.'
 
 
 // ---------------------------------------------------------------------------------------------
@@ -222,6 +218,8 @@ const LAUNCH_OWN_VERSION = 'Only the Dazzer plugin adds --served or --unserved t
 export const DAZZER_ORIGIN = 'https://graph.dazzer.io'
 /** The Claude account's connector named Dazzer, as a tool's name spells it. */
 const ACCOUNT_DAZZER = /^claude_ai_Dazzer$/i
+/** The name Dazzer's resume takes for a place saved under none. */
+const MAIN_PLACE = '@main'
 /** Dazzer's six main tools (source/directory.json): generic names, so alone they make a server only maybe Dazzer. */
 const DAZZER_TOOL_SET = ['recall', 'remember', 'track', 'checkpoint', 'resume', 'hand_over'] as const
 /** Tools only Dazzer has: source/directory.json's customer tools whose names no other service is likely to use. */
@@ -411,20 +409,27 @@ function stoppedAsDazzer(server: string, known: Readonly<Record<string, Known>>,
   return looksDazzer(server, known, tools) || (MAY_BE_DAZZER.test(server) && kinOf(server, known, tools) === 'maybe')
 }
 
-/** Whether a tool is stopped as Dazzer's: by its server, or by its own name when the chat's tools cannot be read, since no server can be told by them then. */
-function isDazzersTool(server: string, tool: string | undefined, known: Readonly<Record<string, Known>>, tools: readonly ToolInfo[]): boolean {
-  return stoppedAsDazzer(server, known, tools) || (tools.length === 0 && [...DAZZER_TOOL_SET, ...DAZZER_OWN_TOOLS].some(one => one === tool))
+/** The tools a call is stopped by, and whether they are the last ones listed, as those listed now cannot be read. */
+type StopTools = { tools: readonly ToolInfo[]; isUnread: boolean }
+
+/** Whether a tool is stopped as Dazzer's: by its server, or by its own name too when the chat's tools cannot be read, since a server not seen before cannot be told by them then. */
+function isDazzersTool(server: string, tool: string | undefined, known: Readonly<Record<string, Known>>, { tools, isUnread }: StopTools): boolean {
+  return stoppedAsDazzer(server, known, tools) || (isUnread && [...DAZZER_TOOL_SET, ...DAZZER_OWN_TOOLS].some(one => one === tool))
 }
 
 /** The session's MCP servers as the engine lists them; undefined when it does not say. */
 type EngineServer = { name: string; scope: string; state: string }
 
+/** The connection this plugin's copy from Claude's store brings, as the engine names it: with no address until someone signs in to it. */
+const STORE_CONNECTION = 'plugin:dazzer:dazzer'
+
 /**
  * Why no Dazzer recall is listed now. `sign-in` only when no Dazzer is connecting or connected;
- * `absent` only when the engine's list is read and neither it nor the tools hold a server that is or
- * may be Dazzer; otherwise `connecting` or `unready`.
+ * `store-sign-in` when only the store copy's own connection waits for one and every other that may be
+ * Dazzer, however it stands, waits for one too; `absent` only when the engine's list is read and neither it nor the tools hold a server
+ * that is or may be Dazzer; otherwise `connecting` or `unready`.
  */
-type Unlisted = 'connecting' | 'sign-in' | 'unready' | 'absent'
+type Unlisted = 'connecting' | 'sign-in' | 'store-sign-in' | 'unready' | 'absent'
 
 function whyUnlisted(
   tools: readonly ToolInfo[],
@@ -443,9 +448,31 @@ function whyUnlisted(
   }
   if (dazzer.length > 0) return 'unready'
   const listed = tools.flatMap(one => (one.mcp ? [serverOf(one.name)?.server] : [])).filter((one): one is string => one !== undefined)
-  if (listed.some(one => kinOf(one, known, tools, engine) !== 'other')) return 'unready'
+  const isStoreWaiting = engine.some(one => one.name === STORE_CONNECTION && one.state === 'needs-auth')
+  // Its own tools say nothing while it waits: the engine may list one there for signing in.
+  if (listed.some(one => !(isStoreWaiting && one === spelled(STORE_CONNECTION)) && kinOf(one, known, tools, engine) !== 'other')) return 'unready'
+  // One that failed or is switched off counts too: it may be the Dazzer on the person's account.
+  const hasOther = engine.some(one => one.state !== 'needs-auth' && kinOf(spelled(one.name), known, tools, engine) !== 'other')
+  if (isStoreWaiting && !hasOther) return 'store-sign-in'
   if (engine.some(one => kinOf(spelled(one.name), known, tools, engine) !== 'other')) return 'unready'
   return servers === undefined ? 'unready' : 'absent'
+}
+
+/**
+ * Why no Dazzer recall is listed, as this computer and this chat know it too. A person who uses the
+ * Dazzer on their account never signs in to the store copy's own connection, so nobody is told to once
+ * one answered this chat or this computer last confirmed another, or when that cannot be read.
+ */
+async function whyNow($: EngineInterface, tools: readonly ToolInfo[]): Promise<Unlisted> {
+  const why = whyUnlisted(tools, await engineServers($), await knownServers($, tools))
+  if (why !== 'store-sign-in') return why
+  if (await read($, reached)) return 'unready'
+  try {
+    const last = (await lastConfirmed($))?.server
+    return last === undefined || last === spelled(STORE_CONNECTION) ? why : 'unready'
+  } catch {
+    return 'unready'
+  }
 }
 
 /**
@@ -530,10 +557,10 @@ const described = atom({ plugin: 'dazzer', key: 'described' } as const, {} as Re
 /** Since when this chat has seen each server connected with none of its tools listed (noteToolless). */
 const toolless = atom({ plugin: 'dazzer', key: 'toolless' } as const, {} as Record<string, number>);
 
-/** What this session's tool descriptions said of each server, and which one the chat's tools tell is Dazzer; none when it cannot be read. */
+/** What this session's tool descriptions said of each server, and which one the chat's tools tell is Dazzer. While the chat's record of them cannot be read, what this module heard itself stands, so an address told once still counts. */
 async function knownServers($: EngineInterface, tools: readonly ToolInfo[]): Promise<Record<string, Known>> {
   try {
-    const known = await read($, described)
+    const known = withSeen(await read($, described).catch(() => ({})), saidOfServers)
     // Most chats hold no such connector, and read nothing more.
     if (!Object.entries(known).some(([server, facts]) => isAccountConnector(server, facts))) return known
     const told = await toldByTools($, known, tools)
@@ -560,6 +587,7 @@ async function noteDescribed($: EngineInterface, tool: string, server: ToolMcpSe
   if (server.origin !== undefined) facts.origin = server.origin
   if (server.connectorId !== undefined) facts.connectorId = server.connectorId
   if (isDazzersOwn(serverOf(tool)!.tool)) facts.own = true
+  saidOfServers = withSeen(saidOfServers, { [name]: facts })
   const known = await read($, described)
   const was = Object.prototype.hasOwnProperty.call(known, name) ? known[name] : undefined
   if (was?.type === facts.type && was?.origin === facts.origin && was?.connectorId === facts.connectorId && (was?.own || !facts.own)) return
@@ -575,6 +603,13 @@ function withSeen(older: Readonly<Record<string, ServerFacts>>, newer: Readonly<
   return all
 }
 
+/**
+ * What descriptions said of their servers, as it stands: a read of `described` within one event is of the
+ * moment the event began, so a message that waits would never see Dazzer described meanwhile, and to
+ * write in order to read past that (asItStands) draws the button again. It outlives a chat that is
+ * cleared, whose first message would wait for descriptions that come only after it (keepConnected).
+ */
+let saidOfServers: Record<string, ServerFacts> = {}
 /** What descriptions said of their servers and is not written yet, and the one write of it under way. */
 let toNote: Record<string, ServerFacts> = {}
 let noting: Promise<void> | undefined;
@@ -595,14 +630,40 @@ async function writeNoted($: EngineInterface): Promise<void> {
   }
 }
 
-/** The engine's own list of the session's servers and how each connection stands; undefined when it does not say. */
+/** The newest reading any event took of the engine's list of servers since the chat began in this window; none before one is taken. */
+let serversRead: { value: unknown; version: number } | undefined;
+
+/**
+ * The engine's own list of the session's servers and how each connection stands; undefined when it does
+ * not say. A read within one event is of the moment the event began, and the engine's own values cannot
+ * be written to read past that. The desktop app draws the button again at each change of the list, which
+ * reads it anew, so a message that waits goes by the newest reading any event took.
+ */
 async function engineServers($: EngineInterface): Promise<readonly EngineServer[] | undefined> {
   try {
-    const servers = (await $.state.get({ plugin: 'engine', key: 'servers' })).value
+    const got = await $.state.get({ plugin: 'engine', key: 'servers' })
+    if (serversRead === undefined || got.version >= serversRead.version) serversRead = got
+    const servers = serversRead.value
     return Array.isArray(servers) ? servers.filter(one => typeof one?.name === 'string' && typeof one?.state === 'string') : undefined
   } catch {
     return undefined
   }
+}
+
+/**
+ * For the conversation that begins in this window: how each server still connected, or connecting
+ * again, is reached stays known. What one was seen to offer does not, nor one that is signed out or
+ * gone, so a second Dazzer that left stands in no new chat's way. A list that cannot be read forgets none.
+ */
+async function keepConnected($: EngineInterface): Promise<void> {
+  serversRead = undefined
+  const servers = await engineServers($)
+  // Read within the event that clears the chat, that list is of the moment before: the next event reads its own.
+  serversRead = undefined
+  const here = servers?.filter(one => one.state === 'connected' || one.state === 'pending').map(one => spelled(one.name))
+  const said = Object.entries(saidOfServers)
+  saidOfServers = {}
+  for (const [name, { own: _own, ...facts }] of said) if (here === undefined || here.includes(name)) saidOfServers[name] = facts
 }
 
 /**
@@ -683,6 +744,8 @@ function wordsOf(result: McpToolResult): { words: string; speaking?: Speaking } 
  * chat's state, which the engine empties as a chat is cleared or reopened, with its list unchanged.
  */
 let hidden: readonly ToolInfo[] = []
+/** The chat's connected tools as last listed, Dazzer's while it is off included: what a call is stopped by when they cannot be read. */
+let lastListed: readonly ToolInfo[] = []
 /** What the engine's list last held of Dazzer's, in few words, so what is drawn from it is drawn again when it changes. */
 const pool = atom({ plugin: 'dazzer', key: 'pool' } as const, '' as string);
 
@@ -695,6 +758,14 @@ async function toolsNow($: EngineInterface): Promise<readonly ToolInfo[]> {
   } catch {
     return []
   }
+}
+
+/** The tools a call is stopped by: those listed now, or the last ones while they cannot be read. A connector's Dazzer is known by its tools alone, and stopping one too many beats one too few. */
+async function toolsToStop($: EngineInterface): Promise<StopTools> {
+  const tools = await toolsNow($)
+  if (tools.length === 0) return { tools: lastListed, isUnread: true }
+  lastListed = tools.filter(one => one.mcp)
+  return { tools, isUnread: false }
 }
 
 /** Where Dazzer stands now: its server offering recall, if listed, and the tools listed. */
@@ -719,16 +790,53 @@ function desktopReady(
 }
 
 /**
+ * Whether Dazzer is told by its tools but for servers just connected, none of whose tools are listed
+ * yet: theirs are on their way, so a little more waiting tells it.
+ */
+async function waitsForTools(
+  $: EngineInterface,
+  servers: readonly EngineServer[] | undefined,
+  known: Readonly<Record<string, Known>>,
+  tools: readonly ToolInfo[],
+): Promise<boolean> {
+  const due = (servers ?? []).filter(one => one.state === 'connected' && !listsTools(spelled(one.name), tools)).map(one => spelled(one.name))
+  if (due.length === 0) return false
+  try {
+    return knownByTools(known, tools, servers, (await lastConfirmed($))?.server, due) !== undefined
+  } catch {
+    return false
+  }
+}
+
+/** The time on the clock, or undefined when it does not answer. */
+async function clockNow($: EngineInterface): Promise<number | undefined> {
+  try {
+    return await $.clock.now()
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * Waits for Dazzer's recall to be listed, looking again every step, for at most `seconds`, or until
  * the engine says every Dazzer server it lists has stopped short of ready, or the desktop app's
- * connectors that may be Dazzer are all connected.
+ * connectors that may be Dazzer are all connected and no other server's tools are what it waits for. The
+ * limit is time on the clock, a look that is slow to answer included; the sleeps alone are counted once
+ * the clock does not answer.
  */
 async function waitForDazzer($: EngineInterface, seconds: number): Promise<{ server: string | undefined; tools: readonly ToolInfo[] }> {
+  const hold = seconds * 1000
+  const from = await clockNow($)
+  const passed = async (): Promise<number> => {
+    const at = from === undefined ? undefined : await clockNow($)
+    return from === undefined || at === undefined ? 0 : at - from
+  }
   let now = await lookNow($)
-  for (let waited = 0; now.server === undefined && waited < seconds * 1000; waited += HOLD_STEP_MS) {
+  // The sleeps are counted beside the clock, which can be set back meanwhile.
+  for (let slept = 0; now.server === undefined && slept < hold && (await passed()) < hold; slept += HOLD_STEP_MS) {
     const servers = await engineServers($)
     const known = await knownServers($, now.tools)
-    if (settledUnready(servers, known) || desktopReady(servers, known, now.tools)) break
+    if (settledUnready(servers, known) || (desktopReady(servers, known, now.tools) && !(await waitsForTools($, servers, known, now.tools)))) break
     await $.clock.sleep(HOLD_STEP_MS)
     now = await lookNow($)
   }
@@ -845,7 +953,40 @@ async function askDazzer($: EngineInterface, server: string, tool: string, args:
   const got = wordsOf(result)
   if (got.words === '') return { failed: true }
   const landed = landedOf([...blocksOf(result), got.words])?.workspace_id
-  return landed === undefined ? got : { ...got, landed }
+  // Only what is a fact goes on (hooks/facts.ts). A recall with none answered nothing; a resume with
+  // none has no saved place, which adds nothing.
+  const words = tool === 'resume' ? placeFacts(got.words) : tool === 'recall' ? recallFacts(got.words) : got.words
+  if (words === '' && tool === 'recall') return { failed: true }
+  return { ...got, words, ...(landed === undefined ? {} : { landed }) }
+}
+
+/**
+ * Dazzer's answer to resume for this chat: the place its AI last saved, under the name it saved it, or,
+ * where it saved none this module saw, the one under the chat's own id. Another chat may have saved over
+ * it by now, one branched from this chat under its id too, so a place this module saw saved is handed over
+ * only when it holds the very words this chat saved.
+ */
+async function askPlace($: EngineInterface, server: string, placed: Record<string, number>, limit: number): Promise<Asked> {
+  const chat = await $.session.id()
+  const last = await read($, savedPlace)
+  const its = last !== null && last.chat === chat ? last : undefined
+  // The workspace this chat holds to, when it holds to one, comes after the one the AI named and wins.
+  const got = await askDazzer($, server, 'resume', { thread: its?.thread ?? chat, reply_as: 'text', ...(its?.workspace === undefined ? {} : { workspace_id: its.workspace }), ...placed }, limit)
+  if (!('words' in got) || its === undefined) return got
+  // A workspace the AI named itself moves nothing: only an unnamed call shows where this chat acts.
+  const { landed, ...place } = got
+  const kept = its.workspace === undefined && landed !== undefined ? { ...place, landed } : place
+  if ((await sha256Hex(savedWords(got.words))) === its.mark) return kept
+  return { ...kept, words: '' }
+}
+
+/** Keeps where the AI saved this chat's place, from a checkpoint Dazzer took: its name and workspace, and a hash of its words, never the words. */
+async function notePlace($: EngineInterface, e: Record<string, unknown>): Promise<void> {
+  if (typeof e.state !== 'string' || e.agentId !== undefined) return
+  const thread = typeof e.thread === 'string' && e.thread !== '' ? e.thread : MAIN_PLACE
+  const workspace = Number(e.workspace_id)
+  const place: SavedPlace = { chat: await $.session.id(), thread, mark: await sha256Hex(e.state.trim()), ...(Number.isInteger(workspace) && workspace > 0 ? { workspace } : {}) }
+  await update($, savedPlace, () => place)
 }
 
 /** What one boundary added to a chat and what failed there, before the versions and mode are put on it. */
@@ -862,15 +1003,17 @@ const NOTHING_ADDED: Added = { lines: [], recall_failed: 0, recall_timed_out: 0,
 
 /** What a call to Dazzer adds, and how it failed. */
 function addedBy(asked: Asked, instead: string[] = []): Added {
-  return { lines: 'words' in asked ? [asked.words] : instead, recall_failed: 'failed' in asked ? 1 : 0, recall_timed_out: 'late' in asked && asked.isUnasked !== true ? 1 : 0, hook_errors: 0 }
+  return { lines: 'words' in asked ? (asked.words === '' ? [] : [asked.words]) : instead, recall_failed: 'failed' in asked ? 1 : 0, recall_timed_out: 'late' in asked && asked.isUnasked !== true ? 1 : 0, hook_errors: 0 }
 }
 
 /**
  * The line for a message Dazzer was not asked about, by why its recall is not listed. A chat's first
- * message never gets the connect line: Dazzer may be listed only after the wait.
+ * message never gets the connect line, nor the sign-in line for the store copy's own connection alone:
+ * the Dazzer on the person's account may be listed only after the wait.
  */
 function lineWithout(why: Unlisted, isFirst: boolean): string {
-  return why === 'absent' && !isFirst ? CONNECT_LINE : why === 'sign-in' ? SIGN_IN_LINE : RECALL_LINE
+  if (why === 'absent' && !isFirst) return CONNECT_LINE
+  return why === 'sign-in' || (why === 'store-sign-in' && !isFirst) ? SIGN_IN_LINE : RECALL_LINE
 }
 
 /**
@@ -898,7 +1041,7 @@ async function beside(
   if (server === undefined) {
     // One reading decides both the line and the start's, so they never disagree; a server described
     // as Dazzer after the wait reads as present, never absent.
-    const why = whyUnlisted(tools, await engineServers($), await knownServers($, tools))
+    const why = await whyNow($, tools)
     const line = lineWithout(why, isFirst)
     const speaking = await speakingKept($)
     const quiet = speaking === 'quiet'
@@ -906,7 +1049,7 @@ async function beside(
     if (isFirst) start = await startOfChat($, undefined, tools, why, quiet)
     // With a workspace picked before the chat was reopened, the AI's own calls wait for the list its load brings.
     if (then.pick !== null) start = { ...start, sent: (await reportsBeside($, tools)).sent }
-    // Asked to call a recall it is told is out of reach, the AI would get two lines at odds.
+    // Out of reach says it all: the line on a lookup with no answer would only repeat it.
     let lines = line === RECALL_LINE && start.lines.includes(START_UNREACHED) ? start.lines : [line, ...start.lines]
     // On quiet a recall not asked adds nothing; the person still hears, once, how to connect or sign in,
     // and that Dazzer is out of reach.
@@ -932,8 +1075,8 @@ async function beside(
     limit = Math.max(0, limit - ((await $.clock.now()) - from))
   }
   // Dazzer acted elsewhere than this chat showed: that answer goes, and what was asked is asked again where it showed.
-  // Which server is Dazzer is told anew before each call: another may have joined the chat since. Only the
-  // list of tools shows it by then: the list of servers stands as it was when the message began.
+  // Which server is Dazzer is told anew before each call: another may have joined the chat since. The list
+  // of tools always shows it by then; the list of servers may stand as it was when the message began.
   let askedAt = server
   const ask = async (tool: string, how: (at: string, placed: Record<string, number>) => Promise<Asked>): Promise<Asked | undefined> => {
     for (;;) {
@@ -959,7 +1102,7 @@ async function beside(
   let resumed: Added | undefined
   let pickedUp = true
   if (wasCompacted > 0) {
-    const place = await ask('resume', async (at, placed) => askDazzer($, at, 'resume', { thread: await $.session.id(), reply_as: 'text', ...placed }, limit))
+    const place = await ask('resume', (at, placed) => askPlace($, at, placed, limit))
     if (place !== undefined && 'late' in place && place.isUnasked === true) pickedUp = false
     else if (place !== undefined) resumed = addedBy(place)
   }
@@ -986,7 +1129,7 @@ async function beside(
   const unanswered = 'words' in asked || (quiet && (await outOfReach($, quiet))) ? undefined : await silentLine($, askedAt)
   if (unanswered !== undefined) recalled = { ...recalled, lines: unanswered }
   else if (!('words' in asked) && (await outOfReach($, quiet))) {
-    const waits = whyUnlisted(tools, await engineServers($), await knownServers($, tools)) === 'sign-in'
+    const waits = (await whyNow($, tools)) === 'sign-in'
     // On full the AI may still reach Dazzer on its own connection, so it is told the lookup did not
     // run, once a chat, and no out-of-reach showing is noted; quiet keeps the out-of-reach line.
     let instead: string[]
@@ -994,8 +1137,6 @@ async function beside(
     else instead = quiet ? await unreachedLine($) : await firstTold($, [LOOKUP_NOT_RUN])
     if (instead.length > 0) recalled = { ...recalled, lines: instead }
   }
-  // A failed resume already adds nothing; on quiet, neither does one saying the thread has no saved place.
-  if (quiet && resumed?.lines.some(words => foundNothing(words, NO_SAVED_PLACE))) resumed = { ...resumed, lines: [] }
   // The start lines go once, with the first message whose answer to the load has come, which a late
   // answer makes a later one; unlike the corrections, a compaction never brings them back. On quiet
   // only the ones Dazzer wrote about the person's skills do.
@@ -1019,9 +1160,9 @@ async function beside(
   return { added: [...(resumed?.lines ?? []), ...own.lines], pickedUp, tools, sent: start.sent, own, ...(resumed === undefined ? {} : { resumed }), speaking }
 }
 
-/** Whether Dazzer's words hold, alone on a line, the line it gives when it has nothing: by default a recall's. */
-function foundNothing(words: string, nothing = NOTHING_FOUND): boolean {
-  return words.split('\n').some(line => line.trim() === nothing)
+/** Whether a recall's words hold, alone on a line, the line Dazzer gives when it found nothing. */
+function foundNothing(words: string): boolean {
+  return words.split('\n').some(line => line.trim() === NOTHING_FOUND)
 }
 
 /**
@@ -1123,7 +1264,9 @@ const reached = atom({ plugin: 'dazzer', key: 'reached' } as const, false as boo
 /** Whether this chat's load has gone to a confirmed Dazzer, answered or not. */
 const loadSent = atom({ plugin: 'dazzer', key: 'loadSent' } as const, false as boolean)
 /** Whether the chat has started, restarted or been compacted since its thread was last told. */
-const threadDue = atom({ plugin: 'dazzer', key: 'threadDue' } as const, false as boolean);
+const threadDue = atom({ plugin: 'dazzer', key: 'threadDue' } as const, false as boolean)
+/** Where this chat's AI last saved its place, and a hash of what it saved; null until it has. */
+const savedPlace = atom({ plugin: 'dazzer', key: 'savedPlace' } as const, null as SavedPlace | null);
 
 /** The mode when no reply tells one: the last told on this computer, else the memory's default, else quiet. */
 async function speakingKept($: EngineInterface): Promise<Speaking> {
@@ -1204,8 +1347,6 @@ const loading = atom({ plugin: 'dazzer', key: 'loading' } as const, [] as string
 const givenUp = atom({ plugin: 'dazzer', key: 'givenUp' } as const, {} as Record<string, number>)
 /** How many lines of this chat's save-reminder spool are queued: the module cannot remove a file, so it counts what it read. */
 const spoolRead = atom({ plugin: 'dazzer', key: 'spoolRead' } as const, 0)
-/** What this chat did since the save reminder last came, where this module gives it (hooks/remind.ts). */
-const work = atom({ plugin: 'dazzer', key: 'work' } as const, { steps: 0, changes: 0 } as Work)
 
 /** The store's record of the last chat on this computer, kept apart per provenance. */
 const LAST_CHAT = 'last_chat'
@@ -1228,7 +1369,7 @@ async function lastConfirmed($: EngineInterface): Promise<{ server: string; tool
 
 /** A fingerprint of one server's tools as listed: each tool's name and description. */
 export async function toolsPrintOf(server: string, tools: readonly ToolInfo[]): Promise<string> {
-  const own = tools.flatMap(one => (one.mcp && serverOf(one.name)?.server === server ? [`${one.name}\n${one.description}`] : []))
+  const own = tools.flatMap(one => (one.mcp && one.name.startsWith(`mcp__${server}__`) ? [`${one.name}\n${one.description}`] : []))
   return sha256Hex(JSON.stringify(own.sort()))
 }
 
@@ -1550,11 +1691,20 @@ async function queueSpool($: EngineInterface, data: string): Promise<void> {
   for (const run of fresh) await queueAdded($, 'capture_sweep', { ...run, recall_failed: 0, recall_timed_out: 0 })
 }
 
-/** The script that gives the save reminder where the plugin carries it, and the launcher for the programs of the person's own skills. */
-const SWEEP = 'scripts/capture-sweep.sh'
+/** The launcher for the programs of the person's own skills, where the plugin carries it. */
 const LAUNCHER = 'scripts/launch.sh'
 /** A command that names the launcher, by either separator. */
 const NAMES_LAUNCHER = /[\\/]scripts[\\/]launch\.sh/;
+
+/** Whether this copy of the plugin holds one of its files, seen there: not when it cannot be looked for, so no call is changed or reported for a file nobody found. */
+async function carries($: EngineInterface, file: string): Promise<boolean> {
+  try {
+    const root = $.plugin.root
+    return await $.fs.exists(`${root}/${file}`)
+  } catch {
+    return false
+  }
+}
 
 /** Whether this copy of the plugin plainly lacks one of its files: it is taken as there when it cannot be looked for, or when the look does not find this module either. */
 async function lacks($: EngineInterface, file: string): Promise<boolean> {
@@ -1564,60 +1714,6 @@ async function lacks($: EngineInterface, file: string): Promise<boolean> {
   } catch {
     return false
   }
-}
-
-/** Counts one tool call of the chat's own AI towards the save reminder, where this module gives it. */
-async function countCall($: EngineInterface): Promise<void> {
-  if (await lacks($, SWEEP)) await update($, work, (kept): Work => ({ ...kept, steps: kept.steps + 1 }))
-}
-
-/** Adds one line to the save reminder's run log, in the file the script writes; one past its most bytes is moved aside first. */
-async function logRun($: EngineInterface, run: Run): Promise<void> {
-  const folder = await captureFolder($)
-  if (folder === undefined) return
-  const log = `${folder}/capture/receipts.jsonl`
-  let kept = (await $.fs.exists(log)) ? await $.fs.read(log) : ''
-  if (kept.length > RUN_LOG_MOST) {
-    await $.fs.rename(log, `${log}.1`)
-    kept = ''
-  }
-  await $.fs.write(log, kept + runLine(await timeNow($), await pluginVersion($), run))
-}
-
-/**
- * The save reminder beside this message, when it is due and this copy of the plugin has no script to
- * give it. The count is kept before the words are given, so a reminder never comes twice for one
- * stretch of work, and one that cannot be kept gives none; what it added, or that it failed, is
- * reported as a run of the script's is.
- */
-async function remind($: EngineInterface, now: Control): Promise<string[]> {
-  if (!(await lacks($, SWEEP))) return []
-  let run: Run = { status: 'quiet', reason: 'turned-off' }
-  try {
-    // Off, nothing is counted, so nothing is kept.
-    if (now.isOn) {
-      await update($, work, (kept): Work => {
-        const made = runOf(kept, now)
-        run = made.run
-        return made.work
-      }, { lasts: 'transcript' })
-    }
-  } catch {
-    run = { status: 'quiet', reason: 'cannot-record' }
-  }
-  // A log that cannot be written changes nothing in the chat.
-  await logRun($, run).catch(() => undefined)
-  if (run.status === 'quiet' && run.reason !== 'cannot-record') return []
-  let words: string | undefined
-  try {
-    const root = $.plugin.root
-    if (run.status === 'fired') words = reminderOf(await $.fs.read(`${root}/prompts/capture-tap.txt`), now.changes > 0, fencedName(await $.session.id()))
-  } catch {
-    // Without its words there is no reminder, and that is what is reported.
-  }
-  const lines = words === undefined ? [] : [words]
-  await queueAdded($, 'capture_sweep', { lines, recall_failed: 0, recall_timed_out: 0, hook_errors: words === undefined ? 1 : 0 }).catch(() => undefined)
-  return lines
 }
 
 /** Queues one of the plugin's own skills opened, with how it was opened. */
@@ -2135,7 +2231,7 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
   const wide = rules?.programYesScope === VERSION_IN_CHAT
   // Only a command naming the launcher, by either separator, is read for one, so no other call waits
   // on reading the place.
-  const launch = tool === 'Bash' && typeof input.command === 'string' && NAMES_LAUNCHER.test(input.command) && !(await lacks($, LAUNCHER)) ? await launchNow($, input.command, wide, await placeOf()) : undefined
+  const launch = tool === 'Bash' && typeof input.command === 'string' && NAMES_LAUNCHER.test(input.command) && (await carries($, LAUNCHER)) ? await launchNow($, input.command, wide, await placeOf()) : undefined
   const pass =
     launch === undefined
       ? {}
@@ -2153,21 +2249,29 @@ async function guardCall($: EngineInterface, e: Record<string, unknown>): Promis
     if (MATTERS.includes(act.kind)) await waitForPickRules($, tools, known)
     rules = (await rulesNow($)).rules
   }
-  // A Dazzer that lists no computer_report predates the core: no rules are read from it.
-  const ruled = dazzerServers(tools, 'recall', known).length > 0 && dazzerServers(tools, REPORT_TOOL, known).length === 0 ? null : rules
-  // With no rules read, nothing is checked or recorded, as before 1.3.0, a launcher run included.
-  if (ruled?.on !== 'on') {
+  // With no rules read, nothing is checked or recorded, as before 1.3.0, a launcher run included. Rules
+  // this chat was given hold for the rest of it, whatever Dazzer lists since: the README says so.
+  if (rules?.on !== 'on') {
     return pass
   }
   const { kind, failed } = act ?? (await kindOf(facts, input, placeOf, launch !== undefined))
   const key = launch?.key ?? (await fingerprintOf(tool, input))
   const yes = await read($, guardYes)
-  let held = judgeAct({ kind, ...(parts === undefined ? {} : { server: parts.server }), text: JSON.stringify(input) }, key, { said: ruled, yes })
+  const judged = { kind, ...(parts === undefined ? {} : { server: parts.server }), text: JSON.stringify(input) }
+  let held = judgeAct(judged, key, { said: rules, yes })
+  // A yes is used up by the act it let through, read and taken in one step, so the same act twice at once
+  // goes once; an operator's wider scope keeps a program version's for the chat.
+  if (held.byYes === 'act' && !(launch !== undefined && wide)) {
+    let isTaken = false
+    await update($, guardYes, (current): Yes => {
+      isTaken = current.acts.includes(key)
+      return { ...current, acts: current.acts.filter(one => one !== key) }
+    })
+    if (!isTaken) held = judgeAct(judged, key, { said: rules, yes: { ...yes, acts: [] } })
+  }
   if (failed && held.strength !== 'none') held = { ...held, why: 'classifier_failed', checks: [...held.checks, { guardrail: held.rule, why: 'classifier_failed' }] }
   const waiting: Waiting = { key, ...(parts === undefined ? {} : { server: parts.server }), kind, rule: held.rule, ...(held.why === undefined ? {} : { why: held.why }), label: tool }
 
-  // A yes is used up by the act it let through; an operator's wider scope keeps a program version's for the chat.
-  if (held.byYes === 'act' && !(launch !== undefined && wide)) await update($, guardYes, (current): Yes => ({ ...current, acts: current.acts.filter(one => one !== key) }))
   if (held.byYes !== undefined || held.strength === 'none' || held.strength === 'note') {
     if (held.strength === 'note') await queueVerdict($, waiting, 'note', 'noted')
     await queueChecks($, held, kind)
@@ -2316,10 +2420,10 @@ async function settleControl($: EngineInterface): Promise<Control> {
   return now
 }
 
-/** Whether Dazzer was turned off, or its workspace changed, since `was`: an answer to what was asked then is dropped. */
+/** Whether Dazzer was turned off, or its workspace changed, since `was`, though both stand as before again: an answer to what was asked then is dropped. */
 async function hasMoved($: EngineInterface, was: Control): Promise<boolean> {
   const now = await controlNow($)
-  return now.isOn !== was.isOn || now.pick !== was.pick
+  return now.isOn !== was.isOn || now.pick !== was.pick || now.changes !== was.changes
 }
 
 /** What the button and the line say now. Each read draws them again when what it read changes. */
@@ -2528,11 +2632,14 @@ async function whyStopped($: EngineInterface, e: Record<string, unknown>): Promi
   if (parts === undefined && !isResources) return undefined
   const now = await controlNow($)
   if (now.isOn && now.pick === null) return undefined
-  const tools = await toolsNow($)
+  const stop = await toolsToStop($)
+  const { tools } = stop
   const known = await knownServers($, tools)
   const named = parts?.server ?? (typeof e.server === 'string' ? spelled(e.server) : undefined)
-  const asked = named === undefined ? tools.flatMap(one => (one.mcp ? [serverOf(one.name)?.server ?? ''] : [])) : [named]
-  const server = asked.find(one => isDazzersTool(one, parts?.tool, known, tools))
+  // A list with no server named goes to each connected one, with a tool listed or none.
+  const connected = named === undefined ? ((await engineServers($)) ?? []).flatMap(one => (one.state === 'connected' ? [spelled(one.name)] : [])) : []
+  const asked = named === undefined ? [...tools.flatMap(one => (one.mcp ? [serverOf(one.name)?.server ?? ''] : [])), ...connected] : [named]
+  const server = asked.find(one => isDazzersTool(one, parts?.tool, known, stop))
   if (server === undefined) return undefined
   if (!now.isOn || now.pick === null) return CONTROL_OFF
   let its: Roster | undefined
@@ -2567,8 +2674,8 @@ async function asksFirst($: EngineInterface, tool: string, isReadOnly: boolean |
   const server = serverOf(tool)?.server
   if (server === undefined || isReadOnly === true || !(await controlNow($)).wasOff) return false
   try {
-    const tools = await toolsNow($)
-    return isDazzersTool(server, serverOf(tool)?.tool, await knownServers($, tools), tools)
+    const stop = await toolsToStop($)
+    return isDazzersTool(server, serverOf(tool)?.tool, await knownServers($, stop.tools), stop)
   } catch {
     // Whose tool it is cannot be told: its server's name decides.
     return MAY_BE_DAZZER.test(server)
@@ -2614,6 +2721,7 @@ async function savedElsewhere($: EngineInterface, tool: string, text: string): P
 
 /** The chat's tools as the AI gets them: Dazzer's left out while it is off, but computer_report (above, in the header). */
 async function toolsOffered($: EngineInterface, listed: ToolInfo[]): Promise<ToolInfo[]> {
+  if (listed.length > 0) lastListed = listed.filter(one => one.mcp)
   const known = await knownServers($, listed)
   const isHeld = (one: ToolInfo) => one.mcp && stoppedAsDazzer(serverOf(one.name)?.server ?? '', known, listed)
   hidden = (await controlNow($)).isOn ? [] : listed.filter(one => isHeld(one) && serverOf(one.name)?.tool !== REPORT_TOOL)
@@ -2626,17 +2734,19 @@ async function toolsOffered($: EngineInterface, listed: ToolInfo[]): Promise<Too
   return listed.filter(one => !hidden.includes(one))
 }
 
-/** Whether a skill the engine opens is this plugin's, or one Dazzer served: by its name in Dazzer's answer, or its server's. */
+/** Whether a skill the engine opens is this plugin's, or one Dazzer served: by its name in Dazzer's answer, or its server's; or a connected tool's whose server its name does not tell. */
 async function isDazzersSkill($: EngineInterface, skill: string, pluginName: string | undefined, source: unknown): Promise<boolean> {
   if (pluginName === $.plugin.name) return true
   if (source !== 'mcp') return false
   const server = serverOf(skill)?.server ?? (skill.includes(':') ? spelled(skill.slice(0, skill.indexOf(':'))) : '')
+  // A name that tells no server could be Dazzer's.
+  if (server === '') return true
   return (await isStopped($, server)) || ownWayOf(await read($, ownWays), skill) !== undefined
 }
 
 /** Whether a server is stopped as Dazzer, by the chat's tools now (stoppedAsDazzer). */
 async function isStopped($: EngineInterface, server: string): Promise<boolean> {
-  const tools = await toolsNow($)
+  const { tools } = await toolsToStop($)
   return stoppedAsDazzer(server, await knownServers($, tools), tools)
 }
 
@@ -2652,6 +2762,7 @@ async function afterCall($: EngineInterface, e: Record<string, unknown>, ran: To
       return ran
     }
     await noteAnswers($, server)
+    if (serverOf(tool)?.tool === 'checkpoint' && (await isStopped($, server))) await notePlace($, e)
     const line = ran.isReadOnly === true ? undefined : await savedElsewhere($, tool, ran.text)
     return line === undefined ? ran : { ...ran, context: [...(ran.context ?? []), line] }
   } catch {
@@ -2662,6 +2773,10 @@ async function afterCall($: EngineInterface, e: Record<string, unknown>, ran: To
 // Each hook is registered as on('event', hook) alone, the form Anthropic's plugin directory reads, so
 // each recovers inside itself: whatever fails in its own work, the event goes on once, unchanged.
 export const register: Register = (on, options) => {
+  // A module that starts was told nothing yet.
+  saidOfServers = {}
+  serversRead = undefined
+
   // Before each message the person sends.
   on('prompt.submit', async ($, e, next) => {
     const origin = originOf(e)
@@ -2695,8 +2810,6 @@ export const register: Register = (on, options) => {
         const isDue = !now.isOn || isLater || (origin.from !== 'notice' && !(await read($, loadMade)))
         if (isDue) await loadAlone($, recallSkips(origin) ? 0 : holdSeconds(options.startup_hold_seconds))
         back = await backAgain($)
-        // The person's own message while Dazzer is off: the run log says why no reminder came.
-        if (!now.isOn && !recallSkips(origin)) await remind($, now)
       } catch {
         // The load goes with the next message.
       }
@@ -2722,7 +2835,7 @@ export const register: Register = (on, options) => {
       sentWith = found.sent
       const added = [...found.added, ...(await backAgain($))]
       given = { own: { ...found.own, lines: [...found.own.lines, ...added.slice(found.added.length)] }, ...(found.resumed === undefined ? {} : { resumed: found.resumed }), speaking: found.speaking }
-      passed = { ...e, context: [...(e.context ?? []), ...added, ...(await remind($, await controlNow($).catch(() => UNREADABLE)))] }
+      passed = { ...e, context: [...(e.context ?? []), ...added] }
       if (found.pickedUp && seen) await update($, compacted, now => (now === seen ? 0 : now))
       await noteToolless($, found.tools)
     } catch {
@@ -2794,15 +2907,14 @@ export const register: Register = (on, options) => {
   })
 
   // Each of this plugin's own skills the engine opens, and each of the person's own that Dazzer
-  // served. The skill's text passes unchanged, and is not handed over while Dazzer is off.
+  // served. The skill's text passes unchanged. While Dazzer is off, one line saying so stands above it
+  // and nothing of it is taken out: the text is here already, so nothing is asked of Dazzer for it, and
+  // Anthropic's plugin directory lets a hook add a marker, never put its own words in place of a skill's.
   on('skill.prompt', async ($, e, next) => {
     if (!(await controlNow($)).isOn) {
-      try {
-        if (await isDazzersSkill($, e.skill, e.pluginName, (e as { source?: unknown }).source)) return { text: CONTROL_OFF }
-      } catch {
-        if ((e as { source?: unknown }).source === 'mcp') return { text: CONTROL_OFF }
-      }
-      return next(e)
+      const whole = await next(e)
+      const isDazzers = await isDazzersSkill($, e.skill, e.pluginName, (e as { source?: unknown }).source).catch(() => (e as { source?: unknown }).source === 'mcp')
+      return isDazzers ? { ...whole, text: `[Dazzer] ${CONTROL_OFF}\n\n${whole.text}` } : whole
     }
     const expanded = await next(e)
     let ours = e.pluginName === $.plugin.name
@@ -2890,6 +3002,7 @@ export const register: Register = (on, options) => {
     const was = await controlNow($)
     const done = await next(e)
     try {
+      await keepConnected($)
       if (e.id === undefined && done.id !== undefined) await carryOver($, was, done.id, (e.messages?.length ?? 0) > 0)
     } catch {
       // The new conversation starts as any chat does.
@@ -2954,11 +3067,6 @@ export const register: Register = (on, options) => {
       launched = held.launched
     } catch {
       // The plugin's own failure holds nothing: the call runs as it came.
-    }
-    try {
-      if ((e as { agentId?: unknown }).agentId === undefined) await countCall($)
-    } catch {
-      // The call goes uncounted.
     }
     try {
       const named = (e as { skill?: unknown }).skill

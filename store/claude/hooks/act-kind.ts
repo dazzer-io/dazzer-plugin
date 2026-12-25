@@ -94,16 +94,19 @@ function hasRecipient(value: unknown, depth = 0): boolean {
 }
 
 /**
- * What a call does: one of six kinds. The server's name is never read. The place is asked for
+ * What a call does: one of six kinds. The server's name is not read, but where a tool's full name does not
+ * show where the server's ends, a verb of sending in either counts. The place is asked for
  * only when a shell command or a file tool's write must be read against it.
  */
 export async function actKind(tool: ToolFacts, input: Record<string, unknown>, placeOf: () => Promise<Place>): Promise<ActKind> {
   if (tool.dazzer) return 'dazzer'
   if (tool.mcp) {
-    const own = /^mcp__.+?__(.+)$/.exec(tool.name)?.[1] ?? tool.name
-    const words = [...wordsIn(own), ...wordsIn(tool.description)]
+    // Where the server's name ends cannot be told when either holds two underscores: a verb of sending is
+    // looked for from the first place it may end, one of reading only from the last.
+    const ends = (shape: RegExp) => [...wordsIn(shape.exec(tool.name)?.[1] ?? tool.name), ...wordsIn(tool.description)]
+    const words = ends(/^mcp__.+__([A-Za-z0-9_-]+)$/)
     const readOnly = tool.annotations?.readOnlyHint === true
-    if (!readOnly && hasVerb(words, SEND_VERBS) && hasRecipient(input)) return 'send'
+    if (!readOnly && hasVerb(ends(/^mcp__.+?__(.+)$/), SEND_VERBS) && hasRecipient(input)) return 'send'
     if (readOnly || hasVerb(words, READ_VERBS)) return 'read_other_tool'
     return 'could_matter'
   }

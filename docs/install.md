@@ -391,7 +391,7 @@ server entry points at the same address as the Dazzer connector in that director
 sign-in as every other Dazzer connection. If you already have Dazzer connected in Claude, you don't
 need it. Each copy carries the same rulebook skills and adds Dazzer by its address. `store/claude/` is
 the whole plugin: it carries the same module as the plugin above, which in Claude Code gives every
-note, the prompt to save included, and draws the button. It holds no script and no command, so it has
+note but the one saying nothing was saved, and draws the button. It holds no script and no command, so it has
 no launcher for the programs of your own skills. `store/dazzer/` runs no hooks or scripts and never
 will, so none of the notes above arrive through it
 ([why](decisions/0008-the-store-copy-carries-the-reminders.md)). Neither is in this repository's
@@ -399,7 +399,7 @@ Claude store list: take Claude's from [Claude's store](https://claude.com/market
 open one from a store that lists it.
 
 Keep one Dazzer plugin in Claude, from the store or from this repository: with both, Claude Code runs
-only one of them (tried on 2.1.354, 22 Dec 2026), and the prompt to save can come twice.
+only one of them (tried on 2.1.354, 22 Dec 2026), and which one is not yours to choose.
 
 Each release also attaches both copies as plugin files: `dazzer-claude-<version>.zip` is
 `store/claude/`, and `dazzer-open-<version>.zip` is `store/dazzer/`. Download them from the
@@ -418,7 +418,7 @@ Each release also attaches both copies as plugin files: `dazzer-claude-<version>
    chat.` If it quotes one, the reminders reached it. In Claude Code the note before each message
    is Dazzer's own answer, so ask instead what Dazzer told it before your message; a note saying
    Dazzer is not connected means the chat has no Dazzer connection at all, one saying it is not
-   signed in means it waits for your sign-in, and a note asking your AI to call Dazzer recall itself
+   signed in means it waits for your sign-in, and one saying the lookup brought no answer
    means Dazzer did not answer, or was still connecting.
 4. **The run log.** The prompt to save writes one line to a run log each time it runs: when, which
    tool, which version, and what it decided and why, never what was said. The check-before-answering

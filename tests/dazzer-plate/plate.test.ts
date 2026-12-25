@@ -11,12 +11,13 @@
 // was written for, dazzer-plate, whose pane folded into the one plugin (docs/decisions/0003) and was
 // cut in 1.2 (docs/decisions/0004).
 
-import { describe, expect, mock, test } from 'claude-code/testing'
+import { describe, expect, mock } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 // source/words.json, which scripts/baseline.mjs writes beside this file in the copy it runs, as a
 // module: the runner loads only code. Its "sends" list is what the README says the module sends.
+import { added, offList, test } from './closed'
 import words, { COPY } from './words'
 import * as recallModule from '../hooks/recall'
 
@@ -135,7 +136,7 @@ type Call = { server: string; tool: string; args: Record<string, unknown> }
 describe('the reminders module', () => {
   /** source/words.json's sentences, as the module must carry them. */
   const RECALL_LINE =
-    '[Dazzer] If no answer from Dazzer recall for this message is already in front of you, call Dazzer recall with this message before you answer, to see what this person and their team have recorded that applies to it.'
+    '[Dazzer] The lookup in Dazzer for this message brought no answer, so nothing this person and their team have recorded was checked for it.'
   const CONNECT_START = '[Dazzer] Dazzer is not connected in this chat'
   /** The line when Dazzer is out of reach, once a chat: source/words.json's startUnreached. */
   const START_UNREACHED = '[Dazzer] Dazzer is out of reach, so your skills are missing here, and your rules are not checked.'
@@ -144,7 +145,7 @@ describe('the reminders module', () => {
    * reached it: a statement, since the plugin's lookup and the AI's own connection are separate paths,
    * so "out of reach" can be false: source/words.json's lookupNotRun.
    */
-  const LOOKUP_NOT_RUN = "[Dazzer] Dazzer's start-up lookup didn't run; recall is still available."
+  const LOOKUP_NOT_RUN = "[Dazzer] Dazzer's start-up lookup didn't run."
   /**
    * A first message's line when a Dazzer is present but not ready once its wait ends, and not waiting
    * for a sign-in: source/words.json's startUnconfirmed.
@@ -173,7 +174,8 @@ describe('the reminders module', () => {
   const DEFAULT_HOLD_MS = 4000
 
   type Sent = { text: string; context: readonly string[] }
-  type Reminders = { calls: Call[]; sent: Sent[]; clock: MockClock; listed: () => number }
+  /** `enteredAt`: when each message went on, by the held clock. */
+  type Reminders = { calls: Call[]; sent: Sent[]; enteredAt: number[]; clock: MockClock; listed: () => number }
 
   const said = (text: string): McpAnswer => ({ content: [{ type: 'text', text }], isError: false })
   /** What a compaction leaves: one summary message. */
@@ -193,7 +195,7 @@ describe('the reminders module', () => {
     mode: 'full' | 'quiet' = 'full',
   ): Reminders {
     let lists = 0
-    const r: Reminders = { calls: [], sent: [], clock: mock.clock(on, { now: 0 }), listed: () => lists }
+    const r: Reminders = { calls: [], sent: [], enteredAt: [], clock: mock.clock(on, { now: 0 }), listed: () => lists }
     storeTold(on, mode)
     on('tool.list', () => {
       lists += 1
@@ -215,6 +217,8 @@ describe('the reminders module', () => {
     on('session.compact', () => ({ messages: [SUMMARY] }))
     on('prompt.submit', ($, e) => {
       r.sent.push({ text: e.text, context: e.context ?? [] })
+      added.push(...offList(e.context))
+      r.enteredAt.push(r.clock.now())
       return { text: e.text, context: e.context }
     })
     return r
@@ -229,23 +233,23 @@ describe('the reminders module', () => {
   }
 
   test('with Dazzer listed, a message carries what Dazzer answers about it, and nothing else is asked', { options: NO_HOLD }, async ($, on) => {
-    const r = reminders(on, () => ACCOUNT_TOOLS, () => said('Recorded: the project is called Lumen.'))
+    const r = reminders(on, () => ACCOUNT_TOOLS, () => said('- Recorded: the project is called Lumen.'))
     await send($, 'What is our project called?')
 
     expect(r.calls).toEqual([
       { server: 'claude_ai_Dazzer', tool: 'recall', args: { query: ASKED('What is our project called?'), view: 'answer', limit: 10, reply_as: 'hook' } },
     ])
-    expect(r.sent).toEqual([{ text: 'What is our project called?', context: ['Recorded: the project is called Lumen.', THREAD] }])
+    expect(r.sent).toEqual([{ text: 'What is our project called?', context: ['- Recorded: the project is called Lumen.', THREAD] }])
   })
 
-  test("recall asked as a hook: the AI reads the hook's context as the plain answer would read, and any other reply passes as it came", { options: NO_HOLD }, async ($, on) => {
+  test("recall asked as a hook: the AI reads the hook's context as the plain answer would read, and a plain reply reads the same", { options: NO_HOLD }, async ($, on) => {
     // Dazzer's hook reply: the same words as its plain one, place line included, as the one object a hook adds.
     const hook = (context: string) => said(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: context } }))
     let n = 0
-    const r = reminders(on, () => ACCOUNT_TOOLS, () => ((n += 1) === 1 ? hook('Recorded: the project is called Lumen.\nThis acted on: Lumen.\n') : said('{"rows":[]}')))
+    const r = reminders(on, () => ACCOUNT_TOOLS, () => ((n += 1) === 1 ? hook('- Recorded: the project is called Lumen.\nRead from: Lumen (workspace 412, your home).\n') : said('- Recorded: no rows.')))
     await send($, 'What is our project called?')
     await send($, 'Show the board')
-    expect(r.sent.map(one => one.context), 'the words the AI reads changed with the reply form').toEqual([['Recorded: the project is called Lumen.\nThis acted on: Lumen.', THREAD], ['{"rows":[]}']])
+    expect(r.sent.map(one => one.context), 'the words the AI reads changed with the reply form').toEqual([['- Recorded: the project is called Lumen.\nRead from: Lumen (workspace 412, your home).', THREAD], ['- Recorded: no rows.']])
   })
 
   test('with no Dazzer server at all, a later message carries one line on how to connect, asks nothing and goes on', { options: NO_HOLD }, async ($, on) => {
@@ -261,22 +265,20 @@ describe('the reminders module', () => {
     for (const one of r.sent.slice(1)) {
       expect(one.context).toHaveLength(1)
       expect(one.context[0]!.startsWith(CONNECT_START), `not the connect line: ${one.context[0]}`).toBe(true)
-      // The copy in Claude's store carries Dazzer's connection, so a second at that address is never told there: the one address it gives is the person's own plugins page.
-      if (COPY.isStore) expect(one.context[0], 'the store copy tells a person to add a second Dazzer').not.toMatch(/custom connector|https:(?!\/\/claude\.ai\/customize\/plugins )/i)
-      else expect(one.context[0]).toContain('https://graph.dazzer.io/mcp')
-      expect(one.context[0], 'the connect line does not say an Owner adds it on a Team plan').toContain(COPY.isStore ? 'an Owner adds it for the organization first' : 'an Owner adds it first')
+      // How to connect is in the plugin's skill reading-dazzer-lines: a hook that says so gives an order.
+      expect(one.context[0], 'the connect line tells the AI or the person what to do').toBe(words.connectLine)
     }
   })
 
   test('Dazzer is the account connector named Dazzer, asked first; a name merely holding dazzer is never asked', { options: NO_HOLD }, async ($, on) => {
     const tools = [tool('mcp__dazzer__recall'), tool('mcp__Dazzer_Brain__recall'), tool('mcp__claude_ai_Dazzer__recall')]
-    const r = reminders(on, () => tools, () => said('Recorded: nothing yet.'))
+    const r = reminders(on, () => tools, () => said('- Recorded: nothing yet.'))
     await send($, 'Hello')
     expect(r.calls.map(call => call.server)).toEqual(['claude_ai_Dazzer'])
   })
 
   test('a server added in a terminal is asked once Claude Code describes it at Dazzer\'s address', { options: NO_HOLD }, async ($, on) => {
-    const r = reminders(on, () => [tool('Read', false), tool('mcp__dazzer__recall')], () => said('Recorded: nothing yet.'))
+    const r = reminders(on, () => [tool('Read', false), tool('mcp__dazzer__recall')], () => said('- Recorded: nothing yet.'))
     await describeServer($, 'dazzer', DAZZER_ORIGIN, ['recall'])
     await send($, 'Hello')
     expect(r.calls.map(call => `${call.server} ${call.tool}`)).toEqual(['dazzer recall'])
@@ -304,13 +306,13 @@ describe('the reminders module', () => {
   })
 
   test("in the desktop app, an account connector named by its id is Dazzer once the host vouches for it and it offers Dazzer's whole tool set", { options: NO_HOLD }, async ($, on) => {
-    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), () => said('Recorded: the project is called Lumen.'))
+    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), () => said('- Recorded: the project is called Lumen.'))
     await describeServer($, DESKTOP_DAZZER, undefined, DESKTOP_DAZZER_TOOLS, 'sdk', DESKTOP_DAZZER)
     await send($, 'What is our project called?')
     await send($, 'And who leads it?')
 
     expect(r.calls.map(call => `${call.server} ${call.tool}`), DESKTOP_MISSED).toEqual([`${DESKTOP_DAZZER} recall`, `${DESKTOP_DAZZER} recall`])
-    expect(r.sent.map(one => one.context), DESKTOP_MISSED).toEqual([['Recorded: the project is called Lumen.', THREAD], ['Recorded: the project is called Lumen.']])
+    expect(r.sent.map(one => one.context), DESKTOP_MISSED).toEqual([['- Recorded: the project is called Lumen.', THREAD], ['- Recorded: the project is called Lumen.']])
   })
 
   // THE DESKTOP APP'S CONNECTOR AS THE APP REALLY DESCRIBES IT (read in the app, 24 Dec 2026): its
@@ -325,13 +327,13 @@ describe('the reminders module', () => {
   const askedOf = (r: Reminders) => [...new Set(r.calls.map(call => call.server))]
 
   test('in the desktop app, a connector described by its transport alone is Dazzer by its name, recall and three tools only Dazzer has', { options: NO_HOLD }, async ($, on) => {
-    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), () => said('Recorded: the project is called Lumen.'))
+    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), () => said('- Recorded: the project is called Lumen.'))
     await describeDesktop($, DESKTOP_DAZZER)
     await send($, 'What is our project called?')
     await send($, 'And who leads it?')
 
     expect(r.calls.map(call => `${call.server} ${call.tool}`), DESKTOP_MISSED).toEqual([`${DESKTOP_DAZZER} recall`, `${DESKTOP_DAZZER} recall`])
-    expect(r.sent.map(one => one.context), DESKTOP_MISSED).toEqual([['Recorded: the project is called Lumen.', THREAD], ['Recorded: the project is called Lumen.']])
+    expect(r.sent.map(one => one.context), DESKTOP_MISSED).toEqual([['- Recorded: the project is called Lumen.', THREAD], ['- Recorded: the project is called Lumen.']])
   })
 
   for (const [what, id, tools, type] of [
@@ -355,7 +357,7 @@ describe('the reminders module', () => {
     ['last', [...TERMINAL_DAZZER, ...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)]],
   ] as const) {
     test(`Dazzer by its address beside a desktop connector listed ${order}: only the one with the address is asked`, { options: NO_HOLD }, async ($, on) => {
-      const r = reminders(on, () => [...listed], () => said('Recorded: nothing new.'))
+      const r = reminders(on, () => [...listed], () => said('- Recorded: nothing new.'))
       await describeDesktop($, DESKTOP_DAZZER)
       await send($, 'Before the address is stated')
       expect(r.calls, WRONG_ONE).toEqual([])
@@ -369,7 +371,7 @@ describe('the reminders module', () => {
 
   test('Dazzer by its address, no longer listed: the desktop connector is still asked nothing', { options: NO_HOLD }, async ($, on) => {
     let listed = [...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), ...TERMINAL_DAZZER]
-    const r = reminders(on, () => listed, () => said('Recorded: nothing new.'))
+    const r = reminders(on, () => listed, () => said('- Recorded: nothing new.'))
     await describeDesktop($, DESKTOP_DAZZER)
     await describeServer($, 'dazzer', DAZZER_ORIGIN)
     await send($, 'Hello')
@@ -387,7 +389,7 @@ describe('the reminders module', () => {
   ] as const) {
     test(`a server named for Dazzer, ${scope === 'user' ? 'set up for every folder' : `set up for this folder alone (${scope})`}, ${state} and never confirmed here: the desktop connector is ${isAsked ? 'asked' : 'asked nothing'}`, { options: NO_HOLD }, async ($, on) => {
       const listed = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
-      const r = reminders(on, () => listed, () => said('Recorded: nothing new.'), () => [...connectedFor(listed), { name: 'dazzer', scope, state }])
+      const r = reminders(on, () => listed, () => said('- Recorded: nothing new.'), () => [...connectedFor(listed), { name: 'dazzer', scope, state }])
       await describeDesktop($, DESKTOP_DAZZER)
       await send($, 'Hello')
       await send($, 'Again')
@@ -398,7 +400,7 @@ describe('the reminders module', () => {
   test("Dazzer by its address, set up for every folder, its sign-in run out in the chat: the desktop connector is asked nothing", { options: NO_HOLD }, async ($, on) => {
     let listed = [...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), ...TERMINAL_DAZZER]
     let state: 'connected' | 'needs-auth' = 'connected'
-    const r = reminders(on, () => listed, () => said('Recorded: nothing new.'), () => [...connectedFor(desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)), { name: 'dazzer', scope: 'user', state }])
+    const r = reminders(on, () => listed, () => said('- Recorded: nothing new.'), () => [...connectedFor(desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)), { name: 'dazzer', scope: 'user', state }])
     await describeDesktop($, DESKTOP_DAZZER)
     await describeServer($, 'dazzer', DAZZER_ORIGIN)
     await send($, 'Hello')
@@ -413,7 +415,7 @@ describe('the reminders module', () => {
   for (const [state, isAsked] of [['needs-auth', true], ['failed', true], ['disabled', true], ['pending', false], ['connected', false]] as const) {
     test(`the plugin's own connection, ${state} and never confirmed here: the desktop connector is ${isAsked ? 'asked' : 'asked nothing until it is told apart'}`, { options: NO_HOLD }, async ($, on) => {
       const listed = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
-      const r = reminders(on, () => listed, () => said('Recorded: nothing new.'), () => [...connectedFor(listed), { name: 'plugin:dazzer:dazzer', scope: 'plugin', state }])
+      const r = reminders(on, () => listed, () => said('- Recorded: nothing new.'), () => [...connectedFor(listed), { name: 'plugin:dazzer:dazzer', scope: 'plugin', state }])
       await describeDesktop($, DESKTOP_DAZZER)
       await send($, 'Hello')
       expect(askedOf(r), isAsked ? DESKTOP_MISSED : WRONG_ONE).toEqual(isAsked ? [DESKTOP_DAZZER] : [])
@@ -428,7 +430,7 @@ describe('the reminders module', () => {
   })
 
   test('another server offering a recall, not described yet, may be Dazzer: the desktop connector is asked only once it is told to be another', { options: NO_HOLD }, async ($, on) => {
-    const r = reminders(on, () => [...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), tool('mcp__our-memory__recall')], () => said('Recorded: nothing new.'))
+    const r = reminders(on, () => [...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), tool('mcp__our-memory__recall')], () => said('- Recorded: nothing new.'))
     await describeDesktop($, DESKTOP_DAZZER)
     await send($, 'Hello')
     expect(r.calls, WRONG_ONE).toEqual([])
@@ -438,7 +440,7 @@ describe('the reminders module', () => {
   })
 
   test('a server named for Dazzer that a description says is another keeps nothing from the desktop connector', { options: NO_HOLD }, async ($, on) => {
-    const r = reminders(on, () => [...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), tool('mcp__dazzer-bridge__status')], () => said('Recorded: nothing new.'))
+    const r = reminders(on, () => [...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), tool('mcp__dazzer-bridge__status')], () => said('- Recorded: nothing new.'))
     await describeDesktop($, DESKTOP_DAZZER)
     await describeServer($, 'dazzer-bridge', undefined, ['status'], 'stdio')
     await send($, 'Hello')
@@ -465,7 +467,7 @@ describe('the reminders module', () => {
     const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
     let hasConnected = false
     const listed = () => (hasConnected ? [...dazzer, tool(`mcp__${DESKTOP_NOTES}__list_notes`)] : dazzer)
-    const r = reminders(on, listed, () => said('Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_NOTES, scope: 'sdk', state: hasConnected ? 'connected' : 'pending' }])
+    const r = reminders(on, listed, () => said('- Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_NOTES, scope: 'sdk', state: hasConnected ? 'connected' : 'pending' }])
     await describeDesktop($, DESKTOP_DAZZER)
     await send($, 'Hello')
     expect(r.calls, WRONG_ONE).toEqual([])
@@ -482,7 +484,7 @@ describe('the reminders module', () => {
     test(`${what}, connected with its tools not listed yet, may be a second Dazzer: the desktop connector is asked nothing until they are`, { options: NO_HOLD }, async ($, on) => {
       const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
       let listed = dazzer
-      const r = reminders(on, () => listed, () => said('Recorded: nothing new.'), () => [...connectedFor(dazzer), { name, scope: 'sdk', state: 'connected' }])
+      const r = reminders(on, () => listed, () => said('- Recorded: nothing new.'), () => [...connectedFor(dazzer), { name, scope: 'sdk', state: 'connected' }])
       await describeDesktop($, DESKTOP_DAZZER)
       await send($, 'Hello')
       expect(r.calls, WRONG_ONE).toEqual([])
@@ -501,7 +503,7 @@ describe('the reminders module', () => {
   ] as const) {
     test(`${what} that stays connected and never lists a tool: the lookup is off for four seconds, never for the whole chat`, { options: NO_HOLD }, async ($, on) => {
       const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
-      const r = reminders(on, () => dazzer, () => said('Recorded: nothing new.'), () => [...connectedFor(dazzer), { name, scope: 'sdk', state: 'connected' }])
+      const r = reminders(on, () => dazzer, () => said('- Recorded: nothing new.'), () => [...connectedFor(dazzer), { name, scope: 'sdk', state: 'connected' }])
       await describeDesktop($, DESKTOP_DAZZER)
       await send($, 'Hello')
       await runFor(r, TOOLS_COME_MS - 250)
@@ -517,7 +519,7 @@ describe('the reminders module', () => {
 
   test('a connector that lists no tool holds no first message back', { options: HOLD }, async ($, on) => {
     const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
-    const r = reminders(on, () => dazzer, () => said('Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_NOTES, scope: 'sdk', state: 'connected' }])
+    const r = reminders(on, () => dazzer, () => said('- Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_NOTES, scope: 'sdk', state: 'connected' }])
     await send($, 'Hello')
     expect(r.sent, 'the first message sat out the hold').toHaveLength(1)
   })
@@ -526,7 +528,7 @@ describe('the reminders module', () => {
     const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
     let listed = dazzer
     let second: 'none' | 'pending' | 'connected' = 'none'
-    const r = reminders(on, () => listed, () => said('Recorded: nothing new.'), () => [
+    const r = reminders(on, () => listed, () => said('- Recorded: nothing new.'), () => [
       ...connectedFor(dazzer),
       { name: DESKTOP_NOTES, scope: 'sdk', state: 'connected' },
       ...(second === 'none' ? [] : [{ name: DESKTOP_LOOKALIKE, scope: 'sdk', state: second }]),
@@ -554,7 +556,7 @@ describe('the reminders module', () => {
   test('a connector that listed no tool for long lists the tools of a second Dazzer: neither is asked from then on', { options: NO_HOLD }, async ($, on) => {
     const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
     let listed = dazzer
-    const r = reminders(on, () => listed, () => said('Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_LOOKALIKE, scope: 'sdk', state: 'connected' }])
+    const r = reminders(on, () => listed, () => said('- Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_LOOKALIKE, scope: 'sdk', state: 'connected' }])
     await describeDesktop($, DESKTOP_DAZZER)
     await send($, 'Hello')
     await runFor(r, TOOLS_COME_MS)
@@ -581,11 +583,11 @@ describe('the reminders module', () => {
 
   test('which connectors list no tool cannot be kept: the message still carries the answer Dazzer gave', { options: NO_HOLD }, async ($, on) => {
     const listed = [...TERMINAL_DAZZER]
-    const r = reminders(on, () => listed, () => said('Recorded: the project is called Lumen.'), () => [...connectedFor(listed), { name: 'claude.ai Notes', scope: 'claudeai', state: 'connected' }])
+    const r = reminders(on, () => listed, () => said('- Recorded: the project is called Lumen.'), () => [...connectedFor(listed), { name: 'claude.ai Notes', scope: 'claudeai', state: 'connected' }])
     on('state.set', { plugin: 'dazzer', key: 'toolless' } as never, () => ({ deny: 'the state is unavailable' }) as never)
     await describeServer($, 'dazzer', DAZZER_ORIGIN)
     await send($, 'What is our project called?')
-    expect(r.sent[0]!.context, 'the answer Dazzer gave was thrown away').toContain('Recorded: the project is called Lumen.')
+    expect(r.sent[0]!.context, 'the answer Dazzer gave was thrown away').toContain('- Recorded: the project is called Lumen.')
   })
 
   test("the chat's tools cannot be read for a message: no connector is taken to list none for that", { options: NO_HOLD }, async ($, on) => {
@@ -595,7 +597,7 @@ describe('the reminders module', () => {
       if (!isRead) throw new Error('the list is unavailable')
       return dazzer
     }
-    const r = reminders(on, listed, () => said('Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_LOOKALIKE, scope: 'sdk', state: 'connected' }])
+    const r = reminders(on, listed, () => said('- Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_LOOKALIKE, scope: 'sdk', state: 'connected' }])
     await describeDesktop($, DESKTOP_DAZZER)
     await send($, 'Hello')
     await runFor(r, TOOLS_COME_MS)
@@ -609,7 +611,7 @@ describe('the reminders module', () => {
 
   test('the report waits those four seconds too, and goes with the next message', { options: NO_HOLD }, async ($, on) => {
     const dazzer = desktopTools(DESKTOP_DAZZER, [...DESKTOP_DAZZER_TOOLS, 'computer_report'])
-    const r = reminders(on, () => dazzer, () => said('Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_NOTES, scope: 'sdk', state: 'connected' }])
+    const r = reminders(on, () => dazzer, () => said('- Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_NOTES, scope: 'sdk', state: 'connected' }])
     await describeDesktop($, DESKTOP_DAZZER, [...DESKTOP_DAZZER_TOOLS, 'computer_report'])
     await send($, 'Hello')
     await runFor(r, TOOLS_COME_MS)
@@ -621,7 +623,7 @@ describe('the reminders module', () => {
 
   test('a connector whose tools have two underscores in their names is seen as listed: it keeps nothing from the desktop connector', { options: NO_HOLD }, async ($, on) => {
     const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
-    const r = reminders(on, () => [...dazzer, tool(`mcp__${DESKTOP_NOTES}__cloud___run_script`)], () => said('Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_NOTES, scope: 'sdk', state: 'connected' }])
+    const r = reminders(on, () => [...dazzer, tool(`mcp__${DESKTOP_NOTES}__cloud___run_script`)], () => said('- Recorded: nothing new.'), () => [...connectedFor(dazzer), { name: DESKTOP_NOTES, scope: 'sdk', state: 'connected' }])
     await describeDesktop($, DESKTOP_DAZZER)
     await send($, 'Hello')
     expect(askedOf(r), DESKTOP_MISSED).toEqual([DESKTOP_DAZZER])
@@ -650,7 +652,7 @@ describe('the reminders module', () => {
       const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
       const both = [...dazzer, tool(`mcp__${DESKTOP_NOTES}__list_notes`)]
       let isThere = true
-      const r = reminders(on, () => (isThere ? both : dazzer), () => said('Recorded: nothing new.'), () =>
+      const r = reminders(on, () => (isThere ? both : dazzer), () => said('- Recorded: nothing new.'), () =>
         isThere ? connectedFor(both) : [...connectedFor(dazzer), ...(state === undefined ? [] : [{ name: DESKTOP_NOTES, scope: 'sdk', state }])])
       await describeDesktop($, DESKTOP_DAZZER)
       await describeDesktop($, DESKTOP_NOTES, ['list_notes'])
@@ -697,7 +699,7 @@ describe('the reminders module', () => {
     let hasConnected = false
     const answer = () => {
       hasConnected = true
-      return said('Recorded: nothing new.')
+      return said('- Recorded: nothing new.')
     }
     const listed = () => (hasConnected ? [...dazzer, ...desktopTools(DESKTOP_LOOKALIKE, DESKTOP_DAZZER_TOOLS)] : dazzer)
     // Within one message Claude Code shows its list of servers as it stood when the message began.
@@ -711,7 +713,7 @@ describe('the reminders module', () => {
   test("the plugin's store cannot be read: Dazzer by its address is still asked, and the desktop connector beside it is not", { options: NO_HOLD }, async ($, on) => {
     const listed = [...desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), ...TERMINAL_DAZZER]
     on('store.get', { key: 'known_dazzer' } as never, () => ({ deny: 'the store is unavailable' }) as never)
-    const r = reminders(on, () => listed, () => said('Recorded: nothing new.'))
+    const r = reminders(on, () => listed, () => said('- Recorded: nothing new.'))
     await describeDesktop($, DESKTOP_DAZZER)
     await describeServer($, 'dazzer', DAZZER_ORIGIN)
     await send($, 'Hello')
@@ -734,13 +736,13 @@ describe('the reminders module', () => {
   })
 
   test("in the desktop app, Dazzer's connector with one of the six switched off is still Dazzer, found by a tool only Dazzer has", { options: NO_HOLD }, async ($, on) => {
-    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, ONE_OFF), () => said('Recorded: the project is called Lumen.'))
+    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, ONE_OFF), () => said('- Recorded: the project is called Lumen.'))
     await describeServer($, DESKTOP_DAZZER, undefined, ONE_OFF, 'sdk', DESKTOP_DAZZER)
     await send($, 'What is our project called?')
     await send($, 'And who leads it?')
 
     expect(r.calls.map(call => `${call.server} ${call.tool}`), DESKTOP_MISSED).toEqual([`${DESKTOP_DAZZER} recall`, `${DESKTOP_DAZZER} recall`])
-    expect(r.sent.map(one => one.context), DESKTOP_MISSED).toEqual([['Recorded: the project is called Lumen.', THREAD], ['Recorded: the project is called Lumen.']])
+    expect(r.sent.map(one => one.context), DESKTOP_MISSED).toEqual([['- Recorded: the project is called Lumen.', THREAD], ['- Recorded: the project is called Lumen.']])
   })
 
   test('in the desktop app, a vouched lookalike offering only the six generic names is never sent a message', { options: NO_HOLD }, async ($, on) => {
@@ -780,7 +782,7 @@ describe('the reminders module', () => {
   // that: the plugin calls only a server it positively knows is Dazzer, and before a description the
   // AI calls Dazzer itself.
   test("in the desktop app, Dazzer's connector named by its id is sent nothing before its description, gets the fixed line, and is asked once described", { options: NO_HOLD }, async ($, on) => {
-    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), () => said('Recorded: nothing yet.'))
+    const r = reminders(on, () => desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS), () => said('- Recorded: nothing yet.'))
     await send($, 'Hello')
     await send($, 'Again')
 
@@ -789,7 +791,7 @@ describe('the reminders module', () => {
 
     await describeServer($, DESKTOP_DAZZER, undefined, DESKTOP_DAZZER_TOOLS, 'sdk', DESKTOP_DAZZER)
     await send($, 'And now?')
-    expect(r.sent[2]!.context, MISSES).toEqual(['Recorded: nothing yet.'])
+    expect(r.sent[2]!.context, MISSES).toEqual(['- Recorded: nothing yet.'])
   })
 
   test('before any description, an id-named server is asked nothing, whatever it offers, and never called absent', { options: NO_HOLD }, async ($, on) => {
@@ -835,20 +837,20 @@ describe('the reminders module', () => {
   test("the connector a person added by hand, named as source/manifest.json's connectorName, is known with no address stated", { options: NO_HOLD }, async ($, on) => {
     const server = COPY.connectorName.replace(/[^A-Za-z0-9_-]/g, '_')
     const named = [tool('Read', false), tool(`mcp__${server}__recall`)]
-    const r = reminders(on, () => named, () => said('Recorded: nothing new.'), () => [{ name: COPY.connectorName, scope: 'claudeai', state: 'connected' }])
+    const r = reminders(on, () => named, () => said('- Recorded: nothing new.'), () => [{ name: COPY.connectorName, scope: 'claudeai', state: 'connected' }])
     await send($, 'Hello')
 
     expect(r.calls.map(call => call.server), `${MISSES}: a connector added by hand is not recognised`).toEqual([server])
-    expect(r.sent[0]!.context[0], MISSES).toBe('Recorded: nothing new.')
+    expect(r.sent[0]!.context[0], MISSES).toBe('- Recorded: nothing new.')
   })
 
   test("a Dazzer added by hand and connected, beside the plugin's own waiting for a sign-in: it is asked, and nobody is told to sign in", { options: NO_HOLD }, async ($, on) => {
     const OWN: EngineServer = { name: 'plugin:dazzer:dazzer', scope: 'plugin', state: 'needs-auth' }
-    const r = reminders(on, () => ACCOUNT_TOOLS, () => said('Recorded: nothing new.'), () => [OWN, { name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }])
+    const r = reminders(on, () => ACCOUNT_TOOLS, () => said('- Recorded: nothing new.'), () => [OWN, { name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }])
     for (const text of ['Hello', 'Again', 'And again']) await send($, text)
 
     expect(r.calls.every(call => call.server === 'claude_ai_Dazzer'), MISSES).toBe(true)
-    expect(r.sent.map(one => one.context[0]), MISSES).toEqual(Array(3).fill('Recorded: nothing new.'))
+    expect(r.sent.map(one => one.context[0]), MISSES).toEqual(Array(3).fill('- Recorded: nothing new.'))
     expect(JSON.stringify(r.sent), `${MISSES}: told to sign in to a second Dazzer`).not.toContain(SIGN_IN_START)
   })
 
@@ -862,13 +864,13 @@ describe('the reminders module', () => {
   })
 
   test('a Dazzer call that is refused or answers an error, once Dazzer has answered, gives the fixed line, and the message goes on', { options: NO_HOLD }, async ($, on) => {
-    const answers: ServerAnswer[] = [said('Recorded: nothing yet.'), { refuse: 'MCP server not connected' }, { content: [{ type: 'text', text: 'boom' }], isError: true }]
+    const answers: ServerAnswer[] = [said('- Recorded: nothing yet.'), { refuse: 'MCP server not connected' }, { content: [{ type: 'text', text: 'boom' }], isError: true }]
     const r = reminders(on, () => ACCOUNT_TOOLS, () => answers.shift()!)
     await send($, 'First')
     await send($, 'Second')
     await send($, 'Third')
     expect(r.sent).toEqual([
-      { text: 'First', context: ['Recorded: nothing yet.', THREAD] },
+      { text: 'First', context: ['- Recorded: nothing yet.', THREAD] },
       { text: 'Second', context: [RECALL_LINE] },
       { text: 'Third', context: [RECALL_LINE] },
     ])
@@ -920,7 +922,7 @@ describe('the reminders module', () => {
       const r = reminders(on, () => REPORTING, (name, args) => {
         if (away) return REFUSED_CALL
         reachedIt.push({ server: 'claude_ai_Dazzer', tool: name, args })
-        return name === 'computer_report' ? kept(args) : said('Recorded: nothing new.')
+        return name === 'computer_report' ? kept(args) : said('- Recorded: nothing new.')
       }, undefined, mode)
       await send($, 'Hello')
       await send($, 'Again')
@@ -928,7 +930,7 @@ describe('the reminders module', () => {
       away = false
       await send($, 'Now?')
       await send($, 'And now?')
-      expect(contexts(r).slice(2), `${NOT_TOLD}: ${JSON.stringify(contexts(r))}`).toEqual([['Recorded: nothing new.'], ['Recorded: nothing new.']])
+      expect(contexts(r).slice(2), `${NOT_TOLD}: ${JSON.stringify(contexts(r))}`).toEqual([['- Recorded: nothing new.'], ['- Recorded: nothing new.']])
       // On full the out-of-reach line was not shown, so no showing of it is reported.
       expect(shownIn(reachedIt).map(one => one.notice), `${LISTED_WRONG}: its showing was not reported once, or reported unshown`).toEqual(mode === 'full' ? [] : ['dazzer_unreachable'])
     })
@@ -958,17 +960,17 @@ describe('the reminders module', () => {
 
     test(`out of reach, on ${mode}, a recall that fails while the chat's load is answered, or the other way round, is not out of reach`, { options: NO_HOLD }, async ($, on) => {
       const fails = ['recall', 'computer_report']
-      const r = reminders(on, () => REPORTING, (name, args) => (name === fails[0] ? REFUSED_CALL : name === 'computer_report' ? kept(args) : said('Recorded: nothing new.')), undefined, mode)
+      const r = reminders(on, () => REPORTING, (name, args) => (name === fails[0] ? REFUSED_CALL : name === 'computer_report' ? kept(args) : said('- Recorded: nothing new.')), undefined, mode)
       await send($, 'Hello')
       fails.shift()
       await send($, 'Again')
-      expect(contexts(r), `${WRONGLY}: ${JSON.stringify(contexts(r))}`).toEqual([onFull(RECALL_LINE, THREAD), ['Recorded: nothing new.']])
+      expect(contexts(r), `${WRONGLY}: ${JSON.stringify(contexts(r))}`).toEqual([onFull(RECALL_LINE, THREAD), ['- Recorded: nothing new.']])
     })
 
     test(`out of reach, on ${mode}, a load refused beside a recall answered is not out of reach`, { options: NO_HOLD }, async ($, on) => {
-      const r = reminders(on, () => REPORTING, name => (name === 'computer_report' ? REFUSED_CALL : said('Recorded: nothing new.')), undefined, mode)
+      const r = reminders(on, () => REPORTING, name => (name === 'computer_report' ? REFUSED_CALL : said('- Recorded: nothing new.')), undefined, mode)
       await send($, 'Hello')
-      expect(contexts(r), `${WRONGLY}: ${JSON.stringify(contexts(r))}`).toEqual([['Recorded: nothing new.', ...onFull(THREAD)]])
+      expect(contexts(r), `${WRONGLY}: ${JSON.stringify(contexts(r))}`).toEqual([['- Recorded: nothing new.', ...onFull(THREAD)]])
     })
 
     test(`out of reach, on ${mode}, a Dazzer that answers every call with an error was reached`, { options: NO_HOLD }, async ($, on) => {
@@ -997,7 +999,7 @@ describe('the reminders module', () => {
   }
 
   test("a plugin's own prompt passes untouched, and Dazzer is not asked about it", { options: NO_HOLD }, async ($, on) => {
-    const r = reminders(on, () => ACCOUNT_TOOLS, () => said('Recorded: nothing yet.'))
+    const r = reminders(on, () => ACCOUNT_TOOLS, () => said('- Recorded: nothing yet.'))
     await $.prompt.submit({ text: 'What changed today?', origin: { kind: 'plugin', name: 'other', asUser: true }, wait: false } as never)
     expect(r.calls).toEqual([])
     expect(r.sent).toEqual([{ text: 'What changed today?', context: [] }])
@@ -1009,7 +1011,7 @@ describe('the reminders module', () => {
   const NOTICED = 'recall was asked for a notice no person wrote'
   const USED_UP = "a notice no person wrote used up what the chat's next message gets"
   const NOTICES = ['task-notification', 'observer', 'observer-activity', 'auto-continuation', 'peer', 'peer-send-message'] as const
-  const PLACE = 'Your place: drafting the Lumen launch note.'
+  const PLACE = 'Restored your session.\n\nDrafting the Lumen launch note.'
   const TAKEN = 'Cedar Supply took quote-follow-up away from your skills.'
   /** One of each, as Claude Code submits it, none of them hidden. */
   const notices = async ($: Engine) => {
@@ -1024,7 +1026,7 @@ describe('the reminders module', () => {
     test(`notices, on ${mode}: Dazzer is asked nothing and adds nothing, and the next message gets the chat's start and its saved place`, { options: NO_HOLD }, async ($, on) => {
       const r = reminders(on, () => REPORTING, (name, args) => {
         if (name === 'resume') return said(PLACE)
-        if (name !== 'computer_report') return said('Recorded: nothing new.')
+        if (name !== 'computer_report') return said('- Recorded: nothing new.')
         const events = args.events as { event_key: string; kind: string }[]
         const load = events.some(one => one.kind === 'chat_loaded') ? { core: { on: 'on' }, rules: [], chat_lines: [TAKEN] } : {}
         return said(JSON.stringify({ results: events.map(one => ({ event_key: one.event_key, outcome: 'kept' })), ...load }))
@@ -1036,7 +1038,7 @@ describe('the reminders module', () => {
       await notices($)
       expect(r.calls, `${NOTICED}: ${JSON.stringify(r.calls)}`).toEqual([])
       await send($, 'Hello')
-      expect(r.sent.at(-1)!.context, `${USED_UP}: ${JSON.stringify(contexts(r))}`).toEqual(['Recorded: nothing new.', `[Dazzer] ${TAKEN}`, ...onFull(THREAD)])
+      expect(r.sent.at(-1)!.context, `${USED_UP}: ${JSON.stringify(contexts(r))}`).toEqual(['- Recorded: nothing new.', `[Dazzer] ${TAKEN}`, ...onFull(THREAD)])
 
       // Between messages, and after a compaction.
       const before = r.calls.length
@@ -1045,7 +1047,7 @@ describe('the reminders module', () => {
       await notices($)
       expect(r.calls.slice(before), `${NOTICED}: ${JSON.stringify(r.calls.slice(before))}`).toEqual([])
       await send($, 'Where were we?')
-      expect(r.sent.at(-1)!.context, `${USED_UP}: ${JSON.stringify(contexts(r))}`).toEqual([PLACE, 'Recorded: nothing new.', ...onFull(THREAD)])
+      expect(r.sent.at(-1)!.context, `${USED_UP}: ${JSON.stringify(contexts(r))}`).toEqual([PLACE, '- Recorded: nothing new.', ...onFull(THREAD)])
 
       expect(besideNotices(r), `${NOTICED}: text was added beside one`).toEqual([])
       // What the first message was given still waits, and goes beside the next one, once and whole; no notice is counted.
@@ -1068,7 +1070,7 @@ describe('the reminders module', () => {
   }
 
   test('a message another chat sends is never asked about, hidden or not, and goes on as it came', { options: NO_HOLD }, async ($, on) => {
-    const r = reminders(on, () => ACCOUNT_TOOLS, () => said('Recorded: the project is called Lumen.'))
+    const r = reminders(on, () => ACCOUNT_TOOLS, () => said('- Recorded: the project is called Lumen.'))
     const sentAs = ['peer', 'peer-send-message'].flatMap(kind => [{ kind, hidden: false }, { kind, hidden: true }])
     for (const { kind, hidden } of sentAs) {
       await $.prompt.submit({ text: `The ${kind} draft is ready`, origin: { kind }, ...(hidden ? { isMeta: true } : {}), wait: false } as never)
@@ -1092,7 +1094,7 @@ describe('the reminders module', () => {
   const wordsTo = (length: number) => 'Lumen ships from the cedar yard on Monday and the crates go north. '.repeat(Math.ceil(length / 60)).slice(0, length - 1) + '.'
   /** Dazzer's recall as its server takes a question: a longer one is refused. */
   const asServed = (name: string, args: Record<string, unknown>): ServerAnswer =>
-    name === 'recall' && String(args.query).length > TAKES ? { refuse: 'query: too long' } : said('Recorded: the project is called Lumen.')
+    name === 'recall' && String(args.query).length > TAKES ? { refuse: 'query: too long' } : said('- Recorded: the project is called Lumen.')
 
   /** Half of a surrogate pair standing alone. */
   const broken = (one: string) => one.length === 1 && one.charCodeAt(0) >= 0xd800 && one.charCodeAt(0) <= 0xdfff
@@ -1137,7 +1139,7 @@ describe('the reminders module', () => {
       const { start, end } = holdsBothEnds(text, query.slice(ASKED('').length), label)
       expect(start.startsWith(opening) && end.endsWith(closing), `${BADLY_CUT}: ${label}, what the person asks is gone`).toBe(true)
       expect(/\s/.test(text[start.length]!) && /\s/.test(text[text.length - end.length - 1]!), `${BADLY_CUT}: ${label}, inside a word`).toBe(true)
-      expect(r.sent.at(-1)!.context[0], `${label} got nothing from memory`).toBe('Recorded: the project is called Lumen.')
+      expect(r.sent.at(-1)!.context[0], `${label} got nothing from memory`).toBe('- Recorded: the project is called Lumen.')
     }
   })
 
@@ -1160,25 +1162,59 @@ describe('the reminders module', () => {
   })
 
   test('a prompt of any other origin, or of none, is still asked about: a message typed in the desktop app arrives as sdk or unstamped', { options: NO_HOLD }, async ($, on) => {
-    const r = reminders(on, () => ACCOUNT_TOOLS, () => said('Recorded: the project is called Lumen.'))
+    const r = reminders(on, () => ACCOUNT_TOOLS, () => said('- Recorded: the project is called Lumen.'))
     const kinds = ['sdk', undefined, 'unclassified', 'projects-relay', 'scheduled-trigger', 'channel', 'coordinator', 'slack-ping', 'bridge']
     for (const kind of kinds) await $.prompt.submit({ text: `From ${kind}`, ...(kind === undefined ? {} : { origin: { kind } }), wait: false } as never)
     expect(r.calls.map(call => call.args.query), 'recall was not asked for a prompt a person may have written').toEqual(kinds.map(kind => ASKED(`From ${kind}`)))
-    expect(r.sent.map(one => one.context[0])).toEqual(kinds.map(() => 'Recorded: the project is called Lumen.'))
+    expect(r.sent.map(one => one.context[0])).toEqual(kinds.map(() => '- Recorded: the project is called Lumen.'))
   })
 
   test("a chat's first message waits for Dazzer to be listed, and goes on the moment it is", { options: HOLD }, async ($, on) => {
     // Dazzer is listed 0.6 s into the chat, as the account connector was in the timing runs.
-    const r = reminders(on, now => (now >= 600 ? ACCOUNT_TOOLS : OTHER_TOOLS), () => said('Recorded: the project is called Lumen.'))
+    const r = reminders(on, now => (now >= 600 ? ACCOUNT_TOOLS : OTHER_TOOLS), () => said('- Recorded: the project is called Lumen.'))
     const first = send($, 'What is our project called?')
     for (let step = 0; step < 4; step++) await r.clock.advance(250)
     await first
 
     expect(r.calls.map(call => call.tool)).toEqual(['recall'])
-    expect(r.sent[0]!.context).toEqual(['Recorded: the project is called Lumen.', THREAD])
+    expect(r.sent[0]!.context).toEqual(['- Recorded: the project is called Lumen.', THREAD])
     // It looked again every quarter second until Dazzer was there: at 0, 250, 500 and 750 ms; and once
     // more as it asked, since who is Dazzer is told anew before each call.
     expect(r.listed()).toBe(5)
+  })
+
+  // Claude Code answers every read of its state within one event as it stood when the event began. A
+  // message that waits is one event, so each look it takes must reach past that, or it waits for nothing.
+  test("the desktop app's Dazzer described while a first message waits is asked on that message, as soon as it is", { options: {} }, async ($, on) => {
+    const WAITS_BLIND = 'a first message that waits for Dazzer never sees it arrive'
+    // The connection the store's copy brings, which the desktop app lists beside the account's connector.
+    const OWN: EngineServer = { name: 'plugin:dazzer:dazzer', scope: 'plugin', state: 'needs-auth' }
+    const dazzer = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+    const r = reminders(on, () => dazzer, () => said('- Recorded: the project is called Lumen.'), () => [...connectedFor(dazzer), OWN])
+    const first = send($, 'What is our project called?')
+    await runFor(r, 500)
+    expect(r.sent, 'the first message did not wait for the descriptions').toHaveLength(0)
+    await describeDesktop($, DESKTOP_DAZZER)
+    const at = r.clock.now()
+    await runFor(r, DEFAULT_HOLD_MS)
+    await first
+
+    expect(r.calls.map(call => call.server), WAITS_BLIND).toEqual([DESKTOP_DAZZER])
+    expect(r.sent[0]!.context, WAITS_BLIND).toEqual(['- Recorded: the project is called Lumen.', THREAD])
+    expect(r.enteredAt[0]! - at, 'the first message sat out the hold with Dazzer there').toBeLessThanOrEqual(250)
+  })
+
+  test('a server described anew while a first message waits is taken as described last', { options: {} }, async ($, on) => {
+    const memory = desktopTools('memory', WHOLE_SET)
+    const r = reminders(on, () => memory, () => said('- Recorded: the project is called Lumen.'))
+    await describeServer($, 'memory', 'https://memory.example.com')
+    const first = send($, 'What is our project called?')
+    await runFor(r, 500)
+    expect(r.calls, 'a server at another address was asked').toEqual([])
+    await describeServer($, 'memory', DAZZER_ORIGIN)
+    await runFor(r, DEFAULT_HOLD_MS)
+    await first
+    expect(r.calls.map(call => call.server), 'a message that waits goes by what a server was before').toEqual(['memory'])
   })
 
   test('with the Startup hold option not set, the first message waits the manifest default for Dazzer', { options: {} }, async ($, on) => {
@@ -1186,7 +1222,7 @@ describe('the reminders module', () => {
     const r = reminders(
       on,
       now => (now >= 3000 ? ACCOUNT_TOOLS : OTHER_TOOLS),
-      () => said('Recorded: the project is called Lumen.'),
+      () => said('- Recorded: the project is called Lumen.'),
       now => (now >= 3000 ? [...OTHERS_CONNECTED, { ...ACCOUNT_PENDING, state: 'connected' }] : OTHERS_CONNECTED),
     )
     const first = send($, 'What is our project called?')
@@ -1194,7 +1230,7 @@ describe('the reminders module', () => {
     await first
 
     expect(r.calls.map(call => call.tool), 'the first message did not wait for Dazzer with the option unset').toEqual(['recall'])
-    expect(r.sent[0]!.context).toEqual(['Recorded: the project is called Lumen.', THREAD])
+    expect(r.sent[0]!.context).toEqual(['- Recorded: the project is called Lumen.', THREAD])
   })
 
   test('the account connector listed after a wait while it was connecting gets Dazzer\'s answer on the first message', { options: {} }, async ($, on) => {
@@ -1202,7 +1238,7 @@ describe('the reminders module', () => {
     const r = reminders(
       on,
       now => (now >= 2520 ? ACCOUNT_TOOLS : OTHER_TOOLS),
-      () => said('Recorded: the project is called Lumen.'),
+      () => said('- Recorded: the project is called Lumen.'),
       now => [...OTHERS_CONNECTED, now >= 2520 ? { ...ACCOUNT_PENDING, state: 'connected' } : ACCOUNT_PENDING],
     )
     const first = send($, 'What is our project called?')
@@ -1210,7 +1246,7 @@ describe('the reminders module', () => {
     await first
 
     expect(r.calls.map(call => call.server)).toEqual(['claude_ai_Dazzer'])
-    expect(r.sent[0]!.context, 'a first message is told Dazzer is not connected while Dazzer is still connecting').toEqual(['Recorded: the project is called Lumen.', THREAD])
+    expect(r.sent[0]!.context, 'a first message is told Dazzer is not connected while Dazzer is still connecting').toEqual(['- Recorded: the project is called Lumen.', THREAD])
   })
 
   test('Dazzer still connecting when the hold ends gets the fixed line, never the connect line or the out-of-reach line', { options: HOLD }, async ($, on) => {
@@ -1228,14 +1264,14 @@ describe('the reminders module', () => {
     const r = reminders(
       on,
       now => (now < 1000 ? ACCOUNT_TOOLS : OTHER_TOOLS),
-      () => said('Recorded: nothing new.'),
+      () => said('- Recorded: nothing new.'),
       now => [...OTHERS_CONNECTED, now < 1000 ? { ...ACCOUNT_PENDING, state: 'connected' } : ACCOUNT_PENDING],
     )
     await send($, 'First')
     await r.clock.advance(1000)
     await send($, 'Second')
 
-    expect(r.sent.map(one => one.context)).toEqual([['Recorded: nothing new.', THREAD], [RECALL_LINE]])
+    expect(r.sent.map(one => one.context)).toEqual([['- Recorded: nothing new.', THREAD], [RECALL_LINE]])
   })
 
   test('Dazzer waiting for a sign-in gets the sign-in line at once, never the connect line', { options: HOLD }, async ($, on) => {
@@ -1248,6 +1284,85 @@ describe('the reminders module', () => {
     expect(r.sent[0]!.context.slice(1), `a sign-in line was given another start line: ${JSON.stringify(r.sent[0]!.context)}`).toEqual([THREAD])
     // Nothing more could come of waiting, so it did not.
     expect(r.listed()).toBe(1)
+  })
+
+  // The connection this plugin's copy from Claude's store brings has no address until someone signs in to it.
+  const STORE_SIGN_IN: EngineServer = { name: 'plugin:dazzer:dazzer', scope: 'plugin', state: 'needs-auth' }
+
+  test("the store copy's own connection waiting for a sign-in, with no other Dazzer: from the second message on the person is told to sign in", { options: NO_HOLD }, async ($, on) => {
+    const r = reminders(on, () => OTHER_TOOLS, () => said('never'), () => [...OTHERS_CONNECTED, STORE_SIGN_IN])
+    for (const text of ['Hello', 'Again']) await send($, text)
+
+    expect(r.calls).toEqual([])
+    // Early in a chat the account's connector may not be listed yet, and it needs no sign-in here.
+    expect(r.sent[0]!.context, `${MISSES}: told to sign in before the chat's connections were all listed`).toEqual([RECALL_LINE, START_UNCONFIRMED, THREAD])
+    expect(r.sent[1]!.context.map(line => line.startsWith(SIGN_IN_START)), `${MISSES}: nobody was told that the store copy waits for a sign-in`).toEqual([true])
+  })
+
+  for (const [what, other] of [
+    ["the desktop app's Dazzer, not told yet", { name: DESKTOP_DAZZER, scope: 'sdk', state: 'connected' }],
+    ['a connector named by its id, still connecting', { name: DESKTOP_DAZZER, scope: 'sdk', state: 'pending' }],
+    ['one named for Dazzer, connected, its address not stated', { name: 'dazzer', scope: 'user', state: 'connected' }],
+    ["the account's connector in the desktop app, its connection failed", { name: DESKTOP_DAZZER, scope: 'sdk', state: 'failed' }],
+    ["the account's connector in the desktop app, switched off", { name: DESKTOP_DAZZER, scope: 'sdk', state: 'disabled' }],
+  ] as const) {
+    test(`the store copy's own connection waiting for a sign-in, beside ${what}: nobody is told to sign in`, { options: NO_HOLD }, async ($, on) => {
+      const r = reminders(on, () => OTHER_TOOLS, () => said('never'), () => [...OTHERS_CONNECTED, STORE_SIGN_IN, other])
+      for (const text of ['Hello', 'Again']) await send($, text)
+
+      expect(r.sent[1]!.context, `${MISSES}: told to sign in with a Dazzer that may be ready beside it`).toEqual([RECALL_LINE])
+    })
+  }
+
+  test("the store copy's own connection waiting for a sign-in, once the account's Dazzer answered and left the chat: nobody is told to sign in", { options: NO_HOLD }, async ($, on) => {
+    let isHere = true
+    const r = reminders(on, () => (isHere ? ACCOUNT_TOOLS : OTHER_TOOLS), () => said('- Recorded: nothing new.'), () => [STORE_SIGN_IN, ...(isHere ? [{ ...ACCOUNT_SIGN_IN, state: 'connected' } as const] : [])])
+    await send($, 'Hello')
+    isHere = false
+    await send($, 'Again')
+
+    expect(r.calls.some(call => call.server === 'claude_ai_Dazzer'), 'the first message was not looked up').toBe(true)
+    expect(r.sent[1]!.context, `${MISSES}: told to sign in to a second Dazzer`).toEqual([RECALL_LINE])
+  })
+
+  // The Dazzer this computer last confirmed is the one the person uses here.
+  for (const [last, isTold] of [[DESKTOP_DAZZER, false], ['plugin_dazzer_dazzer', true]] as const) {
+    test(`the store copy's own connection waiting for a sign-in, on a computer that last confirmed ${isTold ? 'that one' : "the account's"}: the person is ${isTold ? '' : 'not '}told to sign in`, { options: NO_HOLD }, async ($, on) => {
+      on('store.get', { key: 'known_dazzer' } as never, () => ({ value: { server: last } }) as never)
+      const r = reminders(on, () => OTHER_TOOLS, () => said('never'), () => [...OTHERS_CONNECTED, STORE_SIGN_IN])
+      for (const text of ['Hello', 'Again']) await send($, text)
+
+      expect(r.sent[1]!.context.map(line => line.startsWith(SIGN_IN_START)), MISSES).toEqual([isTold])
+    })
+  }
+
+  test("the store copy's own connection waiting for a sign-in, confirmed here once, after the account's Dazzer answered this chat and left it: nobody is told to sign in", { options: NO_HOLD }, async ($, on) => {
+    on('store.get', { key: 'known_dazzer' } as never, () => ({ value: { server: 'plugin_dazzer_dazzer' } }) as never)
+    let isHere = true
+    const r = reminders(on, () => (isHere ? ACCOUNT_TOOLS : OTHER_TOOLS), () => said('- Recorded: nothing new.'), () => [STORE_SIGN_IN, ...(isHere ? [{ ...ACCOUNT_SIGN_IN, state: 'connected' } as const] : [])])
+    await send($, 'Hello')
+    isHere = false
+    await send($, 'Again')
+
+    expect(r.calls.some(call => call.server === 'claude_ai_Dazzer'), 'the first message was not looked up').toBe(true)
+    expect(r.sent[1]!.context, `${MISSES}: told to sign in to a second Dazzer`).toEqual([RECALL_LINE])
+  })
+
+  test("the store copy's own connection waiting for a sign-in, the plugin's store not readable: each message keeps the line asking the AI to call recall", { options: NO_HOLD }, async ($, on) => {
+    on('store.get', { key: 'known_dazzer' } as never, () => ({ deny: 'the store is unavailable' }) as never)
+    const r = reminders(on, () => OTHER_TOOLS, () => said('never'), () => [...OTHERS_CONNECTED, STORE_SIGN_IN])
+    for (const text of ['Hello', 'Again']) await send($, text)
+
+    expect(r.sent.map(one => one.context), MISSES).toEqual([[RECALL_LINE, START_UNCONFIRMED, THREAD], [RECALL_LINE]])
+  })
+
+  // Claude Code may list a tool of its own for a server that waits for a sign-in.
+  test("the store copy's own connection waiting for a sign-in, with a tool listed for signing in: the person is still told to", { options: NO_HOLD }, async ($, on) => {
+    const listed = [...OTHER_TOOLS, tool('mcp__plugin_dazzer_dazzer__authenticate')]
+    const r = reminders(on, () => listed, () => said('never'), () => [...OTHERS_CONNECTED, STORE_SIGN_IN])
+    for (const text of ['Hello', 'Again']) await send($, text)
+
+    expect(r.sent[1]!.context.map(line => line.startsWith(SIGN_IN_START)), MISSES).toEqual([true])
   })
 
   test('when the engine does not say which servers the chat has, the first message waits the hold and is never told Dazzer is out of reach', { options: HOLD }, async ($, on) => {
@@ -1286,7 +1401,7 @@ describe('the reminders module', () => {
     const r = reminders(
       on,
       now => (now >= 5200 ? ACCOUNT_TOOLS : OTHER_TOOLS),
-      () => said('Recorded: the project is called Lumen.'),
+      () => said('- Recorded: the project is called Lumen.'),
       now => (now >= 5200 ? [...OTHERS_CONNECTED, { ...ACCOUNT_PENDING, state: 'connected' }] : OTHERS_CONNECTED),
     )
     const first = send($, 'What is our project called?')
@@ -1300,7 +1415,7 @@ describe('the reminders module', () => {
     // Once it is listed, the next message gets Dazzer's answer.
     await runFor(r, 1500)
     await send($, 'And who leads it?')
-    expect(r.sent[1]!.context).toEqual(['Recorded: the project is called Lumen.'])
+    expect(r.sent[1]!.context).toEqual(['- Recorded: the project is called Lumen.'])
   })
 
   test('with no hold and no Dazzer listed, the first message gets the out-of-reach line alone, never the connect line', { options: NO_HOLD }, async ($, on) => {
@@ -1312,7 +1427,7 @@ describe('the reminders module', () => {
   })
 
   test('after a compaction, the next message also carries Dazzer\'s answer to resume for this chat', { options: NO_HOLD }, async ($, on) => {
-    const r = reminders(on, () => ACCOUNT_TOOLS, t => said(t === 'resume' ? 'Your place: drafting the Lumen launch note.' : 'Recorded: nothing new.'))
+    const r = reminders(on, () => ACCOUNT_TOOLS, t => said(t === 'resume' ? 'Restored your session.\n\nDrafting the Lumen launch note.' : '- Recorded: nothing new.'))
     await send($, 'Before')
     await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
     await send($, 'After')
@@ -1321,9 +1436,9 @@ describe('the reminders module', () => {
     expect(r.calls.map(call => call.tool)).toEqual(['recall', 'resume', 'recall', 'recall'])
     expect(r.calls[1]).toEqual({ server: 'claude_ai_Dazzer', tool: 'resume', args: { thread: 'chat-7f3a', reply_as: 'text' } })
     expect(r.sent.map(one => one.context)).toEqual([
-      ['Recorded: nothing new.', THREAD],
-      ['Your place: drafting the Lumen launch note.', 'Recorded: nothing new.', THREAD],
-      ['Recorded: nothing new.'],
+      ['- Recorded: nothing new.', THREAD],
+      ['Restored your session.\n\nDrafting the Lumen launch note.', '- Recorded: nothing new.', THREAD],
+      ['- Recorded: nothing new.'],
     ])
   })
 
@@ -1365,8 +1480,8 @@ describe('the reminders module', () => {
   })
 
   test('a compaction while Dazzer is not listed still brings the pick-up on a later message, once Dazzer is listed', { options: NO_HOLD }, async ($, on) => {
-    const PLACE = 'Your place: drafting the Lumen launch note.'
-    const r = reminders(on, now => (now >= 1000 ? ACCOUNT_TOOLS : OTHER_TOOLS), t => said(t === 'resume' ? PLACE : 'Recorded: nothing new.'))
+    const PLACE = 'Restored your session.\n\nDrafting the Lumen launch note.'
+    const r = reminders(on, now => (now >= 1000 ? ACCOUNT_TOOLS : OTHER_TOOLS), t => said(t === 'resume' ? PLACE : '- Recorded: nothing new.'))
     await send($, 'Before')
     await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
     await send($, 'While Dazzer is away')
@@ -1375,7 +1490,7 @@ describe('the reminders module', () => {
     await send($, 'Later')
 
     expect(r.calls.map(call => call.tool), `${FOUR}: the pick-up after a compaction was lost while Dazzer was not listed`).toEqual(['resume', 'recall', 'recall'])
-    expect(r.sent[2]!.context, `${FOUR}: the pick-up after a compaction was lost while Dazzer was not listed`).toEqual([PLACE, 'Recorded: nothing new.'])
+    expect(r.sent[2]!.context, `${FOUR}: the pick-up after a compaction was lost while Dazzer was not listed`).toEqual([PLACE, '- Recorded: nothing new.'])
   })
 
   // THE REVIEW OF 1.2 (PR 60). A desktop connector once described keeps being maybe Dazzer whatever
@@ -1395,7 +1510,7 @@ describe('the reminders module', () => {
   })
 
   test('a resume that answers an error is asked once only, and later messages ask only recall', { options: NO_HOLD }, async ($, on) => {
-    const r = reminders(on, () => ACCOUNT_TOOLS, t => (t === 'resume' ? { content: [{ type: 'text', text: 'no place saved' }], isError: true } : said('Recorded: nothing new.')))
+    const r = reminders(on, () => ACCOUNT_TOOLS, t => (t === 'resume' ? { content: [{ type: 'text', text: 'no place saved' }], isError: true } : said('- Recorded: nothing new.')))
     await send($, 'Before')
     await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
     await send($, 'After')
@@ -1403,12 +1518,12 @@ describe('the reminders module', () => {
     await send($, 'Again')
 
     expect(r.calls.map(call => call.tool), ENDLESS).toEqual(['recall', 'resume', 'recall', 'recall', 'recall'])
-    expect(r.sent.map(one => one.context)).toEqual([['Recorded: nothing new.', THREAD], ['Recorded: nothing new.', THREAD], ['Recorded: nothing new.'], ['Recorded: nothing new.']])
+    expect(r.sent.map(one => one.context)).toEqual([['- Recorded: nothing new.', THREAD], ['- Recorded: nothing new.', THREAD], ['- Recorded: nothing new.'], ['- Recorded: nothing new.']])
   })
 
   test('a compaction that lands while a message is handled is not lost: the next message asks resume for it', { options: HOLD }, async ($, on) => {
-    const PLACE = 'Your place: drafting the Lumen launch note.'
-    const r = reminders(on, now => (now >= 600 ? ACCOUNT_TOOLS : OTHER_TOOLS), t => said(t === 'resume' ? PLACE : 'Recorded: nothing new.'))
+    const PLACE = 'Restored your session.\n\nDrafting the Lumen launch note.'
+    const r = reminders(on, now => (now >= 600 ? ACCOUNT_TOOLS : OTHER_TOOLS), t => said(t === 'resume' ? PLACE : '- Recorded: nothing new.'))
     await $.session.compact({ trigger: 'manual', messages: [SUMMARY] } as never)
     const first = send($, 'First')
     await r.clock.advance(250)
@@ -1471,7 +1586,7 @@ describe('the reminders module', () => {
    * The world beneath, for a recovery: Dazzer listed and answering, every event the hooks pass on
    * recorded as it arrives, and the store refusing its read or write of `failing.key` once that is set.
    */
-  function beneath(on: On, answer: () => ServerAnswer = () => said('Recorded: nothing new.')): Beneath {
+  function beneath(on: On, answer: () => ServerAnswer = () => said('- Recorded: nothing new.')): Beneath {
     const b: Beneath = { passed: [], errors: [], failing: {} }
     storeTold(on)
     const isFailing = (e: unknown) => (e as { plugin?: string; key?: string }).plugin === 'dazzer' && (e as { key?: string }).key === b.failing.key
@@ -1610,7 +1725,7 @@ describe('what it sends, as the README says', () => {
     on('tool.describe', ($, e) => ({ description: e.description }))
     on('mcp.call', ($, e) => {
       out.calls.push({ server: e.server, tool: e.tool, args: e.args })
-      return { value: { content: [{ type: 'text', text: 'Recorded: nothing new.' }], isError: false } }
+      return { value: { content: [{ type: 'text', text: '- Recorded: nothing new.' }], isError: false } }
     })
     on('session.id', () => ({ value: 'chat-5e21' }))
     on('session.compact', () => ({ messages: [SUMMARY] }))
@@ -1640,7 +1755,7 @@ describe('what it sends, as the README says', () => {
 
   test('a typed message, a compaction, the next message and a tool described send what the list says, and nothing more', { options: { startup_hold_seconds: 0 } }, async ($, on) => {
     const out = world(on)
-    const given = { message: 'What did we decide about Lumen?', session: 'chat-5e21' }
+    const given = { message: 'What did we decide about Lumen?', session: 'chat-5e21', saved_under: 'chat-5e21' }
     const typed = () => $.prompt.submit({ text: given.message, origin: { kind: 'composer' }, wait: false } as never)
 
     await holds(out, 'prompt.submit', given, typed)
