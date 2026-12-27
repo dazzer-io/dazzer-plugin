@@ -441,6 +441,10 @@ const PLANTS = [
   ["Anthropic's store copy at the open copy's address", `${STORE_CLAUDE}/.mcp.json`, swap('"url": "https://graph.dazzer.io/mcp/directory"', '"url": "https://graph.dazzer.io/mcp"'), "declares https://graph.dazzer.io/mcp", STORE_COPY],
   ["Anthropic's store copy's server sending a header", `${STORE_CLAUDE}/.mcp.json`, jsonDoc((doc) => (doc.mcpServers?.dazzer ? void (doc.mcpServers.dazzer.headers = { "X-Dazzer-Distribution": "directory" }) : false)), "sends headers (X-Dazzer-Distribution)"],
   ["the store's address losing its way in", "source/manifest.json", swap('"route": "directory"', '"route": "store"'), "does not end in /store"],
+  ["Anthropic's store copy with a description claude.ai refuses", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, jsonDoc((doc) => void (doc.description = "D".repeat(501))), "description is 501 characters"],
+  ["the plugin with a description claude.ai refuses", "plugins/dazzer/.claude-plugin/plugin.json", jsonDoc((doc) => void (doc.description = "D".repeat(501))), "description is 501 characters"],
+  ["a store copy's skill with a description over claude.ai's length", `${STORE_CLAUDE}/skills/using-dazzer/SKILL.md`, (text) => text.replace(/^description: .*$/m, `description: ${"D".repeat(1025)}`), "description is 1025 characters"],
+  ["a store copy's skill with a field claude.ai refuses", `${STORE_CLAUDE}/skills/using-dazzer/SKILL.md`, (text) => text.replace(/^description: /m, "argument-hint: x\ndescription: "), "frontmatter field argument-hint"],
   ["the open store copy's server sending a header", `${STORE_OPEN}/mcp.json`, jsonDoc((doc) => (doc.mcpServers?.dazzer ? void (doc.mcpServers.dazzer.headers = { "X-Quillpad": "1" }) : false)), "sends headers (X-Quillpad)"],
   ["Anthropic's store copy giving its server the open layout's type", `${STORE_CLAUDE}/.mcp.json`, swap('"type": "http"', '"type": "streamable-http"'), "gives its server type", STORE_COPY],
   ["an open store copy file missing", `${STORE_OPEN}/mcp.json`, GONE, "is missing, so the store that reads this layout cannot take the copy", STORE_COPY],
@@ -1406,6 +1410,26 @@ for (const path of [`${STORE_CLAUDE}/.mcp.json`, `${STORE_OPEN}/mcp.json`]) {
   if (text === undefined) continue;
   for (const [name, server] of Object.entries(parse(path, text).mcpServers ?? {})) {
     if (server !== null && typeof server === "object" && Object.hasOwn(server, "headers")) problems.push(`${path}: server ${name} sends headers (${Object.keys(server.headers ?? {}).join(", ") || "an empty list"}): claude.ai lets nobody add a connection whose header name Anthropic has not approved`);
+  }
+}
+// What claude.ai refuses when a plugin is uploaded there, held for each copy it can take: on 27 Dec 2026
+// it answered "Plugin description must be at most 500 characters" to a copy of 570 that the directory's
+// own test had passed, and no page of Anthropic's gives that number. A skill's name and description have
+// written lengths (claude.com/docs/skills/how-to.md), and any frontmatter field but these six is refused
+// (code.claude.com/docs/en/skills), both read 27 Dec 2026. File counts and sizes are held tighter by
+// source/store-test.json's limits.
+const UPLOAD = { description: 500, skill: { name: 64, description: 1024 }, fields: ["name", "description", "license", "compatibility", "metadata", "allowed-tools"] };
+for (const folder of [`plugins/${storePlugin.name}`, STORE_CLAUDE]) {
+  const listing = onDisk(`${folder}/.claude-plugin/plugin.json`);
+  const said = listing === undefined ? "" : String(parse(`${folder}/.claude-plugin/plugin.json`, listing).description ?? "");
+  if (said.length > UPLOAD.description) problems.push(`${folder}/.claude-plugin/plugin.json: description is ${said.length} characters, and claude.ai refuses a plugin whose description is over ${UPLOAD.description}`);
+  for (const { name: skill } of [...rulebook.skills, ...ownSkills]) {
+    const path = `${folder}/skills/${skill}/SKILL.md`;
+    const front = /^---\n([\s\S]*?)\n---\n/.exec(onDisk(path) ?? "")?.[1];
+    if (front === undefined) continue;
+    const fields = Object.fromEntries([...front.matchAll(/^([\w-]+):[ \t]*(.*(?:\n[ \t]+.*)*)/gm)].map(([, key, value]) => [key, value.trim()]));
+    for (const key of Object.keys(fields).filter((key) => !UPLOAD.fields.includes(key))) problems.push(`${path}: frontmatter field ${key} is one claude.ai refuses`);
+    for (const [key, most] of Object.entries(UPLOAD.skill)) if ((fields[key] ?? "").length > most) problems.push(`${path}: ${key} is ${fields[key].length} characters, over the ${most} claude.ai takes`);
   }
 }
 // The open copy carries nothing a reader in store.readers refuses: a file or folder from its root, or a
