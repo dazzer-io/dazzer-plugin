@@ -460,19 +460,6 @@
     ]
   },
   {
-    "claim": "Each call on that connection also carries two fixed labels: that it came from the directory's copy, and a version number.",
-    "proof": [
-      {
-        "code": "store/claude/.mcp.json",
-        "holds": "\"X-Dazzer-Distribution\": \"directory\""
-      },
-      {
-        "code": "store/claude/.mcp.json",
-        "holds": "\"X-Dazzer-Plugin-Version\""
-      }
-    ]
-  },
-  {
     "claim": "What it hands your AI goes beside your message, or with the answer to a call your AI made; it never sends a message in your name.",
     "proof": [
       {

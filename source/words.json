@@ -226,7 +226,7 @@
     {
       "from": "the plugin holds no sign-in key and opens",
       "to": "of its own.",
-      "is": "the plugin holds no sign-in key, and the connection it adds is one Claude Code opens and signs in to. Each call on that connection also carries two fixed labels: that it came from the directory's copy, and a version number."
+      "is": "the plugin holds no sign-in key, and the connection it adds is one Claude Code opens and signs in to."
     },
     {
       "from": " The line saying nothing was saved is made on your computer",

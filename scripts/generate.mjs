@@ -439,9 +439,9 @@ const PLANTS = [
   ["a second server in the open store copy", `${STORE_OPEN}/mcp.json`, jsonDoc((doc) => (doc.mcpServers ? void (doc.mcpServers.quillpad = { type: "streamable-http", url: "https://quillpad.example/mcp" }) : false)), "declares 2 servers", STORE_COPY],
   ["a server other than Dazzer's in Anthropic's store copy", `${STORE_CLAUDE}/.mcp.json`, swap('"url": "https://graph.dazzer.io/mcp/directory"', '"url": "https://graph.dazzer.example/mcp"'), "declares https://graph.dazzer.example/mcp", STORE_COPY],
   ["Anthropic's store copy at the open copy's address", `${STORE_CLAUDE}/.mcp.json`, swap('"url": "https://graph.dazzer.io/mcp/directory"', '"url": "https://graph.dazzer.io/mcp"'), "declares https://graph.dazzer.io/mcp", STORE_COPY],
-  ["Anthropic's store copy's server sending no install route", `${STORE_CLAUDE}/.mcp.json`, jsonDoc((doc) => (doc.mcpServers?.dazzer?.headers ? void delete doc.mcpServers.dazzer.headers["X-Dazzer-Distribution"] : false)), "sends no install route"],
-  ["Anthropic's store copy's server sending another version", `${STORE_CLAUDE}/.mcp.json`, jsonDoc((doc) => (doc.mcpServers?.dazzer?.headers ? void (doc.mcpServers.dazzer.headers["X-Dazzer-Plugin-Version"] = "9.9.9") : false)), "not the fixed 1.5.0"],
-  ["Anthropic's store copy's server sending the plugin's own version", `${STORE_CLAUDE}/.mcp.json`, (text, copy) => jsonDoc((doc) => (doc.mcpServers?.dazzer?.headers ? void (doc.mcpServers.dazzer.headers["X-Dazzer-Plugin-Version"] = JSON.parse(readFileSync(join(copy, "source", "manifest.json"), "utf8")).version) : false))(text), "not the fixed 1.5.0"],
+  ["Anthropic's store copy's server sending a header", `${STORE_CLAUDE}/.mcp.json`, jsonDoc((doc) => (doc.mcpServers?.dazzer ? void (doc.mcpServers.dazzer.headers = { "X-Dazzer-Distribution": "directory" }) : false)), "sends headers (X-Dazzer-Distribution)"],
+  ["the store's address losing its way in", "source/manifest.json", swap('"route": "directory"', '"route": "store"'), "does not end in /store"],
+  ["the open store copy's server sending a header", `${STORE_OPEN}/mcp.json`, jsonDoc((doc) => (doc.mcpServers?.dazzer ? void (doc.mcpServers.dazzer.headers = { "X-Quillpad": "1" }) : false)), "sends headers (X-Quillpad)"],
   ["Anthropic's store copy giving its server the open layout's type", `${STORE_CLAUDE}/.mcp.json`, swap('"type": "http"', '"type": "streamable-http"'), "gives its server type", STORE_COPY],
   ["an open store copy file missing", `${STORE_OPEN}/mcp.json`, GONE, "is missing, so the store that reads this layout cannot take the copy", STORE_COPY],
   ["an Anthropic store copy file missing", `${STORE_CLAUDE}/.mcp.json`, GONE, "is missing, so the store that reads this layout cannot take the copy", STORE_COPY],
@@ -702,8 +702,8 @@ if (!manifest.plugins.some((plugin) => plugin.name === manifest.store?.plugin) |
 if (manifest.store?.folders?.open !== STORE_OPEN || manifest.store?.folders?.claude !== STORE_CLAUDE) {
   refusals.push(`source/manifest.json: store.folders must be { "open": "${STORE_OPEN}", "claude": "${STORE_CLAUDE}" }, the folders the store listings are tied to`);
 }
-// The route word the store copies' server sends; the server records each call by it, so a copy
-// sending none is counted as no way in at all.
+// The way in Dazzer's server counts a call from Claude's store under. The copy sends no header, so its
+// address alone says it: the address check below holds that it ends in this word.
 if (typeof manifest.store?.route !== "string" || !/^[a-z]+$/.test(manifest.store.route)) {
   refusals.push(`source/manifest.json: store.route must name the store copies' install route, one lowercase word`);
 }
@@ -1076,30 +1076,19 @@ for (const plugin of manifest.plugins) {
 // server, in the open Agent Plugins layout with OpenAI's listing and no hooks or scripts (store/dazzer),
 // and in Anthropic's with the module and no script (store/claude). The open copy's listing links and prompts are OpenAI's fields (developers.openai.com/plugins/deploy/
 // submission, read 6 Dec 2026), which take the logo and composerIcon both. The server entry holds its
-// type, address and headers: Agent Plugins' mcp.schema.json allows exactly those on a streamable-http
+// type and address alone: Agent Plugins' mcp.schema.json allows those and headers on a streamable-http
 // server (agent-plugins.org/schemas/1.0.0/mcp.schema.json, read 10 Dec 2026), and a client drops an
 // invalid entry, so OpenAI's sign-in extension stays out; the server announces its OAuth sign-in itself
-// when it refuses an unsigned request. The headers are the two the Dazzer installer sends, with
-// store.route as the route: the server records a call's way in by them, and the route word "plugin" is
-// retired there. Only Anthropic's copy sends them: the open copy is written without every field a reader
-// in store.readers refuses, and its readers refuse fixed headers, so a call through it records its
-// route and version as unknown; the app a call came from is named by its sign-in either way. Anthropic's layout names the privacy policy
+// when it refuses an unsigned request. Neither copy sends a header: claude.ai lets nobody add a
+// connection whose header name Anthropic has not approved (seen 27 Dec 2026), and the open copy's readers
+// refuse fixed headers. Anthropic's copy's address names its way in; the version comes from the module's
+// own report, and the app a call came from is named by its sign-in. Anthropic's layout names the privacy policy
 // (privacyPolicyUrl) and the Claude icon at .claude-plugin/icon.png, as the one plugin does
 // (code.claude.com/docs/en/plugins-reference).
 const STORE = manifest.store;
 const STORE_LOGO = "./assets/logo.png";
 const storePlugin = manifest.plugins.find((plugin) => plugin.name === STORE.plugin);
 const storeIdentity = { name: storePlugin.name, version: manifest.version, description: STORE.description, author: manifest.publisher, homepage: manifest.homepage, repository: manifest.repository, license: manifest.license, keywords: storePlugin.keywords };
-/**
- * What Anthropic's copy's connection sends as X-Dazzer-Plugin-Version, the same in every release. It is
- * no version. Claude Code asks for a new sign-in when a connection's header changes (tried on 2.1.355,
- * 24 Dec 2026), so a number that moved would sign people out at each update; and it cannot go, since the
- * server lists the report tool only to a plugin that says 1.5.0 or later. So the calls of every later
- * release count as 1.5.0, the true version comes only from the module's own report, and a later gate
- * reads something else, or costs each person one sign-in.
- */
-const STORE_SENDS = "1.5.0";
-const STORE_HEADERS = { "X-Dazzer-Distribution": STORE.route, "X-Dazzer-Plugin-Version": STORE_SENDS };
 /** Each field of the open copy a reader of it refuses or skips, with the reader's name and words; a
  * reader of another copy is held to its rules by check-store-copy, never by leaving fields out here. */
 const REFUSED = [].concat(STORE.readers ?? []).filter((reader) => (reader?.copy ?? "open") === "open").flatMap((reader) => [].concat(reader?.refuses ?? []).map((refusal) => ({ reader: reader?.name, ...refusal })));
@@ -1145,7 +1134,7 @@ emit(
   json(
     unrefused("mcp.json", {
       $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-      mcpServers: { [manifest.connection.name]: { type: "streamable-http", url: manifest.connection.url, headers: STORE_HEADERS } },
+      mcpServers: { [manifest.connection.name]: { type: "streamable-http", url: manifest.connection.url } },
     }),
   ),
   storeShape(["$schema", "mcpServers"]),
@@ -1168,7 +1157,7 @@ for (const path of [...readdirSync(join(ROOT, moduleHome, "hooks")).filter((name
 }
 emit(`${STORE_CLAUDE}/hooks/hooks.json`, json({ modules: [MODULE] }), { may: ["modules"], must: ["modules"], home: `${STORE_CLAUDE}/hooks` });
 // Anthropic's copy connects at the address Dazzer serves its directory on, the same server and sign-in.
-emit(`${STORE_CLAUDE}/.mcp.json`, json({ mcpServers: { [manifest.connection.name]: { type: "http", url: facts.address, headers: STORE_HEADERS } } }), storeShape(["mcpServers"], STORE_CLAUDE));
+emit(`${STORE_CLAUDE}/.mcp.json`, json({ mcpServers: { [manifest.connection.name]: { type: "http", url: facts.address } } }), storeShape(["mcpServers"], STORE_CLAUDE));
 // With the main icon gone, the logo-file check below says so plainly instead of a read crashing here.
 if (existsSync(join(ROOT, CLAUDE_ICON_FILE))) {
   files.set(`${STORE_OPEN}/assets/logo.png`, readFileSync(join(ROOT, CLAUDE_ICON_FILE)));
@@ -1406,17 +1395,17 @@ if (storeText !== undefined) {
   if (storeOnDisk.forceRemoveDeletedPlugins !== true) problems.push(`${MARKETPLACE}: forceRemoveDeletedPlugins is not true, so a retired plugin stays installed on people's computers`);
 }
 
-// Anthropic's copy's server says its way in and the one number it always sends (STORE_SENDS), or no call through it is counted
-// as the one plugin; the open copy sends neither, since its readers refuse fixed headers. Read as the
-// marketplace is above: with --check, the copy on disk.
+// No store copy's server sends a header. claude.ai refuses to add a connection that sends a header name
+// Anthropic has not approved ("This header name isn't approved", seen 27 Dec 2026), so one such header
+// keeps every new person there out. The address alone names the way in. Read as the marketplace is
+// above: with --check, the copy on disk.
 const onDisk = (path) => (check ? (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : undefined) : files.get(path));
-for (const path of [`${STORE_CLAUDE}/.mcp.json`]) {
+if (facts.address !== undefined && !String(facts.address).endsWith(`/${STORE.route}`)) problems.push(`${FACTS}: address ${facts.address} does not end in /${STORE.route}, the way in Dazzer counts the store's calls under, and no header says it`);
+for (const path of [`${STORE_CLAUDE}/.mcp.json`, `${STORE_OPEN}/mcp.json`]) {
   const text = onDisk(path);
   if (text === undefined) continue;
   for (const [name, server] of Object.entries(parse(path, text).mcpServers ?? {})) {
-    const sent = server?.headers ?? {};
-    if (sent["X-Dazzer-Distribution"] !== STORE.route) problems.push(`${path}: a store copy's server sends no install route: ${name} lacks X-Dazzer-Distribution: ${STORE.route}, so no call through it reads as the one plugin`);
-    if (sent["X-Dazzer-Plugin-Version"] !== STORE_SENDS) problems.push(`${path}: server ${name} sends version ${JSON.stringify(sent["X-Dazzer-Plugin-Version"])}, not the fixed ${STORE_SENDS}: a changed number asks each person to sign in again`);
+    if (server !== null && typeof server === "object" && Object.hasOwn(server, "headers")) problems.push(`${path}: server ${name} sends headers (${Object.keys(server.headers ?? {}).join(", ") || "an empty list"}): claude.ai lets nobody add a connection whose header name Anthropic has not approved`);
   }
 }
 // The open copy carries nothing a reader in store.readers refuses: a file or folder from its root, or a
