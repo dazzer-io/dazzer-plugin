@@ -445,6 +445,11 @@ const PLANTS = [
   ["the plugin with a description claude.ai refuses", "plugins/dazzer/.claude-plugin/plugin.json", jsonDoc((doc) => void (doc.description = "D".repeat(501))), "description is 501 characters"],
   ["a store copy's skill with a description over claude.ai's length", `${STORE_CLAUDE}/skills/using-dazzer/SKILL.md`, (text) => text.replace(/^description: .*$/m, `description: ${"D".repeat(1025)}`), "description is 1025 characters"],
   ["a store copy's skill with a field claude.ai refuses", `${STORE_CLAUDE}/skills/using-dazzer/SKILL.md`, (text) => text.replace(/^description: /m, "argument-hint: x\ndescription: "), "frontmatter field argument-hint"],
+  ["a store copy's skill with a name over claude.ai's length", `${STORE_CLAUDE}/skills/using-dazzer/SKILL.md`, (text) => text.replace(/^name: .*$/m, `name: ${"d".repeat(65)}`), "name is 65 characters"],
+  ["a store copy's skill with no frontmatter", `${STORE_CLAUDE}/skills/using-dazzer/SKILL.md`, (text) => text.replace(/^---\n[\s\S]*?\n---\n/, ""), "gives no description"],
+  ["a store copy's skill with a description over several lines", `${STORE_CLAUDE}/skills/using-dazzer/SKILL.md`, (text) => text.replace(/^description: .*$/m, "description: |\n  one\n\n  two"), "in no shape this check reads"],
+  ["Anthropic's store copy silent on sent messages", `${STORE_CLAUDE}/.claude-plugin/plugin.json`, jsonDoc((doc) => void (doc.description = String(doc.description).replace("sends your messages to Dazzer", "asks Dazzer"))), "does not say that messages are sent"],
+  ["Anthropic's store copy's server naming a headers helper", `${STORE_CLAUDE}/.mcp.json`, jsonDoc((doc) => (doc.mcpServers?.dazzer ? void (doc.mcpServers.dazzer.headersHelper = "./x.sh") : false)), "says more than its type and address"],
   ["the open store copy's server sending a header", `${STORE_OPEN}/mcp.json`, jsonDoc((doc) => (doc.mcpServers?.dazzer ? void (doc.mcpServers.dazzer.headers = { "X-Quillpad": "1" }) : false)), "sends headers (X-Quillpad)"],
   ["Anthropic's store copy giving its server the open layout's type", `${STORE_CLAUDE}/.mcp.json`, swap('"type": "http"', '"type": "streamable-http"'), "gives its server type", STORE_COPY],
   ["an open store copy file missing", `${STORE_OPEN}/mcp.json`, GONE, "is missing, so the store that reads this layout cannot take the copy", STORE_COPY],
@@ -1409,6 +1414,8 @@ for (const path of [`${STORE_CLAUDE}/.mcp.json`, `${STORE_OPEN}/mcp.json`]) {
   const text = onDisk(path);
   if (text === undefined) continue;
   for (const [name, server] of Object.entries(parse(path, text).mcpServers ?? {})) {
+    const more = Object.keys(server ?? {}).filter((key) => !["type", "url", "headers"].includes(key));
+    if (more.length > 0) problems.push(`${path}: server ${name} says more than its type and address (${more.join(", ")})`);
     if (server !== null && typeof server === "object" && Object.hasOwn(server, "headers")) problems.push(`${path}: server ${name} sends headers (${Object.keys(server.headers ?? {}).join(", ") || "an empty list"}): claude.ai lets nobody add a connection whose header name Anthropic has not approved`);
   }
 }
@@ -1416,20 +1423,38 @@ for (const path of [`${STORE_CLAUDE}/.mcp.json`, `${STORE_OPEN}/mcp.json`]) {
 // it answered "Plugin description must be at most 500 characters" to a copy of 570 that the directory's
 // own test had passed, and no page of Anthropic's gives that number. A skill's name and description have
 // written lengths (claude.com/docs/skills/how-to.md), and any frontmatter field but these six is refused
-// (code.claude.com/docs/en/skills), both read 27 Dec 2026. File counts and sizes are held tighter by
-// source/store-test.json's limits.
+// (code.claude.com/docs/en/skills), both read 27 Dec 2026. A skill's frontmatter is one-line values, plain
+// or in JSON's quotes, and indented lines under metadata; any other shape is refused, so none goes
+// unmeasured. Both descriptions also say that messages are sent, which no served tool's effect asks for.
+// File counts and sizes are held for the store copy alone, by source/store-test.json's limits.
 const UPLOAD = { description: 500, skill: { name: 64, description: 1024 }, fields: ["name", "description", "license", "compatibility", "metadata", "allowed-tools"] };
 for (const folder of [`plugins/${storePlugin.name}`, STORE_CLAUDE]) {
   const listing = onDisk(`${folder}/.claude-plugin/plugin.json`);
   const said = listing === undefined ? "" : String(parse(`${folder}/.claude-plugin/plugin.json`, listing).description ?? "");
   if (said.length > UPLOAD.description) problems.push(`${folder}/.claude-plugin/plugin.json: description is ${said.length} characters, and claude.ai refuses a plugin whose description is over ${UPLOAD.description}`);
+  if (listing !== undefined && !/\bsend(?:s|ing)? [^.]*\bmessages?\b/.test(said)) problems.push(`${folder}/.claude-plugin/plugin.json: description does not say that messages are sent to Dazzer`);
   for (const { name: skill } of [...rulebook.skills, ...ownSkills]) {
     const path = `${folder}/skills/${skill}/SKILL.md`;
-    const front = /^---\n([\s\S]*?)\n---\n/.exec(onDisk(path) ?? "")?.[1];
-    if (front === undefined) continue;
-    const fields = Object.fromEntries([...front.matchAll(/^([\w-]+):[ \t]*(.*(?:\n[ \t]+.*)*)/gm)].map(([, key, value]) => [key, value.trim()]));
+    const text = onDisk(path);
+    if (text === undefined) continue;
+    const fields = {};
+    let metadata = false;
+    for (const line of (/^---\n([\s\S]*?)\n---\n/.exec(text)?.[1] ?? "").split("\n")) {
+      if (metadata && /^ +\S/.test(line)) continue;
+      const [, key, value] = /^([\w-]+):(?: (\S.*))?$/.exec(line) ?? [];
+      metadata = key === "metadata" && value === undefined;
+      const plain = value !== undefined && !/^["'|>&*!{[]/.test(value) ? value : undefined;
+      try {
+        fields[key ?? line] = metadata ? "" : (plain ?? String(JSON.parse(value ?? "")));
+      } catch {
+        problems.push(`${path}: frontmatter line ${JSON.stringify(line.slice(0, 60))} is in no shape this check reads`);
+      }
+    }
     for (const key of Object.keys(fields).filter((key) => !UPLOAD.fields.includes(key))) problems.push(`${path}: frontmatter field ${key} is one claude.ai refuses`);
-    for (const [key, most] of Object.entries(UPLOAD.skill)) if ((fields[key] ?? "").length > most) problems.push(`${path}: ${key} is ${fields[key].length} characters, over the ${most} claude.ai takes`);
+    for (const [key, most] of Object.entries(UPLOAD.skill)) {
+      if (!fields[key]) problems.push(`${path}: its frontmatter gives no ${key}`);
+      else if (fields[key].length > most) problems.push(`${path}: ${key} is ${fields[key].length} characters, over the ${most} claude.ai takes`);
+    }
   }
 }
 // The open copy carries nothing a reader in store.readers refuses: a file or folder from its root, or a
