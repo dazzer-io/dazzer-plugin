@@ -2667,16 +2667,18 @@ async function whyStopped($: EngineInterface, e: Record<string, unknown>): Promi
   // A list with no server named goes to each connected one, with a tool listed or none.
   const connected = named === undefined ? ((await engineServers($)) ?? []).flatMap(one => (one.state === 'connected' ? [spelled(one.name)] : [])) : []
   const asked = named === undefined ? [...tools.flatMap(one => (one.mcp ? [serverOf(one.name)?.server ?? ''] : [])), ...connected] : [named]
-  const server = asked.find(one => isDazzersTool(one, parts?.tool, known, stop))
-  if (server === undefined) return undefined
-  if (!now.isOn || now.pick === null) return CONTROL_OFF
-  let its: Roster | undefined
+  const dazzers = [...new Set(asked)].filter(one => isDazzersTool(one, parts?.tool, known, stop))
+  if (dazzers.length === 0) return undefined
+  const { isOn, pick } = now
+  if (!isOn || pick === null) return CONTROL_OFF
+  let lists: readonly Roster[] = []
   try {
-    its = (await update($, rosters, asItStands)).find(one => one.server === server)
+    lists = await update($, rosters, asItStands)
   } catch {
     // The list unread, whether the workspace can be reached is not known: the call waits.
   }
-  return whyNotHere(now.pick, its, parts?.tool ?? tool, inputOf(e))
+  // One that goes to several runs only where each of them may be called.
+  return dazzers.map(server => whyNotHere(pick, lists.find(one => one.server === server), parts?.tool ?? tool, inputOf(e))).find(why => why !== undefined)
 }
 
 /** The same, for a hook to act on: where it cannot be told, what may be Dazzer's by its server's name is refused, and anything else goes on. */

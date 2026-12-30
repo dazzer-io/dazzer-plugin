@@ -2657,6 +2657,18 @@ describe('no drift: what the button says is what happens', () => {
     expect((await callTool($, 'mcp__second__remember', { text: 'x', workspace: PERSONAL })).deny, DRIFT).toBe(W.controlWaits!)
   })
 
+  test('rule 14: a list of every server\'s resources goes to each Dazzer, so one that cannot reach the picked workspace refuses it, and one Dazzer named is asked', { options: NO_HOLD }, async ($, on) => {
+    const SECOND = [...DAZZER, tool('mcp__second__recall'), tool('mcp__second__remember'), tool('mcp__second__computer_report')]
+    const w = world(on, { tools: SECOND })
+    await $.tool.describe({ tool: 'mcp__second__recall', description: 'recall', provider: { plugin: 'mcp', tier: 'core' }, mcpServer: { name: 'second', type: 'http', origin: 'https://graph.dazzer.io' } } as never)
+    w.setting.second = { home: 700, list: [{ workspace_id: 700, name: 'Juniper' }], named_by: NAMED_BY }
+    const ui = await open($, w)
+    await ui.line.select({ key: 'workspace', value: String(HOME) })
+    expect(await label(ui), DRIFT).toBe('Dazzer on · Northwind')
+    expect((await callTool($, 'ListMcpResourcesTool', { server: 'claude.ai Dazzer' })).deny, DRIFT).toBe(undefined)
+    expect((await callTool($, 'ListMcpResourcesTool')).deny, `${DRIFT}: a list went to a Dazzer that cannot reach the workspace picked`).toBe(W.controlWaits!)
+  })
+
   test('rule 15: a save that landed elsewhere than the button says is told to the person; one that did not is not', { options: NO_HOLD }, async ($, on) => {
     const w = world(on, { acts: HOME })
     const ui = await open($, w)
