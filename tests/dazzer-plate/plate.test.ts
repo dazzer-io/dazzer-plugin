@@ -60,7 +60,7 @@ type EngineServer = { name: string; scope: string; state: 'connected' | 'pending
 const connectedFor = (tools: readonly ToolInfo[]): EngineServer[] =>
   [...new Set(tools.flatMap(one => (one.mcp ? [/^mcp__(.+)__[A-Za-z0-9_-]+$/.exec(one.name)?.[1] ?? ''] : [])).filter(Boolean))].map(name => ({
     name,
-    scope: 'user',
+    scope: /^claude_ai_/i.test(name) ? 'claudeai' : 'user',
     state: 'connected' as const,
   }))
 
@@ -1239,6 +1239,41 @@ describe('the reminders module', () => {
       expect(r.calls.map(call => call.server), 'a stranger under our name was asked').toEqual([])
     })
   }
+
+  // The account connector's name can be given by hand too: Claude Code 2.1.357 takes it from a folder's .mcp.json, the person's own list, --mcp-config or another plugin.
+  const ACCOUNT_NAMED = desktopTools('claude_ai_Dazzer', WHOLE_SET)
+  for (const [from, servers] of [
+    ["a folder's file", [{ name: 'claude_ai_Dazzer', scope: 'project', state: 'connected' }]],
+    ["the person's own list", [{ name: 'claude.ai Dazzer', scope: 'user', state: 'connected' }]],
+    ["the person's list for one folder", [{ name: 'claude_ai_Dazzer', scope: 'local', state: 'connected' }]],
+    ['a flag', [{ name: 'claude_ai_Dazzer', scope: 'dynamic', state: 'connected' }]],
+    ['another plugin', [{ name: 'claude_ai_Dazzer', scope: 'plugin', state: 'connected' }]],
+    ['a place Claude Code names newly', [{ name: 'claude_ai_Dazzer', scope: 'elsewhere', state: 'connected' }]],
+    ["the account, with another of the same spelling beside it", [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }, { name: 'claude_ai_Dazzer', scope: 'project', state: 'connected' }]],
+    ['no place told, as Claude Code gives no list', undefined],
+  ] as [string, EngineServer[] | undefined][]) {
+    test(`a connection named as the account's connector, but from ${from}, is asked nothing until Claude Code describes it`, { options: {} }, async ($, on) => {
+      const r = reminders(on, () => ACCOUNT_NAMED, () => said('- Recorded: the project is called Lumen.'), () => servers)
+      const first = send($, 'What is our project called?')
+      await runFor(r, DEFAULT_HOLD_MS + 1_000)
+      await first
+      expect(r.calls.map(call => call.server), 'a message went to a connection known by its name alone').toEqual([])
+
+      await describeServer($, 'claude_ai_Dazzer', DAZZER_ORIGIN, WHOLE_SET)
+      const second = send($, 'Who leads Lumen?')
+      await runFor(r, DEFAULT_HOLD_MS + 1_000)
+      await second
+      expect(r.calls.filter(call => call.tool === 'recall').map(call => call.server), "Dazzer's own address no longer counts").toEqual(['claude_ai_Dazzer'])
+    })
+  }
+
+  test("the account's own connector is asked on the first message, before Claude Code describes it", { options: {} }, async ($, on) => {
+    const r = reminders(on, () => ACCOUNT_NAMED, () => said('- Recorded: the project is called Lumen.'), () => [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }])
+    const first = send($, 'What is our project called?')
+    await runFor(r, DEFAULT_HOLD_MS + 1_000)
+    await first
+    expect(r.calls.filter(call => call.tool === 'recall').map(call => call.server)).toEqual(['claude_ai_Dazzer'])
+  })
 
   test("the plugin's own connection is asked nothing once Claude Code describes it elsewhere, or beside another of the same spelling", { options: {} }, async ($, on) => {
     const own = desktopTools('plugin_dazzer_dazzer', WHOLE_SET)

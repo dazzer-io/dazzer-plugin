@@ -445,11 +445,13 @@ describe('sending the reports', () => {
   })
 
   test('no Dazzer at all: the reports wait, and go once it is', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { tools: [tool('Read', false)], servers: [] })
+    const servers: NonNullable<Setting['servers']> = []
+    const w = world(on, { tools: [tool('Read', false)], servers })
     await send($, 'Hello')
     await settle(w)
     expect(w.calls, WRONG).toEqual([])
     w.tools = DAZZER
+    servers.push({ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' })
     expect((await waiting($, w)).map(one => one.kind), `${WRONG}: the reports were let go`).toEqual(['chat_loaded', 'notice_shown'])
   })
 
@@ -460,6 +462,15 @@ describe('sending the reports', () => {
     expect(w.calls, WRONG).toEqual([])
     w.tools = DAZZER
     expect((await waiting($, w)).map(one => one.kind), `${WRONG}: the load was let go, or a Dazzer present was reported unreachable`).toEqual(['chat_loaded'])
+  })
+
+  test("the account's own connector gets the reports and is not kept as the Dazzer last confirmed, described or not", { options: NO_PLATE }, async ($, on) => {
+    const store = new Map<string, unknown>()
+    const w = world(on, { store })
+    await send($, 'Hello')
+    await settle(w)
+    expect(reported(w).map(one => one.kind), WRONG).toContain('chat_loaded')
+    expect(store.has('known_dazzer'), `${WRONG}: its name was kept`).toBe(false)
   })
 
   test('a Dazzer without computer_report gets nothing, and what waited is let go', { options: NO_PLATE }, async ($, on) => {
@@ -654,10 +665,12 @@ describe('what a chat was given', () => {
   })
 
   test('past 200 waiting, the next chat_added says how many went', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { tools: [tool('Read', false)], servers: [] })
+    const servers: NonNullable<Setting['servers']> = []
+    const w = world(on, { tools: [tool('Read', false)], servers })
     // Each open queues two events: its own and its body's.
     for (let n = 0; n < QUEUE_MOST / 2 + 1; n++) await expand($, SKILL)
     w.tools = DAZZER
+    servers.push({ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' })
     await send($, 'Hello')
     await settle(w)
     expect(from(w, 'module'), NO_RECORD).toHaveLength(1)

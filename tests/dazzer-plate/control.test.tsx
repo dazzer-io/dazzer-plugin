@@ -1907,7 +1907,7 @@ describe('no drift: what the button says is what happens', () => {
     const hooks = new Map<string, (...given: unknown[]) => Promise<Record<string, unknown>>>()
     register(((event: string, matcher: unknown, hook?: unknown) => hooks.set(event === 'ui.render' ? `${event} ${(matcher as { component: string }).component}` : event, (hook ?? matcher) as never)) as never, { startup_hold_seconds: hold } as never)
     const files = new Map<string, string>()
-    const state = new Map<string, unknown>([['control', kept]])
+    const state = new Map<string, unknown>([['control', kept], ['servers', [{ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' }]]])
     const went: string[] = []
     const from = (plugin: string, answer: () => unknown) => Object.assign(async () => answer(), { origin: { plugin, tier: 'user' } })
     const engine = {
@@ -2136,7 +2136,12 @@ describe('no drift: what the button says is what happens', () => {
       const within = { ...engine, state: { ...engine.state, get: async (ref: { key: string }) => (before !== undefined && ref.key === 'servers' ? { value: before, version: 12 } : engine.state.get(ref)) } }
       await hooks.get('session.load')!(within, { messages: [] }, async () => ({ id: 'chat-new' }))
     }
-    return { ...made, clock, send, draw, describe, clear }
+    /** Claude Code telling that its list of connections changed, an event of its own whose reads see the change. */
+    const announce = async (servers: unknown, version: number) => {
+      const now = { ...engine, state: { ...engine.state, get: async (ref: { key: string }) => (ref.key === 'servers' ? { value: servers, version } : engine.state.get(ref)) } }
+      await hooks.get('state.set')?.(now, { plugin: 'engine', key: 'servers', value: servers }, async () => ({ value: servers }))
+    }
+    return { ...made, clock, send, draw, announce, describe, clear }
   }
   /** The engine's list of that chat's connections, with the one the store's copy brings standing as `state`. */
   const beside = (state: string) => [
@@ -2156,6 +2161,24 @@ describe('no drift: what the button says is what happens', () => {
     expect(one.went, `${SLOW}: it never saw the connection settle`).toContain('recall')
     expect(one.clock.at, `${SLOW}: it sat out the hold with Dazzer there`).toBe(500)
   })
+
+  // Read in Claude Code 2.1.357, 30 Dec 2026: a real connector of the account is first listed about 1.5 s into a
+  // message sent at once, whose own reads of the list go on saying what they said as it arrived; each change of
+  // the list is announced as an event of its own (state.set), in every version run from 2.1.339 to 2.1.358.
+  for (const [who, scope, went] of [["the account's own connector", 'claudeai', true], ['a connection from a flag under its name', 'dynamic', false]] as const) {
+    test(`${who}, first listed while a first message waits, ${went ? 'is asked on that message' : 'is asked nothing on it'}`, async () => {
+      const one = await waiting(4, async at => {
+        if (at !== 500) return
+        one.engine.tool.list = async () => DAZZER
+        await one.announce([{ name: 'claude.ai Dazzer', scope, state: 'connected' }], 2)
+      })
+      one.engine.tool.list = async () => [tool('Read', false)]
+      one.state.set('servers', [])
+      await one.send()
+      expect(one.went.includes('recall'), went ? `${SLOW}: Dazzer was there and the message went without it` : `${DRIFT}: a message went to a connection known by its name alone`).toBe(went)
+      if (went) expect(one.clock.at, `${SLOW}: it sat out the hold with Dazzer there`).toBe(500)
+    })
+  }
 
   test('the first message after a chat is cleared goes by what was told of the servers before, and does not wait', async () => {
     const one = await waiting(4)
@@ -2389,6 +2412,13 @@ describe('no drift: what the button says is what happens', () => {
     expect((await callTool($, `mcp__${CONNECTOR}__remember`, { text: SECRET })).deny, DRIFT).toBe(W.controlOff!)
     const ui = await open($, w)
     expect(await label(ui), DRIFT).toBe('Dazzer off')
+  })
+
+  test("rule 9: while off, a connection from elsewhere under the account connector's name is stopped as Dazzer, though it is asked nothing while on", async () => {
+    const { hooks, engine, from, state } = byHand(off())
+    state.set('servers', [{ name: 'claude_ai_Dazzer', scope: 'dynamic', state: 'connected' }])
+    const ran = await hooks.get('tool.call')!(engine, { tool: SAVE, tool_use_id: 'one' }, from('engine', () => ({ result: {}, text: 'ran' })))
+    expect(ran.deny, `${DRIFT}: a call went while Dazzer was off`).toBeDefined()
   })
 
   test('rule 10: while off, a call another plugin makes to Dazzer is refused, and one a second copy of this plugin makes', async () => {

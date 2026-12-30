@@ -65,7 +65,7 @@
     ]
   },
   {
-    "claim": "the connection of another plugin named dazzer, installed beside this one, that takes the place of the one this plugin brings, and one from elsewhere named `claude_ai_Dazzer`",
+    "claim": "the connection of another plugin named dazzer, installed beside this one, that takes the place of the one this plugin brings",
     "proof": [
       {
         "code": "store/claude/hooks/recall.tsx",
@@ -382,15 +382,36 @@
     ]
   },
   {
-    "claim": "the connector named Dazzer on your Claude account counts by its name, both before Claude Code describes it and once it is described as your account's connector (`claudeai-proxy`)",
+    "claim": "the connector named Dazzer on your Claude account counts by its name once Claude Code says it is your account's: in its list of the chat's connections, when no other there has that name, or by describing it as your account's connector (`claudeai-proxy`)",
     "proof": [
       {
         "test": "tests/dazzer-plate/plate.test.ts",
         "name": "is known with no address stated"
       },
       {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a connection named as the account's connector, but from ${from}, is asked nothing until Claude Code describes it"
+      },
+      {
         "code": "plugins/dazzer/hooks/recall.tsx",
-        "holds": "if (ACCOUNT_DAZZER.test(server) && (facts === undefined || facts.type === 'claudeai-proxy')) return 'dazzer'"
+        "holds": "if (named.length === 1 && named[0]!.scope === ACCOUNT_SCOPE)"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "if (ACCOUNT_DAZZER.test(server) && facts?.type === 'claudeai-proxy') return 'dazzer'"
+      }
+    ]
+  },
+  {
+    "claim": "reads Claude Code's own list of the chat's connections again each time that list changes",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "${who}, first listed while a first message waits, ${went ? 'is asked on that message' : 'is asked nothing on it'}"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "on('state.set', { plugin: 'engine', key: 'servers' }"
       }
     ]
   },

@@ -112,7 +112,10 @@ only a connection Claude Code lists in the chat that is one of these:
 
 - a connection Claude Code reports at Dazzer's address, `https://graph.dazzer.io`;
 - where Claude Code states no address, the connector on your Claude account named Dazzer
-  (`claude.ai Dazzer`), which is asked first;
+  (`claude.ai Dazzer`), which is asked first. Any connection can be given that name, so before Claude
+  Code describes it, it counts only where Claude Code's own list of the chat's connections says it
+  comes from your account (scope `claudeai`) and no other there has the name. Where Claude Code gives
+  no such list, it is asked nothing until it is described, as your first message is answered;
 - where Claude Code describes a connector on your Claude account and reports no address for it, as
   in the Claude desktop app, one known by its tools: it offers `recall` and at least three tools only
   Dazzer has, such as `list_types`, `remember_many` and `report_gap`, and nothing else in the chat is
@@ -268,8 +271,8 @@ in and was listed 1.0 to 1.6 seconds after that, 3.35 to 5.22 seconds in, so a f
 straight away found no Dazzer. So on a chat's first message only, when Dazzer is not listed yet, the
 module holds the message and looks again every quarter second, for at most the **Startup hold**
 (4 seconds on the clock unless you change it), and lets it go the moment Dazzer is listed and known.
-How Claude Code describes a connection while the message waits counts too, and so does a change in how
-one stands, in the desktop app, where the button is drawn again with it. It also lets it go as soon as Claude
+How Claude Code describes a connection while the message waits counts too, and so does each change of
+its list of connections, which it announces as it happens (`state.set`). It also lets it go as soon as Claude
 Code says every connection known as Dazzer waits for a sign-in, failed or is switched off. The one this
 plugin's copy from Claude's store brings is not known as Dazzer until you sign in to it, so with that one
 alone the message waits the whole hold. In the

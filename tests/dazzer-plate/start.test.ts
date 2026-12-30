@@ -493,6 +493,7 @@ describe('Dazzer out of reach', () => {
     expect(w.calls, `${WRONG}: something reached a Dazzer that is not listed`).toEqual([])
 
     w.tools = [...DAZZER, SEND_MAIL]
+    w.servers = [...w.servers, ...ACCOUNT_CONNECTED]
     await send($, 'Now?')
     await settle(w)
     const kinds = reported(w).map(one => one.kind)
@@ -814,6 +815,7 @@ describe('Dazzer present but not ready', () => {
 
     // Once Dazzer is found, what waited goes: the load, and no showing of a line never shown.
     w.tools = DAZZER
+    w.servers = ACCOUNT_CONNECTED
     await send($, 'And then?')
     await settle(w)
     const kinds = reported(w).map(one => one.kind)

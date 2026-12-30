@@ -203,7 +203,8 @@ const LAUNCH_OWN_VERSION = 'Only the Dazzer plugin adds --served or --unserved t
 // ---------------------------------------------------------------------------------------------
 // WHICH SERVER IS DAZZER. The connection this plugin brings, once its recall is listed and unless Claude
 // Code describes it otherwise; a server whose tools Claude Code describes at Dazzer's own address; with no
-// address stated, the Claude account's connector named Dazzer; with neither, a connector of the
+// address stated, the Claude account's connector named Dazzer, which before it is described counts only
+// where Claude Code's list says the account brought it; with neither, a connector of the
 // account known by its tools: recall and three tools only Dazzer has, and nothing else in the chat that
 // is or may still turn out to be Dazzer (knownByTools). The desktop app gives no address for the
 // account's connectors, only that it runs them and their id as their name (read there, 24 Dec 2026).
@@ -219,6 +220,8 @@ const LAUNCH_OWN_VERSION = 'Only the Dazzer plugin adds --served or --unserved t
 export const DAZZER_ORIGIN = 'https://graph.dazzer.io'
 /** The Claude account's connector named Dazzer, as a tool's name spells it. */
 const ACCOUNT_DAZZER = /^claude_ai_Dazzer$/i
+/** Where Claude Code's list says a connector of the person's Claude account comes from (read there in 2.1.357, 30 Dec 2026). */
+const ACCOUNT_SCOPE = 'claudeai'
 /** The name Dazzer's resume takes for a place saved under none. */
 const MAIN_PLACE = '@main'
 /** Dazzer's six main tools (source/directory.json): generic names, so alone they make a server only maybe Dazzer. */
@@ -372,7 +375,7 @@ function isAccountConnector(server: string, facts: ServerFacts): boolean {
 /**
  * Which a server is (WHICH SERVER IS DAZZER, above). Only an address, the account connector's name or
  * being the one known by its tools makes it Dazzer; `servers`, the engine's list, only ever makes one
- * named by a connector's id maybe. With no tools given, none is told maybe by its tools.
+ * named by a connector's id maybe here (knownServers reads it for the account connector's name). With no tools given, none is told maybe by its tools.
  */
 function kinOf(
   server: string,
@@ -382,7 +385,7 @@ function kinOf(
 ): Kin {
   const facts = Object.prototype.hasOwnProperty.call(known, server) ? known[server] : undefined
   if (facts?.origin !== undefined) return facts.origin === DAZZER_ORIGIN ? 'dazzer' : 'other'
-  if (ACCOUNT_DAZZER.test(server) && (facts === undefined || facts.type === 'claudeai-proxy')) return 'dazzer'
+  if (ACCOUNT_DAZZER.test(server) && facts?.type === 'claudeai-proxy') return 'dazzer'
   if (facts?.byTools) return 'dazzer'
   const offer = dazzerOffer(server, tools)
   // The desktop app's Dazzer whenever its recall is not listed, described or not.
@@ -566,6 +569,11 @@ async function knownServers($: EngineInterface, tools: readonly ToolInfo[]): Pro
     const own = spelled(STORE_CONNECTION)
     const isOwnUp = !Object.hasOwn(known, own) && tools.some(one => one.mcp && one.name === `mcp__${own}__recall`)
     if (isOwnUp && (await engineServers($))?.filter(one => spelled(one.name) === own).map(one => `${one.scope} ${one.name}`).join() === `plugin ${STORE_CONNECTION}`) known = { ...known, [own]: { type: 'http', origin: DAZZER_ORIGIN } }
+    // The account connector's name can be given to any connection, so until Claude Code describes it, it counts only where the list says the account brought it.
+    if (!Object.keys(known).some(one => ACCOUNT_DAZZER.test(one))) {
+      const named = ((await engineServers($)) ?? []).filter(one => ACCOUNT_DAZZER.test(spelled(one.name)))
+      if (named.length === 1 && named[0]!.scope === ACCOUNT_SCOPE) known = { ...known, [spelled(named[0]!.name)]: { type: 'claudeai-proxy' } }
+    }
     // Most chats hold no such connector, and read nothing more.
     if (!Object.entries(known).some(([server, facts]) => isAccountConnector(server, facts))) return known
     const told = await toldByTools($, known, tools)
@@ -641,8 +649,8 @@ let serversRead: { value: unknown; version: number } | undefined;
 /**
  * The engine's own list of the session's servers and how each connection stands; undefined when it does
  * not say. A read within one event is of the moment the event began, and the engine's own values cannot
- * be written to read past that. The desktop app draws the button again at each change of the list, which
- * reads it anew, so a message that waits goes by the newest reading any event took.
+ * be written to read past that. Each change of the list is an event of its own, which reads it anew, so a
+ * message that waits goes by the newest reading any event took.
  */
 async function engineServers($: EngineInterface): Promise<readonly EngineServer[] | undefined> {
   try {
@@ -1378,9 +1386,9 @@ export async function toolsPrintOf(server: string, tools: readonly ToolInfo[]): 
   return sha256Hex(JSON.stringify(own.sort()))
 }
 
-/** Keeps a reporter in KNOWN_DAZZER when only Claude Code's description of it makes it Dazzer. */
+/** Keeps a reporter in KNOWN_DAZZER when only Claude Code's description of it makes it Dazzer: never the account connector, known by its name in each chat. */
 async function keepKnown($: EngineInterface, server: string, tools: readonly ToolInfo[]): Promise<void> {
-  if (kinOf(server, {}, tools) === 'dazzer') return
+  if (ACCOUNT_DAZZER.test(server)) return
   try {
     const kept = { server, tools: await toolsPrintOf(server, tools) }
     const was = await lastConfirmed($)
@@ -2885,6 +2893,13 @@ export const register: Register = (on, options) => {
     } catch {
       // The description goes on whatever happens here.
     }
+    return next(e)
+  })
+
+  // Each change of the engine's list of servers, read as it is told, so a message that waits goes by the
+  // list as it is now and not as it was when the message came (engineServers).
+  on('state.set', { plugin: 'engine', key: 'servers' }, async ($, e, next) => {
+    await engineServers($)
     return next(e)
   })
 
