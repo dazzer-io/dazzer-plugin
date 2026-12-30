@@ -8,7 +8,7 @@
     {
       "name": "dazzer",
       "source": "./plugins/dazzer",
-      "description": "Dazzer's rules as skills and, in Claude Code, reminders that ask Dazzer what applies before each message (sending your message to Dazzer), prompt a save, and restore the AI's place after a reset. Its skills are Dazzer's seven rules, kept in Dazzer and updated with the plugin. Uses the Dazzer connector on your Claude account; adds no connection of its own."
+      "description": "Dazzer's rules as skills and, in Claude Code, reminders that ask Dazzer what applies before each message (sending your message to Dazzer), say when nothing has been saved for a while, and bring back the chat's saved place after a reset. Its skills are Dazzer's seven rules, kept in Dazzer and updated with the plugin, and one on reading those reminders. Uses the Dazzer connector on your Claude account; adds no connection of its own."
     },
     {
       "name": "dazzer-antigravity",

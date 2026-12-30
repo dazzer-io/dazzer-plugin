@@ -122,10 +122,10 @@ for (const [what, plant] of CORES) {
   });
 }
 
-test("the add-on's skills are exactly the seven rules, and a record of a carried core left in the plugin is refused", () => {
-  const rules = JSON.parse(readFileSync(join(plain, "source", "manifest.json"), "utf8")).rules;
+test("the add-on's skills are exactly the seven rules and the one of its own, and a record of a carried core left in the plugin is refused", () => {
+  const { rules, ownSkills } = JSON.parse(readFileSync(join(plain, "source", "manifest.json"), "utf8"));
   const shipped = readdirSync(join(plain, SKILLS), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
-  assert.deepEqual(shipped.sort(), [...rules].sort(), "the add-on's skills are not exactly the rules source/manifest.json names");
+  assert.deepEqual(shipped.sort(), [...rules, ...ownSkills].sort(), "the add-on's skills are not exactly the rules and the skills of its own source/manifest.json names");
   const copy = copyOfTree();
   writeFileSync(join(copy, RECORD), 'export const CORE_CARRIED = { "version": 0, "ways": [] } as const\n');
   const checked = run(copy, "--check");
@@ -141,7 +141,7 @@ test("Anthropic's store copy is written with the plugin's module, no script and 
   const filesUnder = (folder) => readdirSync(join(plain, folder), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => relative(join(plain, folder), join(entry.parentPath, entry.name)));
   const claude = filesUnder("store/claude");
   const code = (names) => names.filter((name) => /\.tsx?$/.test(name)).sort();
-  assert.ok(claude.includes("hooks/recall.tsx") && claude.includes("prompts/capture-tap.txt"), REMINDERS);
+  assert.ok(claude.includes("hooks/recall.tsx") && claude.includes("skills/reading-dazzer-lines/SKILL.md"), REMINDERS);
   assert.deepEqual(code(claude), code(filesUnder("plugins/dazzer")), `${REMINDERS}: its code is not the plugin's`);
   assert.deepEqual(JSON.parse(readFileSync(join(plain, "store/claude/hooks/hooks.json"), "utf8")), { modules: ["./recall.tsx"] }, REMINDERS);
   assert.deepEqual(claude.filter((name) => name.startsWith("scripts/") || /\.(?:sh|py|m?js)$/.test(name)), [], "the store copy holds a script");

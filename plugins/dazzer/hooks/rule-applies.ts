@@ -78,7 +78,8 @@ export function ruleApplies(matcher: unknown, act: MatchedAct, chat: MatchedChat
     if (!Array.isArray(m.acts) || !m.acts.every(kind => typeof kind === 'string')) return 'unknown'
     if (m.first_per_server !== undefined && typeof m.first_per_server !== 'boolean') return 'unknown'
     if (!m.acts.includes(act.kind)) return 'does_not'
-    const answered = m.first_per_server === true && act.server !== undefined && chat.yesServers.includes(act.server)
+    // A yes to a read frees the reads of that connection, and nothing else a rule names beside them.
+    const answered = m.first_per_server === true && act.kind === 'read_other_tool' && act.server !== undefined && chat.yesServers.includes(act.server)
     return answered ? 'does_not' : 'applies'
   }
   if (keys.length === 1 && keys[0] === 'mentions_any') {

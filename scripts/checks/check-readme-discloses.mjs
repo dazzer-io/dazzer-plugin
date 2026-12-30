@@ -43,6 +43,7 @@ const FAILS =
 const SOURCES = {
   "e.text": "message",
   "await $.session.id()": "session",
+  "its?.thread ?? chat": "saved_under",
   batch: "events",
   to: "place",
 };
@@ -54,6 +55,8 @@ const SOURCES = {
  */
 const PLACED = "...placed";
 const PLACED_AS = { recall: "workspace", resume: "workspace_id" };
+/** The workspace the AI named as it saved the chat's place, spread in before the one the chat holds to, which wins. */
+const SAVED_IN = "...(its?.workspace === undefined ? {} : { workspace_id: its.workspace })";
 
 /** The function that sends a message too long for one question as its start and its end, and the words that say so. */
 const SHORTENS = /^messagePart\((.+)\)$/;
@@ -208,7 +211,11 @@ function moduleSends(MODULE, findings) {
     for (const [s, e] of partsIn(code, 0)) {
       const part = squash(text.slice(s, e));
       if (part === PLACED && PLACED_AS[tool] !== undefined && /\bconst placed = [^\n]*\bownPlace\(/.test(mod.code)) {
-        out[PLACED_AS[tool]] = { from: "picked" };
+        out[PLACED_AS[tool]] = { from: out[PLACED_AS[tool]]?.from === "saved_in" ? "picked_or_saved_in" : "picked" };
+        continue;
+      }
+      if (part === SAVED_IN) {
+        out.workspace_id = { from: "saved_in" };
         continue;
       }
       const pair = part.includes(":") ? [part.slice(0, part.indexOf(":")).trim(), part.slice(part.indexOf(":") + 1)] : [part, part];

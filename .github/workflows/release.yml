@@ -10,7 +10,7 @@
 # GitHub did. Last, it moves the branch directory to the
 # released version, the one branch Claude's plugin directory reads, so the directory never scans a
 # commit that had not passed our checks (14 Dec 2026: it refused v1.3.12 for words nothing here knew).
-# Before any of it, the version's store copy is held to the directory's own test: no pass, no release.
+# That last step alone waits for the directory's own test of the version's store copy: no pass, no move.
 #
 # Under our Automation rules: this repository is public, so the job runs on GitHub's machine, for
 # the reason beside runs-on; it signs in only with the workflow's own token, never a person's; and it
@@ -135,27 +135,30 @@ jobs:
             echo "published v$VERSION as the latest release"
           fi
 
-      # The lock on what Claude's store reads: the copy this version ships there has passed the store's own
-      # test, by the record in tests/store-test/runs.jsonl. 1.5.0 passed every check there was on 23 Dec
-      # 2026 and the store refused it. It stands after the release, so people who install from GitHub never
-      # wait for the store; a pass recorded later moves the branch on the run its commit starts.
-      - name: Hold it to the store's own test
-        env:
-          VERSION: ${{ steps.version.outputs.value }}
-        run: |
-          set -eu
-          node scripts/checks/check-store-test.mjs --release "v$VERSION"
-
       # Claude's plugin directory reads the branch directory, never main, and only this step moves it:
       # no other workflow here holds contents: write. It moves to the commit just tagged, whose tree
       # passed the Gates before it merged, since main's ruleset requires Gates with strict status checks
       # and the repository merges by squash only, so that commit is the tree the Gates passed. A plain
       # push, never forced, so the branch only ever moves forward, and a run at a version it already
       # holds changes nothing.
-      - name: Move the directory branch to it
+      #
+      # The lock stands in the same script as the push, so no setting on a step can part them: the copy this
+      # version ships to Claude's store has passed the store's own test, by the record in
+      # tests/store-test/runs.jsonl. 1.5.0 passed every check there was on 23 Dec 2026 and the store refused
+      # it. It comes after the release, so people who install from GitHub never wait for the store. A copy
+      # not tested yet (exit code 2) is no fault: the job says so and ends green, and a pass recorded later
+      # moves the branch on the run its commit starts. A refusal ends it red.
+      - name: Move the directory branch to it, once the store has passed it
         env:
           VERSION: ${{ steps.version.outputs.value }}
         run: |
           set -eu
+          held=0
+          node scripts/checks/check-store-test.mjs --release "v$VERSION" || held=$?
+          if [ "$held" -eq 2 ]; then
+            echo "::warning title=Claude's store::v$VERSION waits for the store's own test, so people who have Dazzer from Claude's store stay on the version before it. AGENTS.md rule 9 says how it is tested."
+            exit 0
+          fi
+          if [ "$held" -ne 0 ]; then exit "$held"; fi
           git push origin "refs/tags/v$VERSION^{commit}:refs/heads/directory"
           echo "directory is at v$VERSION"

@@ -92,10 +92,12 @@ runGate({
       }
     }
 
-    // (d) Where tools read other people's recordings, the README says how those people are told.
+    // (d) Where tools read other people's recordings, the README says how those people are told: in a line
+    // that speaks of a meeting or a recorder, since Dazzer itself is "told" things all over the page.
+    const onRecording = readme.split("\n").filter((line) => /\b(?:meetings?|recorders?)\b/i.test(line)).join("\n");
     for (const rule of ofKind("records-others-untold")) {
       const reading = tools.filter((tool) => (tool?.effects ?? []).includes(rule.effect)).map((tool) => tool.name);
-      if (reading.length > 0 && !(rule.told ?? []).some((source) => matcher(source).test(readme))) {
+      if (reading.length > 0 && !(rule.told ?? []).some((source) => matcher(source).test(onRecording))) {
         fail(README, `says nothing of how people on a recording are told, and ${reading.join(", ")} read their recordings (${rule.page})`);
       }
       // Every way a call comes to be recorded, as the words say each tells the people on it.

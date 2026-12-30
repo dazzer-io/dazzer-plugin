@@ -12,7 +12,8 @@
  * Refused here: a source or shipped skill whose bytes differ from the digest, a digest whose own
  * SHA-256 does not match what it lists, a skill folder in source/rulebook/ the digest does not name,
  * and a skill under plugins/ or store/ the digest does not name, or outside a destination. The last
- * is what keeps a skill written by hand from shipping as though it were Dazzer's.
+ * is what keeps a skill written by hand from shipping as though it were Dazzer's; the plugin's own
+ * skills, which source/manifest.json's ownSkills names, are the one exception.
  *
  * The add-on carries only Dazzer's rules (docs/decisions/0006, source/manifest.json's rules), and
  * nothing here reads source/core/: a skill of a former core shipped under plugins/dazzer/skills/ is
@@ -55,6 +56,11 @@ runGate({
     }
 
     const named = new Set(skills.map((skill) => skill.name));
+    // The plugin's own skills (docs/decisions/0010), by name: they say what to do with the lines its
+    // module adds, are no rule Dazzer serves, and ship only where the module does.
+    const manifest = readJson(join(REPO_ROOT, "source", "manifest.json"), findings);
+    const own = new Set(Array.isArray(manifest?.ownSkills) ? manifest.ownSkills : []);
+    const isOwn = (file) => [SHIPPED, join(REPO_ROOT, manifest?.store?.folders?.claude ?? "store/claude", "skills")].some((dir) => [...own].some((name) => file === join(dir, name, "SKILL.md")));
     for (const skill of skills) {
       for (const where of [join(SOURCE, skill.name, "SKILL.md"), ...DESTINATIONS.map((dir) => join(dir, skill.name, "SKILL.md"))]) {
         if (!existsSync(where)) {
@@ -86,7 +92,7 @@ runGate({
       if (!inSkills && !file.endsWith("/SKILL.md")) continue;
       const within = inSkills ? file.slice(SHIPPED.length + 1) : "";
       const [name, ...rest] = within.split("/");
-      if (inSkills && named.has(name) && rest.join("/") === "SKILL.md") continue;
+      if ((inSkills && named.has(name) && rest.join("/") === "SKILL.md") || isOwn(file)) continue;
       findings.push({
         file: rel(file),
         message: file.endsWith("/SKILL.md")
@@ -98,7 +104,7 @@ runGate({
     // A store copy carries only the rulebook's skills: a SKILL.md under store/ is one the digest
     // names, in a store copy's skills/.
     for (const file of walk(join(REPO_ROOT, "store"))) {
-      if (!file.endsWith("/SKILL.md")) continue;
+      if (!file.endsWith("/SKILL.md") || isOwn(file)) continue;
       const name = file.split("/").at(-2);
       if (!DESTINATIONS.slice(1).some((dir) => file === join(dir, name, "SKILL.md")) || !named.has(name)) {
         findings.push({ file: rel(file), message: "is a skill that is not in source/rulebook/digest.json, so it ships rules Dazzer does not serve" });

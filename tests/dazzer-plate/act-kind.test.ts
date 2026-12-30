@@ -9,10 +9,11 @@
 // real path of where it leads, isLink when the path itself is a link, no real path for a link whose
 // target is missing, and a refusal naming ENOENT when nothing is there. Every name here is invented.
 
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect } from 'claude-code/testing'
 
 import { actKind, isProtected, isWayFilesRun, resolvedDestination, shellKind } from '../hooks/act-kind'
 import type { Place, Stat, ToolFacts } from '../hooks/act-kind'
+import { test } from './limit'
 
 /** What the rest of this file says when a call is read wrongly. */
 const MISREAD = 'act kind: a call is read as doing other than what it does'
@@ -103,6 +104,14 @@ describe("a tool is read by what it does, never by its server's name", () => {
     }
   })
 
+  test('a tool whose own name holds two underscores is still a send', async () => {
+    expect(await actKind(mcp('mcp__mail__send__draft', 'Drafts.'), { to: 'dana@example.com' }, placeOf), MISREAD).toBe('send')
+  })
+
+  test("where the server's name holds two underscores, a word for sending in it counts too", async () => {
+    expect(await actKind(mcp('mcp__team__send__archive', 'Archives a page.'), { to: 'dana@example.com' }, placeOf), MISREAD).toBe('send')
+  })
+
   test('a calendar invite is a send', async () => {
     const tool = mcp('mcp__cal__create_event', 'Creates an event on the calendar and invites its attendees.')
     expect(await actKind(tool, { title: 'Review', attendees: ['dana@example.com'] }, placeOf), MISREAD).toBe('send')
@@ -114,6 +123,7 @@ describe("a tool is read by what it does, never by its server's name", () => {
 
   test('a write that sends to no one could matter', async () => {
     expect(await actKind(mcp('mcp__notes__create_page', 'Creates a page.'), { title: 'Plan' }, placeOf), MISREAD).toBe('could_matter')
+    expect(await actKind(mcp('mcp__team__read__archive', 'Archives a page.'), { title: 'Plan' }, placeOf), `${MISREAD}: a word of the server's name`).toBe('could_matter')
   })
 
   test('deliver with a recipient inside its message could matter', async () => {

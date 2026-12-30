@@ -62,6 +62,7 @@ import { REPO_ROOT, read, rel, runGate, walk } from "./lib/gate.mjs";
 const SHIPPED = [
   { file: join(REPO_ROOT, "plugins", "dazzer", "instructions", "copilot.md") },
   { file: join(REPO_ROOT, "plugins", "dazzer", "prompts", "capture-tap.txt"), budget: 420 },
+  { file: join(REPO_ROOT, "plugins", "dazzer", "prompts", "capture-ask.txt"), budget: 420 },
 ];
 
 /** How many words in a row make a second copy: the server's own number. */

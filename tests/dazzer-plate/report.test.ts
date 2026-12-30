@@ -16,12 +16,13 @@
 // body opened and each run of the save reminder queue a chat_added of their own; the tests of the
 // other kinds read past it (`reported`), and its own describe reads it (`added`).
 
-import { describe, expect, mock, test } from 'claude-code/testing'
+import { describe, expect, mock } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 import { folderDigestOf, provenanceOf, QUEUE_MOST, sha256Hex, withQueued } from '../hooks/report'
 import type { Queue, ReportEvent } from '../hooks/report'
+import { test } from './limit'
 import words from './words'
 
 declare function setTimeout(run: () => void, ms: number): unknown
@@ -47,6 +48,7 @@ const NOT_FOUND = "plugins folder: the record of installed plugins was not read 
 
 const NO_PLATE: PluginOptions = { startup_hold_seconds: 0, plate: 'off' }
 const SKILL = 'using-dazzer'
+const RESTORED = 'Restored your session.\n\nDrafting the Lumen launch note.'
 /** Where Claude Code keeps its own files, invented. */
 const CONFIG_ROOT = '/home/ana/.claude'
 const STARTED = { cwd: '/work', surface: 'terminal', isInteractive: true } as const
@@ -96,6 +98,8 @@ type Setting = {
   data?: string
   /** The home folder the engine reads; an invented one when not given, none when null. */
   home?: string | null
+  /** The plugin's own .mcp.json; none when not given, as in the copy from GitHub. */
+  mcp?: string
   /** The chat's folder and the files in it the module may look for; no look can be made when not given. */
   files?: Map<string, string>
 }
@@ -125,6 +129,7 @@ function world(on: On, setting: Setting = {}): World {
       root = e.path.slice(0, -'/.claude-plugin/plugin.json'.length)
       return { value: JSON.stringify({ name: 'dazzer', version: setting.version ?? '1.1.1' }) }
     }
+    if (setting.mcp !== undefined && e.path.endsWith('/.mcp.json')) return { value: setting.mcp }
     if (e.path === `${setting.plugins ?? `${CONFIG_ROOT}/plugins`}/installed_plugins.json`) {
       const elsewhere = { scope: 'user', installPath: '/home/ana/.claude/plugins/cache/dazzer/dazzer/1.1.0', version: '1.1.0' }
       const copies =
@@ -163,7 +168,7 @@ function world(on: On, setting: Setting = {}): World {
       const results = events.map(one => ({ event_key: one.event_key, outcome: setting.outcome?.(one.event_key, one.kind) ?? 'kept' }))
       return { value: { content: [{ type: 'text', text: JSON.stringify({ results }, null, 2) }], isError: false } }
     }
-    return { value: { content: [{ type: 'text', text: 'Recorded: nothing new.' }], isError: false } }
+    return { value: { content: [{ type: 'text', text: e.tool === 'resume' ? RESTORED : '- Recorded: nothing new.' }], isError: false } }
   })
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   on('session.compact', () => ({ messages: [{ role: 'user', text: 'Summary of the chat so far.', toolUses: [] }] }))
@@ -444,11 +449,13 @@ describe('sending the reports', () => {
   })
 
   test('no Dazzer at all: the reports wait, and go once it is', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { tools: [tool('Read', false)], servers: [] })
+    const servers: NonNullable<Setting['servers']> = []
+    const w = world(on, { tools: [tool('Read', false)], servers })
     await send($, 'Hello')
     await settle(w)
     expect(w.calls, WRONG).toEqual([])
     w.tools = DAZZER
+    servers.push({ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' })
     expect((await waiting($, w)).map(one => one.kind), `${WRONG}: the reports were let go`).toEqual(['chat_loaded', 'notice_shown'])
   })
 
@@ -460,6 +467,41 @@ describe('sending the reports', () => {
     w.tools = DAZZER
     expect((await waiting($, w)).map(one => one.kind), `${WRONG}: the load was let go, or a Dazzer present was reported unreachable`).toEqual(['chat_loaded'])
   })
+
+  for (const isDescribed of [false, true]) {
+    test(`the account's own connector, ${isDescribed ? 'described by Claude Code' : 'not described yet'}, gets the reports and is not kept as the Dazzer last confirmed`, { options: NO_PLATE }, async ($, on) => {
+      const store = new Map<string, unknown>()
+      const w = world(on, { store })
+      on('tool.describe', ($, e) => ({ description: e.description }))
+      if (isDescribed) {
+        for (const one of ['recall', 'computer_report']) {
+          await $.tool.describe({ tool: `mcp__claude_ai_Dazzer__${one}`, description: one, provider: { plugin: 'mcp:claude_ai_Dazzer', tier: 'user' }, mcpServer: { type: 'http', origin: 'https://graph.dazzer.io' } })
+        }
+      }
+      await send($, 'Hello')
+      await settle(w)
+      expect(reported(w).map(one => one.kind), WRONG).toContain('chat_loaded')
+      expect(store.has('known_dazzer'), `${WRONG}: its name was kept`).toBe(false)
+    })
+  }
+
+  // Claude Code names the connection of any plugin named dazzer as it names the one the store's copy brings.
+  for (const [what, mcp, isSent] of [
+    ['of another plugin named dazzer, beside a copy that brings none', undefined, false],
+    ["this copy's own .mcp.json brings", JSON.stringify({ mcpServers: { dazzer: { type: 'http', url: 'https://graph.dazzer.io/mcp/directory' } } }), true],
+  ] as const) {
+    test(`the connection ${what}, its address not stated yet, gets ${isSent ? 'the reports' : 'no message and no report'}`, { options: NO_PLATE }, async ($, on) => {
+      const w = world(on, {
+        tools: [tool('Read', false), tool('mcp__plugin_dazzer_dazzer__recall'), tool('mcp__plugin_dazzer_dazzer__computer_report')],
+        servers: [{ name: 'plugin:dazzer:dazzer', scope: 'plugin', state: 'connected' }],
+        ...(mcp === undefined ? {} : { mcp }),
+      })
+      await send($, 'Hello')
+      await settle(w)
+      if (isSent) expect(reported(w).map(one => one.kind), WRONG).toContain('chat_loaded')
+      else expect(w.calls, WRONG).toEqual([])
+    })
+  }
 
   test('a Dazzer without computer_report gets nothing, and what waited is let go', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { tools: OLDER_DAZZER })
@@ -516,7 +558,7 @@ describe('sending the reports', () => {
 })
 
 describe('what a chat was given', () => {
-  const RECALLED = 'Recorded: nothing new.'
+  const RECALLED = '- Recorded: nothing new.'
   const LINE = (words as unknown as { recallLine: string }).recallLine
   /** What every chat_added carries beside its counts: the mode, the plugin's version and the Claude app, and no core_set_version, since the add-on carries no core. */
   const CARRIES = { speaking: 'full', plugin_version: '1.1.1', app: 'unknown' }
@@ -595,7 +637,7 @@ describe('what a chat was given', () => {
     await $.session.compact({ trigger: 'manual', messages: [{ role: 'user', text: 'Summary of the chat so far.', toolUses: [] }] } as never)
     await send($, 'And then?')
     await settle(w)
-    expect(from(w, 'resume'), NO_RECORD).toEqual([expect.objectContaining({ source: 'resume', ...sized(RECALLED), ...NOTHING_FAILED, ...CARRIES })])
+    expect(from(w, 'resume'), NO_RECORD).toEqual([expect.objectContaining({ source: 'resume', ...sized(RESTORED), ...NOTHING_FAILED, ...CARRIES })])
     expect(from(w, 'module'), `${WRONG}: the resume was counted with the module's own lines`).toHaveLength(2)
     expect(from(w, 'module')[1], WRONG).toMatchObject(sized(RECALLED, THREAD))
   })
@@ -653,10 +695,12 @@ describe('what a chat was given', () => {
   })
 
   test('past 200 waiting, the next chat_added says how many went', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { tools: [tool('Read', false)], servers: [] })
+    const servers: NonNullable<Setting['servers']> = []
+    const w = world(on, { tools: [tool('Read', false)], servers })
     // Each open queues two events: its own and its body's.
     for (let n = 0; n < QUEUE_MOST / 2 + 1; n++) await expand($, SKILL)
     w.tools = DAZZER
+    servers.push({ name: 'claude.ai Dazzer', scope: 'claudeai', state: 'connected' })
     await send($, 'Hello')
     await settle(w)
     expect(from(w, 'module'), NO_RECORD).toHaveLength(1)

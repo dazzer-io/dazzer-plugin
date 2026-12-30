@@ -42,9 +42,6 @@ export type Control = {
   presses: number
 }
 
-/** What a chat did since the save reminder last came, where the module gives it (hooks/remind.ts): its messages and tool calls, and the control's `changes` it counts from. */
-export type Work = { steps: number; changes: number }
-
 /** The person's workspaces on one connection, as Dazzer's answer to a chat's load lists them, and which tool takes one as what. */
 export type Roster = {
   /** The connection's server, as a tool's name spells it. */
@@ -107,6 +104,9 @@ export type OldFolder = { present: boolean; template_version?: string | number }
 
 /** How much Dazzer says in a chat, as Dazzer tells it. */
 export type Speaking = 'quiet' | 'full'
+
+/** Where a chat's AI last saved its place: the chat, the thread, the workspace when the AI named one, and a SHA-256 hash of the words saved, never the words. */
+export type SavedPlace = { chat: string; thread: string; mark: string; workspace?: number }
 
 /**
  * What the plugin added to one message, or at one boundary, and what failed there: counts, fixed
@@ -263,6 +263,8 @@ declare module 'claude-code' {
       loadSent: boolean
       /** Whether the chat has started, restarted or been compacted since its thread was last told. */
       threadDue: boolean
+      /** Where this chat's AI last saved its place, and a hash of what it saved; null until it has. */
+      savedPlace: SavedPlace | null
       /** The reports queued in this chat for Dazzer's computer_report, with how many were made and dropped. */
       reports: Queue
       /** Whether this chat's load has been made, so it is reported once. */
@@ -297,8 +299,6 @@ declare module 'claude-code' {
       startShown: boolean
       /** How many lines of this chat's save-reminder spool are queued. */
       spoolRead: number
-      /** What this chat did since the save reminder last came; kept with the conversation, and nothing where capture-sweep.sh gives it. */
-      work: Work
       /** What a connection known only by its kept name and tools answered and took off the queue; null for none. */
       unconfirmed: Unconfirmed | null
       /** Dazzer's last answer about the core and the live rules; null until one is read. */

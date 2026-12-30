@@ -1,1 +1,1 @@
-Dazzer checkpoint: a reminder from the Dazzer plugin this person installed to keep what settles in their work. If something was decided or learned since the last save, save it with Dazzer and tell them briefly what you saved.
+[Dazzer] Not saved yet: nothing said in this chat since the last save is in Dazzer, where this person keeps what they decide and learn.

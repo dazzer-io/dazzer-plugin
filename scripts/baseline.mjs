@@ -130,8 +130,13 @@ const GATES = [
   // Structure only: on 14 Dec 2026 it passed a copy whose description gave the web address
   // Anthropic's directory refused, so the words are store-copy's, from store.readers.
   { id: "store-validate", name: "Claude Code's strict directory check passes Anthropic's store copy", validate: true },
-  // The directory's own answer: on 23 Dec 2026 it refused 1.5.0, which passed the check above.
+  // What the directory's own test would hold and files alone can show: on 23 Dec 2026 it refused 1.5.0,
+  // which passed the check above. Its test itself holds the branch directory, in release.yml.
   { id: "store-test", name: "the copy for Claude's store is within the store's written limits", ...CHECK("check-store-test") },
+  // The directory reads for its policy only what is handed in, and refused 1.5.1 there on 25 Dec 2026 for
+  // a hook that gave orders and a README that promised more than the code does.
+  { id: "hook-adds", name: "a hook adds facts and the person's own records, and nothing outside the closed list", ...CHECK("check-hook-adds") },
+  { id: "claims", name: "every promise in the READMEs has a row saying what shows it", ...CHECK("check-claims") },
   // What Dazzer serves Anthropic's directory, held to Anthropic's rules as Dazzer exported them.
   { id: "directory-rules", name: "Anthropic's store copy matches what Dazzer serves its directory, by its rules", ...CHECK("check-directory-rules") },
   // The words Dazzer's rules setting refuses, held to every rule copy: Anthropic refused "needs no fresh yes".
@@ -169,9 +174,9 @@ const RUNS_ON = { "dazzer-plate": "dazzer" };
 const pluginOf = (entry) => RUNS_ON[entry] ?? entry;
 
 /** The suites that must be there: found tests that vanish would otherwise just stop running. */
-const REQUIRED = ["capture-sweep", "own-place", "dazzer-plate", "core-in-plugin", "directory-rules-plants", "consent-wording", "leak-before-push", "strict-validate", "store-test"];
+const REQUIRED = ["capture-sweep", "own-place", "dazzer-plate", "core-in-plugin", "directory-rules-plants", "consent-wording", "leak-before-push", "strict-validate", "store-test", "test-time"];
 /** The required suites that are folders, which a shell-suites run leaves out. */
-const FOLDER_SUITES = ["dazzer-plate", "core-in-plugin", "directory-rules-plants", "consent-wording", "leak-before-push", "strict-validate", "store-test"];
+const FOLDER_SUITES = ["dazzer-plate", "core-in-plugin", "directory-rules-plants", "consent-wording", "leak-before-push", "strict-validate", "store-test", "test-time"];
 
 /** The cases the sweep suite keeps, each the kind that once hid a defect. */
 const SWEEP_CASES = {
@@ -269,7 +274,19 @@ function testGates() {
 
 /** Anthropic's store copy, which carries the module too, and the suites that hold what differs there. */
 const STORE_COPY = "store/claude";
-const STORE_TESTS = { "dazzer-plate": ["plate.test.ts", "remind.test.ts"] };
+const STORE_TESTS = { "dazzer-plate": ["plate.test.ts", "facts.test.ts", "closed.ts", "limit.ts"] };
+
+/**
+ * How long one of a mod's tests may run, in milliseconds, or null for Claude Code's own five seconds.
+ * On a person's computer other jobs' tests share the machine, so a sound test can be slow for want of a
+ * turn: there it gets a minute, and GitHub still judges how slow a test is. Every GitHub runner sets
+ * RUNNER_ENVIRONMENT, so only a computer where it is not set at all is a person's: an empty or unknown
+ * name keeps the strict limit, since a run held too tight goes red and is seen, and one given too much
+ * time hides a slow test. tests/test-time holds both limits.
+ */
+export function testLimit(env = process.env) {
+  return env.RUNNER_ENVIRONMENT === undefined ? 60_000 : null;
+}
 
 /**
  * Runs a mod's tests on a copy of its plugin folder, with the tests in the copy's tests/ folder, or, for
@@ -279,16 +296,24 @@ const STORE_TESTS = { "dazzer-plate": ["plate.test.ts", "remind.test.ts"] };
 export function runMod(suite, isStore = false) {
   return testPlugin(join(ROOT, isStore ? STORE_COPY : join("plugins", pluginOf(suite))), (tests) => {
     for (const file of isStore ? STORE_TESTS[suite] : readdirSync(join(TESTS, suite))) cpSync(join(TESTS, suite, file), join(tests, file), { recursive: true });
-    // The test runner loads only code and gives a test no file system, so the words the README is
-    // written from reach the tests as a module: the module's suite holds its sends to them. What a
-    // test cannot look for, whether this copy carries a script, the plugin's version, and the account
-    // connector's name, come the same way. The store copy says its own connect and sign-in lines.
-    const words = JSON.parse(readFileSync(join(ROOT, "source", "words.json"), "utf8"));
-    if (isStore) Object.assign(words, { connectLine: words.storeConnectLine, signInLine: words.storeSignInLine });
-    const { version, connection: { connectorName } } = JSON.parse(readFileSync(join(ROOT, "source", "manifest.json"), "utf8"));
-    const module = readFileSync(join(tests, "..", "hooks", "recall.tsx"), "utf8") + readFileSync(join(tests, "..", "hooks", "remind.ts"), "utf8");
-    writeFileSync(join(tests, "words.ts"), `export default ${JSON.stringify(words)}\nexport const COPY = ${JSON.stringify({ isStore, version, connectorName, module })}\n`);
+    writeWords(tests, isStore);
   });
+}
+
+/**
+ * Writes words.ts, what a mod's tests are told of the repository and of this run. The test runner loads
+ * only code and gives a test no file system, so the words the README is written from reach the tests as a
+ * module: the module's suite holds its sends to them. What a test cannot look for, whether this copy
+ * carries a script, the plugin's version, the account connector's name, the connection file this copy
+ * ships, none when it ships none, and how long one test may run here, come the same way.
+ */
+export function writeWords(tests, isStore = false) {
+  const words = JSON.parse(readFileSync(join(ROOT, "source", "words.json"), "utf8"));
+  const { version, connection: { connectorName } } = JSON.parse(readFileSync(join(ROOT, "source", "manifest.json"), "utf8"));
+  const module = readFileSync(join(tests, "..", "hooks", "recall.tsx"), "utf8");
+  const mcpFile = join(tests, "..", ".mcp.json");
+  const mcp = existsSync(mcpFile) ? readFileSync(mcpFile, "utf8") : null;
+  writeFileSync(join(tests, "words.ts"), `export default ${JSON.stringify(words)}\nexport const COPY = ${JSON.stringify({ isStore, version, connectorName, module, mcp })}\nexport const LIMIT_MS: number | null = ${testLimit()}\nexport const ADDS = ${readFileSync(join(ROOT, "source", "hook-adds.json"), "utf8")}`);
 }
 
 /** Runs `claude plugin test` on a copy of a plugin's folder, once `addTests` has filled the copy's tests/ folder; scripts/checks/lib/look.mjs draws by it. */

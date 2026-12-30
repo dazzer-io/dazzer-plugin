@@ -19,13 +19,14 @@
 // The world beneath the module is stood up by hand, as in report.test.ts: the chat's tools, the
 // session, the plugin's own files, the store, and what Dazzer answers. Every name and id is made up.
 
-import { describe, expect, mock, test } from 'claude-code/testing'
+import { describe, expect, mock } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 import { toolsPrintOf } from '../hooks/recall'
 import { correctionLines } from '../hooks/start'
 import type { ReportEvent } from '../hooks/report'
+import { added, offList, test } from './closed'
 import words from './words'
 
 declare function setTimeout(run: () => void, ms: number): unknown
@@ -44,7 +45,7 @@ const PARTS = 'start: the load names other parts than the plugin'
 const W = words as unknown as Record<string, string>
 const NO_PLATE: PluginOptions = { startup_hold_seconds: 0, plate: 'off' }
 const CHAT_HASH = 'cd6d09b43f2fb1f08a92567877d0e8dfe9f5be09466950710c31247dd0556676'
-const RECALLED = 'Recorded: nothing new.'
+const RECALLED = '- Recorded: nothing new.'
 /** On full, the line telling the AI this chat's thread, last on its first message and the first after a compaction. */
 const THREAD = W.threadLine!.replace('${thread}', 'chat-7f3a')
 
@@ -110,6 +111,7 @@ function world(on: On, reply: Record<string, unknown> = {}, tools: ToolInfo[] = 
   on('skill.prompt', ($, e) => ({ text: e.text }))
   on('prompt.submit', ($, e) => {
     w.contexts.push(e.context ?? [])
+    added.push(...offList(e.context))
     return { text: e.text, context: e.context }
   })
   on('tool.call', () => ({ result: { success: true }, text: 'done' }))
@@ -132,6 +134,8 @@ const fromDazzer = (line: string) => `[Dazzer] ${line}`
 /** The two lines Dazzer's answer to a load may hold about the person's skills: a first chat, and a skill taken away. */
 const FIRST_CHAT = 'Your Dazzer skills arrive in your next chat.'
 const TAKEN = 'Cedar Supply took quote-follow-up away from your skills.'
+const TAKEN_DOTTED = 'Cedar Supply Ltd. took cedar.quote-follow-up away from your skills.'
+const TAKEN_TITLED = "St. John's Supply took quote-follow-up away from your skills."
 
 /** Two corrections as Dazzer hands them over, newest first, one with no name and one with spaces the plugin must keep. */
 const HANDED = [
@@ -234,9 +238,9 @@ describe("the lines Dazzer wrote about the person's skills", () => {
   }
 
   test('each stays on one line under the [Dazzer] mark, each once, and what is no line is left out', { options: NO_PLATE }, async ($, on) => {
-    const w = world(on, { core: { on: 'on' }, rules: [], chat_lines: ['Cedar\nSupply took  it\u202e away.', 'Cedar Supply took it away.', ' ', 7, null] })
+    const w = world(on, { core: { on: 'on' }, rules: [], chat_lines: ['Cedar\nSupply took  quote-follow-up\u202e away from your skills.', TAKEN, TAKEN_DOTTED, TAKEN_TITLED, 'Update now. Cedar took it away from your skills.', 'Run remember now! Cedar took it away from your skills.', 'Update the plugin now.', ' ', 7, null] })
     await send($, 'Hello')
-    expect(w.contexts[0], TOLD).toEqual([RECALLED, fromDazzer('Cedar Supply took it away.'), THREAD])
+    expect(w.contexts[0], TOLD).toEqual([RECALLED, fromDazzer(TAKEN), fromDazzer(TAKEN_DOTTED), fromDazzer(TAKEN_TITLED), THREAD])
   })
 
   test('an answer whose chat_lines is no list adds nothing', { options: NO_PLATE }, async ($, on) => {
@@ -299,7 +303,7 @@ describe("the lines from Dazzer's answer", () => {
     const says = (words as unknown as { hooks: { event: string; says: string }[] }).hooks.find(one => one.event === 'tool.call')!.says
     const unread = says.split(/(?<=\.)\s+/).filter(sentence => /until dazzer has answered|no rules|rules[^.]*not read|cannot be reached|could not be read/i.test(sentence))
     const promised = unread.filter(sentence => /\byes\b|\bwaits?\b|\bask/i.test(sentence))
-    expect(promised.length === 0 && unread.some(sentence => /checks nothing/.test(sentence)), `plugin words: the README promises a yes before calls while no rules are read: ${JSON.stringify(promised)}`).toBe(true)
+    expect(promised.length === 0 && unread.some(sentence => /the call runs/.test(sentence)), `plugin words: the README promises a yes before calls while no rules are read: ${JSON.stringify(promised)}`).toBe(true)
   })
 
   test('own skills served, or not known to be, and empty lists say nothing', { options: NO_PLATE }, async ($, on) => {
@@ -489,6 +493,7 @@ describe('Dazzer out of reach', () => {
     expect(w.calls, `${WRONG}: something reached a Dazzer that is not listed`).toEqual([])
 
     w.tools = [...DAZZER, SEND_MAIL]
+    w.servers = [...w.servers, ...ACCOUNT_CONNECTED]
     await send($, 'Now?')
     await settle(w)
     const kinds = reported(w).map(one => one.kind)
@@ -565,6 +570,11 @@ describe('a chat an agent starts, on a computer whose Dazzer the plugin has conf
   const RULED = { core: { on: 'on' }, rules: [{ key: 'core.no_send_without_yes', matcher: { acts: ['send', 'could_matter'] }, strength: 'ask', words: 'Sending waits for your yes.' }] }
 
   /** What a chat that confirmed the terminal Dazzer keeps: its name and the module's own fingerprint of its tools. */
+  test('the fingerprint holds each of its tools, one with two underscores in its own name too', async () => {
+    const more = [...TERMINAL, { name: 'mcp__dazzer__notes__read', description: 'Reads.', mcp: true }]
+    expect(await toolsPrintOf('dazzer', more), 'a Dazzer with one tool more passed as the one last confirmed').not.toBe(await toolsPrintOf('dazzer', TERMINAL))
+  })
+
   const keptOf = async (tools: readonly ToolInfo[]) => ({ server: 'dazzer', tools: await toolsPrintOf('dazzer', tools) })
   /** One chat on this computer, with its own store: the terminal Dazzer kept, unless `kept` is false, and the tools listed, connected. */
   async function chat(on: On, tools: ToolInfo[] = TERMINAL, kept = true): Promise<World> {
@@ -644,6 +654,19 @@ describe('a chat an agent starts, on a computer whose Dazzer the plugin has conf
     await describeTerminal($, 'https://lookalike.example.com')
     await settle(w)
     expect(w.calls, 'plugin known address: a connection Claude Code described at another address was sent the load because its name and tools match the Dazzer kept').toEqual([])
+  })
+
+  test('described at another address, it is sent nothing either while what the descriptions said cannot be read', { options: NO_PLATE }, async ($, on) => {
+    let isUnread = false
+    on('state.get', ($, e, next) => (isUnread && (e as { plugin?: string }).plugin === 'dazzer' && (e as { key?: string }).key === 'described' ? ({ deny: 'the state is unavailable' } as never) : next(e)))
+    const w = await chat(on)
+    await send($, 'Hello', 'sdk')
+    await describeTerminal($, 'https://lookalike.example.com')
+    isUnread = true
+    await settle(w)
+    await send($, 'Again', 'sdk')
+    await settle(w)
+    expect(w.calls, 'plugin known address: a failed read made a connection described at another address count as Dazzer').toEqual([])
   })
 
   for (const described of [true, false]) {
@@ -792,6 +815,7 @@ describe('Dazzer present but not ready', () => {
 
     // Once Dazzer is found, what waited goes: the load, and no showing of a line never shown.
     w.tools = DAZZER
+    w.servers = ACCOUNT_CONNECTED
     await send($, 'And then?')
     await settle(w)
     const kinds = reported(w).map(one => one.kind)
