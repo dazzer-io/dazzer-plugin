@@ -355,7 +355,7 @@
     ]
   },
   {
-    "claim": "one seen in a chat counts there until that chat is closed",
+    "claim": "one that Claude Code has described in a chat counts there until that chat is closed or cleared",
     "proof": [
       {
         "test": "tests/dazzer-plate/plate.test.ts",
@@ -639,19 +639,6 @@
       },
       {
         "check": "scripts/checks/check-readme-discloses.mjs"
-      }
-    ]
-  },
-  {
-    "claim": "it notes in this chat alone the name and the workspace the place was saved under and a SHA-256 hash of its words, never the words",
-    "proof": [
-      {
-        "test": "tests/dazzer-plate/quiet.test.ts",
-        "name": "a save that failed, one a helper made, or one to another tool is not taken for this chat's place"
-      },
-      {
-        "code": "plugins/dazzer/hooks/recall.tsx",
-        "holds": "mark: await sha256Hex(e.state.trim())"
       }
     ]
   },
@@ -1205,7 +1192,7 @@
     ]
   },
   {
-    "claim": "When you picked a workspace for this chat, it asks that one, and asks nothing while that one cannot be reached",
+    "claim": "When you picked a workspace for this chat, it asks that one, and asks nothing once Dazzer has said that one cannot be reached",
     "proof": [
       {
         "test": "tests/dazzer-plate/control.test.tsx",
@@ -1332,7 +1319,7 @@
     ]
   },
   {
-    "claim": "once Dazzer has answered with your live computer rules, checks each call but Dazzer's own before it runs",
+    "claim": "Once it holds computer rules that Dazzer gave this chat, it looks at each call but Dazzer's own before it runs",
     "proof": [
       {
         "test": "tests/dazzer-plate/guard.test.ts",
@@ -1345,7 +1332,7 @@
     ]
   },
   {
-    "claim": "It works out what the call does from the tool's own name, description and input, not from its server's name, except that where either name holds two underscores in a row, so that the two cannot be told apart, a word for sending in either counts",
+    "claim": "from the tool's name, description and input, whether a rule covers it",
     "proof": [
       {
         "test": "tests/dazzer-plate/guard.test.ts",
@@ -1354,68 +1341,11 @@
       {
         "test": "tests/dazzer-plate/act-kind.test.ts",
         "name": "a mail send is a send under any server name"
-      },
-      {
-        "test": "tests/dazzer-plate/act-kind.test.ts",
-        "name": "where the server's name holds two underscores, a word for sending in it counts too"
       }
     ]
   },
   {
-    "claim": "from where any file it writes really lands, links followed; a tool that describes itself wrongly can be misread",
-    "proof": [
-      {
-        "test": "tests/dazzer-plate/act-kind.test.ts",
-        "name": "a Write, a cp or a > to a link that leads to ~/.zshrc could matter"
-      }
-    ]
-  },
-  {
-    "claim": "and a web search or the reading of a web page is at most noted",
-    "proof": [
-      {
-        "test": "tests/dazzer-plate/guard.test.ts",
-        "name": "the public web is at most noted, and runs"
-      },
-      {
-        "code": "plugins/dazzer/hooks/act-kind.ts",
-        "holds": "const PUBLIC_WEB = new Set(['WebSearch', 'WebFetch'])"
-      }
-    ]
-  },
-  {
-    "claim": "is refused, with the rule's words or one fixed sentence, until you say yes in your own next typed message",
-    "proof": [
-      {
-        "test": "tests/dazzer-plate/guard.test.ts",
-        "name": "each leaves the act waiting and judges nothing; the same yes typed by the person lets it through once"
-      }
-    ]
-  },
-  {
-    "claim": "Your yes lets that one call through once; for a read, it lets through every call to the same connection that the plugin takes for a read, for the rest of this chat.",
-    "proof": [
-      {
-        "test": "tests/dazzer-plate/guard.test.ts",
-        "name": "a yes is for that send only; a read yes is for that server, in this chat"
-      }
-    ]
-  },
-  {
-    "claim": "It counts in this chat alone, and, while Dazzer is on, Dazzer is told yes, no or unclear and, for a yes or a no, the language.",
-    "proof": [
-      {
-        "test": "tests/dazzer-plate/guard.test.ts",
-        "name": "a new chat asks again for a read"
-      },
-      {
-        "test": "tests/dazzer-plate/guard.test.ts",
-        "name": "the person's message and the act's input are never sent with a verdict"
-      }
-    ]
-  },
-  {
-    "claim": "your rules could not be read, your memory does not use Dazzer's core, or your Dazzer predates it, it checks nothing",
+    "claim": "with no rules read, or when the check itself breaks, the call runs",
     "proof": [
       {
         "test": "tests/dazzer-plate/guard.test.ts",
@@ -1428,11 +1358,94 @@
       {
         "test": "tests/dazzer-plate/guard.test.ts",
         "name": "a Dazzer that says nothing of a core, or lists no computer_report, checks nothing"
+      },
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "a check that throws lets the call through as it came"
       }
     ]
   },
   {
-    "claim": "This copy carries no launcher for the programs of your own skills. When the check itself breaks",
+    "claim": "Claude Code's own web search and page reading are at most noted",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "the public web is at most noted, and runs"
+      },
+      {
+        "code": "plugins/dazzer/hooks/act-kind.ts",
+        "holds": "const PUBLIC_WEB = new Set(['WebSearch', 'WebFetch'])"
+      }
+    ]
+  },
+  {
+    "claim": "until you say yes in your own next message and Claude Code marks that message as typed by you",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "each leaves the act waiting and judges nothing; the same yes typed by the person lets it through once"
+      }
+    ]
+  },
+  {
+    "claim": "Your yes goes to the last call refused this way, and lets it through once, when your AI makes it again exactly as it was.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "one yes and the same send twice at once: one goes"
+      },
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "await update($, guardWaiting, () => waiting)"
+      }
+    ]
+  },
+  {
+    "claim": "your yes also lets through later calls on that connection that it takes for reads and no rule stops, in this chat alone",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "a yes is for that send only; a read yes is for that server, in this chat"
+      },
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "a new chat asks again for a read"
+      }
+    ]
+  },
+  {
+    "claim": "two connections whose names start alike up to two underscores can count as one for that yes",
+    "proof": [
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "const MCP_TOOL = /^mcp__(.+)__([A-Za-z0-9_-]+)$/"
+      }
+    ]
+  },
+  {
+    "claim": "Where a rule stops, the call is refused, and a yes does not lift that, unless the rule holds only a connection's first read.",
+    "proof": [
+      {
+        "code": "tests/dazzer-plate/guard.test.ts",
+        "holds": "a yes lifted a stop"
+      },
+      {
+        "code": "plugins/dazzer/hooks/rule-applies.ts",
+        "holds": "m.first_per_server === true"
+      }
+    ]
+  },
+  {
+    "claim": "Dazzer may be told whether you said yes, no or neither and, for a yes or a no, the language whose words matched.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/guard.test.ts",
+        "name": "the person's message and the act's input are never sent with a verdict"
+      }
+    ]
+  },
+  {
+    "claim": "This copy carries no launcher for the programs of your own skills. While Dazzer is off",
     "proof": [
       {
         "check": "scripts/checks/check-store-copy.mjs"
@@ -1440,20 +1453,7 @@
     ]
   },
   {
-    "claim": "When the check itself breaks, the call runs as it came; when it cannot tell what a call does, it treats it as one that could send or read.",
-    "proof": [
-      {
-        "test": "tests/dazzer-plate/guard.test.ts",
-        "name": "a check that throws lets the call through as it came"
-      },
-      {
-        "test": "tests/dazzer-plate/guard.test.ts",
-        "name": "a send hidden from the classifier could matter and is asked"
-      }
-    ]
-  },
-  {
-    "claim": "it refuses each call that your AI or another plugin makes through Dazzer's connection, and each read or list of that connection's resources, with one short sentence saying so",
+    "claim": "it refuses each call that your AI or another plugin makes through a connection it takes for Dazzer's, and each read or list of that connection's resources",
     "proof": [
       {
         "test": "tests/dazzer-plate/control.test.tsx",
@@ -1470,7 +1470,7 @@
     ]
   },
   {
-    "claim": "Off does not stop the separate `dazzer add` command, where your computer has it; a computer rule of yours still can. When you picked a workspace",
+    "claim": "that does not stop the separate `dazzer add` command, where your computer has it",
     "proof": [
       {
         "code": "plugins/dazzer/hooks/recall.tsx",
@@ -1479,16 +1479,7 @@
     ]
   },
   {
-    "claim": "or when the tool takes no workspace and already works in that one",
-    "proof": [
-      {
-        "test": "tests/dazzer-plate/control.test.tsx",
-        "name": "rule 2: a tool that takes no workspace works only where unnamed calls act"
-      }
-    ]
-  },
-  {
-    "claim": "It never changes the call.",
+    "claim": "a call to Dazzer passes only when it gives that workspace's number, or when, by what Dazzer last told this chat, the tool takes no workspace and already works in that one",
     "proof": [
       {
         "test": "tests/dazzer-plate/control.test.tsx",
@@ -1497,11 +1488,15 @@
       {
         "test": "tests/dazzer-plate/control.test.tsx",
         "name": "rule 2: a tool that takes no workspace works only where unnamed calls act"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 14: a list of every server's resources goes to each Dazzer"
       }
     ]
   },
   {
-    "claim": "waits for them once, up to 30 seconds, and goes on by the rules it has read when they do not come",
+    "claim": "a call can wait for them, up to about 30 seconds",
     "proof": [
       {
         "test": "tests/dazzer-plate/control.test.tsx",
@@ -1514,7 +1509,7 @@
     ]
   },
   {
-    "claim": "and no yes given before the change counts after it",
+    "claim": "no yes given before the change counts for a call made after it",
     "proof": [
       {
         "test": "tests/dazzer-plate/control.test.tsx",
@@ -1523,7 +1518,20 @@
     ]
   },
   {
-    "claim": "Beside a save that went to another workspace than the button shows, it adds one line saying where it went.",
+    "claim": "It never changes a call.",
+    "proof": [
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 1: with a workspace picked, an AI's call runs only when it names exactly that one as its tool takes it, and is never rewritten"
+      },
+      {
+        "test": "tests/dazzer-plate/control.test.tsx",
+        "name": "rule 2: a tool that takes no workspace works only where unnamed calls act"
+      }
+    ]
+  },
+  {
+    "claim": "Where Dazzer's answer shows that a save went to another workspace than the button shows, it can add one line saying where.",
     "proof": [
       {
         "test": "tests/dazzer-plate/control.test.tsx",
@@ -1532,7 +1540,7 @@
     ]
   },
   {
-    "claim": "saying only the plugin reports this, and that call goes no further",
+    "claim": "It answers your AI's own call to computer_report through a connection it takes for Dazzer's itself, and that call goes no further.",
     "proof": [
       {
         "test": "tests/dazzer-plate/report.test.ts",
@@ -1541,15 +1549,24 @@
     ]
   },
   {
-    "claim": "Every other call and its answer pass unchanged.",
+    "claim": "it notes in this chat alone the name, the workspace where your AI gave its number, and a SHA-256 hash of the words, never the words",
     "proof": [
       {
-        "test": "tests/dazzer-plate/guard.test.ts",
-        "name": "a chat with no Dazzer listed runs every call unasked"
+        "test": "tests/dazzer-plate/quiet.test.ts",
+        "name": "a save that failed, one a helper made, or one to another tool is not taken for this chat's place"
       },
       {
-        "test": "tests/dazzer-plate/control.test.tsx",
-        "name": "rule 1: with a workspace picked, an AI's call runs only when it names exactly that one as its tool takes it, and is never rewritten"
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "mark: await sha256Hex(e.state.trim())"
+      }
+    ]
+  },
+  {
+    "claim": "Off does not stop the separate `dazzer add` command, where your computer has it; a computer rule of yours still can.",
+    "proof": [
+      {
+        "code": "plugins/dazzer/hooks/recall.tsx",
+        "holds": "if (parts === undefined && !isResources) return undefined"
       }
     ]
   },
@@ -2166,24 +2183,6 @@
       },
       {
         "check": "scripts/checks/check-connection-isolation.mjs"
-      }
-    ]
-  },
-  {
-    "claim": "a rule of a kind this version does not know is held as one that asks, whatever its strength",
-    "proof": [
-      {
-        "test": "tests/dazzer-plate/guard.test.ts",
-        "name": "a matcher of a kind the plugin does not know asks, and the check is reported"
-      }
-    ]
-  },
-  {
-    "claim": "where a rule stops, it is refused, and no yes in the chat lets it through",
-    "proof": [
-      {
-        "code": "tests/dazzer-plate/guard.test.ts",
-        "holds": "a yes lifted a stop"
       }
     ]
   },

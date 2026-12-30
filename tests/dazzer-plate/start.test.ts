@@ -303,7 +303,7 @@ describe("the lines from Dazzer's answer", () => {
     const says = (words as unknown as { hooks: { event: string; says: string }[] }).hooks.find(one => one.event === 'tool.call')!.says
     const unread = says.split(/(?<=\.)\s+/).filter(sentence => /until dazzer has answered|no rules|rules[^.]*not read|cannot be reached|could not be read/i.test(sentence))
     const promised = unread.filter(sentence => /\byes\b|\bwaits?\b|\bask/i.test(sentence))
-    expect(promised.length === 0 && unread.some(sentence => /checks nothing/.test(sentence)), `plugin words: the README promises a yes before calls while no rules are read: ${JSON.stringify(promised)}`).toBe(true)
+    expect(promised.length === 0 && unread.some(sentence => /the call runs/.test(sentence)), `plugin words: the README promises a yes before calls while no rules are read: ${JSON.stringify(promised)}`).toBe(true)
   })
 
   test('own skills served, or not known to be, and empty lists say nothing', { options: NO_PLATE }, async ($, on) => {
