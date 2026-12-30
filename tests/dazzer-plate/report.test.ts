@@ -97,6 +97,8 @@ type Setting = {
   data?: string
   /** The home folder the engine reads; an invented one when not given, none when null. */
   home?: string | null
+  /** The plugin's own .mcp.json; none when not given, as in the copy from GitHub. */
+  mcp?: string
   /** The chat's folder and the files in it the module may look for; no look can be made when not given. */
   files?: Map<string, string>
 }
@@ -126,6 +128,7 @@ function world(on: On, setting: Setting = {}): World {
       root = e.path.slice(0, -'/.claude-plugin/plugin.json'.length)
       return { value: JSON.stringify({ name: 'dazzer', version: setting.version ?? '1.1.1' }) }
     }
+    if (setting.mcp !== undefined && e.path.endsWith('/.mcp.json')) return { value: setting.mcp }
     if (e.path === `${setting.plugins ?? `${CONFIG_ROOT}/plugins`}/installed_plugins.json`) {
       const elsewhere = { scope: 'user', installPath: '/home/ana/.claude/plugins/cache/dazzer/dazzer/1.1.0', version: '1.1.0' }
       const copies =
@@ -464,14 +467,40 @@ describe('sending the reports', () => {
     expect((await waiting($, w)).map(one => one.kind), `${WRONG}: the load was let go, or a Dazzer present was reported unreachable`).toEqual(['chat_loaded'])
   })
 
-  test("the account's own connector gets the reports and is not kept as the Dazzer last confirmed, described or not", { options: NO_PLATE }, async ($, on) => {
-    const store = new Map<string, unknown>()
-    const w = world(on, { store })
-    await send($, 'Hello')
-    await settle(w)
-    expect(reported(w).map(one => one.kind), WRONG).toContain('chat_loaded')
-    expect(store.has('known_dazzer'), `${WRONG}: its name was kept`).toBe(false)
-  })
+  for (const isDescribed of [false, true]) {
+    test(`the account's own connector, ${isDescribed ? 'described by Claude Code' : 'not described yet'}, gets the reports and is not kept as the Dazzer last confirmed`, { options: NO_PLATE }, async ($, on) => {
+      const store = new Map<string, unknown>()
+      const w = world(on, { store })
+      on('tool.describe', ($, e) => ({ description: e.description }))
+      if (isDescribed) {
+        for (const one of ['recall', 'computer_report']) {
+          await $.tool.describe({ tool: `mcp__claude_ai_Dazzer__${one}`, description: one, provider: { plugin: 'mcp:claude_ai_Dazzer', tier: 'user' }, mcpServer: { type: 'http', origin: 'https://graph.dazzer.io' } })
+        }
+      }
+      await send($, 'Hello')
+      await settle(w)
+      expect(reported(w).map(one => one.kind), WRONG).toContain('chat_loaded')
+      expect(store.has('known_dazzer'), `${WRONG}: its name was kept`).toBe(false)
+    })
+  }
+
+  // Claude Code names the connection of any plugin named dazzer as it names the one the store's copy brings.
+  for (const [what, mcp, isSent] of [
+    ['of another plugin named dazzer, beside a copy that brings none', undefined, false],
+    ["this copy's own .mcp.json brings", JSON.stringify({ mcpServers: { dazzer: { type: 'http', url: 'https://graph.dazzer.io/mcp/directory' } } }), true],
+  ] as const) {
+    test(`the connection ${what}, its address not stated yet, gets ${isSent ? 'the reports' : 'no message and no report'}`, { options: NO_PLATE }, async ($, on) => {
+      const w = world(on, {
+        tools: [tool('Read', false), tool('mcp__plugin_dazzer_dazzer__recall'), tool('mcp__plugin_dazzer_dazzer__computer_report')],
+        servers: [{ name: 'plugin:dazzer:dazzer', scope: 'plugin', state: 'connected' }],
+        ...(mcp === undefined ? {} : { mcp }),
+      })
+      await send($, 'Hello')
+      await settle(w)
+      if (isSent) expect(reported(w).map(one => one.kind), WRONG).toContain('chat_loaded')
+      else expect(w.calls, WRONG).toEqual([])
+    })
+  }
 
   test('a Dazzer without computer_report gets nothing, and what waited is let go', { options: NO_PLATE }, async ($, on) => {
     const w = world(on, { tools: OLDER_DAZZER })

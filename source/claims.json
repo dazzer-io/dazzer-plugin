@@ -68,8 +68,8 @@
     "claim": "the connection of another plugin named dazzer, installed beside this one, that takes the place of the one this plugin brings",
     "proof": [
       {
-        "code": "store/claude/hooks/recall.tsx",
-        "holds": "=== `plugin ${STORE_CONNECTION}`"
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "a copy ${what}: a connection plugin:dazzer:dazzer is ${isAsked ? 'asked at once' : 'sent no message and no report until its address is known'}"
       }
     ]
   },

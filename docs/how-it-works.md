@@ -111,6 +111,12 @@ The plugin's module looks among the tools the chat has for Dazzer's `recall`, an
 only a connection Claude Code lists in the chat that is one of these:
 
 - a connection Claude Code reports at Dazzer's address, `https://graph.dazzer.io`;
+- in the copy from Claude's store, the connection that copy brings, which its own `.mcp.json` names at
+  Dazzer's address: from when its `recall` is listed until Claude Code describes it, and only where
+  Claude Code's own list of the chat's connections says it comes from a plugin and no other there has
+  the name. Another plugin also named dazzer that takes its place there is taken for it until then.
+  The copy from GitHub brings no connection, so beside it a connection of that name is asked nothing
+  until Claude Code reports its address;
 - where Claude Code states no address, the connector on your Claude account named Dazzer
   (`claude.ai Dazzer`), which is asked first. Any connection can be given that name, so before Claude
   Code describes it, it counts only where Claude Code's own list of the chat's connections says it

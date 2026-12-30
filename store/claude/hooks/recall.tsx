@@ -201,8 +201,8 @@ const LAUNCH_OWN_VERSION = 'Only the Dazzer plugin adds --served or --unserved t
 
 
 // ---------------------------------------------------------------------------------------------
-// WHICH SERVER IS DAZZER. The connection this plugin brings, once its recall is listed and unless Claude
-// Code describes it otherwise; a server whose tools Claude Code describes at Dazzer's own address; with no
+// WHICH SERVER IS DAZZER. The connection this copy of the plugin brings by its own .mcp.json, once its
+// recall is listed and unless Claude Code describes it otherwise; a server whose tools Claude Code describes at Dazzer's own address; with no
 // address stated, the Claude account's connector named Dazzer, which before it is described counts only
 // where Claude Code's list says the account brought it; with neither, a connector of the
 // account known by its tools: recall and three tools only Dazzer has, and nothing else in the chat that
@@ -264,8 +264,8 @@ const CONNECTION_PART = /^mcp__.*__(?=.)/
 /** The engine's own tools that read or list a server's resources. */
 const RESOURCE_TOOL = /^(?:Read|List)McpResource/
 
-/** What is known of a server: what its tools' descriptions said, and whether it is the one Dazzer known by its tools. */
-type Known = ServerFacts & { byTools?: true }
+/** What is known of a server: what its tools' descriptions said, whether it is the one Dazzer known by its tools, and whether only its place in Claude Code's list told it, with no description yet. */
+type Known = ServerFacts & { byTools?: true; byList?: true }
 
 /** Dazzer, maybe Dazzer (asked nothing, never called absent), or another server. */
 type Kin = 'dazzer' | 'maybe' | 'other'
@@ -337,7 +337,7 @@ function hasOtherDazzer(
     // Described with no address: a program on this computer has none, whatever its name.
     if (facts?.type === 'stdio') return false
     if (other === last) return true
-    if (facts !== undefined) return MAY_BE_DAZZER.test(other)
+    if (facts !== undefined && !facts.byList) return MAY_BE_DAZZER.test(other)
     if (offer?.recall) return true
     const listed = engine.get(other)
     if (listed?.state === 'connected' && !listsTools(other, tools) && !toolless.includes(other)) return true
@@ -561,18 +561,33 @@ const described = atom({ plugin: 'dazzer', key: 'described' } as const, {} as Re
 /** Since when this chat has seen each server connected with none of its tools listed (noteToolless). */
 const toolless = atom({ plugin: 'dazzer', key: 'toolless' } as const, {} as Record<string, number>);
 
+/**
+ * Whether this copy of the plugin brings a connection to Dazzer: its own .mcp.json names one at Dazzer's
+ * address. The copy from Claude's store does, GitHub's holds no such file; and beside GitHub's, a
+ * connection of the same name and place is another plugin's. Not when the file cannot be read.
+ */
+async function bringsDazzer($: EngineInterface): Promise<boolean> {
+  try {
+    const root = $.plugin.root
+    const url: unknown = JSON.parse(await $.fs.read(`${root}/.mcp.json`)).mcpServers?.dazzer?.url
+    return typeof url === 'string' && url.startsWith(`${DAZZER_ORIGIN}/`)
+  } catch {
+    return false
+  }
+}
+
 /** What this session's tool descriptions said of each server, and which one the chat's tools tell is Dazzer. While the chat's record of them cannot be read, what this module heard itself stands, so an address told once still counts. */
 async function knownServers($: EngineInterface, tools: readonly ToolInfo[]): Promise<Record<string, Known>> {
   try {
     let known = withSeen(await read($, described).catch(() => ({})), saidOfServers)
-    // The connection this plugin's own files bring is Dazzer from when its recall is listed until Claude Code describes it.
+    // The connection this copy's own .mcp.json brings is Dazzer from when its recall is listed until Claude Code describes it.
     const own = spelled(STORE_CONNECTION)
     const isOwnUp = !Object.hasOwn(known, own) && tools.some(one => one.mcp && one.name === `mcp__${own}__recall`)
-    if (isOwnUp && (await engineServers($))?.filter(one => spelled(one.name) === own).map(one => `${one.scope} ${one.name}`).join() === `plugin ${STORE_CONNECTION}`) known = { ...known, [own]: { type: 'http', origin: DAZZER_ORIGIN } }
+    if (isOwnUp && (await engineServers($))?.filter(one => spelled(one.name) === own).map(one => `${one.scope} ${one.name}`).join() === `plugin ${STORE_CONNECTION}` && (await bringsDazzer($))) known = { ...known, [own]: { type: 'http', origin: DAZZER_ORIGIN } }
     // The account connector's name can be given to any connection, so until Claude Code describes it, it counts only where the list says the account brought it.
     if (!Object.keys(known).some(one => ACCOUNT_DAZZER.test(one))) {
       const named = ((await engineServers($)) ?? []).filter(one => ACCOUNT_DAZZER.test(spelled(one.name)))
-      if (named.length === 1 && named[0]!.scope === ACCOUNT_SCOPE) known = { ...known, [spelled(named[0]!.name)]: { type: 'claudeai-proxy' } }
+      if (named.length === 1 && named[0]!.scope === ACCOUNT_SCOPE) known = { ...known, [spelled(named[0]!.name)]: { type: 'claudeai-proxy', byList: true } }
     }
     // Most chats hold no such connector, and read nothing more.
     if (!Object.entries(known).some(([server, facts]) => isAccountConnector(server, facts))) return known

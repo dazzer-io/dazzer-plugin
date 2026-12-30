@@ -286,12 +286,14 @@ export function runMod(suite, isStore = false) {
     for (const file of isStore ? STORE_TESTS[suite] : readdirSync(join(TESTS, suite))) cpSync(join(TESTS, suite, file), join(tests, file), { recursive: true });
     // The test runner loads only code and gives a test no file system, so the words the README is
     // written from reach the tests as a module: the module's suite holds its sends to them. What a
-    // test cannot look for, whether this copy carries a script, the plugin's version, and the account
-    // connector's name, come the same way.
+    // test cannot look for, whether this copy carries a script, the plugin's version, the account
+    // connector's name, and the connection file this copy ships, none when it ships none, come the same way.
     const words = JSON.parse(readFileSync(join(ROOT, "source", "words.json"), "utf8"));
     const { version, connection: { connectorName } } = JSON.parse(readFileSync(join(ROOT, "source", "manifest.json"), "utf8"));
     const module = readFileSync(join(tests, "..", "hooks", "recall.tsx"), "utf8");
-    writeFileSync(join(tests, "words.ts"), `export default ${JSON.stringify(words)}\nexport const COPY = ${JSON.stringify({ isStore, version, connectorName, module })}\nexport const ADDS = ${readFileSync(join(ROOT, "source", "hook-adds.json"), "utf8")}`);
+    const mcpFile = join(tests, "..", ".mcp.json");
+    const mcp = existsSync(mcpFile) ? readFileSync(mcpFile, "utf8") : null;
+    writeFileSync(join(tests, "words.ts"), `export default ${JSON.stringify(words)}\nexport const COPY = ${JSON.stringify({ isStore, version, connectorName, module, mcp })}\nexport const ADDS = ${readFileSync(join(ROOT, "source", "hook-adds.json"), "utf8")}`);
   });
 }
 

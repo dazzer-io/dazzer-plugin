@@ -224,6 +224,14 @@ describe('the reminders module', () => {
     return r
   }
 
+  /** This copy of the plugin holding `file` as its own .mcp.json, or none: what says which connection it brings. */
+  const bringing = (on: On, file: string | null): void => {
+    on('fs.read', ($, e) => (file !== null && e.path.endsWith('/.mcp.json') ? { value: file } : { deny: `no file ${e.path}` }))
+  }
+  /** An .mcp.json that brings a server named dazzer at `url`. */
+  const mcpAt = (url: string) => JSON.stringify({ mcpServers: { dazzer: { type: 'http', url } } })
+  const BRINGS_DAZZER = mcpAt(`${DAZZER_ORIGIN}/mcp/directory`)
+
   /** The person typing a message and pressing Enter. */
   const send = ($: Engine, text: string) => $.prompt.submit({ text, origin: { kind: 'composer' }, wait: false } as never)
 
@@ -416,6 +424,17 @@ describe('the reminders module', () => {
     test(`the plugin's own connection, ${state} and never confirmed here: the desktop connector is ${isAsked ? 'asked' : 'asked nothing until it is told apart'}`, { options: NO_HOLD }, async ($, on) => {
       const listed = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
       const r = reminders(on, () => listed, () => said('- Recorded: nothing new.'), () => [...connectedFor(listed), { name: 'plugin:dazzer:dazzer', scope: 'plugin', state }])
+      await describeDesktop($, DESKTOP_DAZZER)
+      await send($, 'Hello')
+      expect(askedOf(r), isAsked ? DESKTOP_MISSED : WRONG_ONE).toEqual(isAsked ? [DESKTOP_DAZZER] : [])
+    })
+  }
+
+  // The account may hold two: the connector named Dazzer, listed however it stands, and one known by its tools.
+  for (const [state, isAsked] of [['needs-auth', true], ['failed', true], ['disabled', true], ['pending', false], ['connected', false]] as const) {
+    test(`"claude.ai Dazzer" on the account, ${state} and not described, beside a working connector known by its tools: that one is ${isAsked ? 'asked' : 'asked nothing until the first is told apart'}`, { options: NO_HOLD }, async ($, on) => {
+      const listed = desktopTools(DESKTOP_DAZZER, DESKTOP_DAZZER_TOOLS)
+      const r = reminders(on, () => listed, () => said('- Recorded: nothing new.'), () => [...connectedFor(listed), { name: 'claude.ai Dazzer', scope: 'claudeai', state }])
       await describeDesktop($, DESKTOP_DAZZER)
       await send($, 'Hello')
       expect(askedOf(r), isAsked ? DESKTOP_MISSED : WRONG_ONE).toEqual(isAsked ? [DESKTOP_DAZZER] : [])
@@ -1186,6 +1205,7 @@ describe('the reminders module', () => {
   // Claude Code describes a server's tools only once a chat's first message has gone to the AI, so with
   // nothing but the connection the plugin brings, waiting for that description is waiting for nothing.
   test('the connection the plugin itself brings is asked on a first message at once, before Claude Code describes it', { options: {} }, async ($, on) => {
+    bringing(on, BRINGS_DAZZER)
     const own = desktopTools('plugin_dazzer_dazzer', WHOLE_SET)
     const r = reminders(on, () => own, () => said('- Recorded: the project is called Lumen.'), () => [{ name: 'plugin:dazzer:dazzer', scope: 'plugin', state: 'connected' }])
     const first = send($, 'What is our project called?')
@@ -1197,7 +1217,39 @@ describe('the reminders module', () => {
     expect(r.sent[0]!.context).toEqual(['- Recorded: the project is called Lumen.', THREAD])
   })
 
+  // Every copy of the plugin runs this same module, and Claude Code gives the connection of any plugin named
+  // dazzer the very name and place of the one the store's copy brings: only the copy's own .mcp.json tells.
+  const FROM_A_PLUGIN: EngineServer = { name: 'plugin:dazzer:dazzer', scope: 'plugin', state: 'connected' }
+  const REPORTABLE = [...WHOLE_SET, 'computer_report']
+  for (const [what, file, isAsked] of [
+    ['as it ships', COPY.mcp, COPY.isStore],
+    ['whose own file names Dazzer, with another plugin named dazzer in its place or not', BRINGS_DAZZER, true],
+    ['that brings no connection, beside another plugin named dazzer', null, false],
+    ['whose own file names another address', mcpAt('https://memory.example.com/mcp'), false],
+    ["whose own file names an address that only starts as Dazzer's", mcpAt(`${DAZZER_ORIGIN}.example.com/mcp`), false],
+    ['whose own file cannot be understood', '{ "mcpServers": ', false],
+  ] as [string, string | null, boolean][]) {
+    test(`a copy ${what}: a connection plugin:dazzer:dazzer is ${isAsked ? 'asked at once' : 'sent no message and no report until its address is known'}`, { options: {} }, async ($, on) => {
+      const r = reminders(on, () => desktopTools('plugin_dazzer_dazzer', REPORTABLE), () => said('- Recorded: the project is called Lumen.'), () => [FROM_A_PLUGIN])
+      bringing(on, file)
+      const first = send($, 'What is our project called?')
+      await runFor(r, DEFAULT_HOLD_MS + 1_000)
+      await first
+      await runFor(r, 1_000)
+      if (isAsked) expect(r.calls[0], "the plugin's own connection was not asked").toMatchObject({ server: 'plugin_dazzer_dazzer', tool: 'recall' })
+      else expect(r.calls, 'something was sent to a connection known by its name and place alone').toEqual([])
+      if (isAsked) return expect(r.enteredAt[0], "the first message waited though the plugin's own connection was up").toBe(0)
+
+      await describeServer($, 'plugin_dazzer_dazzer', DAZZER_ORIGIN, REPORTABLE)
+      const second = send($, 'Who leads Lumen?')
+      await runFor(r, DEFAULT_HOLD_MS + 1_000)
+      await second
+      expect(r.calls.filter(call => call.tool === 'recall').map(call => call.server), "Dazzer's own address no longer counts").toEqual(['plugin_dazzer_dazzer'])
+    })
+  }
+
   test("another connection named like the plugin's own is not asked before Claude Code states its address", { options: {} }, async ($, on) => {
+    bringing(on, BRINGS_DAZZER)
     // The first is spelled in a tool's name exactly as the plugin's own is.
     const LIKE: EngineServer[] = [
       { name: 'plugin_dazzer_dazzer', scope: 'user', state: 'connected' },
@@ -1219,6 +1271,7 @@ describe('the reminders module', () => {
 
   // The engine's list is read as it stood when the message began, while the tools are read anew.
   test('the connection the plugin itself brings, still connecting as a first message is sent, is asked the moment its tools are listed', { options: {} }, async ($, on) => {
+    bringing(on, BRINGS_DAZZER)
     const own = desktopTools('plugin_dazzer_dazzer', WHOLE_SET)
     const r = reminders(on, now => (now >= 600 ? own : [tool('Read', false)]), () => said('- Recorded: the project is called Lumen.'), () => [{ name: 'plugin:dazzer:dazzer', scope: 'plugin', state: 'pending' }])
     const first = send($, 'What is our project called?')
@@ -1232,6 +1285,7 @@ describe('the reminders module', () => {
   // Seen in Claude Code 2.1.357: a folder's .mcp.json, the person's own list or --mcp-config may use this very name, and then stands in the plugin's place.
   for (const scope of ['project', 'user', 'dynamic']) {
     test(`a connection under the exact name of the plugin's own, but from elsewhere (${scope}), is asked nothing`, { options: {} }, async ($, on) => {
+      bringing(on, BRINGS_DAZZER)
       const r = reminders(on, () => desktopTools('plugin_dazzer_dazzer', WHOLE_SET), () => said('- Recorded: the project is called Lumen.'), () => [{ name: 'plugin:dazzer:dazzer', scope, state: 'connected' }])
       const first = send($, 'What is our project called?')
       await runFor(r, DEFAULT_HOLD_MS + 1_000)
@@ -1276,6 +1330,7 @@ describe('the reminders module', () => {
   })
 
   test("the plugin's own connection is asked nothing once Claude Code describes it elsewhere, or beside another of the same spelling", { options: {} }, async ($, on) => {
+    bringing(on, BRINGS_DAZZER)
     const own = desktopTools('plugin_dazzer_dazzer', WHOLE_SET)
     const OWN: EngineServer = { name: 'plugin:dazzer:dazzer', scope: 'plugin', state: 'connected' }
     let servers: EngineServer[] = [OWN, { name: 'plugin_dazzer_dazzer', scope: 'user', state: 'connected' }]
