@@ -579,7 +579,7 @@ async function bringsDazzer($: EngineInterface): Promise<boolean> {
 /** What this session's tool descriptions said of each server, and which one the chat's tools tell is Dazzer. While the chat's record of them cannot be read, what this module heard itself stands, so an address told once still counts. */
 async function knownServers($: EngineInterface, tools: readonly ToolInfo[]): Promise<Record<string, Known>> {
   try {
-    let known = withSeen(await read($, described).catch(() => ({})), saidOfServers)
+    let known: Record<string, Known> = withSeen(await read($, described).catch(() => ({})), saidOfServers)
     // The connection this copy's own .mcp.json brings is Dazzer from when its recall is listed until Claude Code describes it.
     const own = spelled(STORE_CONNECTION)
     const isOwnUp = !Object.hasOwn(known, own) && tools.some(one => one.mcp && one.name === `mcp__${own}__recall`)
