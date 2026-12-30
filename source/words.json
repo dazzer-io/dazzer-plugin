@@ -209,6 +209,31 @@
   ],
   "storeSays": [
     {
+      "from": "would be taken for Dazzer and sent what",
+      "to": "Dazzer is sent.",
+      "is": "would be taken for Dazzer and sent what this page says Dazzer is sent. So would the connection of another plugin named dazzer, installed beside this one, that takes the place of the one this plugin brings, until Claude Code describes it."
+    },
+    {
+      "from": "one Claude Code reports at Dazzer's address,",
+      "to": "one Claude Code reports at Dazzer's address,",
+      "is": "the connection this plugin brings, one Claude Code reports at Dazzer's address,"
+    },
+    {
+      "from": "as in the desktop app before Claude Code describes your connectors,",
+      "to": "it asks nothing",
+      "is": "as in the desktop app before Claude Code describes your connectors, with the plugin's own not connected, it asks nothing"
+    },
+    {
+      "from": "It sends nothing to a connection because its name contains dazzer",
+      "to": "contains dazzer",
+      "is": "Apart from the one this plugin brings, it sends nothing to a connection because its name contains dazzer"
+    },
+    {
+      "from": "to a connection matching the Dazzer your computer kept, once",
+      "to": "kept, once",
+      "is": "to a connection that only matches the Dazzer your computer kept, once"
+    },
+    {
       "from": "the line on nothing saved; ",
       "to": "and a line when you picked",
       "is": "and a line when you picked"
@@ -221,7 +246,7 @@
     {
       "from": "Everything it asks Dazzer goes only to",
       "to": "with one exception for reports, further down:",
-      "is": "Everything the plugin asks Dazzer goes through a connection Claude Code lists in the chat that counts as your Dazzer, and it asks nothing when none is listed; the one exception, for reports, is further down. What counts as your Dazzer:"
+      "is": "Everything the plugin asks Dazzer goes through a connection Claude Code lists in the chat that counts as your Dazzer, and it asks nothing when none is listed; the one exception, for reports, is further down. What counts as your Dazzer: the connection this plugin brings, once its `recall` is listed and unless Claude Code describes it otherwise (on this page it counts as described from then on);"
     },
     {
       "from": "the plugin holds no sign-in key and opens",

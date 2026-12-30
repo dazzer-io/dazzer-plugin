@@ -201,7 +201,8 @@ const LAUNCH_OWN_VERSION = 'Only the Dazzer plugin adds --served or --unserved t
 
 
 // ---------------------------------------------------------------------------------------------
-// WHICH SERVER IS DAZZER. A server whose tools Claude Code describes at Dazzer's own address; with no
+// WHICH SERVER IS DAZZER. The connection this plugin brings, once its recall is listed and unless Claude
+// Code describes it otherwise; a server whose tools Claude Code describes at Dazzer's own address; with no
 // address stated, the Claude account's connector named Dazzer; with neither, a connector of the
 // account known by its tools: recall and three tools only Dazzer has, and nothing else in the chat that
 // is or may still turn out to be Dazzer (knownByTools). The desktop app gives no address for the
@@ -560,7 +561,11 @@ const toolless = atom({ plugin: 'dazzer', key: 'toolless' } as const, {} as Reco
 /** What this session's tool descriptions said of each server, and which one the chat's tools tell is Dazzer. While the chat's record of them cannot be read, what this module heard itself stands, so an address told once still counts. */
 async function knownServers($: EngineInterface, tools: readonly ToolInfo[]): Promise<Record<string, Known>> {
   try {
-    const known = withSeen(await read($, described).catch(() => ({})), saidOfServers)
+    let known = withSeen(await read($, described).catch(() => ({})), saidOfServers)
+    // The connection this plugin's own files bring is Dazzer from when its recall is listed until Claude Code describes it.
+    const own = spelled(STORE_CONNECTION)
+    const isOwnUp = !Object.hasOwn(known, own) && tools.some(one => one.mcp && one.name === `mcp__${own}__recall`)
+    if (isOwnUp && (await engineServers($))?.filter(one => spelled(one.name) === own).map(one => `${one.scope} ${one.name}`).join() === `plugin ${STORE_CONNECTION}`) known = { ...known, [own]: { type: 'http', origin: DAZZER_ORIGIN } }
     // Most chats hold no such connector, and read nothing more.
     if (!Object.entries(known).some(([server, facts]) => isAccountConnector(server, facts))) return known
     const told = await toldByTools($, known, tools)

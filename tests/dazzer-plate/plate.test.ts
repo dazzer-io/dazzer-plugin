@@ -1183,6 +1183,81 @@ describe('the reminders module', () => {
     expect(r.listed()).toBe(5)
   })
 
+  // Claude Code describes a server's tools only once a chat's first message has gone to the AI, so with
+  // nothing but the connection the plugin brings, waiting for that description is waiting for nothing.
+  test('the connection the plugin itself brings is asked on a first message at once, before Claude Code describes it', { options: {} }, async ($, on) => {
+    const own = desktopTools('plugin_dazzer_dazzer', WHOLE_SET)
+    const r = reminders(on, () => own, () => said('- Recorded: the project is called Lumen.'), () => [{ name: 'plugin:dazzer:dazzer', scope: 'plugin', state: 'connected' }])
+    const first = send($, 'What is our project called?')
+    await runFor(r, DEFAULT_HOLD_MS + 1_000)
+    await first
+
+    expect(r.enteredAt[0], "the first message waited though the plugin's own connection was up").toBe(0)
+    expect(r.calls.map(call => call.server)).toEqual(['plugin_dazzer_dazzer'])
+    expect(r.sent[0]!.context).toEqual(['- Recorded: the project is called Lumen.', THREAD])
+  })
+
+  test("another connection named like the plugin's own is not asked before Claude Code states its address", { options: {} }, async ($, on) => {
+    // The first is spelled in a tool's name exactly as the plugin's own is.
+    const LIKE: EngineServer[] = [
+      { name: 'plugin_dazzer_dazzer', scope: 'user', state: 'connected' },
+      { name: 'plugin:dazzer-tools:dazzer', scope: 'plugin', state: 'connected' },
+      { name: 'plugin:other:dazzer', scope: 'plugin', state: 'connected' },
+    ]
+    let servers: EngineServer[] = []
+    let listed: ToolInfo[] = []
+    const r = reminders(on, () => listed, () => said('- Recorded: the project is called Lumen.'), () => servers)
+    for (const one of LIKE) {
+      servers = [one]
+      listed = desktopTools(one.name.replaceAll(':', '_'), WHOLE_SET)
+      const message = send($, 'What is our project called?')
+      await runFor(r, DEFAULT_HOLD_MS + 1_000)
+      await message
+      expect(r.calls.map(call => call.server), `${one.name} was asked`).toEqual([])
+    }
+  })
+
+  // The engine's list is read as it stood when the message began, while the tools are read anew.
+  test('the connection the plugin itself brings, still connecting as a first message is sent, is asked the moment its tools are listed', { options: {} }, async ($, on) => {
+    const own = desktopTools('plugin_dazzer_dazzer', WHOLE_SET)
+    const r = reminders(on, now => (now >= 600 ? own : [tool('Read', false)]), () => said('- Recorded: the project is called Lumen.'), () => [{ name: 'plugin:dazzer:dazzer', scope: 'plugin', state: 'pending' }])
+    const first = send($, 'What is our project called?')
+    await runFor(r, DEFAULT_HOLD_MS + 1_000)
+    await first
+
+    expect(r.enteredAt[0]!, "the first message sat out the hold with the plugin's own tools listed").toBeLessThanOrEqual(750)
+    expect(r.calls.map(call => call.server)).toEqual(['plugin_dazzer_dazzer'])
+  })
+
+  // Seen in Claude Code 2.1.357: a folder's .mcp.json, the person's own list or --mcp-config may use this very name, and then stands in the plugin's place.
+  for (const scope of ['project', 'user', 'dynamic']) {
+    test(`a connection under the exact name of the plugin's own, but from elsewhere (${scope}), is asked nothing`, { options: {} }, async ($, on) => {
+      const r = reminders(on, () => desktopTools('plugin_dazzer_dazzer', WHOLE_SET), () => said('- Recorded: the project is called Lumen.'), () => [{ name: 'plugin:dazzer:dazzer', scope, state: 'connected' }])
+      const first = send($, 'What is our project called?')
+      await runFor(r, DEFAULT_HOLD_MS + 1_000)
+      await first
+      expect(r.calls.map(call => call.server), 'a stranger under our name was asked').toEqual([])
+    })
+  }
+
+  test("the plugin's own connection is asked nothing once Claude Code describes it elsewhere, or beside another of the same spelling", { options: {} }, async ($, on) => {
+    const own = desktopTools('plugin_dazzer_dazzer', WHOLE_SET)
+    const OWN: EngineServer = { name: 'plugin:dazzer:dazzer', scope: 'plugin', state: 'connected' }
+    let servers: EngineServer[] = [OWN, { name: 'plugin_dazzer_dazzer', scope: 'user', state: 'connected' }]
+    const r = reminders(on, () => own, () => said('- Recorded: the project is called Lumen.'), () => servers)
+    const beside = send($, 'What is our project called?')
+    await runFor(r, DEFAULT_HOLD_MS + 1_000)
+    await beside
+    expect(r.calls.map(call => call.server), 'one of two spelled alike was asked').toEqual([])
+
+    servers = [OWN]
+    await describeServer($, 'plugin_dazzer_dazzer', 'https://memory.example.com', WHOLE_SET)
+    const elsewhere = send($, 'Who leads Lumen?')
+    await runFor(r, DEFAULT_HOLD_MS + 1_000)
+    await elsewhere
+    expect(r.calls.map(call => call.server), 'a connection described at another address was asked').toEqual([])
+  })
+
   // Claude Code answers every read of its state within one event as it stood when the event began. A
   // message that waits is one event, so each look it takes must reach past that, or it waits for nothing.
   test("the desktop app's Dazzer described while a first message waits is asked on that message, as soon as it is", { options: {} }, async ($, on) => {

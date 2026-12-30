@@ -48,6 +48,32 @@
     ]
   },
   {
+    "claim": "the connection this plugin brings, once its `recall` is listed and unless Claude Code describes it otherwise",
+    "proof": [
+      {
+        "code": "store/claude/hooks/recall.tsx",
+        "holds": "=== `plugin ${STORE_CONNECTION}`"
+      },
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "the connection the plugin itself brings, still connecting as a first message is sent, is asked the moment its tools are listed"
+      },
+      {
+        "test": "tests/dazzer-plate/plate.test.ts",
+        "name": "the plugin's own connection is asked nothing once Claude Code describes it elsewhere, or beside another of the same spelling"
+      }
+    ]
+  },
+  {
+    "claim": "So would the connection of another plugin named dazzer, installed beside this one, that takes the place of the one this plugin brings, until Claude Code describes it",
+    "proof": [
+      {
+        "code": "store/claude/hooks/recall.tsx",
+        "holds": "=== `plugin ${STORE_CONNECTION}`"
+      }
+    ]
+  },
+  {
     "claim": "It asks only a connection that counts as your Dazzer, once it is listed in the chat",
     "proof": [
       {
