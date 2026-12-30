@@ -9,7 +9,7 @@
  * source/store-test.json holds the settings: the copy, the portal's page and the branch it tests, how
  * long a pass counts, the pages of Anthropic's rules, the warnings we have answered, and the
  * directory's written limits. tests/store-test/runs.jsonl holds one line a test, which
- * `node scripts/store-test.mjs record` writes from the portal's saved page, bound to the digest of the
+ * `node scripts/store-form.mjs record` writes from the portal's saved page, bound to the digest of the
  * copy in the commit the portal names, with when the pages of Anthropic's rules were last read.
  *
  * On every change it refuses what the directory's written limits would hold for a reviewer or block,
@@ -114,7 +114,7 @@ function readRuns(runs, now, file = RUNS, isOne = isLine) {
       line = undefined;
     }
     if (isOne(line, now)) tests.push(line);
-    else findings.push({ file, line: at + 1, message: "is not a line scripts/store-test.mjs writes" });
+    else findings.push({ file, line: at + 1, message: "is not a line scripts/store-form.mjs writes" });
   });
   return { findings, tests };
 }
@@ -133,7 +133,7 @@ function policyFindings({ head, policy = "", prompt = "", settings, now }) {
   const fail = (message, over) => findings.push({ file: POLICY, message, ...over });
   const newest = tests.filter((line) => line.copy === settings.copy && line.digest === head).sort((a, b) => Date.parse(a.read) - Date.parse(b.read)).at(-1);
   if (newest === undefined) {
-    fail(`${settings.copy} (${String(head).slice(0, 12)}) has not been read by the store's policy: give an outside model ${POLICY_PROMPT} and the copy, and the version the store refused, then run node scripts/store-test.mjs policy <its answer on the refused version> <its answers on this one> --model <model> --read <when>`, { isWaiting: true });
+    fail(`${settings.copy} (${String(head).slice(0, 12)}) has not been read by the store's policy: give an outside model ${POLICY_PROMPT} and the copy, and the version the store refused, then run node scripts/store-form.mjs policy <its answer on the refused version> <its answers on this one> --model <model> --read <when>`, { isWaiting: true });
     return findings;
   }
   if (newest.blocked.length > 0) fail(`this copy would be refused by the store's policy: ${newest.blocked.join("; ")}`);
@@ -152,7 +152,7 @@ export function judge({ head, runs, policy, prompt, settings, now = Date.now() }
   const bound = tests.filter((line) => line.copy === settings.copy && line.digest === head);
   const newest = bound.sort((a, b) => Date.parse(a.read) - Date.parse(b.read)).at(-1);
   if (newest === undefined) {
-    fail(`${settings.copy} (${String(head).slice(0, 12)}) has not passed Claude's store's own test: run node scripts/store-test.mjs rules, then send, have it tested at ${settings.page}, save the page, and run node scripts/store-test.mjs record <page> --read <when it was tested>`, { isWaiting: true });
+    fail(`${settings.copy} (${String(head).slice(0, 12)}) has not passed Claude's store's own test: run node scripts/store-form.mjs rules, then send, have it tested at ${settings.page}, save the page, and run node scripts/store-form.mjs record <page> --read <when it was tested>`, { isWaiting: true });
     return findings;
   }
   if (newest.verdict !== "passed" || newest.held.length > 0) {
@@ -163,7 +163,7 @@ export function judge({ head, runs, policy, prompt, settings, now = Date.now() }
     fail(`the store's pass of this copy was read on ${newest.read}, older than ${settings.maxAgeDays} days, and its rules may have changed: have it tested again`);
   }
   if (!isRulesReadNear(settings, newest.rulesRead, Date.parse(newest.read))) {
-    fail(`Anthropic's rules were not read within ${settings.rules.withinDays} day of the test: run node scripts/store-test.mjs rules, put right what a changed rule asks, and record the page again, tested again where that day is past`);
+    fail(`Anthropic's rules were not read within ${settings.rules.withinDays} day of the test: run node scripts/store-form.mjs rules, put right what a changed rule asks, and record the page again, tested again where that day is past`);
   }
   const answered = new Set(settings.warnings.map((one) => one.title));
   for (const title of newest.warnings) {

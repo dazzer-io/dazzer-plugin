@@ -152,7 +152,7 @@ const git = (cwd, ...args) => {
 /** No setting of this machine reaches a run: no signing, no address rewritten to a real remote. */
 const gitEnv = () => ({ ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" });
 
-/** The store's own test of this tree's copy and an outside model's reading of it by the store's policy, as scripts/store-test.mjs writes them. */
+/** The store's own test of this tree's copy and an outside model's reading of it by the store's policy, as scripts/store-form.mjs writes them. */
 function storeTest(repo, verdict) {
   const { copy, policy } = JSON.parse(readFileSync(join(ROOT, SETTINGS), "utf8"));
   const digest = copyDigest({ root: repo, copy });

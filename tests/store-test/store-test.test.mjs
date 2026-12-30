@@ -1,6 +1,6 @@
 /**
  * @purpose Holds the lock that keeps a copy Claude's store would refuse from the branch the store reads:
- * scripts/checks/check-store-test.mjs, its reader of the store's own test page (scripts/store-test.mjs),
+ * scripts/checks/check-store-test.mjs, its reader of the store's own test page (scripts/store-form.mjs),
  * and their place in the gates. On 23 Dec 2026 version 1.5.0 was released with every check here green,
  * Claude Code's strict directory check included, and the store refused it. Its page said "Validation
  * passed" of that version too, with "3 policy holds" behind it, so a page is read whole: the pages below
@@ -16,7 +16,7 @@ import { dirname, join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { RULES, copyDigest, judge, textDigest, limitFindings, repositoryFindings } from "../../scripts/checks/check-store-test.mjs";
-import { compareRules, policyLine, readPage, ruleLines } from "../../scripts/store-test.mjs";
+import { compareRules, policyLine, readPage, ruleLines } from "../../scripts/store-form.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const LETS_IN = "a copy Claude's store has not passed can reach the branch it reads";
@@ -247,7 +247,7 @@ test("the command: a changed copy merges, waits for its pass, its saved page is 
   const runs = () => readFileSync(join(repo, "tests/store-test/runs.jsonl"), "utf8");
   const record = (over, ...read) => {
     writeFileSync(join(scratch, "page.txt"), page({ source: `store-test @ ${tested} · 7 checks`, size: sizeAt(tested), findings: [["Warning", known]], ...over }));
-    return node("scripts/store-test.mjs", "record", join(scratch, "page.txt"), ...read);
+    return node("scripts/store-form.mjs", "record", join(scratch, "page.txt"), ...read);
   };
   const now = () => ["--read", new Date().toISOString()];
   const before = runs();
@@ -264,7 +264,7 @@ test("the command: a changed copy merges, waits for its pass, its saved page is 
     writeFileSync(join(scratch, name), JSON.stringify({ ruleA: { verdict, texts: [{ text: "call recall", judged: verdict }] }, ruleB: { verdict, claims: [{ claim: "never", judged: verdict }] } }));
     return join(scratch, name);
   };
-  const readPolicy = (verdict) => node("scripts/store-test.mjs", "policy", answer("refused.json", "block"), answer("this.json", verdict), "--model", "outside-1", ...now());
+  const readPolicy = (verdict) => node("scripts/store-form.mjs", "policy", answer("refused.json", "block"), answer("this.json", verdict), "--model", "outside-1", ...now());
   assert.equal(readPolicy("block").status, 1, "a reading that blocks is recorded as if it were fine");
   assert.equal(release("v0.0.1").status, 1, LETS_IN);
   assert.equal(readPolicy("pass").status, 0, readPolicy("pass").stderr);
@@ -324,7 +324,7 @@ test("the rules command: a changed page is shown whole and stays unread until it
   writeFileSync(join(repo, "store/claude/.claude-plugin/plugin.json"), "{}");
   const env = { ...process.env };
   delete env.DAZZER_REPO_ROOT;
-  const rules = (...args) => new Promise((done) => execFile(process.execPath, ["scripts/store-test.mjs", "rules", ...args], { cwd: repo, env }, (error, stdout) => done({ status: error?.code ?? 0, stdout })));
+  const rules = (...args) => new Promise((done) => execFile(process.execPath, ["scripts/store-form.mjs", "rules", ...args], { cwd: repo, env }, (error, stdout) => done({ status: error?.code ?? 0, stdout })));
   const kept = () => JSON.parse(readFileSync(join(repo, RULES), "utf8"));
 
   const first = await rules();
@@ -358,7 +358,7 @@ test("send puts what is checked out on the store's test branch, and never needs 
   const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.invalid", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.invalid" };
   delete env.DAZZER_REPO_ROOT;
   const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", env, stdio: ["ignore", "pipe", "ignore"] }).trim();
-  const send = () => spawnSync(process.execPath, ["scripts/store-test.mjs", "send"], { cwd: repo, encoding: "utf8", env });
+  const send = () => spawnSync(process.execPath, ["scripts/store-form.mjs", "send"], { cwd: repo, encoding: "utf8", env });
   const branch = () => git("ls-remote", "origin", "refs/heads/store-test").split("\t")[0];
   for (const path of ["scripts", "source", "store/claude"]) cpSync(join(ROOT, path), join(repo, path), { recursive: true });
   mkdirSync(dirname(join(repo, RULES)), { recursive: true });

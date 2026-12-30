@@ -4,11 +4,11 @@
  * store's own page, so nobody types the outcome: the check that lets a version out
  * (scripts/checks/check-store-test.mjs) reads only this.
  *
- *   node scripts/store-test.mjs rules [--taken]
- *   node scripts/store-test.mjs send
- *   node scripts/store-test.mjs policy <an outside model's answer on the version the store refused>
+ *   node scripts/store-form.mjs rules [--taken]
+ *   node scripts/store-form.mjs send
+ *   node scripts/store-form.mjs policy <an outside model's answer on the version the store refused>
  *        <its answers on this copy> --model <model> --read <when, ISO>
- *   node scripts/store-test.mjs record <the page's text, saved> --read <when it was tested, ISO>
+ *   node scripts/store-form.mjs record <the page's text, saved> --read <when it was tested, ISO>
  *
  * rules reads every page of Anthropic's rules source/store-test.json names and opens every link in the
  * copy's README and manifest. A page that says what it said when it was last read is marked read now. One
@@ -165,7 +165,7 @@ const succeeds = (...args) => {
 /** Puts the commit checked out on the test branch, as a move forward. */
 function send(settings) {
   const { copy, branch } = settings;
-  if (!isRulesReadNear(settings, rulesRead(settings), Date.now())) throw new Error("read Anthropic's rules first, with node scripts/store-test.mjs rules");
+  if (!isRulesReadNear(settings, rulesRead(settings), Date.now())) throw new Error("read Anthropic's rules first, with node scripts/store-form.mjs rules");
   if (git("status", "--porcelain", "--", copy) !== "") throw new Error(`${copy} holds changes that are not committed: the store would test it without them`);
   const head = git("rev-parse", "HEAD");
   let sent = head;
@@ -246,7 +246,7 @@ if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[
       console.log(line.blocked.length === 0 ? `${line.readers} readings block nothing` : line.blocked.join("\n"));
       process.exitCode = line.blocked.length === 0 ? 0 : 1;
     } else {
-      console.error("usage: node scripts/store-test.mjs rules [--taken]\n       node scripts/store-test.mjs policy <answer on the refused version> <answers on this one> --model <model> --read <when, ISO>\n       node scripts/store-test.mjs send\n       node scripts/store-test.mjs record <the page's text, saved> --read <when the store tested it, ISO>");
+      console.error("usage: node scripts/store-form.mjs rules [--taken]\n       node scripts/store-form.mjs policy <answer on the refused version> <answers on this one> --model <model> --read <when, ISO>\n       node scripts/store-form.mjs send\n       node scripts/store-form.mjs record <the page's text, saved> --read <when the store tested it, ISO>");
       process.exitCode = 2;
     }
   } catch (error) {

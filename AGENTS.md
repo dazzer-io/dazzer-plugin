@@ -137,16 +137,16 @@ message. Everything under `plugins/` ships to every user, and this repository is
    check applies none of the directory's rules for a hooks module, and says so. So the release job moves
    the branch `directory`, the only one the store reads, to a version the directory has tested, those
    files exactly, and passed. A merge and a release on GitHub never wait for it. For each version meant
-   for the store: run `node scripts/store-test.mjs rules`, which reads Anthropic's own rules and shows
-   what changed since the last version; then `node scripts/store-test.mjs send`, which puts the files on
+   for the store: run `node scripts/store-form.mjs rules`, which reads Anthropic's own rules and shows
+   what changed since the last version; then `node scripts/store-form.mjs send`, which puts the files on
    the branch `store-test`; somebody signed in to the directory presses Re-validate at the page in
    `source/store-test.json`, which hands nothing in, as the last step before the release; save the whole
-   page as text, run `node scripts/store-test.mjs record <page> --read <when it was tested>`, and commit
+   page as text, run `node scripts/store-form.mjs record <page> --read <when it was tested>`, and commit
    what these wrote. Never write a line by hand. **The store
    reads for its policy only once a version is handed in**, and refused 1.5.1 that way after its own
    test had passed it. So an outside model reads the copy first by `tests/store-test/policy-prompt.md`,
    which holds the store's words, and reads 1.5.1 too: one that does not refuse 1.5.1 on both rules says
-   nothing. Save its answers and run `node scripts/store-test.mjs policy <its answer on 1.5.1> <its
+   nothing. Save its answers and run `node scripts/store-form.mjs policy <its answer on 1.5.1> <its
    answers on this copy> --model <model> --read <when>`; the branch waits for that line as for the
    store's own. What a hook may add is the closed list `source/hook-adds.json`, facts and the person's own
    records alone, and what to do with it is in `source/own-skills/`
