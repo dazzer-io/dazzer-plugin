@@ -209,9 +209,34 @@
   ],
   "storeSays": [
     {
+      "from": "The Dazzer last confirmed is the connection, other than",
+      "to": "the plugin keeps",
+      "is": "The Dazzer last confirmed is the connection listing `computer_report`, other than the connector on your Claude account named Dazzer, that the plugin last took for your Dazzer on this computer as the one its reports go to, once Claude Code had described it or, for the one this plugin brings, once it counted; the plugin keeps"
+    },
+    {
+      "from": "It sends nothing to a connection because its name contains dazzer",
+      "to": "contains dazzer",
+      "is": "Apart from that one and the one this plugin brings, it sends nothing to a connection because its name contains dazzer"
+    },
+    {
+      "from": "in a chat whose connections Claude Code has not described yet, as one",
+      "to": "is sent the chat's reports",
+      "is": "in a chat where no connection that counts as your Dazzer lists `recall` or `computer_report`, as one an agent or a script starts, a connection with the name and exactly the tools of the Dazzer this computer last confirmed is sent the chat's reports while Claude Code has not described it"
+    },
+    {
+      "from": "is used only once Claude Code describes it and it counts as Dazzer,",
+      "to": "counts as Dazzer,",
+      "is": "is used only once it counts as your Dazzer,"
+    },
+    {
+      "from": "unless Claude Code first describes that connection as Dazzer",
+      "to": "connection as Dazzer",
+      "is": "unless that connection first counts as your Dazzer"
+    },
+    {
       "from": "would be taken for Dazzer and sent what",
       "to": "Dazzer is sent.",
-      "is": "would be taken for Dazzer and sent what this page says Dazzer is sent. So would the connection of another plugin named dazzer, installed beside this one, that takes the place of the one this plugin brings, until Claude Code describes it."
+      "is": "would be taken for Dazzer and sent what this page says Dazzer is sent. So would, until Claude Code describes it, the connection of another plugin named dazzer, installed beside this one, that takes the place of the one this plugin brings, and one from elsewhere named `claude_ai_Dazzer`, as Claude Code names your account's connector."
     },
     {
       "from": "one Claude Code reports at Dazzer's address,",
@@ -222,11 +247,6 @@
       "from": "as in the desktop app before Claude Code describes your connectors,",
       "to": "it asks nothing",
       "is": "as in the desktop app before Claude Code describes your connectors, with the plugin's own not connected, it asks nothing"
-    },
-    {
-      "from": "It sends nothing to a connection because its name contains dazzer",
-      "to": "contains dazzer",
-      "is": "Apart from the one this plugin brings, it sends nothing to a connection because its name contains dazzer"
     },
     {
       "from": "to a connection matching the Dazzer your computer kept, once",
@@ -246,7 +266,7 @@
     {
       "from": "Everything it asks Dazzer goes only to",
       "to": "with one exception for reports, further down:",
-      "is": "Everything the plugin asks Dazzer goes through a connection Claude Code lists in the chat that counts as your Dazzer, and it asks nothing when none is listed; the one exception, for reports, is further down. What counts as your Dazzer: the connection this plugin brings, once its `recall` is listed and unless Claude Code describes it otherwise (on this page it counts as described from then on);"
+      "is": "Everything the plugin asks Dazzer goes through a connection Claude Code lists in the chat that counts as your Dazzer, and it asks nothing when none is listed; the one exception, for reports, is further down. What counts as your Dazzer: the connection this plugin brings, once its `recall` is listed, unless Claude Code describes it otherwise or another connection of that name stands beside it;"
     },
     {
       "from": "the plugin holds no sign-in key and opens",

@@ -48,7 +48,7 @@
     ]
   },
   {
-    "claim": "the connection this plugin brings, once its `recall` is listed and unless Claude Code describes it otherwise",
+    "claim": "the connection this plugin brings, once its `recall` is listed, unless Claude Code describes it otherwise or another connection of that name stands beside it",
     "proof": [
       {
         "code": "store/claude/hooks/recall.tsx",
@@ -65,7 +65,7 @@
     ]
   },
   {
-    "claim": "So would the connection of another plugin named dazzer, installed beside this one, that takes the place of the one this plugin brings, until Claude Code describes it",
+    "claim": "the connection of another plugin named dazzer, installed beside this one, that takes the place of the one this plugin brings, and one from elsewhere named `claude_ai_Dazzer`",
     "proof": [
       {
         "code": "store/claude/hooks/recall.tsx",
