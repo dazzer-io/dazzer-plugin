@@ -1423,7 +1423,7 @@
     ]
   },
   {
-    "claim": "Where a rule stops, the call is refused, and a yes does not lift that, unless the rule holds only a connection's first read.",
+    "claim": "Where a rule stops, the call is refused, and a yes does not lift that, unless the rule holds only reads of a connection you have not yet said yes to.",
     "proof": [
       {
         "code": "tests/dazzer-plate/guard.test.ts",
