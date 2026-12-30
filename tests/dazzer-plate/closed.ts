@@ -3,9 +3,10 @@
 // a test goes through offList, so a line that came from anywhere else, Dazzer's answer included, fails
 // the test it came in.
 
-import { expect, test as plain } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
 
 import { placeFacts, recallFacts } from '../hooks/facts'
+import { test as plain } from './limit'
 import words, { ADDS } from './words'
 
 export const OPEN = 'a hook gave the AI words that are not on the closed list, source/hook-adds.json'

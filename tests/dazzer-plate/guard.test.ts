@@ -12,13 +12,14 @@
 // in act-kind.test.ts; sad flow 8 (at most 200 waiting) and sad flow 10 for a chat's load are in
 // report.test.ts. Every name, address and id here is made up.
 
-import { describe, expect, mock, test } from 'claude-code/testing'
+import { describe, expect, mock } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 import { judgeAct } from '../hooks/guard'
 import { MATCHER_KINDS, ruleApplies } from '../hooks/rule-applies'
 import type { ReportEvent } from '../hooks/report'
+import { test } from './limit'
 import words from './words'
 
 declare function setTimeout(run: () => void, ms: number): unknown

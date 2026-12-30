@@ -4,9 +4,10 @@
 // of a copy of plugins/dazzer, so the plugin's own hooks are one folder up. Every message here is
 // made up.
 
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect } from 'claude-code/testing'
 
 import { answerOf } from '../hooks/answer'
+import { test } from './limit'
 
 /** What this file says when a message is read as another answer than it gives. */
 const WRONG = 'answer: a message is read as another answer than it gives'

@@ -2,10 +2,11 @@
 // about them, and none of the guidance Dazzer writes for the AI beside them. Anthropic's plugin
 // directory refused 1.5.1 for a hook that "changes meaning or adds steering text" (25 Dec 2026).
 
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect } from 'claude-code/testing'
 
 import { placeFacts, recallFacts, savedWords } from '../hooks/facts'
 import { linesFromDazzer } from '../hooks/start'
+import { test } from './limit'
 
 const STEERS = "an answer from Dazzer steers the AI through a hook's text"
 const LOST = "a hook left out something of the person's own"

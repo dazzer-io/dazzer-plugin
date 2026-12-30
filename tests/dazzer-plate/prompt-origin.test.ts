@@ -3,9 +3,10 @@
 // RUN FROM A COPY, as plate.test.ts says: scripts/baseline.mjs puts this file in the tests/ folder
 // of a copy of plugins/dazzer, so the plugin's own hooks are one folder up.
 
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect } from 'claude-code/testing'
 
 import { answersAQuestion, originOf, recallSkips, typedOpenOf } from '../hooks/prompt-origin'
+import { test } from './limit'
 
 /** Every origin Claude Code 2.1.326's type file names (PromptOrigin), with whose it is. */
 const ORIGINS: [kind: string, from: 'person' | 'plugin' | 'notice' | 'other'][] = [

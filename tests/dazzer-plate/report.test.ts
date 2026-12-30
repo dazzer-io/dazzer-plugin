@@ -16,12 +16,13 @@
 // body opened and each run of the save reminder queue a chat_added of their own; the tests of the
 // other kinds read past it (`reported`), and its own describe reads it (`added`).
 
-import { describe, expect, mock, test } from 'claude-code/testing'
+import { describe, expect, mock } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 import { folderDigestOf, provenanceOf, QUEUE_MOST, sha256Hex, withQueued } from '../hooks/report'
 import type { Queue, ReportEvent } from '../hooks/report'
+import { test } from './limit'
 import words from './words'
 
 declare function setTimeout(run: () => void, ms: number): unknown

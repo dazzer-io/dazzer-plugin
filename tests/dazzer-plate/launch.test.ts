@@ -15,12 +15,13 @@
 // program, so a program's version is known only from Dazzer's answer. Every name, address and id here
 // is made up.
 
-import { describe, expect, mock, test } from 'claude-code/testing'
+import { describe, expect, mock } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On, PluginOptions, ToolInfo } from 'claude-code'
 
 import { launchRunOf, ranOf, reportedOf, servedOf } from '../hooks/launch'
 import type { ReportEvent } from '../hooks/report'
+import { test } from './limit'
 import words from './words'
 
 declare function setTimeout(run: () => void, ms: number): unknown

@@ -9,10 +9,11 @@
 // real path of where it leads, isLink when the path itself is a link, no real path for a link whose
 // target is missing, and a refusal naming ENOENT when nothing is there. Every name here is invented.
 
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect } from 'claude-code/testing'
 
 import { actKind, isProtected, isWayFilesRun, resolvedDestination, shellKind } from '../hooks/act-kind'
 import type { Place, Stat, ToolFacts } from '../hooks/act-kind'
+import { test } from './limit'
 
 /** What the rest of this file says when a call is read wrongly. */
 const MISREAD = 'act kind: a call is read as doing other than what it does'
