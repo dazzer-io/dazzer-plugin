@@ -1,7 +1,7 @@
 {
   "name": "dazzer",
   "displayName": "Dazzer",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "Dazzer for your AI: a memory you and your team's AI tools read from and save to. It connects your AI to Dazzer, where you sign in with your Dazzer account, and adds Dazzer's rules for using it as skills. Your AI can also change, delete or hide records and skills, change who can see a record or a setting, and read recorded calls that hold what other people said. In Claude Code, before each message it asks Dazzer what applies, sending your message to Dazzer; it reminds the AI to save what settles, restores its place after a reset, and adds a control that turns Dazzer off or on in a chat.",
   "author": {
     "name": "Dazzer",

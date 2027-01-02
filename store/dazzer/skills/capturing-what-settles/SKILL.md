@@ -41,7 +41,7 @@ A correction retires the old answer — never leave two competing records. A gen
 ## Many facts at once
 
 When a person hands you many facts from their sources at once, such as an import or a library, save them with `remember_many`.
-Group the facts under each source's line: its title, author, date and address.
+Give each source one `line` of text: its title, author, date and address. Put its facts under it.
 A small batch comes back saved.
 A big batch comes back as a receipt, and Dazzer finishes it in the background.
 The receipt carries the call that reports on the load, and the load can be stopped or taken back whole.
@@ -49,11 +49,10 @@ Facts already held word for word are not saved twice.
 Facts that read alike come back together on one list, and both are kept.
 Settle each pair once: keep both, replace one with the other, or forget one.
 A whole document still goes to `hand_over`.
-This ability is switched on per memory as `knowledge.loads_enabled`, and a person can ask their administrator for it by name.
-Without it, save each fact with `remember`.
+If a call answers that this is not turned on for this memory, save each fact with `remember`.
 
 ## Whole documents
-When the user produces a whole document or body of work, keep it whole. Read it, then hand it to `hand_over`, never `remember`, always with a description that says how much you read. Refused? Add what it names, then send the same call again. A file or folder goes in with `dazzer add` and a descriptions file: the handing-over-documents skill covers it.
+When the user produces a whole document or body of work, keep it whole. Read it, then hand it to `hand_over`, never `remember`, always with a description that says how much you read. Refused? Add what it names, then send the same call again. A file or folder goes in with `npx dazzer-connect add` and a descriptions file: the handing-over-documents skill covers it.
 
 ## Full mechanics
 Shaping the record, replacing, and answering the ask: the saving-and-correcting skill.
